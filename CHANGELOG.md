@@ -6,6 +6,7 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ### Neu
 
+- Linux-Version (Kern-Version mit Avalonia, Ordner `Linux/`, eigene Spezifikation): Insel mit Federanimationen, Musik über MPRIS (playerctl), Start, Wetter, Weltuhr, Timer, Kalender, Hinweise zu Titel, Ladekabel und Timer; eigenständige Datei für linux-x64, Installation per `install.sh`
 - Antworten-Knopf pro App ein- und ausschaltbar (Einstellungen → Hinweise)
 - Licht beim Verbinden nach Akkustand: rot, gelb, grün mit einstellbaren Grenzen (Einstellungen → Animationen)
 - Player bei Webseiten: Logo und Name der Seite statt Chrome-Logo und „Google Chrome“

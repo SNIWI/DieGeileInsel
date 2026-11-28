@@ -2,10 +2,10 @@
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
 - **Version:** 1.5.0
-- **Stand:** 24.11.2026
+- **Stand:** 28.11.2026
 - **Änderungen je Version:** [CHANGELOG.md](CHANGELOG.md)
 - **Sprache der App:** Deutsch
-- **Plattform:** Windows 10 (19041+) und Windows 11, x64
+- **Plattform:** Windows 10 (19041+) und Windows 11, x64 · Kern-Version für Linux x64 (Abschnitt 16)
 
 ---
 
@@ -652,6 +652,11 @@ DynamicIsland/
                            GIF: uebersicht, seiten, wetter, teams, ereignisse, claude-fertig, licht-effekte,
                                 lichtring, kopieren, claude-limits, logitech
                            (aufgenommen mit Skalierung 1,35, Demo-Modus, /test und nachgebauter Teams-API)
+├─ Linux/                Linux-Version (Avalonia), siehe Abschnitt 16
+│  ├─ App.cs, IslandWindow.cs, SettingsWindow.cs, Ui.cs, WeatherIcon.cs
+│  ├─ Pages/Pages.cs      Start, Musik, Wetter, Weltuhr, Timer, Kalender
+│  ├─ Services/           Media (playerctl), Weather, Calendar, SystemInfo, Settings, TimerService
+│  └─ install.sh, build-linux.sh, Linux-bauen.bat
 ```
 
 ---
@@ -674,3 +679,11 @@ DynamicIsland/
 - Wetter-Tagesansicht für andere Tage nur in 2-Stunden-Schritten
 - Nachrichten-Verlauf geht beim Beenden verloren (gewollt)
 - Noch keine Lizenzdatei im Repository
+
+---
+
+## 16. Linux-Version
+
+Kern-Version für Linux als eigenes Projekt im Ordner `Linux/` (Avalonia, eigenständige Datei für linux-x64): Insel mit Federanimationen, Musik über MPRIS (`playerctl`), Start, Wetter, Weltuhr, Timer, Kalender und Hinweise. Vom Windows-Projekt ausgeschlossen.
+
+Vollständige Beschreibung: [Linux/SPEZIFIKATION.md](Linux/SPEZIFIKATION.md)

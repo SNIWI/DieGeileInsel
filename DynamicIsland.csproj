@@ -16,4 +16,11 @@
     <NoWarn>CA1416;CS4014;CS1998</NoWarn>
   </PropertyGroup>
 
+  <!-- Linux-Version ist ein eigenes Projekt -->
+  <ItemGroup>
+    <Compile Remove="Linux/**" />
+    <None Remove="Linux/**" />
+    <EmbeddedResource Remove="Linux/**" />
+  </ItemGroup>
+
 </Project>

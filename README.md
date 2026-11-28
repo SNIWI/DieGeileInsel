@@ -124,6 +124,10 @@ Weitere Beispiele unter [Lokale Schnittstelle](#lokale-schnittstelle).
 | **Laufzeit** | keine – .NET ist in der EXE enthalten |
 | **Optional** | Spotify-Konto, Discord, Microsoft Teams (neu), Claude Code, Microsoft To Do |
 
+### Linux
+
+Eine Kern-Version für Linux (Musik über MPRIS, Wetter, Weltuhr, Timer, Kalender) liegt im Ordner [`Linux/`](Linux/README.md). Dort stehen Installation, Voraussetzungen und die [Linux-Spezifikation](Linux/SPEZIFIKATION.md).
+
 ### Aus dem Quellcode starten
 
 - Voraussetzung: [.NET 8 SDK](https://dotnet.microsoft.com/download)
