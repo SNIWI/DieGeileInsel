@@ -5,7 +5,7 @@
 - **Stand:** 28.11.2026
 - **Windows-Version:** [../SPEZIFIKATION.md](../SPEZIFIKATION.md) · **Änderungen:** [../CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
-- **Plattform:** Linux x64 (arm64 per Skript), X11 oder Wayland über XWayland
+- **Plattform:** Linux x64 und arm64, X11 oder Wayland über XWayland
 
 ---
 
@@ -299,6 +299,8 @@ Antippen eines Hinweises öffnet die passende Seite.
 - **Unter Linux:** `./build-linux.sh [linux-x64|linux-arm64]`
 - **Unter Windows:** `Linux-bauen.bat` (nur linux-x64)
 - **Ergebnis:** `Fertig/die-geile-insel/` und `Fertig/die-geile-insel-<rid>.tar.gz`
+- **Releases:** eigene Tags `linux-v…`, als Vorabversion und nicht als „neueste Version“ markiert, damit der Windows-Download-Link (`releases/latest`) gültig bleibt
+  - linux-v1.5.0 – erste Linux-Version (x64 und arm64)
 - **Installation:** `sh install.sh`
   - kopiert nach `~/.local/share/die-geile-insel`
   - Verknüpfung `~/.local/bin/die-geile-insel`
@@ -340,6 +342,7 @@ Linux/
 ## 14. Bekannte Einschränkungen und offene Punkte
 
 - Bisher nur unter Windows (Avalonia-Desktop) im Demo-Modus geprüft; auf einem echten Linux-System, mit `playerctl` und echtem Akku noch nicht getestet
+- Spielmodus von Bazzite/SteamOS (gamescope): Insel nicht sichtbar, nur Desktop-Modus
 - Reines Wayland ohne XWayland: Fenster dürfen ihre Position nicht selbst wählen
 - Manche Fenstermanager setzen „immer oben“ oder die Position nicht für rahmenlose Fenster
 - Durchsichtigkeit braucht einen Compositor, sonst schwarzer Hintergrund um die Pille

@@ -21,7 +21,7 @@ Bedienung: Insel anklicken öffnet sie, Mausrad wechselt die Seiten, Maus wegbew
 
 ## Installation
 
-1. `die-geile-insel-linux-x64.tar.gz` herunterladen und entpacken
+1. Aus dem [Linux-Release](https://github.com/SNIWI/DieGeileInsel/releases/tag/linux-v1.5.0) `die-geile-insel-linux-x64.tar.gz` (PC, Laptop, Steam Deck) oder `die-geile-insel-linux-arm64.tar.gz` (z. B. Raspberry Pi) herunterladen und entpacken
 2. Im entpackten Ordner: `sh install.sh`
 3. Starten über das Anwendungsmenü oder mit `die-geile-insel`
 4. Einstellungen → „Mit dem Rechner starten“ für Autostart
@@ -30,7 +30,7 @@ Entfernen: `sh ~/.local/share/die-geile-insel/install.sh --remove`
 
 | Voraussetzung | |
 |---|---|
-| **System** | Linux x64 (arm64 selbst bauen), X11 oder Wayland über XWayland |
+| **System** | Linux x64 oder arm64, X11 oder Wayland über XWayland |
 | **Laufzeit** | keine – .NET ist in der Datei enthalten |
 | **Für Musik** | `playerctl` (Debian/Ubuntu: `sudo apt install playerctl`, Fedora: `sudo dnf install playerctl`, Arch: `sudo pacman -S playerctl`) |
 | **Durchsichtigkeit** | ein Compositor (bei GNOME, KDE, Cinnamon, Xfce mit Compositing eingebaut) |
@@ -51,3 +51,4 @@ Entfernen: `sh ~/.local/share/die-geile-insel/install.sh --remove`
 - **GNOME-Leiste:** Wenn die Insel die obere Leiste verdeckt, in den Einstellungen den Abstand vom oberen Rand erhöhen (z. B. 34)
 - **Wayland:** Die Insel läuft über XWayland. Reine Wayland-Sitzungen ohne XWayland erlauben Fenstern nicht, ihre Position selbst zu wählen
 - **Symbol im Infobereich:** braucht unter GNOME die Erweiterung „AppIndicator“
+- **Bazzite, Silverblue, SteamOS:** läuft im Desktop-Modus, nicht im Spielmodus. Installiert wird nur nach `~/.local`, das geht auch auf schreibgeschützten Systemen. `playerctl` bei Bedarf mit `brew install playerctl` oder `rpm-ostree install playerctl` (danach neu starten)
