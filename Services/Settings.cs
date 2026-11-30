@@ -2,7 +2,9 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+#if !LINUX
 using Microsoft.Win32;
+#endif
 
 namespace DynamicIsland
 {
@@ -21,7 +23,7 @@ namespace DynamicIsland
         public string Style { get; set; }
     }
 
-    public sealed class Settings
+    public sealed partial class Settings
     {
         public bool IdlePill { get; set; } = true;
         public bool HideInFullscreen { get; set; } = true;
@@ -278,6 +280,9 @@ namespace DynamicIsland
                 catch (Exception ex2) { Program.Log(ex2); }
             }
             s ??= new Settings();
+#if LINUX
+            s.MigrateLinux();
+#endif
             s.Cats ??= new List<CatConfig>();
             s.CatsMode ??= s.ShowCats ? "expanded" : "off";
             s.DashboardTiles ??= DashTiles.DefaultKeys();
@@ -461,11 +466,16 @@ namespace DynamicIsland
                 }
                 if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".bak", true);
                 else File.Move(tmp, FilePath);
+#if LINUX
+                // enthält Tokens: nur für den eigenen Benutzer lesbar
+                try { File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite); File.SetUnixFileMode(FilePath + ".bak", UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch { }
+#endif
             }
             catch (Exception ex) { Program.Log(ex); }
         }
     }
 
+#if !LINUX
     public static class Autostart
     {
         const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -490,4 +500,5 @@ namespace DynamicIsland
             catch (Exception ex) { Program.Log(ex); }
         }
     }
+#endif
 }

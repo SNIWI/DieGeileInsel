@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Die Geile Insel
+Comment=Dynamic Island für Linux
+Exec=/opt/die-geile-insel/die-geile-insel
+Icon=die-geile-insel
+Categories=Utility;
+Terminal=false
+StartupNotify=false

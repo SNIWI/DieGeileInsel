@@ -160,7 +160,14 @@ namespace DynamicIsland
             NamedPipeClientStream p = null;
             for (int i = 0; i < 10 && p == null; i++)
             {
+#if LINUX
+                // Linux: Unix-Socket im Laufzeitordner (auch Flatpak/Snap); ein absoluter Name nimmt .NET direkt als Socket-Pfad
+                string sock = LinuxPaths.DiscordSocket(i);
+                if (sock == null) continue;
+                var c = new NamedPipeClientStream(".", sock, PipeDirection.InOut, PipeOptions.Asynchronous);
+#else
                 var c = new NamedPipeClientStream(".", "discord-ipc-" + i, PipeDirection.InOut, PipeOptions.Asynchronous);
+#endif
                 try
                 {
                     await c.ConnectAsync(300);

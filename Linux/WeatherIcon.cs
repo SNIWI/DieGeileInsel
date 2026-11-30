@@ -6,7 +6,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 
-namespace DynamicIsland.Linux
+namespace DynamicIsland
 {
     /// <summary>Farbige Wetter-Symbole als Vektorgrafik (wie in der Windows-Version). Zeichenfläche 24 × 24.</summary>
     public static class WeatherIcon

@@ -1,353 +1,393 @@
 # Spezifikation – Die Geile Insel für Linux
 
-- **Produkt:** Dynamic Island für den Linux-Desktop (Kern-Version)
-- **Version:** 1.5.0
-- **Stand:** 28.11.2026
-- **Windows-Version:** [../SPEZIFIKATION.md](../SPEZIFIKATION.md) · **Änderungen:** [../CHANGELOG.md](../CHANGELOG.md)
+- **Produkt:** Dynamic Island für den Linux-Desktop
+- **Version:** 2.0.0
+- **Stand:** 30.11.2026
+- **Vorbild:** [Windows-Spezifikation](../SPEZIFIKATION.md). Diese Datei folgt derselben Gliederung (gleiche Kapitel und Nummern) und beschreibt nur, was unter Linux anders läuft.
+- **Änderungen je Version:** [../CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
-- **Plattform:** Linux x64 und arm64, X11 oder Wayland über XWayland
+- **Plattform:** Linux x64 und arm64. Läuft unter X11 und unter Wayland über XWayland.
+
+Ab Version 2.0 ist die Linux-Version **deckungsgleich mit der Windows-Version**. Oberfläche, Seiten, Hinweise, Animationen und Einstellungen sind dieselben Quelldateien wie unter Windows: Sie werden mechanisch von WPF nach Avalonia übertragen (Ordner `Port/`). Nur der Zugriff auf das Betriebssystem ist für Linux neu geschrieben.
+
+**Kennzeichnung je Abschnitt:**
+
+| Zeichen | Bedeutung |
+|---|---|
+| **gleich** | gleicher Code und gleiches Verhalten wie unter Windows |
+| **angepasst** | gleiche Oberfläche, aber ein anderer Weg zum System (Werkzeug oder Schnittstelle in Klammern) |
+| **eingeschränkt** | unter Linux nur teilweise möglich; der Grund steht dabei |
+| **nur Linux** | gibt es unter Windows nicht |
 
 ---
 
 ## 1. Überblick
 
-- Schwarze Pille oben in der Mitte des Bildschirms, im gleichen Look wie die Windows-Version
-- Wächst und schrumpft mit gedämpften Federn
-- Kompakt: Uhrzeit mit Wetter, laufende Musik oder Timer
-- Aufgeklappt: große Insel mit sechs Seiten (Start, Musik, Wetter, Weltuhr, Timer, Kalender)
-- Kurze Hinweise: neuer Titel, Ladekabel, Akku schwach, Timer abgelaufen
+**gleich**
+
+Schwarze Pille oben in der Mitte des Bildschirms mit Federanimationen, Live-Aktivitäten, Hinweisen und der großen Island mit allen Seiten der Windows-Version (siehe [Windows 1](../SPEZIFIKATION.md#1-überblick)).
 
 ### Ziele
 
-- **Gleiches Gefühl wie unter Windows:** gleiche Farben, Maße, Animationen und Texte
-- **Unaufdringlich:** kleine Pille, das Fenster ist nie größer als die Insel (keine unsichtbare Fläche, die Klicks abfängt)
-- **Ohne Abhängigkeiten:** eine eigenständige Datei; nur für Musik wird `playerctl` gebraucht
-- **Lokal:** keine eigene Cloud; Wetter und Städtesuche über Open-Meteo ohne Konto, Kalender nur über eingetragene Adressen
-
-### Abgrenzung zur Windows-Version
-
-Nicht enthalten, weil sie Windows-Schnittstellen brauchen: AirPods und Bluetooth-Geräte, Microsoft Teams, Discord, Windows-Mitteilungen mit Antworten und Anrufen, Texterkennung (OCR), Logitech, Claude-Code-Anzeige, Downloads, Spotify-Konto, KI-Anbieter, Obsidian, To Do, Katzen, lokale API, globale Tastenkürzel, Liquid-Glass-Regler.
+- **Gleiche App auf beiden Systemen:** Eine Änderung an der Windows-Oberfläche wird für Linux nur neu übertragen und nicht nachgebaut.
+- **Unaufdringlich:** Das Fenster lässt Klicks außerhalb der sichtbaren Insel durch (X11-Eingabeform, Abschnitt 4.3).
+- **Lokal:** keine eigene Cloud. Externe Dienste nur, wenn sie eingerichtet sind (Abschnitt 9.2).
+- **Eine Datei:** eigenständiges Programm ohne installiertes .NET. Für den Systemzugriff nutzt die App Werkzeuge, die die meisten Distributionen mitbringen. Fehlt ein Werkzeug, fällt nur die zugehörige Funktion weg.
 
 ---
 
 ## 2. Technik
 
-- **Sprache / UI:** C#, [Avalonia](https://avaloniaui.net) 11.3, keine XAML-Dateien – Oberfläche komplett im Code
-- **Thema:** Fluent, dunkel; Schrift Inter (mitgeliefert über `Avalonia.Fonts.Inter`)
-- **Laufzeit:** .NET 8 (`net8.0`), `RollForward=Major`
-- **Veröffentlichung:** eigenständige Einzeldatei (`--self-contained`, `PublishSingleFile`, native Bibliotheken eingebettet), ca. 88 MB, gepackt ca. 38 MB
-- **Pakete:** `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter` (alle 11.3.23)
-- **Systemzugriff:** `playerctl` als Unterprozess, `/sys/class/power_supply`, `/proc/stat`, `/proc/meminfo`, `pw-play`/`paplay` für den Timer-Klang
-- **Einzelinstanz:** benannter Mutex `DieGeileInsel.Linux.<Benutzer>`; zweiter Start schreibt „läuft bereits“ und beendet sich
-- **Datenordner:** `$XDG_CONFIG_HOME/die-geile-insel` (Standard `~/.config/die-geile-insel`)
-  - `einstellungen.json` (Rechte 600, atomar über `.tmp` geschrieben)
-  - `protokoll.txt` (Fehler, wird ab 512 KB neu begonnen)
-- **Takt:** `DispatcherTimer`, 250 ms (4×/s); Animationen getrennt über `RequestAnimationFrame`
+**angepasst**
+
+| Bereich | Windows | Linux |
+|---|---|---|
+| Oberfläche | WPF (.NET 8) | Avalonia 11.3 (.NET 8) mit WPF-Brücke (`Core/`) |
+| Sprache | C# 12 | C# 14: Erweiterungsmitglieder bilden WPF-Eigenschaften nach. **Zum Bauen ist das .NET SDK 10 oder neuer nötig**, Ziel bleibt `net8.0`. |
+| Schrift | Segoe UI Variable | Inter (mitgeliefert) |
+| Symbole | Segoe Fluent Icons | dieselben Codepunkte, als Vektorpfade gezeichnet (`Core/Glyphs.cs`, `GlyphView`) |
+| Emoji | Segoe UI Emoji | Noto Color Emoji bzw. Twemoji (falls installiert) |
+| Fenster | WS_EX_LAYERED, DWM | randloses, durchsichtiges Avalonia-Fenster, Eingabeform über XShape |
+| Auslieferung | Setup und portable EXE | eigenständige Datei, `.tar.gz`, `.deb`, `.rpm`, PKGBUILD |
 
 ---
 
 ## 3. Architektur
 
-```mermaid
-flowchart LR
-    subgraph Fenster
-        IW[IslandWindow<br/>Pille · Federn · Takt · Hinweise]
-        SW[SettingsWindow<br/>Einstellungen]
-    end
-    subgraph Seiten
-        P[Page<br/>Basisklasse]
-        HP[Start] --- MP[Musik] --- WP[Wetter]
-        WC[Weltuhr] --- TP[Timer] --- CP[Kalender]
-    end
-    subgraph Dienste
-        M[MediaService<br/>playerctl]
-        W[WeatherService<br/>Open-Meteo]
-        C[CalendarService<br/>iCal]
-        S[SystemInfo<br/>/sys · /proc]
-        T[TimerService]
-        ST[Settings<br/>JSON]
-    end
-    App --> IW
-    IW --> P
-    P --> HP & MP & WP & WC & TP & CP
-    IW --> M & W & C & S & T & ST
-    IW --> SW
+**angepasst**
+
 ```
+Windows-Quelle (WPF)            Linux (Avalonia)
+─────────────────────           ───────────────────────────────────────────
+IslandWindow.cs        ──┐
+SetupWindow.cs           │  tools/wpf2ava.ps1    Port/IslandWindow.cs, Port/SetupWindow.cs,
+Ui.cs                    ├─ tools/wpfpost.ps1 ─▶ Port/Ui.cs, Port/Activities/*, Port/Services/*
+Activities/*.cs          │  (+ wenige Handgriffe)
+Services/ClaudeTracker…──┘
+Services/Settings, Weather,  ── direkt eingebunden (#if LINUX) ──▶ Shared/*
+Spotify, Gemini, Discord, …
+                                Core/      WPF-Brücke: Animationen, Ereignisse, Dialoge, Zwischenablage
+                                Services/  Systemzugriff für Linux (gleiche Klassennamen wie unter Windows)
+```
+
+- **Übertragung:** `wpf2ava.ps1` ersetzt Namensräume, Typen, Sichtbarkeit, Ereignisse und Transformationen. `wpfpost.ps1` folgt als zweiter Lauf (Mausereignisse, Pfade, Zwischenablage, Dialoge). Beide sind wiederholbar. Was dann noch fehlt (Geometrien, Bildquellen, einzelne Animationen), ist in den Dateien unter `Port/` von Hand angepasst.
+- **Gemeinsamer Code:** Einstellungen, Wetter, Kalender, Spotify, Gemini, To Do, Obsidian, Discord, Teams, AirPods-Auswertung, Logitech und die lokale API sind dieselbe Datei wie unter Windows. Linux-Weichen stehen in `#if LINUX`. Das Windows-Projekt baut unverändert.
+- **WPF-Brücke (`Core/`):**
+  - WPF-Animationen mit Easing und Federn (`WpfAnim.cs`, ein Takt pro Eigenschaft wie bei WPF)
+  - `Visibility`, `LayoutTransform` (`PageWrap`), Maus-Erfassung und Vorschau-Ereignisse
+  - eine synchrone Zwischenablage, Datei- und Meldungsdialoge
+  - `RenderTransformOrigin` oben links wie bei WPF
+- **Systemzugriff (`Services/`):** gleiche Klassen- und Methodennamen wie die Windows-Dienste, damit der übertragene Code ohne Änderung läuft (`WinCompat.cs` und eigene Dateien).
 
 ### 3.1 Hauptbausteine
 
-- **`Program`** – Einstieg, Einzelinstanz, Fehlerprotokoll, Schalter `--demo`
-- **`App`** – Avalonia-Anwendung, Thema, Insel-Fenster, Symbol im Infobereich
-- **`IslandWindow`** – Pille, kompakte Ansichten, Hinweise, Seitenwechsel, Federn, Fenstergröße und -position, Takt
-- **`Page`** – Basisklasse einer Seite: `Key`, Symbol, `Build()` (einmalig), `Update()` (4×/s, nur wenn sichtbar)
-- **`SettingsWindow`** – Einstellungen, speichert jede Änderung sofort
-- **`Ui`** – Farben, Text, Symbole (24 × 24-Pfade), runde Knöpfe mit Drück-Effekt, Chips, `SeekBar`, `Bars`, `Ring`, `Dial`, `BatteryGlyph`, `DemoCover`
-- **`WeatherIcon`** – farbige Wetter-Symbole als Vektorgrafik (aus der Windows-Version übernommen)
-- **`Spring`** – gedämpfte Feder (Steifigkeit, Dämpfungsgrad, Ruheschwelle), Teilschritte von 4 ms
+**gleich**: `IslandWindow`, Aktivitäten, `SetupWindow` und `Ui` sind die übertragenen Windows-Dateien.
 
 ### 3.2 Anzeige-Auswahl (`Relayout`)
 
-1. Aufgeklappt → aktuelle Seite
-2. Hinweis aktiv → Hinweis
-3. sonst kompakt, Vorrang: **Timer** › **Musik** › **Uhrzeit**
+**gleich**
 
 ---
 
 ## 4. Darstellung
 
-### 4.1 Zustände und Größen (geräteunabhängige Pixel)
+### 4.1 Zustände
 
-| Zustand | Breite | Höhe | Eckenradius |
-|---|---|---|---|
-| Uhrzeit | 210 | 34 | 17 |
-| Musik | 320 | 34 | 17 |
-| Timer | 236 | 34 | 17 |
-| Zeiger darüber (kompakt) | +12 | +3 | +1,5 |
-| Hinweis „neuer Titel“ | 360 | 58 | 29 |
-| Hinweis Akku / Ladekabel | 280 | 38 | 19 |
-| Hinweis Timer abgelaufen | 320 | 44 | 22 |
-| Aufgeklappt | 440 | 252 | 40 |
+**gleich**
 
-### 4.2 Federn
+### 4.2 Größe
 
-| Feder | Steifigkeit | Dämpfung |
-|---|---|---|
-| Größe beim Wachsen | 320 (kompakt) / 260 (aufgeklappt) | 0,72 – leichtes Überschwingen |
-| Größe beim Schrumpfen | wie oben | 0,90 – ruhig |
-| Seitenwechsel (Versatz 46 px) | 380 | 0,90 |
-| Stupser (Cover, Play/Pause) | 420 | 0,55 |
-| Cover beim Pausieren (auf 0,88) | 420 | 0,85 |
+**gleich**: Große Island, Breite, Skalierung und Seitenschrift wie unter Windows. Die Skalierung des Bildschirms kommt aus Avalonia (`RenderScaling`).
 
-- Inhalt der großen Insel blendet abhängig von der Höhe ein (quadratisch ab 60 px), damit nichts in zu kleiner Fläche erscheint
-- Kompakter Inhalt blendet beim Aufklappen schnell aus, beim Zuklappen weich ein
-- Hinweise blenden mit der Höhe ein
+### 4.3 Mitte und Schatten
 
-### 4.3 Fenster
+**angepasst**
 
-- Ohne Rahmen, durchsichtig, immer oben, nicht in der Taskleiste, ohne Fokus beim Erscheinen
-- Schatten der Pille: Unschärfe 22, Versatz 6, Schwarz 43 %; Rand für den Schatten 26 px (links, rechts, unten)
-- **Größe folgt der Insel:** beim Wachsen sofort groß (mit Reserve gegen Überschwingen), beim Schrumpfen erst, wenn alle Federn ruhen – so fängt keine durchsichtige Fläche Klicks ab
-- **Position:** waagerecht mittig auf dem gewählten Bildschirm, oben mit einstellbarem Abstand; berücksichtigt die Bildschirmskalierung
+- Schatten und Mitte wie unter Windows.
+- Klicks gehen nur an sichtbare Flächen. Unter X11 setzt die Island alle 90 ms die Eingabeform des Fensters (XShape) auf die gezeichneten Flächen. Beim Ziehen gilt das ganze Fenster.
+- Unter reinem Wayland ohne XWayland gibt es keine Eingabeform. Die Island läuft deshalb über XWayland (Avalonia-Standard).
 
 ---
 
 ## 5. Bedienung
 
-| Aktion | Wirkung |
-|---|---|
-| Klick auf die kompakte Insel | aufklappen: Musik-Seite bei Musik oder Titel-Hinweis, Timer-Seite bei Timer, sonst zuletzt gezeigte Seite |
-| Mausrad (senkrecht oder waagerecht) | vorige / nächste Seite |
-| Symbol in der Leiste oben | Seite direkt öffnen |
-| Schieberegler-Symbol oben rechts | Einstellungen |
-| Maus verlässt die Insel | nach 0,9 s zuklappen (zurück darüber bricht ab) |
-| Klick in ein anderes Fenster | zuklappen |
-| Rechtsklick | Menü: Einstellungen, Demo-Modus, Beenden |
-| Symbol im Infobereich | Klick öffnet die Startseite; Menü: Insel öffnen, Einstellungen, Beenden |
+### 5.1 Gesten
 
-Knöpfe werden beim Drücken auf 88 % verkleinert und lösen nur aus, wenn die Maus beim Loslassen noch darauf ist.
+**gleich**: Tippen, Gedrückthalten, Wischen, Mausrad, Rechtsklick-Menü und Ziehen mit der rechten Maustaste. Die Mausposition kommt über X11 (`XQueryPointer`). Ohne X11 nutzt die Island die letzte Zeigerposition über ihren eigenen Fenstern.
 
----
+### 5.2 Tastenkürzel (global)
 
-## 6. Seiten
+**angepasst** (X11 `XGrabKey`)
 
-Leiste oben mit kleinen Symbolen; die aktive Seite ist weiß hinterlegt. Reihenfolge und Sichtbarkeit über Einstellungen → Seiten.
-
-### 6.1 Start
-
-- Links: große Uhrzeit (52 pt, optional mit Sekunden) und Datum; antippen öffnet die Weltuhr
-- Rechts: Wetter (antippen → Wetter-Seite), nächster Termin der kommenden 7 Tage mit rotem Strich (antippen → Kalender), Akku (nur ohne Musik), Mini-Player mit Play/Pause (antippen → Musik-Seite)
-
-### 6.2 Musik
-
-- Cover 72 px mit Schatten, darüber Name des Players in Großbuchstaben, Titel, Künstler
-- Spulleiste: 4 px dünn, beim Darüberfahren 6 px mit Knopf, ziehen zum Spulen; links gespielte, rechts verbleibende Zeit; bei Livestreams (ohne Länge) ausgeblendet
-- Knöpfe Zurück, Play/Pause, Weiter; Play/Pause-Symbol schrumpft beim Wechsel auf 0,4 und federt zurück
-- Cover stupst beim Titelwechsel, wird beim Pausieren auf 0,88 kleiner
-- Ohne Musik: Hinweis; ohne `playerctl`: Installationsbefehl
-
-### 6.3 Wetter
-
-- Symbol, Ort, Temperatur (40 pt), Beschreibung, Höchst-/Tiefstwert, gefühlte Temperatur
-- Leiste mit den nächsten 7 Stunden (gleich breit verteilt)
-- Ohne Stadt: „Trage in den Einstellungen deine Stadt ein.“
-
-### 6.4 Weltuhr
-
-- Bis zu 6 Städte; bis 3 untereinander (Zifferblatt 44 px), ab 4 zweispaltig (34 px, kurze Abstandsangabe)
-- Je Stadt: analoges Zifferblatt (6–18 Uhr hell, sonst dunkel, orangener Sekundenzeiger), Name, „Heute/Morgen/Gestern, ±Std.“, Uhrzeit
-
-### 6.5 Timer
-
-- Ring 128 px mit Restzeit, darunter „endet HH:mm“ oder „pausiert“
-- Einstellen: − / + (unter 10 min in 1er-, bis 60 in 5er-, darüber in 15er-Schritten, 1–180 min), Vorauswahl 1 / 5 / 10 / 25 min, „Starten“
-- Laufend: Pause/Weiter, Stopp
-- Gewählte Dauer wird gespeichert
-
-### 6.6 Kalender
-
-- Datum als Überschrift, die nächsten 4 Termine der kommenden 7 Tage mit Farbstreifen
-- Zeitangabe: „Jetzt · bis …“, „in 12 min · 14:30“, „Heute · 14:30–15:00“, „Morgen …“, „ganztägig“
-- Ohne Adresse: Hinweis auf die Einstellungen; bei Fehlern der Status des Dienstes
+- Gleiche Kürzel wie unter Windows: Insel, Zwischenablage-Verlauf (Strg + Alt + V) und die übrigen Kürzel aus den Einstellungen.
+- Registriert in allen Varianten von Feststell- und Num-Taste.
+- **eingeschränkt** unter Wayland: Die Kürzel kommen nur an, solange ein XWayland-Fenster den Fokus hat. Abhilfe: das Kürzel im Desktop selbst auf `die-geile-insel` legen. Die Island wertet dabei die lokale API aus (Abschnitt 9.1).
 
 ---
 
-## 7. Kompakte Ansichten
+## 6. Ein- und Ausblenden
 
-| Ansicht | Links | Mitte | Rechts |
-|---|---|---|---|
-| Uhrzeit | Uhrzeit | – | Wetter-Symbol und Temperatur; ohne Wetter Akku in %; sonst Datum |
-| Musik | Cover 22 px | Titel (grau) | Equalizer, vier Balken in Akzentfarbe (grau bei Pause, 25 Bilder/s nur beim Abspielen) |
-| Timer | Timer-Symbol und „Timer“ (orange) | – | Restzeit (orange) |
+### 6.1 Auto-Ausblenden
+
+**angepasst**: Vollbild-Erkennung über `xprop` (`_NET_WM_STATE_FULLSCREEN` des aktiven Fensters).
+
+### 6.2 Mehrere Hinweise
+
+**gleich**
+
+---
+
+## 7. Seiten der großen Island
+
+### 7.1 Seiten
+
+**gleich**: Übersicht, Player, Spotify, Wetter, Weltuhr, Kalender, To Do, Notiz, Gemini, Widgets, Ton, Helligkeit, Bluetooth, Downloads, Zwischenablage, Nachrichten, Apps, Kurzbefehle sowie Live-Seiten (Claude, Discord, Teams).
+
+### 7.2 Schrift und Stil
+
+**angepasst**: Inter statt Segoe UI Variable. Optische Größen (Small/Text/Display) gibt es bei Inter nicht, deshalb nutzen alle Größen dieselbe Schrift. Zeilenhöhen, die unter Windows kleiner als die Schrift sind, nutzen unter Linux die natürliche Zeilenhöhe.
+
+### 7.3 Einheitliches Design
+
+**gleich**
+
+### 7.4 Navigation
+
+**gleich**
 
 ---
 
 ## 8. Funktionen
 
-### 8.1 Musik (`MediaService`)
+### 8.1 Musik
 
-- Abfrage jede Sekunde: `playerctl -a metadata --format …` (Player, Status, Titel, Künstler, Album, Cover-Adresse, Länge, Position; Trennzeichen U+001F)
-- Auswahl: spielender, zuletzt benutzter Player › irgendein spielender › zuletzt benutzter › erster
-- Position wird zwischen den Abfragen hochgerechnet (fließende Spulleiste)
-- Steuerung: `playerctl -p <Player> play-pause | next | previous | position <s>`; Play/Pause wird sofort angezeigt, danach bestätigt
-- Cover aus `file://` (Browser) oder `http(s)://` (Spotify), auf 160 px verkleinert, bis 30 im Speicher
-- Titel-Bereinigung wie unter Windows: Adresse als Titel → Dateiname oder „Livestream“, Server als Künstler
-- Lesbare Player-Namen (Spotify, Firefox, Chrome, VLC, Rhythmbox, mpv, Elisa …)
-- Zeitlimit je Aufruf 4 s; fehlt `playerctl`, gilt Musik als nicht verfügbar
+**angepasst** (MPRIS über D-Bus)
 
-### 8.2 Wetter (`WeatherService`)
+- Titel, Cover, Fortschritt, Steuerung und Player-Wechsel kommen von jedem MPRIS-Player: Spotify, Browser, VLC, mpv und weitere.
+- Die Akzentfarbe wird aus dem Cover berechnet, wie unter Windows.
+- Spotify über die Web-API ist **gleich** (gemeinsamer Code).
 
-- Open-Meteo: aktuelle Werte, stündlich und 7 Tage; Ort per Geokodierung der eingetragenen Stadt
-- Prüfung jede Minute, neu geladen höchstens alle 15 Minuten (sofort nach Änderung der Stadt)
-- Kein Standortdienst
+### 8.2 Wetter
 
-### 8.3 Kalender (`CalendarService`)
+**gleich** (Open-Meteo). Den Standort ohne Stadt liefert GeoClue2 statt der Windows-Ortung.
 
-- iCal-Leser der Windows-Version: Serientermine (RRULE), Ausnahmen (EXDATE), Änderungen (RECURRENCE-ID), Zeitzonen
-- Lädt alle 10 Minuten den Zeitraum gestern bis +8 Tage; `webcal://` wird zu `https://`
-- Fehlermeldungen: 401/403 „abgelaufen oder ohne Freigabe – neu kopieren“, 404 „gibt es nicht mehr“, sonst „nicht erreichbar“; jeder Fehler nur einmal im Protokoll
+### 8.3 Kalender
 
-### 8.4 System (`SystemInfo`)
+**gleich** (ICS-Adressen, gemeinsamer Code)
 
-- Akku: Durchschnitt aller Akkus mit `type = Battery` (ohne `hid*`-Geräte wie Mäuse), lädt bei Status `Charging` oder `Full`
-- Netzteil: `type = Mains`, `online = 1`
-- CPU aus der Differenz von `/proc/stat`, RAM aus `MemTotal` und `MemAvailable`
-- Abfrage alle 2 Sekunden
+### 8.4 Claude Code
 
-### 8.5 Hinweise
+**gleich**: Hooks, Pille, Limits und Fertig-Hinweis. Erkannt werden `~/.claude`, `claude` im Suchpfad und die Claude-App (`~/.config/Claude`).
 
-| Anlass | Inhalt | Dauer |
-|---|---|---|
-| Neuer Titel (nur beim Abspielen, nicht aufgeklappt) | Cover 38 px, Titel, Künstler, Equalizer | 3,2 s |
-| Ladekabel angesteckt | „Lädt“, Prozent, Akku grün mit Blitz | 2,6 s |
-| Ladekabel abgezogen | „Akku“, Prozent | 2,6 s |
-| Akku ≤ 20 % ohne Netzteil | „Akku schwach“ in Rot (erneut erst nach > 25 % oder Netzteil) | 4 s |
-| Timer abgelaufen | Glocke, „Timer abgelaufen“, Knopf „Nochmal“, Klang | 6 s |
+### 8.5 Claude: Limits und Spracheingabe
 
-Antippen eines Hinweises öffnet die passende Seite.
+**angepasst**: Limits sind gleich. Die Spracheingabe nutzt statt Win+H **nerd-dictation** (offline, schreibt ins aktive Fenster). Ein zweites Tippen beendet das Diktat. Ohne nerd-dictation zeigt die Island einen Hinweis.
 
-### 8.6 Demo-Modus
+### 8.6 Nachrichten, Antworten, Anrufe
 
-- Start mit `--demo` oder über das Rechtsklick-Menü
-- Drei Beispiel-Titel mit Farbverlauf-Cover, läuft ab 1:02, wechselt am Ende automatisch
-- Akku 76 %, ohne Netzteil; RAM 7,4 von 16 GB
-- Titel-Hinweis 2,5 s nach dem Start (für Aufnahmen)
+**angepasst / eingeschränkt**
+
+- **Mitteilungen:** Die Island liest `org.freedesktop.Notifications.Notify` auf dem Sitzungsbus mit (`busctl monitor`). Hinweis, Verlauf und App-Logo sind wie unter Windows.
+- **Antworten:** Die Island holt die App nach vorn (`wmctrl`), fügt den Text ein und sendet ihn (`xdotool`). Unsichtbares Senden im Hintergrund geht nicht, weil die Windows-Bedienungshilfen (UI Automation) unter Linux fehlen.
+- **Anrufe annehmen/ablehnen:** **eingeschränkt**. Der Hinweis erscheint, die Knöpfe öffnen die App. Fremde Fensterknöpfe kann die Island unter Linux nicht drücken.
+
+### 8.7 Discord
+
+**angepasst**: Discord-RPC über das lokale IPC-Socket (`$XDG_RUNTIME_DIR/discord-ipc-0`, auch Flatpak und Snap). Sprach-Overlay und Nachrichten sind gleich. „Übertragung beenden“ öffnet Discord, statt den Knopf im Fenster zu drücken.
+
+### 8.7a Microsoft Teams
+
+**eingeschränkt**: Der Code ist gleich (lokale Teams-API auf 127.0.0.1:8124). Unter Linux gibt es aber kein natives Teams, und die Web-Version bietet diese API nicht.
+
+### 8.8 Geräte
+
+**angepasst**
+
+| Gerät | Linux-Weg |
+|---|---|
+| Bluetooth-Geräte, Akku | BlueZ über D-Bus (`busctl`, `GetManagedObjects`, `Battery1`), gleiche Entprellung wie unter Windows |
+| Bluetooth ein/aus | BlueZ `Adapter1.Powered` |
+| AirPods-Akku und Ohrerkennung | Apple-Herstellerdaten aus der BLE-Suche (`bluetoothctl`, `ManufacturerData` 76), gleiche Auswertung wie unter Windows |
+| AirPods Geräuschkontrolle, Konversation, 1-%-Akku | **direkter AAP-Kanal über einen L2CAP-Socket (PSM 0x1001)**. Windows braucht dafür den WPods-Dienst, unter Linux reicht BlueZ. |
+| Auto-Pause der AirPods | MPRIS Pause/Play, Tonausgabe über `pactl` |
+| Logitech-Akku | `/sys/class/power_supply/hidpp_battery_*` (Kernel-Treiber hid-logitech-hidpp) |
+| Laptop-Akku, Ladekabel | `/sys/class/power_supply` |
+| USB-Speicher | Laufwerke und freier Speicher wie unter Windows |
+| Lautstärke, Ausgabegerät, Mikrofon | `pactl` (PulseAudio oder PipeWire), Änderungen live über `pactl subscribe` |
+| Helligkeit | `brightnessctl` (Laptop), `ddcutil` (externe Monitore) |
+| Kamera und Mikrofon in Benutzung | `pactl` Aufnahmeströme und `/proc/*/fd` → `/dev/video*` |
+
+### 8.9 Downloads
+
+**angepasst**: Downloads-Ordner nach `xdg-user-dirs`. Spiele-Downloads lesen die Steam-Bibliotheken unter `~/.local/share/Steam` und `~/.var/app/com.valvesoftware.Steam`.
+
+### 8.10 Werkzeuge
+
+**angepasst**
+
+| Werkzeug | Linux-Weg |
+|---|---|
+| Kurzbefehle und Links | `LinuxShell.Open`: übersetzt Windows-Ziele auf den Desktop. `ms-settings:` öffnet die passende Seite von GNOME, KDE, Cinnamon oder XFCE, `shell:Downloads` den Ordner, `calc.exe` den Rechner usw. Sonst `xdg-open`, `gtk-launch` oder direkt der Befehl. |
+| Standard-Kurzbefehle | Dateien, Downloads, Screenshot, Rechner, Systemmonitor, Einstellungen |
+| Im Ordner zeigen | `org.freedesktop.FileManager1.ShowItems`, sonst Ordner öffnen |
+| Zwischenablage-Verlauf | Avalonia-Zwischenablage mit 0,8-s-Abfrage: Text, Bilder, Dateien |
+| App-Umschalter | `wmctrl -lx`, Fenster nach vorn mit `wmctrl -ia` |
+| Text vom Bildschirm lesen | Bildschirmfoto (`grim`, `gnome-screenshot`, `spectacle`, `scrot` oder `import`), Bereich wählen, **Tesseract** (`deu+eng`) |
+| Sprachmemo | `pw-record`, sonst `parecord` oder `arecord` |
+| Ansage | `spd-say`, sonst `espeak-ng` |
+| PC sperren | `loginctl lock-session` |
+| Timer, Stoppuhr, Fokus, Weltuhr, Notiz, To Do | **gleich** |
+
+### 8.11 KI-Anbieter
+
+**gleich** (Gemini und weitere Anbieter, gemeinsamer Code)
+
+### 8.12 Obsidian
+
+**gleich**: Tresore werden aus `~/.config/obsidian/obsidian.json` erkannt oder selbst gewählt.
+
+### 8.13 Katzen
+
+**gleich**
+
+### 8.14 Animationen
+
+**angepasst**
+
+- Licht-Effekte, Hüpfen, App-Animationen und Federn sind gleich.
+- **Liquid Glass** (Shader-Glas der Windows-Version) gibt es nicht. Knöpfe und Regler zeigen dann die normale Fläche, wie unter Windows ohne Glas.
+- „Animationen reduzieren“ folgt der Einstellung in der App (Linux meldet keinen einheitlichen Systemwert).
+
+### 8.15 Hinweise
+
+**gleich**
+
+### 8.16 Position und Monitore
+
+**angepasst**: Bildschirme kommen von Avalonia (`Screens.All`), Änderungen über `Screens.Changed`. Wechsel und Verschieben auf einen anderen Bildschirm funktionieren wie unter Windows.
+
+### 8.17 Update-Hinweis
+
+**nur Linux**: Die Island prüft höchstens alle 12 Stunden bei GitHub, ob es ein neueres Release mit dem Tag `linux-v…` gibt, und zeigt dann einen Hinweis. Antippen öffnet das Release. Abschaltbar unter Einstellungen → Allgemein → System.
 
 ---
 
-## 9. Einstellungen
+## 9. Schnittstellen
 
-| Bereich | Einstellung | Standard |
-|---|---|---|
-| Allgemein | Mit dem Rechner starten (`~/.config/autostart/die-geile-insel.desktop`) | aus |
-| | Sekunden auf der Startseite | aus |
-| | Hinweis bei neuem Titel | an |
-| | Hinweise zu Akku und Ladekabel | an |
-| | Abstand vom oberen Rand (0–200 px) | 6 |
-| | Bildschirm (nur bei mehreren) | Hauptbildschirm |
-| | Akzentfarbe (Blau, Grün, Orange, Pink, Lila, Türkis, Gelb, Weiß) | Blau |
-| Wetter | Stadt | leer |
-| Weltuhr | Städte: suchen und hinzufügen, nach oben, entfernen (max. 6) | New York, London, Tokio |
-| Kalender | iCal-Adressen, eine pro Zeile | leer |
-| Seiten | sichtbare Seiten | alle |
+### 9.1 Lokale API
 
-- Jede Änderung wird sofort gespeichert und angewendet (Fenster neu ausgerichtet, Wetter und Kalender neu geladen)
-- Abschnitt „Info“: ob `playerctl` gefunden wurde, Pfad der Einstellungen
+**gleich**: `http://localhost:7843`, gleiche Endpunkte, nur dieser PC.
+
+### 9.2 Externe Dienste
+
+**gleich**: Open-Meteo, Spotify, Microsoft Graph (To Do), Discord, Gemini, GitHub (Update-Prüfung). Nur wenn eingerichtet bzw. eingeschaltet.
 
 ---
 
-## 10. Datenschutz und Sicherheit
+## 10. Einstellungen
 
-- Keine Telemetrie, keine eigene Cloud
-- Ausgehende Verbindungen nur zu Open-Meteo (Wetter, Städtesuche), zu eingetragenen Kalender-Adressen und zu Cover-Adressen der Player
-- Kalender-Adressen enthalten geheime Schlüssel: Einstellungsdatei nur für den eigenen Benutzer lesbar (600); anders als unter Windows nicht zusätzlich verschlüsselt
-- Unterprozesse werden mit Argumentliste gestartet (keine Shell)
+**gleich**: Das Einstellungsfenster ist die übertragene Windows-Datei mit denselben Bereichen.
 
----
-
-## 11. Robustheit
-
-- Ausnahmen aus Diensten werden protokolliert, die Insel läuft weiter
-- Hängt `playerctl`, wird es nach 4 s beendet
-- Beschädigte Einstellungsdatei → Standardwerte (Fehler im Protokoll)
-- Abfragen laufen nie doppelt (`busy`-Sperre je Dienst)
+- **Speicherort:** `$XDG_CONFIG_HOME/die-geile-insel/einstellungen.json` (Standard `~/.config/die-geile-insel/`). Dort liegt auch das Protokoll.
+- **Autostart:** „Beim Anmelden starten“ legt `~/.config/autostart/die-geile-insel.desktop` an.
+- **Texte:** Hinweise auf Windows-Funktionen sind durch die Linux-Wege ersetzt (Systemeinstellungen, GeoClue, Tesseract, Sprachausgabe, LibrePods).
 
 ---
 
-## 12. Bauen und Installieren
+## 11. Datenschutz und Sicherheit
 
-- **Voraussetzung:** .NET 8 SDK
-- **Unter Linux:** `./build-linux.sh [linux-x64|linux-arm64]`
-- **Unter Windows:** `Linux-bauen.bat` (nur linux-x64)
-- **Ergebnis:** `Fertig/die-geile-insel/` und `Fertig/die-geile-insel-<rid>.tar.gz`
-- **Releases:** eigene Tags `linux-v…`, als Vorabversion und nicht als „neueste Version“ markiert, damit der Windows-Download-Link (`releases/latest`) gültig bleibt
-  - linux-v1.5.0 – erste Linux-Version (x64 und arm64)
-- **Installation:** `sh install.sh`
-  - kopiert nach `~/.local/share/die-geile-insel`
-  - Verknüpfung `~/.local/bin/die-geile-insel`
-  - Menüeintrag `~/.local/share/applications/die-geile-insel.desktop`, Symbol (SVG) unter `hicolor/scalable/apps`
-  - weist auf `playerctl` hin, falls es fehlt
-- **Entfernen:** `sh install.sh --remove` (Einstellungen bleiben)
-- Das Windows-Projekt schließt den Ordner `Linux/` aus (`Compile/None/EmbeddedResource Remove`)
+**angepasst**
+
+- Schlüssel (Gemini, Spotify, Discord) werden mit AES-GCM verschlüsselt gespeichert. Der Schlüssel liegt in einer Datei, die nur das eigene Benutzerkonto lesen kann (`0600`). Unter Windows übernimmt das DPAPI.
+- Mitteilungen werden nur im Arbeitsspeicher gehalten, wie unter Windows.
+- Der AirPods-Kanal spricht nur mit gekoppelten Geräten des Benutzers.
 
 ---
 
-## 13. Projektstruktur
+## 12. Robustheit
+
+**angepasst**
+
+- Fehlt ein Werkzeug, liefert der Aufruf „nicht verfügbar“, und nur die Funktion fällt weg. Die App läuft weiter.
+- Systemaufrufe laufen außerhalb der Oberfläche und mit Zeitlimit.
+- Fehler landen im Protokoll im Einstellungsordner.
+- Fehlersuche: Mit `INSEL_DUMP=1` schreibt die Island Ausnahmen nach `ausnahmen.txt`. Eine Datei `baum.jetzt` im Einstellungsordner löst einen Abzug des Element-Baums nach `baum.txt` aus.
+
+---
+
+## 13. Bauen und Veröffentlichen
+
+**angepasst**
+
+- **Voraussetzung:** .NET SDK 10 oder neuer (C# 14), Ziel `net8.0`.
+- **Bauen unter Linux:** `./build-linux.sh [linux-x64|linux-arm64]` → `Fertig/die-geile-insel/`
+- **Bauen unter Windows:** `Linux-bauen.bat`
+- **Pakete:** `./packaging/build-packages.sh` erzeugt `.deb` und `.rpm`. `packaging/PKGBUILD` dient für Arch und das AUR.
+- **GitHub:** Der Workflow `.github/workflows/linux-release.yml` baut bei einem Tag `linux-v…` beide Architekturen und hängt die Pakete an das Release.
+- **Oberfläche neu übertragen:** nach Änderungen an der Windows-Oberfläche
+  1. `pwsh tools/wpf2ava.ps1 -In <Windows-Datei> -Out Port/<Datei>`
+  2. `pwsh tools/wpfpost.ps1` darüberlaufen lassen
+  3. die Handgriffe im Diff prüfen
+
+---
+
+## 14. Projektstruktur
 
 ```
 Linux/
-├─ DynamicIsland.Linux.csproj   Projekt (Avalonia, net8.0)
-├─ App.cs                       Program (Einstieg, Einzelinstanz, Protokoll) + App (Thema, Infobereich)
-├─ IslandWindow.cs              Pille, kompakte Ansichten, Hinweise, Federn, Fenster, Takt
-├─ SettingsWindow.cs            Einstellungen
-├─ Ui.cs                        Farben, Text, Symbole, Knöpfe, SeekBar, Bars, Ring, Dial, BatteryGlyph
-├─ WeatherIcon.cs               farbige Wetter-Symbole
-├─ Pages/Pages.cs               Page + Start, Musik, Wetter, Weltuhr, Timer, Kalender
-├─ Services/
-│  ├─ Media.cs                  MPRIS über playerctl, Demo-Titel
-│  ├─ Weather.cs                Open-Meteo
-│  ├─ Calendar.cs               iCal-Dienst und -Leser
-│  ├─ SystemInfo.cs             Akku, CPU, RAM
-│  ├─ TimerService.cs           Timer + Spring (Feder)
-│  └─ Settings.cs               JSON, Autostart
-├─ Assets/die-geile-insel.svg   App-Symbol
-├─ install.sh                   Installation für den Benutzer
-├─ build-linux.sh               Bauen unter Linux
-├─ Linux-bauen.bat              Bauen unter Windows
-├─ README.md                    Kurzanleitung
-└─ SPEZIFIKATION.md             diese Datei
+├─ App.cs                 Start, Infobereich, Einzelinstanz, Demo-Modus (--demo)
+├─ Ui.cs, WeatherIcon.cs  Linux-Ergänzungen der Ui-Hilfen (Symbole, Wetter-Symbole)
+├─ Port/                  übertragene Windows-Oberfläche
+│  ├─ IslandWindow.cs, SetupWindow.cs, Ui.cs
+│  ├─ Activities/         alle Aktivitäten und Seiten
+│  └─ Services/           ClaudeTracker, Downloads, GameDownloads
+├─ Core/                  WPF-Brücke: WpfAnim, WpfMembers, WpfCompat, WpfMisc, WpfDialogs, PageWrap, Glyphs
+├─ Services/              Systemzugriff für Linux
+│  ├─ WinCompat.cs        Native, Audio, Bluetooth, Fenster, Helligkeit, Hotkeys, Mitteilungen
+│  ├─ LinuxShell.cs       Öffnen von Zielen, Einstellungsseiten, Spracheingabe
+│  ├─ AirPodsLinux.cs     BLE-Suche, Pause/Play, Tonausgabe
+│  ├─ AirPodsAapLinux.cs  AAP-Kanal über L2CAP
+│  ├─ InputShape.cs       Klick-Durchlass (XShape)
+│  ├─ ScreenOcr.cs        Bildschirmfoto, Bereichswahl, Tesseract
+│  ├─ Media.cs, Bus.cs, Desktop.cs, Platform.cs, LogitechLinux.cs, SiteLogo.cs, Updates.cs
+├─ tools/                 wpf2ava.ps1, wpfpost.ps1 (Übertragung WPF → Avalonia)
+├─ packaging/             .desktop, PKGBUILD, RPM-Spec, build-packages.sh
+├─ install.sh             Installation ohne Paket nach ~/.local
+└─ build-linux.sh, Linux-bauen.bat
 ```
+
+Eingebunden aus dem Windows-Projekt (`Shared/`): `Settings`, `LocalApi`, `Gemini`, `Spotify`, `TodoService`, `Obsidian`, `Discord`, `Weather`, `CalendarService`, `Teams`, `AirPods`, `Logitech`.
 
 ---
 
-## 14. Bekannte Einschränkungen und offene Punkte
+## 15. Bekannte Einschränkungen und offene Punkte
 
-- Bisher nur unter Windows (Avalonia-Desktop) im Demo-Modus geprüft; auf einem echten Linux-System, mit `playerctl` und echtem Akku noch nicht getestet
-- Spielmodus von Bazzite/SteamOS (gamescope): Insel nicht sichtbar, nur Desktop-Modus
-- Reines Wayland ohne XWayland: Fenster dürfen ihre Position nicht selbst wählen
-- Manche Fenstermanager setzen „immer oben“ oder die Position nicht für rahmenlose Fenster
-- Durchsichtigkeit braucht einen Compositor, sonst schwarzer Hintergrund um die Pille
-- Symbol im Infobereich unter GNOME nur mit der Erweiterung „AppIndicator“
-- Musik wird jede Sekunde abgefragt (kein Abonnieren der MPRIS-Signale über D-Bus)
-- Kein Standortdienst für das Wetter, keine Wetter-Tagesansicht
-- Keine Tastenkürzel, keine Gesten (Wischen, Gedrückthalten)
-- Keine Lizenzdatei im Repository
+- **Wayland:** Die Island läuft über XWayland. Globale Tastenkürzel und die Mausposition gelten dort nur eingeschränkt (Abschnitt 5).
+- **Antworten im Hintergrund und Anrufknöpfe:** Unter Linux gibt es keine Schnittstelle, mit der die Island Knöpfe in fremden Fenstern drücken könnte.
+- **Liquid Glass:** nicht umgesetzt (braucht einen eigenen Shader in Skia).
+- **Teams:** nur mit einer Teams-Version, die die lokale API anbietet.
+- **Getestet:** Die Oberfläche ist im Demo-Modus geprüft. Systemfunktionen wie BlueZ, XShape, Hotkeys und der AAP-Kanal sind nach Spezifikation umgesetzt, aber noch nicht auf allen Desktops (GNOME, KDE, XFCE, Cinnamon) erprobt. Rückmeldungen bitte als GitHub-Issue.
+
+---
+
+## Anhang: Abgleich mit der Windows-Version
+
+| Bereich | Stand |
+|---|---|
+| Insel, Gesten, Seiten, Hinweise, Animationen | gleich |
+| Einstellungsfenster | gleich |
+| Musik | angepasst (MPRIS) |
+| Spotify, Wetter, Kalender, To Do, Notiz, Gemini, Obsidian, Katzen, Weltuhr, Timer | gleich |
+| Mitteilungen | angepasst (D-Bus) |
+| Antworten | angepasst (wmctrl/xdotool); im Hintergrund nicht möglich |
+| Anrufe annehmen | eingeschränkt |
+| Discord | angepasst (IPC-Socket) |
+| Teams | eingeschränkt |
+| Bluetooth, Logitech, Akku, USB | angepasst (BlueZ, sysfs) |
+| AirPods inkl. Geräuschkontrolle | angepasst (BLE + L2CAP, ohne Zusatzdienst) |
+| Ton, Helligkeit | angepasst (pactl, brightnessctl, ddcutil) |
+| Zwischenablage, Apps, Kurzbefehle, Downloads | angepasst |
+| Text vom Bildschirm lesen | angepasst (Tesseract) |
+| Claude Code | gleich; Spracheingabe angepasst (nerd-dictation) |
+| Liquid Glass | fehlt |
+| Update-Hinweis | nur Linux |

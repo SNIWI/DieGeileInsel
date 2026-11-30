@@ -6,6 +6,16 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ### Neu
 
+- Linux 2.0.0: deckungsgleich mit der Windows-Version. Oberfläche, alle Seiten, Hinweise, Animationen, Katzen und das Einstellungsfenster sind die übertragenen Windows-Dateien (WPF → Avalonia mit `Linux/tools/wpf2ava.ps1` und `wpfpost.ps1`, WPF-Brücke in `Linux/Core/`). Dazu ein neuer Systemzugriff für Linux:
+  - Musik über MPRIS
+  - Mitteilungen über D-Bus, mit Antworten
+  - Bluetooth und AirPods über BlueZ, AirPods-Geräuschkontrolle direkt über L2CAP ohne Zusatzdienst
+  - Ton über PipeWire/PulseAudio, Helligkeit über brightnessctl/ddcutil
+  - Logitech-Akku über sysfs, App-Umschalter über wmctrl
+  - Text vom Bildschirm lesen mit Tesseract, Klick-Durchlass über XShape, globale Tastenkürzel über X11
+  - Windows-Ziele (`ms-settings:`, `calc.exe` …) öffnen die passenden Programme von GNOME, KDE, Cinnamon und XFCE
+
+  Außerdem eine eigene Spezifikation und README für Linux, Pakete für Debian/Ubuntu (.deb), Fedora/Bazzite (.rpm) und Arch (PKGBUILD) samt GitHub-Workflow. Zum Bauen ist jetzt das .NET SDK 10 nötig.
 - Linux-Version (Kern-Version mit Avalonia, Ordner `Linux/`, eigene Spezifikation): Insel mit Federanimationen, Musik über MPRIS (playerctl), Start, Wetter, Weltuhr, Timer, Kalender, Hinweise zu Titel, Ladekabel und Timer; eigenständige Datei für linux-x64 und linux-arm64, Installation per `install.sh`, läuft auch auf Bazzite im Desktop-Modus (Release linux-v1.5.0)
 - Antworten-Knopf pro App ein- und ausschaltbar (Einstellungen → Hinweise)
 - Licht beim Verbinden nach Akkustand: rot, gelb, grün mit einstellbaren Grenzen (Einstellungen → Animationen)

@@ -330,6 +330,7 @@ namespace DynamicIsland
         }
     }
 
+#if !LINUX
     /// <summary>Verschlüsselt Text mit Windows-DPAPI (nur für das aktuelle Benutzerkonto lesbar).</summary>
     static class Secret
     {
@@ -386,4 +387,5 @@ namespace DynamicIsland
             }
         }
     }
+#endif
 }

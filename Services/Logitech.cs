@@ -217,6 +217,10 @@ namespace DynamicIsland
         /// <summary>Alle erreichbaren Logitech-Geräte mit Akku (läuft im Hintergrund, ein paar hundert ms).</summary>
         public static async Task<List<LogiDevice>> ScanAsync()
         {
+#if LINUX
+            // Linux: der Kernel-Treiber (hid-logitech-hidpp) spricht HID++ schon selbst und meldet den Akku unter /sys
+            return await Task.Run(LogitechSysfs.Scan);
+#else
             var list = new List<LogiDevice>();
             if (!await gate.WaitAsync(0)) return null;
             try
@@ -240,6 +244,7 @@ namespace DynamicIsland
             finally { gate.Release(); }
             // gleiche Geräte (über mehrere Wege erreichbar) nur einmal
             return list.GroupBy(d => d.Name).Select(g => g.First()).OrderBy(d => d.IsKeyboard ? 1 : 0).ToList();
+#endif
         }
     }
 }

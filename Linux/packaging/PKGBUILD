@@ -1,0 +1,37 @@
+# Arch Linux / AUR (Binärpaket aus dem GitHub-Release)
+# Bauen:  makepkg -si
+pkgname=die-geile-insel-bin
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="Dynamic Island für den Linux-Desktop – gleiche Oberfläche und Funktionen wie die Windows-Version"
+arch=('x86_64' 'aarch64')
+url="https://github.com/SNIWI/DieGeileInsel"
+license=('custom')
+depends=('libx11' 'libice' 'libsm' 'fontconfig' 'systemd')
+optdepends=('wmctrl: Fensterliste, App-Umschalter, Antworten'
+            'xdotool: Einfügen, Tastenkürzel an Apps'
+            'brightnessctl: Helligkeit (Laptop)'
+            'ddcutil: Helligkeit externer Monitore'
+            'tesseract-data-deu: Text vom Bildschirm lesen'
+            'grim: Bildschirmfoto unter Wayland'
+            'espeak-ng: Ansagen'
+            'nerd-dictation: Spracheingabe für Claude'
+            'playerctl: Musik ohne busctl'
+            'pipewire-pulse: Lautstärke-Anzeige (pactl)'
+            'wireplumber: Lautstärke-Anzeige (wpctl)'
+            'bluez: Bluetooth-Hinweise')
+provides=('die-geile-insel')
+conflicts=('die-geile-insel')
+options=('!strip' '!debug')
+source_x86_64=("die-geile-insel-$pkgver-x64.tar.gz::$url/releases/download/linux-v$pkgver/die-geile-insel-linux-x64.tar.gz")
+source_aarch64=("die-geile-insel-$pkgver-arm64.tar.gz::$url/releases/download/linux-v$pkgver/die-geile-insel-linux-arm64.tar.gz")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  install -Dm755 "$srcdir/die-geile-insel/die-geile-insel" "$pkgdir/opt/die-geile-insel/die-geile-insel"
+  install -Dm644 "$srcdir/die-geile-insel/die-geile-insel.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/die-geile-insel.svg"
+  install -Dm644 "$srcdir/die-geile-insel/die-geile-insel.desktop" "$pkgdir/usr/share/applications/die-geile-insel.desktop"
+  install -dm755 "$pkgdir/usr/bin"
+  ln -s /opt/die-geile-insel/die-geile-insel "$pkgdir/usr/bin/die-geile-insel"
+}

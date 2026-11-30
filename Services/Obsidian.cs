@@ -305,6 +305,10 @@ namespace DynamicIsland
         }
 
         /// <summary>Obsidian-Farbe (Lila).</summary>
+#if LINUX
+        public static readonly Avalonia.Media.Color Purple = Avalonia.Media.Color.FromRgb(0x7C, 0x3A, 0xED);
+#else
         public static readonly System.Windows.Media.Color Purple = System.Windows.Media.Color.FromRgb(0x7C, 0x3A, 0xED);
+#endif
     }
 }

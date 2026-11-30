@@ -126,7 +126,7 @@ Weitere Beispiele unter [Lokale Schnittstelle](#lokale-schnittstelle).
 
 ### Linux
 
-Eine Kern-Version für Linux (Musik über MPRIS, Wetter, Weltuhr, Timer, Kalender) liegt im Ordner [`Linux/`](Linux/README.md). Dort stehen Installation, Voraussetzungen und die [Linux-Spezifikation](Linux/SPEZIFIKATION.md).
+Die Linux-Version ist ab 2.0 deckungsgleich mit der Windows-Version: gleiche Oberfläche, Seiten, Hinweise und Einstellungen, übertragen nach Avalonia, mit Systemzugriff über D-Bus, BlueZ, PipeWire und X11. Sie liegt im Ordner [`Linux/`](Linux/README.md). Dort stehen Installation, Voraussetzungen und die [Linux-Spezifikation](Linux/SPEZIFIKATION.md).
 
 ### Aus dem Quellcode starten
 

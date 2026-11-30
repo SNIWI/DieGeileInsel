@@ -8,58 +8,17 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 
-namespace DynamicIsland.Linux
+namespace DynamicIsland
 {
     /// <summary>Farben, Texte, Symbole und kleine Bausteine (gleicher Look wie die Windows-Version).</summary>
-    public static class Ui
+    public static partial class Ui
     {
-        public static readonly CultureInfo De = new CultureInfo("de-DE");
         public static readonly FontFamily Font = new FontFamily("fonts:Inter#Inter");
 
-        // Apple-Systemfarben (Dark Mode)
-        public static readonly Color Orange = Color.FromRgb(0xFF, 0x9F, 0x0A);
-        public static readonly Color Green = Color.FromRgb(0x30, 0xD1, 0x58);
-        public static readonly Color Red = Color.FromRgb(0xFF, 0x45, 0x3A);
-        public static readonly Color Blue = Color.FromRgb(0x0A, 0x84, 0xFF);
-        public static readonly Color Yellow = Color.FromRgb(0xFF, 0xD6, 0x0A);
-        public static readonly Color Purple = Color.FromRgb(0xBF, 0x5A, 0xF2);
-        public static readonly Color Teal = Color.FromRgb(0x64, 0xD2, 0xFF);
-        public static readonly Color Gray = Color.FromRgb(0x8E, 0x8E, 0x93);
-        public static readonly Color Pink = Color.FromRgb(0xFF, 0x37, 0x5F);
+        // nur in der Linux-Fassung genutzt (alte Bausteine)
+        public static readonly SolidColorBrush Fill = Br(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF));
+        public static readonly SolidColorBrush Track = Br(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
 
-        public static Color Accent = Blue;
-        public static IBrush AccentBrush => Br(Accent);
-
-        public static readonly IBrush White = Brushes.White;
-        public static readonly IBrush Dim = Br(Color.FromArgb(0x99, 0xEB, 0xEB, 0xF5));
-        public static readonly IBrush Faint = Br(Color.FromArgb(38, 255, 255, 255));
-        public static readonly IBrush Fill = Br(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF));
-        public static readonly IBrush Card = Br(Color.FromRgb(0x1C, 0x1C, 0x1E));
-        public static readonly IBrush Track = Br(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
-
-        public static IBrush Br(Color c) => new SolidColorBrush(c);
-        public static IBrush Br(Color c, byte a) => new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
-
-        public static Color ParseColor(string hex, Color fallback)
-        {
-            try { return string.IsNullOrWhiteSpace(hex) ? fallback : Color.Parse(hex.Trim()); } catch { return fallback; }
-        }
-
-        public static TextBlock Text(string s, double size, IBrush fg = null, FontWeight? weight = null)
-        {
-            return new TextBlock
-            {
-                Text = s ?? "",
-                FontSize = size,
-                FontFamily = Font,
-                FontWeight = weight ?? FontWeight.SemiBold,
-                Foreground = fg ?? White,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-                // kleine Schrift etwas weiter, große etwas enger (wie SF Pro)
-                LetterSpacing = size < 13 ? 0.2 : size > 24 ? -0.6 : 0,
-            };
-        }
 
         /// <summary>Vektorsymbol aus einer 24 × 24-Pfadangabe.</summary>
         public static Control Icon(string data, double size, IBrush brush = null, bool stroke = false, double thickness = 2)
@@ -182,6 +141,23 @@ namespace DynamicIsland.Linux
         public const string Pin = "M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z";
         public const string Plug = "M9 3v5 M15 3v5 M6.5 8h11v3a5.5 5.5 0 0 1-11 0z M12 16.5V21";
         public const string Bell = "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5a2.2 2.2 0 0 0 4 0";
+        // Strich-Symbole
+        public const string Headphones = "M4 15v-3a8 8 0 0 1 16 0v3 M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2z M20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z";
+        public const string Gamepad = "M7 8h10a4 4 0 0 1 4 4.5l-.6 4a2.6 2.6 0 0 1-4.6 1.2L14.5 16h-5l-1.3 1.7a2.6 2.6 0 0 1-4.6-1.2l-.6-4A4 4 0 0 1 7 8z M8 11v3 M6.5 12.5h3 M15.5 12h.01 M17.5 14h.01";
+        public const string Mouse = "M12 3a5.5 5.5 0 0 1 5.5 5.5v7a5.5 5.5 0 0 1-11 0v-7A5.5 5.5 0 0 1 12 3z M12 7v3";
+        public const string Keyboard = "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z M7 10h.01 M11 10h.01 M15 10h.01 M8 14h8";
+        public const string Phone = "M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5z M11 18.5h2";
+        public const string Bluetooth = "M7 7l10 10-5 4.5V2.5L17 7 7 17";
+        public const string Speaker = "M4 9.5h3.5L12 5.5v13l-4.5-4H4z M15.5 9a4 4 0 0 1 0 6 M18 6.5a7.5 7.5 0 0 1 0 11";
+        public const string SpeakerMute = "M4 9.5h3.5L12 5.5v13l-4.5-4H4z M16 9.5l5 5 M21 9.5l-5 5";
+        public const string Sun = "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4";
+        public const string Chip = "M8 5h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z M10 10h4v4h-4z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3";
+        public const string Drop = "M12 3.5s-6 6.6-6 10.5a6 6 0 0 0 12 0c0-3.9-6-10.5-6-10.5z";
+        public const string Download = "M12 4v11 M7.5 10.5 12 15l4.5-4.5 M5 19.5h14";
+        public const string Moon = "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z";
+        public const string Flag = "M5 21V4 M5 4h11l-2 4 2 4H5";
+        public const string Video = "M4 7h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z M15 10.5l5-3v9l-5-3";
+        public const string Reset = "M4 12a8 8 0 1 0 2.4-5.7 M4 4v4h4";
     }
 
     /// <summary>Akkusymbol mit Füllstand.</summary>

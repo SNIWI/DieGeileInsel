@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -10,20 +10,23 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
-namespace DynamicIsland.Linux
+namespace DynamicIsland
 {
     public static class Program
     {
         static readonly object logLock = new object();
         static Mutex single;
         public static bool Demo;
+        /// <summary>Demo: diesen Hinweis nach dem Start zeigen (--demo-alert=notification|bluetooth|volume|brightness|reminder|rain|update|focus).</summary>
+        public static string DemoAlert;
 
         [STAThread]
         public static int Main(string[] args)
         {
-            Demo = args.Any(a => a == "--demo");
+            Demo = args.Any(a => a == "--demo" || a.StartsWith("--demo-alert="));
+            DemoAlert = args.FirstOrDefault(a => a.StartsWith("--demo-alert="))?.Substring(13);
             single = new Mutex(true, "DieGeileInsel.Linux." + Environment.UserName, out bool first);
-            if (!first) { Console.WriteLine("Die Geile Insel läuft bereits."); return 0; }
+            if (!first) { Console.WriteLine("Die Geile Insel lÃ¤uft bereits."); return 0; }
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log(e.ExceptionObject as Exception);
             try
             {
@@ -39,6 +42,17 @@ namespace DynamicIsland.Linux
                 .With(new X11PlatformOptions { EnableMultiTouch = true })
                 .LogToTrace();
 
+        /// <summary>Datenordner: $XDG_CONFIG_HOME/die-geile-insel (Standard ~/.config/die-geile-insel).</summary>
+        public static string DataDir
+        {
+            get
+            {
+                string cfg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+                if (string.IsNullOrWhiteSpace(cfg)) cfg = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
+                return Path.Combine(cfg, "die-geile-insel");
+            }
+        }
+
         public static void Log(Exception ex)
         {
             if (ex == null) return;
@@ -46,8 +60,8 @@ namespace DynamicIsland.Linux
             {
                 lock (logLock)
                 {
-                    Directory.CreateDirectory(Settings.Dir);
-                    string f = Path.Combine(Settings.Dir, "protokoll.txt");
+                    Directory.CreateDirectory(DataDir);
+                    string f = Path.Combine(DataDir, "protokoll.txt");
                     if (File.Exists(f) && new FileInfo(f).Length > 512 * 1024) File.Delete(f);
                     File.AppendAllText(f, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}\n\n");
                 }
@@ -63,6 +77,12 @@ namespace DynamicIsland.Linux
         public override void Initialize()
         {
             Styles.Add(new FluentTheme());
+            // WPF-Verhalten: Eingabefelder ohne MindestgrÃ¶ÃŸe des Fluent-Designs (sonst wachsen die Seiten)
+            Styles.Add(new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.OfType<TextBox>(x))
+            {
+                Setters = { new Avalonia.Styling.Setter(Avalonia.Layout.Layoutable.MinHeightProperty, 0.0),
+                            new Avalonia.Styling.Setter(Avalonia.Layout.Layoutable.MinWidthProperty, 0.0) }
+            });
             RequestedThemeVariant = ThemeVariant.Dark;
             Name = "Die Geile Insel";
         }
@@ -71,12 +91,37 @@ namespace DynamicIsland.Linux
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                var settings = Settings.Load();
-                settings.Save();
-                island = new IslandWindow(settings, Program.Demo);
+                Wpf.Init();
+                island = new IslandWindow();
                 desktop.MainWindow = island;
                 island.Show();
                 SetupTray();
+                // Fehlersuche: INSEL_DUMP=1 â†’ liegt â€žbaum.jetztâ€œ im Datenordner, wird der Element-Baum nach â€žbaum.txtâ€œ geschrieben
+                if (Environment.GetEnvironmentVariable("INSEL_DUMP") == "1")
+                    AppDomain.CurrentDomain.FirstChanceException += (s, e) =>
+                    {
+                        if (e.Exception is System.Net.HttpListenerException || e.Exception is OperationCanceledException) return;
+                        try { System.IO.File.AppendAllText(System.IO.Path.Combine(Program.DataDir, "ausnahmen.txt"), DateTime.Now.ToString("HH:mm:ss ") + e.Exception.GetType().Name + ": " + e.Exception.Message + "\n" + new System.Diagnostics.StackTrace(1, false).ToString().Split('\n').Take(8).Aggregate("", (a, b) => a + b + "\n")); } catch { }
+                    };
+                if (Environment.GetEnvironmentVariable("INSEL_DUMP") == "1")
+                    Avalonia.Threading.DispatcherTimer.Run(() =>
+                    {
+                        var trigger = System.IO.Path.Combine(Program.DataDir, "baum.jetzt");
+                        if (!System.IO.File.Exists(trigger)) return true;
+                        try { System.IO.File.Delete(trigger); } catch { }
+                        var sb = new System.Text.StringBuilder("Baum:\n");
+                        void Walk(Avalonia.Visual v, int d)
+                        {
+                            if (d > 40) return;
+                            sb.Append(new string(' ', d * 2)).Append(v.GetType().Name).Append(' ')
+                              .Append($"{v.Bounds.X:0},{v.Bounds.Y:0} {v.Bounds.Width:0}x{v.Bounds.Height:0} op={v.Opacity:0.##} vis={v.IsVisible}")
+                              .Append(v.RenderTransform != null ? " rt=" + v.RenderTransform.Value : "").Append('\n');
+                            foreach (var c in Avalonia.VisualTree.VisualExtensions.GetVisualChildren(v)) Walk(c, d + 1);
+                        }
+                        Walk(island, 0);
+                        System.IO.File.WriteAllText(System.IO.Path.Combine(Program.DataDir, "baum.txt"), sb.ToString());
+                        return true;
+                    }, TimeSpan.FromSeconds(1));
             }
             base.OnFrameworkInitializationCompleted();
         }
@@ -86,10 +131,10 @@ namespace DynamicIsland.Linux
             try
             {
                 var menu = new NativeMenu();
-                var open = new NativeMenuItem("Insel öffnen");
-                open.Click += (s, e) => island.ShowPage("home");
+                var open = new NativeMenuItem("Insel Ã¶ffnen");
+                open.Click += (s, e) => island.OpenDashboard();
                 var settings = new NativeMenuItem("Einstellungen");
-                settings.Click += (s, e) => SettingsWindow.ShowFor(island);
+                settings.Click += (s, e) => island.OpenSetup();
                 var quit = new NativeMenuItem("Beenden");
                 quit.Click += (s, e) => Quit();
                 menu.Items.Add(open);
@@ -97,7 +142,7 @@ namespace DynamicIsland.Linux
                 menu.Items.Add(new NativeMenuItemSeparator());
                 menu.Items.Add(quit);
                 var tray = new TrayIcon { Icon = new WindowIcon(TrayBitmap()), ToolTipText = "Die Geile Insel", Menu = menu };
-                tray.Clicked += (s, e) => island.ShowPage("home");
+                tray.Clicked += (s, e) => island.OpenDashboard();
                 TrayIcon.SetIcons(this, new TrayIcons { tray });
             }
             catch (Exception ex) { Program.Log(ex); }

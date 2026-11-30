@@ -6,12 +6,13 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <RootNamespace>DynamicIsland.Linux</RootNamespace>
+    <RootNamespace>DynamicIsland</RootNamespace>
     <AssemblyName>die-geile-insel</AssemblyName>
-    <Version>1.5.0</Version>
+    <Version>2.0.0</Version>
     <RollForward>Major</RollForward>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <NoWarn>CS4014;CS1998</NoWarn>
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+    <NoWarn>CS4014;CS1998;CS0067;CS0169;CS0414;CS0649;CS8632</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,9 +22,31 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
   </ItemGroup>
 
+  <!-- Werkzeuge und fertige Pakete gehören nicht zum Programm -->
+  <ItemGroup>
+    <Compile Remove="tools/**;Fertig/**" />
+  </ItemGroup>
+
+  <!-- gemeinsamer Code mit der Windows-Version (gleiche Datei, Linux-Weichen mit #if LINUX) -->
+  <ItemGroup>
+    <Compile Include="../Services/Settings.cs" Link="Shared/Settings.cs" />
+    <Compile Include="../Services/LocalApi.cs" Link="Shared/LocalApi.cs" />
+    <Compile Include="../Services/Gemini.cs" Link="Shared/Gemini.cs" />
+    <Compile Include="../Services/Spotify.cs" Link="Shared/Spotify.cs" />
+    <Compile Include="../Services/TodoService.cs" Link="Shared/TodoService.cs" />
+    <Compile Include="../Services/Obsidian.cs" Link="Shared/Obsidian.cs" />
+    <Compile Include="../Services/Discord.cs" Link="Shared/Discord.cs" />
+    <Compile Include="../Services/Weather.cs" Link="Shared/Weather.cs" />
+    <Compile Include="../Services/CalendarService.cs" Link="Shared/CalendarService.cs" />
+    <Compile Include="../Services/Teams.cs" Link="Shared/Teams.cs" />
+    <Compile Include="../Services/AirPods.cs" Link="Shared/AirPods.cs" />
+    <Compile Include="../Services/Logitech.cs" Link="Shared/Logitech.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="Assets/die-geile-insel.svg" Link="die-geile-insel.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="install.sh" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="packaging/die-geile-insel.desktop" Link="die-geile-insel.desktop" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

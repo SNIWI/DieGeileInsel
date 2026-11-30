@@ -6,9 +6,11 @@ using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+#if !LINUX
 using Windows.Media.Core;
 using Windows.Media.Playback;
 using Windows.Media.SpeechSynthesis;
+#endif
 
 namespace DynamicIsland
 {
@@ -455,6 +457,7 @@ namespace DynamicIsland
         }
     }
 
+#if !LINUX
     /// <summary>Sprachausgabe mit der Windows-Stimme (deutsch, falls installiert).</summary>
     public static class Speaker
     {
@@ -488,4 +491,5 @@ namespace DynamicIsland
             return sy;
         }
     }
+#endif
 }

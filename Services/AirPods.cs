@@ -7,6 +7,9 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+#if LINUX
+using Avalonia.Threading;
+#else
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Windows.Devices.Bluetooth.Advertisement;
@@ -14,6 +17,7 @@ using Windows.Devices.Enumeration;
 using Windows.Media.Control;
 using Windows.Media.Devices;
 using Windows.Storage.Streams;
+#endif
 
 namespace DynamicIsland
 {
@@ -147,6 +151,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Lauscht per Bluetooth LE auf die Werbepakete der AirPods.</summary>
+#if !LINUX   // Linux: eigene Umsetzung über BlueZ, MPRIS und pactl (Linux/Services/AirPodsLinux.cs)
     public sealed class AirPodsWatcher : IDisposable
     {
         BluetoothLEAdvertisementWatcher watcher;
@@ -395,6 +400,8 @@ namespace DynamicIsland
         }
     }
 
+#endif
+
     /// <summary>Die Logik: Ohrerkennung, Auto-Pause, Audio-Umschaltung, Akku-Warnungen. Läuft auf dem UI-Thread.</summary>
     public sealed class AirPodsEngine : IDisposable
     {
@@ -479,7 +486,12 @@ namespace DynamicIsland
             Aap.Log += AddLog;
             Aap.Changed += () => StatusChanged?.Invoke(Current);
             Aap.EarChanged += OnAapEar;
+#if LINUX
+            timer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, async (o, e) => await TickAsync());
+            timer.Stop();
+#else
             timer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, async (o, e) => await TickAsync(), ui);
+#endif
         }
 
         void AddLog(string msg)
@@ -770,6 +782,7 @@ namespace DynamicIsland
                 }
             }
             catch { }
+#if !LINUX
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
@@ -780,6 +793,7 @@ namespace DynamicIsland
                 }
             }
             catch { }
+#endif
             return string.Join(", ", done);
         }
 

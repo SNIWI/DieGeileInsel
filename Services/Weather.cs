@@ -150,6 +150,19 @@ namespace DynamicIsland
                 return false;
             }
             if (havePos && Place == "Dein Standort") return true;
+#if LINUX
+            // Standort über GeoClue (freedesktop), sonst Hinweis auf die Stadt
+            var geo = await LinuxLocation.GetAsync();
+            if (geo == null)
+            {
+                Error = "Standort nicht verfügbar – trage unter Einstellungen → Wetter deine Stadt ein.";
+                return false;
+            }
+            (lat, lon) = geo.Value;
+            Place = "Dein Standort";
+            havePos = true;
+            return true;
+#else
             try
             {
                 var job = Task.Run(async () =>
@@ -175,6 +188,7 @@ namespace DynamicIsland
                 Error = "Trage unter Einstellungen → Wetter deine Stadt ein.";
                 return false;
             }
+#endif
         }
 
         // ---- Wettercodes (WMO) → Text + Symbol ----

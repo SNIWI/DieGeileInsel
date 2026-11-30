@@ -1,0 +1,48 @@
+# Baut die Linux-Pakete (tar.gz, .deb, .rpm für x64 und arm64) und hängt sie an das Release.
+# Startet bei einem Tag „linux-v…“ oder von Hand (Actions → Linux-Pakete → Run workflow).
+name: Linux-Pakete
+
+on:
+  push:
+    tags: ['linux-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag, an das die Pakete gehängt werden (z. B. linux-v2.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'   # C# 14 (Erweiterungsmitglieder der WPF-Brücke); Ziel bleibt net8.0
+
+      - name: Werkzeuge für Pakete
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - name: Bauen und packen
+        working-directory: Linux
+        run: |
+          set -e
+          mkdir -p ../out
+          for rid in linux-x64 linux-arm64; do
+            ./build-linux.sh "$rid"
+            ./packaging/build-packages.sh "$rid"
+            mv Fertig/*.tar.gz Fertig/*.deb Fertig/*.rpm ../out/
+          done
+          cd ../out && sha256sum * > SHA256SUMS.txt && ls -l
+
+      - name: An das Release hängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: gh release upload "$TAG" out/* --clobber

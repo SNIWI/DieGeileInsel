@@ -36,10 +36,13 @@ Terminal=false
 EOF
 
 echo "Installiert. Starten über das Anwendungsmenü oder mit: die-geile-insel"
-if ! command -v playerctl >/dev/null 2>&1; then
+missing=""
+for t in wmctrl xdotool brightnessctl tesseract; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done
+if [ -n "$missing" ]; then
   echo
-  echo "Hinweis: Für die Musik-Anzeige wird 'playerctl' gebraucht:"
-  echo "  Debian/Ubuntu: sudo apt install playerctl"
-  echo "  Fedora:        sudo dnf install playerctl"
-  echo "  Arch:          sudo pacman -S playerctl"
+  echo "Optional (fehlt:$missing) – ohne diese Werkzeuge fallen einzelne Funktionen weg:"
+  echo "  wmctrl/xdotool: App-Umschalter und Antworten · brightnessctl: Helligkeit · tesseract: Text vom Bildschirm"
+  echo "  Debian/Ubuntu: sudo apt install wmctrl xdotool brightnessctl tesseract-ocr tesseract-ocr-deu"
+  echo "  Fedora:        sudo dnf install wmctrl xdotool brightnessctl tesseract tesseract-langpack-deu"
+  echo "  Arch:          sudo pacman -S wmctrl xdotool brightnessctl tesseract tesseract-data-deu"
 fi
