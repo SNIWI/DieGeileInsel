@@ -78,6 +78,7 @@ Beispiel Ubuntu: `sudo apt install wmctrl xdotool brightnessctl tesseract-ocr te
 - **Ausprobieren ohne eigene Musik:** `die-geile-insel --demo` (Demo-Titel). Weitere Demos zeigt das Rechtsklick-Menü → Demos.
 - **Windows-Oberfläche neu übertragen:** `tools/wpf2ava.ps1` und `tools/wpfpost.ps1`, siehe [Spezifikation, Abschnitt 13](SPEZIFIKATION.md#13-bauen-und-veröffentlichen).
 - **Technische Beschreibung:** [SPEZIFIKATION.md](SPEZIFIKATION.md)
+- **Testen auf echten Systemen:** [TESTLISTE.md](TESTLISTE.md)
 
 ## Hinweise
 

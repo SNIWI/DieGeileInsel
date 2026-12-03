@@ -1,0 +1,48 @@
+# Baut die eigenständige Windows-EXE (win-x64, ohne .NET lauffähig) und hängt sie an das Release.
+# Startet bei einem Tag „v…“ (z. B. v2.0.0) oder von Hand (Actions → Windows-EXE → Run workflow).
+# Das Release selbst wird vorher angelegt; dieser Workflow lädt nur die Dateien hoch.
+name: Windows-EXE
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag, an das die EXE gehängt wird (z. B. v2.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'   # gleiches SDK wie der Linux-Workflow; Ziel bleibt net8.0
+
+      - name: Bauen
+        shell: pwsh
+        run: |
+          dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out -nologo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem out | Where-Object Name -ne 'DynamicIsland.exe' | Remove-Item -Recurse -Force
+          Get-FileHash out/DynamicIsland.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  DynamicIsland.exe" } |
+            Set-Content out/SHA256SUMS.txt -Encoding ascii
+          Get-ChildItem out
+
+      - name: An das Release hängen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: gh release upload "$env:TAG" out/DynamicIsland.exe out/SHA256SUMS.txt --clobber

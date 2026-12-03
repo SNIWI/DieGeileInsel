@@ -2,7 +2,9 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.0.0] – 03.12.2026
+
+Ab dieser Version tragen Windows und Linux dieselbe Versionsnummer (Tags `v2.0.0` und `linux-v2.0.0`).
 
 ### Neu
 

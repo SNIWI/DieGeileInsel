@@ -1,8 +1,8 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 1.5.0
-- **Stand:** 28.11.2026
+- **Version:** 2.0.0 (gleiche Nummer wie die Linux-Version)
+- **Stand:** 03.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
@@ -601,6 +601,7 @@ flowchart LR
 - **Eigenständige EXE (Releases):**
   - `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none`
   - ca. 78 MB, läuft ohne .NET
+  - baut der GitHub-Workflow „Windows-EXE“ (`.github/workflows/windows-release.yml`) bei einem Tag `v…` und hängt sie samt `SHA256SUMS.txt` an das Release
 - **Autostart:** Einstellungen → System → Mit Windows starten (`HKCU\…\Run`)
 - **Releases:**
   - v1.0.0 – erste EXE
@@ -608,7 +609,8 @@ flowchart LR
   - v1.2.0 – Claude-Zeiten/-Limits korrigiert, Logitech-Ruhezustand
   - v1.3.0 – Wetter/Kalender getrennt, farbige Wetter-Symbole, Schrift und Stil der Seiten, neue Animationen
   - v1.4.0 – Microsoft Teams, neues Design, größere Vorschau-Animationen
-  - v1.5.0 – kombinierbare Animationen, neuer Lichtring, Nachrichten-Verlauf, Wetter-Tagesansicht, Musikdienste (Details: [CHANGELOG.md](CHANGELOG.md))
+  - v1.5.0 – kombinierbare Animationen, neuer Lichtring, Nachrichten-Verlauf, Wetter-Tagesansicht, Musikdienste
+  - v2.0.0 – Notiz, Weltuhr, Player-Animationen, Antworten unsichtbar senden, Licht nach Akkustand; ab hier gleiche Nummer wie Linux (Details: [CHANGELOG.md](CHANGELOG.md))
 
 ---
 
