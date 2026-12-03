@@ -13,7 +13,7 @@ namespace DynamicIsland
         [STAThread]
         public static void Main()
         {
-            using var mutex = new Mutex(true, "DynamicIsland-Einzelinstanz", out bool created);
+            using var mutex = new Mutex(true, "DynamicIsland-Einzelinstanz" + Environment.GetEnvironmentVariable("INSEL_INSTANZ"), out bool created);
             if (!created)
             {
                 MessageBox.Show("Dynamic Island läuft schon (oben in der Bildschirmmitte).", "Dynamic Island");
@@ -28,6 +28,7 @@ namespace DynamicIsland
         }
 
         public static string DataDir =>
+            Environment.GetEnvironmentVariable("INSEL_DATEN") is string d && d.Length > 0 ? d :
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland");
 
         public static void Log(Exception ex)

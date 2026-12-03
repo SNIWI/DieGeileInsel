@@ -1,0 +1,159 @@
+# Erweiterungen und lokale API
+
+Die Insel lässt sich mit eigenen Skripten erweitern. Eine Erweiterung startet zusammen mit der Insel. Über die lokale API zeigt sie Pillen und Hinweise an, legt Dateien in die Ablage und reagiert auf Antippen, Knöpfe und Songwechsel.
+
+Die API läuft nur auf diesem PC: `http://localhost:7843`. Sie ist von außen nicht erreichbar und braucht keinen Schlüssel. Aufrufe aus Webseiten im Browser lehnt sie ab, damit keine Seite Pillen setzen oder mitlesen kann.
+
+## Erweiterung anlegen
+
+1. Einstellungen öffnen, dann **Erweiterungen** und **Ordner öffnen**.
+   - Windows: `%APPDATA%\DynamicIsland\Erweiterungen`
+   - Linux: `~/.config/die-geile-insel/Erweiterungen`
+2. Ein Skript in den Ordner legen, entweder als einzelne Datei oder als Ordner mit einer Datei `start.*`.
+3. Unter **Neu laden** erscheint die Erweiterung. Sie läuft erst, wenn du sie einschaltest.
+
+**Beispiel anlegen** schreibt eine fertige Erweiterung in den Ordner. Sie zeigt die CPU-Last als Pille, und ihr Knopf öffnet den Task-Manager bzw. den Systemmonitor.
+
+| System | Dateitypen | Gestartet mit |
+|---|---|---|
+| Windows | `.ps1` | `powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File …` |
+| | `.py`, `.pyw` | `python.exe -u …` (oder `py.exe`) |
+| | `.js` | `node.exe …` |
+| | `.bat`, `.cmd` | `cmd.exe /c …` |
+| | `.exe` | direkt |
+| Linux | `.sh` | `sh …` |
+| | `.py` | `python3 -u …` |
+| | `.js` | `node …` |
+| | ausführbare Datei, `.AppImage` | direkt |
+
+**Was die Insel dabei tut:**
+- Die erste Kommentarzeile des Skripts erscheint als Beschreibung in den Einstellungen.
+- Jede Erweiterung bekommt diese Umgebungsvariablen mit:
+
+  | Variable | Inhalt |
+  |---|---|
+  | `INSEL_API` | `http://localhost:7843` |
+  | `INSEL_PORT` | `7843` |
+  | `INSEL_ERWEITERUNG` | Name der Erweiterung |
+
+- Ausgaben und Fehler landen in `<Name>.log` im selben Ordner. Die Datei wird ab 256 KB neu begonnen.
+- Beendest du die Insel, endet die Erweiterung mit, samt aller Unterprozesse.
+
+> [!NOTE]
+> Eine Erweiterung läuft mit deinen Benutzerrechten. Schalte nur Skripte ein, deren Inhalt du kennst.
+
+## Befehle
+
+Alle Befehle sind einfache GET-Aufrufe, zum Beispiel mit `Invoke-RestMethod`, `curl` oder `fetch`. Die Antwort ist `ok`, nur `/state` antwortet mit JSON.
+
+### `/show`: Pille oder Hinweis anzeigen
+
+Ein zweiter Aufruf mit derselben `id` aktualisiert die Pille, statt eine neue anzuzeigen.
+
+**Inhalt**
+
+| Parameter | Bedeutung |
+|---|---|
+| `id` | Kennung, Standard `1` |
+| `title` | Titel |
+| `sub` | Untertitel (bei `banner=1`) |
+| `left` | Text links in der Pille, Standard: `title` |
+| `right` | Text rechts in der Pille |
+| `detail` | Zusatztext in der großen Ansicht (Zeilen mit `%0A` trennen) |
+
+**Aussehen**
+
+| Parameter | Bedeutung |
+|---|---|
+| `icon` | Symbol als Hex-Code aus Segoe Fluent Icons, z. B. `E768` |
+| `emoji` | Emoji statt Symbol |
+| `image` | Bild statt Symbol: Pfad zu einer PNG- oder JPG-Datei auf diesem PC |
+| `color` | Akzentfarbe, z. B. `30D158` |
+| `progress` | Fortschritt von `0` bis `1`, als Balken |
+| `banner=1` | größere Pille mit Titel und Untertitel |
+| `width` | Breite der Pille in Pixeln, Standard `250` |
+| `glow` | Licht-Effekt dazu: `orbit`, `halo`, `shine` oder `ring` |
+
+**Verhalten**
+
+| Parameter | Bedeutung |
+|---|---|
+| `seconds` | als kurzer Hinweis zeigen, der nach so vielen Sekunden verschwindet |
+| `btn` | Knopf mit Symbol (Hex-Code), mehrfach möglich, höchstens 3. Ein Druck kommt als Ereignis `button`. |
+| `open` | Antippen öffnet diese Webseite (nur `http://` und `https://`). Für alles andere auf das Ereignis `tap` reagieren. |
+
+### Weitere Befehle
+
+| Befehl | Zweck |
+|---|---|
+| `/hide?id=…` | Pille entfernen |
+| `/shelf?add=Pfad` | Datei oder Ordner in die Ablage legen, `add` mehrfach möglich |
+| `/shelf?text=…` | Text in die Ablage legen |
+| `/shelf?clear=1` | Ablage leeren |
+| `/shelf` mit `open=0` | Ablage ändern, ohne die Seite zu öffnen |
+| `/page?key=…` | Seite öffnen: `dashboard`, `player`, `weather`, `calendar`, `shelf`, `note`, `todo` …; `close` klappt zu |
+| `/page?dir=1` | zur nächsten Seite wischen, `-1` zur vorigen |
+| `/settings?page=…` | Einstellungen öffnen, z. B. `extensions` |
+| `/state` | Zustand als JSON, siehe unten |
+| `/events` | Ereignis-Strom, siehe unten |
+
+### `/state`
+
+```json
+{
+  "app": "Die Geile Insel",
+  "version": "2.0.0",
+  "expanded": false,
+  "page": null,
+  "media": { "title": "…", "artist": "…", "playing": true, "app": "Spotify" },
+  "activities": ["cpu"],
+  "shelf": 3
+}
+```
+
+`media` ist `null`, wenn nichts läuft oder der Demo-Modus aktiv ist. `activities` listet die `id`s der eigenen Pillen.
+
+### `/events`: Ereignis-Strom
+
+`/events` hält die Verbindung offen und sendet [Server-Sent Events](https://developer.mozilla.org/de/docs/Web/API/Server-sent_events). Jedes Ereignis hat eine Zeile `event:` und eine Zeile `data:` mit JSON:
+
+| Ereignis | Daten | Wann |
+|---|---|---|
+| `tap` | `{"type":"tap","id":"cpu"}` | eigene Pille angetippt |
+| `button` | `{"type":"button","id":"cpu","index":0}` | Knopf einer eigenen Pille gedrückt (`index` ab 0) |
+| `media` | `{"type":"media","title":"…","artist":"…","playing":true,"app":"…"}` | Songwechsel oder Play/Pause (nicht im Demo-Modus) |
+
+## Beispiele
+
+**PowerShell: Fortschritt eines Backups**
+
+```powershell
+$api = $env:INSEL_API ?? 'http://localhost:7843'   # PowerShell 7; in 5.1: if (-not $api) { $api = 'http://localhost:7843' }
+foreach ($p in 0..10) {
+    Invoke-RestMethod "$api/show?id=backup&title=Backup&right=$($p*10)%25&icon=E896&progress=$($p/10)"
+    Start-Sleep 1
+}
+Invoke-RestMethod "$api/show?id=backup&title=Backup fertig&icon=E930&color=30D158&seconds=4"
+```
+
+**Python: auf Knöpfe reagieren**
+
+```python
+import json, os, urllib.request
+api = os.environ.get("INSEL_API", "http://localhost:7843")
+urllib.request.urlopen(f"{api}/show?id=lampe&title=Licht&btn=EA80&btn=E708")
+with urllib.request.urlopen(f"{api}/events") as stream:
+    for raw in stream:
+        line = raw.decode().strip()
+        if line.startswith("data:"):
+            ev = json.loads(line[5:])
+            if ev.get("type") == "button" and ev.get("id") == "lampe":
+                print("Knopf", ev["index"])
+```
+
+**Shell (Linux): Datei in die Ablage legen**
+
+```sh
+curl -s "http://localhost:7843/shelf?add=$(printf %s "$HOME/Bilder/foto.png" | jq -sRr @uri)"
+```
+

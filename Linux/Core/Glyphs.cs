@@ -24,6 +24,10 @@ namespace DynamicIsland
 
         public static readonly Dictionary<int, Def> Map = new()
         {
+            [0xE8E5] = new("M4 6.5h5l2 2h9v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z M12 11.5v5 M9.5 14h5"),            // Datei wählen
+            [0xEA86] = new("M5 8h3.2a2 2 0 1 1 3.6 0H15v3.2a2 2 0 1 1 0 3.6V18h-3.2a2 2 0 1 0-3.6 0H5v-3.2a2 2 0 1 0 0-3.6z"),     // Erweiterung (Puzzle)
+            [0xE72D] = new("M12 15V4 M8 7.5L12 3.5l4 4 M6 11v8.5h12V11"),                                                       // Teilen
+            [0xE930] = new("M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z M8.2 12.3l2.6 2.6 5-5.4"),                           // Erledigt (Kreis mit Haken)
             [0xE006] = new("M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"),         // Herz leer
             [0xE00B] = new("M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z", true),   // Herz voll
             [0xEB52] = new("M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z", true),

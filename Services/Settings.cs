@@ -32,6 +32,14 @@ namespace DynamicIsland
         public bool ShowCapsLock { get; set; } = true;
         public bool ShowBluetooth { get; set; } = true;
         public bool ShowPrivacy { get; set; } = true;
+        /// <summary>Vorschau nach einem Bildschirmfoto (Snipping Tool, Win+Druck, ShareX …).</summary>
+        public bool ShowScreenshots { get; set; } = true;
+        /// <summary>Auf die Island gezogene Dateien, Bilder und Texte landen in der Ablage.</summary>
+        public bool ShelfDrop { get; set; } = true;
+        /// <summary>Eingeschaltete Erweiterungen (Dateiname im Ordner „Erweiterungen“).</summary>
+        public List<string> Extensions { get; set; } = new List<string>();
+        /// <summary>Schon gemeldete Erweiterungen (Hinweis „neue Erweiterung gefunden“ nur einmal).</summary>
+        public List<string> ExtensionsSeen { get; set; } = new List<string>();
         /// <summary>Im Leerlauf nach ein paar Sekunden nach oben wegfahren.</summary>
         public bool AutoHide { get; set; } = true;
         /// <summary>Auch ausblenden, während Musik, Timer oder Downloads laufen.</summary>
@@ -392,6 +400,18 @@ namespace DynamicIsland
                 }
                 s.PagesVersion = 9;
             }
+            if (s.PagesVersion < 10)
+            {
+                // neue Seite „Ablage“ hinter der Notiz (sonst hinten)
+                if (!s.Pages.Contains("shelf"))
+                {
+                    int ni = s.Pages.IndexOf("note");
+                    s.Pages.Insert(ni >= 0 ? ni + 1 : s.Pages.Count, "shelf");
+                }
+                s.PagesVersion = 10;
+            }
+            s.Extensions ??= new List<string>();
+            s.ExtensionsSeen ??= new List<string>();
             s.PageLooks ??= new Dictionary<string, PageLook>();
             if (s.PageFont <= 0) s.PageFont = 1.2;
             if (string.IsNullOrEmpty(s.PageStyle)) s.PageStyle = "clean";

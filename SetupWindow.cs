@@ -82,6 +82,7 @@ namespace DynamicIsland
             new Page { Group = "Planen",            Key = "worldclock", Title = "Weltuhr",     Glyph = WorldClockActivity.Glyph, Tint = Ui.Orange, Subtitle = "Uhrzeiten in anderen Städten – Uhr in der Übersicht antippen" },
             new Page { Group = "KI",                Key = "ai",        Title = "KI",           Glyph = "\uE8BD", Tint = Ui.Purple, Subtitle = "Gemini-Chat, Text-Drop-Zone und Texterkennung" },
             new Page { Group = "KI",                Key = "claude",    Title = "Claude",       Glyph = "\uE945", Logo = s => Logos.Claude(s, 1, Colors.White), Tint = ClaudeTracker.Orange, Subtitle = "Sehen, was Claude Code gerade macht – und wie lange schon" },
+            new Page { Group = "Erweitern",         Key = "extensions", Title = "Erweiterungen", Glyph = "", Tint = Ui.Blue, Subtitle = "Eigene Skripte, die Pillen und Hinweise zeigen und auf die Island reagieren" },
         };
 
         /// <summary>Seiten in der Seitenleiste – „Claude“ nur, wenn Claude Code auf dem PC installiert ist.</summary>
@@ -218,6 +219,7 @@ namespace DynamicIsland
                 case "calendar": BuildCalendar(root); break;
                 case "todo": BuildTodo(root); break;
                 case "obsidian": BuildObsidian(root); break;
+                case "extensions": BuildExtensions(root); break;
             }
         }
 
@@ -745,7 +747,9 @@ namespace DynamicIsland
                 a.Children.Add(Divider());
                 a.Children.Add(SegmentRow("Melden unter", warnSteps.Select(x => x + " %").ToArray(), Math.Max(0, Array.IndexOf(warnSteps, s.LogitechWarnAt)), i => { s.LogitechWarnAt = warnSteps[i]; Apply(); }));
             }
-            Row("Kamera- und Mikrofon-Punkte", s.ShowPrivacy, v => s.ShowPrivacy = v);
+            Row("Kamera- und Mikrofon-Punkte (antippen zeigt die Apps)", s.ShowPrivacy, v => s.ShowPrivacy = v);
+            Row("Vorschau nach einem Bildschirmfoto", s.ShowScreenshots, v => s.ShowScreenshots = v);
+            Row("Auf die Island ziehen = in die Ablage", s.ShelfDrop, v => s.ShelfDrop = v);
             Row("Laufende Downloads", s.ShowDownloads, v =>
             {
                 s.ShowDownloads = v;
@@ -1554,7 +1558,7 @@ namespace DynamicIsland
         {
             ("player", "Player", "\uE8D6"), ("sound", "Ton", "\uE767"), ("brightness", "Helligkeit", "\uE706"),
             ("clipboard", "Zwischenablage", "\uE77F"), ("apps", "Apps", "\uE7C4"), ("shortcuts", "Kurzbefehle", "\uE8A9"),
-            ("downloads", "Downloads", "\uE896"), ("bluetooth", "Bluetooth / AirPods", "\uE702"), ("ai", "Gemini", "\uE8BD"), ("weather", "Wetter", WeatherActivity.Glyph), ("calendar", "Kalender", "\uE787"), ("todo", "To Do", "\uE73A"), ("note", "Notiz", NoteActivity.Glyph), ("worldclock", "Weltuhr", WorldClockActivity.Glyph),
+            ("downloads", "Downloads", "\uE896"), ("bluetooth", "Bluetooth / AirPods", "\uE702"), ("ai", "Gemini", "\uE8BD"), ("weather", "Wetter", WeatherActivity.Glyph), ("calendar", "Kalender", "\uE787"), ("todo", "To Do", "\uE73A"), ("note", "Notiz", NoteActivity.Glyph), ("shelf", "Ablage", ShelfActivity.Glyph), ("worldclock", "Weltuhr", WorldClockActivity.Glyph),
         };
 
         (string name, string glyph) PageInfo(string key)
@@ -2022,6 +2026,62 @@ namespace DynamicIsland
                 // nach erfolgreicher Anmeldung die Seite mit den Listen neu zeigen
                 if (page == "todo" && host.Todo.Connected && !todoWasConnected && host.Todo.Lists.Count > 0) ShowPage("todo");
             }));
+        }
+
+        // =================================================================
+        //  Erweiterungen
+        // =================================================================
+        void BuildExtensions(StackPanel root)
+        {
+            var list = Extensions.Scan();
+            root.Children.Add(Header("Im Ordner „Erweiterungen“"));
+            var c = new StackPanel();
+            if (list.Count == 0)
+                c.Children.Add(StatusText("Noch keine Erweiterungen. Lege ein Skript in den Ordner oder probier das Beispiel aus."));
+            foreach (var e in list)
+            {
+                var ext = e;
+                if (c.Children.Count > 0) c.Children.Add(Divider());
+                bool on = s.Extensions.Contains(ext.Key);
+                string state = on ? (Extensions.IsRunning(ext.Key) ? " · läuft" : " · beendet, siehe " + ext.Name + ".log") : "";
+                c.Children.Add(ToggleRow(ext.Name + state, on, v =>
+                {
+                    s.Extensions.Remove(ext.Key);
+                    if (v) { s.Extensions.Add(ext.Key); Extensions.Start(ext); }
+                    else Extensions.Stop(ext.Key);
+                    s.Save();
+                    Later(() => ShowPage("extensions"));
+                }, out _));
+                if (!string.IsNullOrEmpty(ext.Description))
+                {
+                    var d = StatusText(ext.Description);
+                    d.Margin = new Thickness(0, -6, 60, 8);
+                    c.Children.Add(d);
+                }
+            }
+            c.Children.Add(Divider());
+            c.Children.Add(ButtonRow(
+                SmallButton("Ordner öffnen", () => { System.IO.Directory.CreateDirectory(Extensions.Folder); IslandWindow.Open(Extensions.Folder); }),
+                SmallButton("Beispiel anlegen", () => { Extensions.WriteExample(); Later(() => ShowPage("extensions")); }),
+                SmallButton("Neu laden", () => ShowPage("extensions")),
+                SmallButton("Anleitung", () => IslandWindow.Open("https://github.com/SNIWI/DieGeileInsel/blob/main/docs/ERWEITERUNGEN.md"))));
+            root.Children.Add(Card(c));
+            root.Children.Add(Footer("Eine Erweiterung ist ein Skript oder Programm (" +
+#if LINUX
+                                     ".sh, .py, .js oder ausführbare Datei" +
+#else
+                                     ".ps1, .py, .js, .bat, .cmd oder .exe" +
+#endif
+                                     "), das mit der Island startet und sie über die lokale API steuert: " +
+                                     "/show zeigt eine Pille (Titel, Symbol oder Bild, Farbe, Fortschritt, bis zu drei Knöpfe), /hide entfernt sie, " +
+                                     "/state liefert Musik und offene Seite als JSON, /events meldet Antippen, Knöpfe und Songwechsel. " +
+                                     "Neue Erweiterungen laufen erst, wenn du sie hier einschaltest. Ausgaben stehen in „Name.log“ im selben Ordner."));
+            root.Children.Add(Header("Lokale API"));
+            var a = new StackPanel();
+            a.Children.Add(InfoRow("Adresse", host.ApiRunning ? $"http://localhost:{LocalApi.Port}" : "nicht erreichbar (Port belegt?)"));
+            a.Children.Add(Divider());
+            a.Children.Add(ButtonRow(SmallButton("Testpille zeigen", () => host.ApiTest())));
+            root.Children.Add(Card(a));
         }
 
         void BuildObsidian(StackPanel root)

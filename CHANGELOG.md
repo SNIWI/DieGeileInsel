@@ -2,6 +2,26 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+### Neu
+
+- Ablage: Dateien, Bilder und Texte auf die Island ziehen, dort parken und später wieder herausziehen; Seite und Kachel „Ablage“, Knopf „Aus Zwischenablage“, beim Hineinziehen auf Wunsch direkt in Obsidian
+- Bildschirmfoto-Vorschau: nach Snipping Tool, Win + Druck oder ShareX ein Vorschaubild zum Herausziehen, mit Knöpfen für Ablage, Text lesen und Ordner
+- Erweiterungen: eigene Skripte (PowerShell, Python, Node, Programme) im Ordner „Erweiterungen“ starten mit der Island und steuern sie über die lokale API; Einstellungsseite mit Schaltern und Beispiel, Anleitung in `docs/ERWEITERUNGEN.md`
+- Lokale API: `/state` (Zustand als JSON), `/events` (Ereignis-Strom für Antippen, Knöpfe und Songwechsel), `/shelf` (Ablage), bei `/show` neu `image`, `btn` und `open`
+- Kamera- und Mikrofon-Punkte antippen zeigt, welche Apps sie gerade benutzen
+- Linux: Ablage (über Zwischenablage und Dateiauswahl, da X11 unter Avalonia kein Ziehen zwischen Programmen kennt), Bildschirmfoto-Vorschau über den Screenshot-Ordner, Erweiterungen (`.sh`, `.py`, `.js`, ausführbare Dateien)
+
+### Geändert
+
+- Lokale API lehnt Aufrufe aus Webseiten im Browser ab, damit keine Seite Pillen setzen oder mitlesen kann
+- Für Tests: `INSEL_DATEN`, `INSEL_INSTANZ` und `INSEL_API_PORT` starten eine zweite, getrennte Insel
+
+### Behoben
+
+- Linux: kopierte Bilder landeten nie im Zwischenablage-Verlauf
+
 ## [2.0.0] – 03.12.2026
 
 Ab dieser Version tragen Windows und Linux dieselbe Versionsnummer (Tags `v2.0.0` und `linux-v2.0.0`).

@@ -39,6 +39,7 @@
 - Zeigt Live-Aktivitäten in einer Pille oben am Bildschirm: Musik, Timer, Downloads, Anrufe, Teams- und Discord-Gespräche, Claude Code
 - Blendet Hinweise kurz ein: Nachrichten mit App-Logo, „Claude ist fertig“, Gerät verbunden, Termine
 - Klappt zu einer großen Island mit wischbaren Seiten auf: Übersicht, Wetter, Kalender, Player, Kopfhörer, KI, To Do
+- Parkt Dateien, Bilder und Texte in der **Ablage** zum späteren Herausziehen und zeigt nach jedem Bildschirmfoto eine Vorschau
 - Läuft komplett lokal als einzelne EXE
 
 <table>
@@ -287,12 +288,15 @@ Gespeichert wird alles in `%APPDATA%\DynamicIsland\einstellungen.json`.
 
 ### Lokale Schnittstelle
 
-Läuft nur auf diesem PC unter `http://localhost:7843`.
+Läuft nur auf diesem PC unter `http://localhost:7843`. Eigene Skripte starten als **Erweiterungen** mit der Insel (Einstellungen → Erweiterungen). Alle Befehle und Beispiele: [docs/ERWEITERUNGEN.md](docs/ERWEITERUNGEN.md).
 
 | Route | Zweck |
 |---|---|
-| `GET /show` | eigene Aktivität anzeigen (`id`, `title`, `sub`, `right`, `icon`, `color`, `progress`, `banner=1`, `seconds`, `glow`) |
+| `GET /show` | eigene Aktivität anzeigen (`id`, `title`, `sub`, `right`, `icon`, `image`, `color`, `progress`, `banner=1`, `seconds`, `glow`, `btn`, `open`) |
 | `GET /hide?id=…` | Aktivität entfernen |
+| `GET /state` | Zustand als JSON (Musik, offene Seite, eigene Aktivitäten) |
+| `GET /events` | Ereignis-Strom: Antippen, Knöpfe, Songwechsel |
+| `GET /shelf?add=…` | Datei oder Text in die Ablage legen |
 | `GET /page?key=…` | Seite öffnen (`weather`, `calendar`, `messages` …), `close` = zuklappen |
 | `GET /settings?page=…` | Einstellungen öffnen |
 | `GET /test?event=…` | Ereignis-Animation vorführen (`message`, `claude`, `timer`, `download`, `copy`, `device`) |

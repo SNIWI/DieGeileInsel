@@ -270,13 +270,29 @@ Spotify, Gemini, Discord, …
 
 **nur Linux**: Die Island prüft höchstens alle 12 Stunden bei GitHub, ob es ein neueres Release mit dem Tag `linux-v…` gibt, und zeigt dann einen Hinweis. Antippen öffnet das Release. Abschaltbar unter Einstellungen → Allgemein → System.
 
+### 8.18 Ablage
+
+**angepasst**: Seite, Kachel, Speicher (`ablage.json`, Bilder in `ablage/`) und API `/shelf` wie unter Windows. Avalonia 11 kennt unter X11 kein Ziehen zwischen Programmen (XDND), deshalb:
+
+- **Hinein:** Knopf „Aus Zwischenablage“ (Dateien, Bild oder Text), „Datei wählen …“, API `/shelf`, Knopf in der Bildschirmfoto-Vorschau
+- **Heraus:** Kopieren-Knopf auf jeder Kachel und „Alle kopieren“ legen die Dateiliste bzw. den Text in die Zwischenablage, danach im Dateimanager oder in der App einfügen
+- Antippen öffnet (Text: kopieren), × entfernt
+
+### 8.19 Bildschirmfoto-Vorschau
+
+**angepasst**: Die Island beobachtet `Bilder/Screenshots`, `Bilder/Bildschirmfotos` und im Bilder-Ordner selbst Dateien, die mit „Screenshot“ oder „Bildschirmfoto“ beginnen (GNOME, KDE Spectacle, Flameshot, scrot). Der Bilder-Ordner kommt aus `user-dirs.dirs`. Knöpfe: in die Ablage, Text lesen (Tesseract), kopieren. Antippen öffnet das Bild.
+
+### 8.20 Erweiterungen
+
+**angepasst**: Wie unter Windows (`Extensions.cs` ist gemeinsamer Code), Ordner `~/.config/die-geile-insel/Erweiterungen`. Dateitypen: `.sh` (`sh`), `.py` (`python3 -u`), `.js` (`node`), `.AppImage` und ausführbare Dateien. Das Beispiel ist ein Shell-Skript mit `curl` und `/proc/stat`.
+
 ---
 
 ## 9. Schnittstellen
 
 ### 9.1 Lokale API
 
-**gleich**: `http://localhost:7843`, gleiche Endpunkte, nur dieser PC.
+**gleich**: `http://localhost:7843`, gleiche Endpunkte (auch `/state`, `/events`, `/shelf`), nur dieser PC; Aufrufe aus Webseiten werden abgelehnt. Beschreibung: [docs/ERWEITERUNGEN.md](../docs/ERWEITERUNGEN.md).
 
 ### 9.2 Externe Dienste
 
@@ -391,3 +407,6 @@ Eingebunden aus dem Windows-Projekt (`Shared/`): `Settings`, `LocalApi`, `Gemini
 | Claude Code | gleich; Spracheingabe angepasst (nerd-dictation) |
 | Liquid Glass | fehlt |
 | Update-Hinweis | nur Linux |
+| Ablage | angepasst (Zwischenablage und Dateiauswahl statt Ziehen) |
+| Bildschirmfoto-Vorschau | angepasst (Screenshot-Ordner) |
+| Erweiterungen, lokale API | gleich (eigene Dateitypen) |

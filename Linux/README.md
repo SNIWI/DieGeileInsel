@@ -22,6 +22,9 @@ Alle Funktionen der [Windows-Version](../README.md), unter Linux so umgesetzt:
 | **Geräte** | Bluetooth-Geräte mit Akku, Logitech-Mäuse und -Tastaturen, Laptop-Akku, USB-Speicher |
 | **Ton und Helligkeit** | Lautstärke, Ausgabegerät und Mikrofon (PipeWire/PulseAudio), Helligkeit von Laptop und externen Monitoren |
 | **Werkzeuge** | Zwischenablage-Verlauf (Strg + Alt + V), App-Umschalter, Kurzbefehle, Downloads mit Steam-Spielen, Sprachmemo, Bildschirm sperren |
+| **Ablage** | Dateien, Bilder und Texte parken: hinein über die Zwischenablage oder „Datei wählen“, heraus über „Kopieren“ (Ziehen zwischen Programmen geht unter X11 nicht) |
+| **Bildschirmfoto-Vorschau** | neues Bildschirmfoto im Screenshot-Ordner als Vorschau mit Ablage, Text lesen und Kopieren |
+| **Erweiterungen** | eigene Skripte (`.sh`, `.py`, `.js`) starten mit der Insel und steuern sie über die lokale API, siehe [Anleitung](../docs/ERWEITERUNGEN.md) |
 
 Bedienung wie unter Windows: Antippen öffnet die Insel, nochmal antippen zeigt die Übersicht, das Mausrad oder die Symbolleiste wechselt die Seiten. Gedrückthalten öffnet direkt die Übersicht. Ein Rechtsklick öffnet das Menü mit Einstellungen und Demos.
 

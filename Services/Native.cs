@@ -105,6 +105,37 @@ namespace DynamicIsland
             return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
         }
 
+        /// <summary>Ordner, in den Windows Bildschirmfotos speichert (Win + Druck, Snipping Tool), auch wenn er verschoben wurde.</summary>
+        public static string ScreenshotsFolder()
+        {
+            try
+            {
+                if (SHGetKnownFolderPath(new Guid("B7BEDE81-DF94-4682-A7D8-57A52620B86F"), 0, IntPtr.Zero, out var p) == 0 && !string.IsNullOrEmpty(p))
+                    return p;
+            }
+            catch { }
+            return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+        }
+
+        [DllImport("user32.dll")] static extern IntPtr GetClipboardOwner();
+        [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint WindowPid(IntPtr h, out uint pid);
+
+        static string ProcessOf(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return null;
+            try
+            {
+                WindowPid(h, out uint pid);
+                if (pid == 0) return null;
+                using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+                return p.ProcessName;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Prozessname des Besitzers der Zwischenablage (sonst des Vordergrundfensters).</summary>
+        public static string ClipboardSource() => ProcessOf(GetClipboardOwner()) ?? ProcessOf(GetForegroundWindow());
+
         static readonly System.Collections.Generic.Dictionary<string, System.Windows.Media.ImageSource> iconCache =
             new System.Collections.Generic.Dictionary<string, System.Windows.Media.ImageSource>(StringComparer.OrdinalIgnoreCase);
 

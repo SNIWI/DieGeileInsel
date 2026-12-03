@@ -15,6 +15,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace DynamicIsland
@@ -292,6 +293,11 @@ namespace DynamicIsland
             dots.Children.Add(camDot);
             dots.Children.Add(micDot);
             dotsPanel = dots;
+            // Punkte antippen: welche Apps gerade Kamera bzw. Mikrofon benutzen
+            dots.Background = Brushes.Transparent;
+            dots.Cursor = Cursors.Hand;
+            dots.MouseLeftButtonDown += (s, e) => e.Handled = true;
+            dots.MouseLeftButtonUp += (s, e) => { e.Handled = true; ShowPrivacyApps(); };
             dots.SizeChanged += (s, e) => UpdateBubbleSpacer();
             bubble.SizeChanged += (s, e) => UpdateBubbleSpacer();
 
@@ -391,6 +397,7 @@ namespace DynamicIsland
                 StartOcr();
             };
             HookDragDrop();
+            StartScreenshotWatch();
             pill.MouseMove += Pill_Move;
             pill.MouseLeftButtonUp += Pill_Up;
             pill.LostMouseCapture += (s, e) =>
@@ -490,7 +497,9 @@ namespace DynamicIsland
             HookServices();
             NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, e) => OnDisplaysChanged();
+            api.Query = OnApiQuery;
             api.Start(OnApi);
+            StartExtensions();
             tick.Start();
             Relayout();
 
@@ -518,6 +527,7 @@ namespace DynamicIsland
             }
             try { Native.RemoveClipboardFormatListener(hwnd); } catch { }
             NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
+            Extensions.StopAll();
             api.Stop();
             for (int i = 1; i <= 6; i++) { try { Native.UnregisterHotKey(hwnd, i); } catch { } }
             try { Discord.Stop(); } catch { }
@@ -1434,7 +1444,7 @@ namespace DynamicIsland
         /// <summary>Panels (Kurzbefehle, Downloads, Ton, Hilfe) verschwinden, sobald man sie verlässt.</summary>
         static bool IsPanel(Activity a) => a is ShortcutsActivity || a is DownloadsActivity || a is SoundActivity
                                             || a is ClipboardActivity || a is AppSwitcherActivity || a is BrightnessActivity
-                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is WorldClockActivity || a is WidgetPageActivity || a is TimerPickerActivity || a?.Id == "help";
+                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is WidgetPageActivity || a is TimerPickerActivity || a?.Id == "help";
 
         void Expand(Activity a)
         {
@@ -2095,7 +2105,7 @@ namespace DynamicIsland
         // =================================================================
         //  Seiten der großen Island: seitlich wischen statt Buttons
         // =================================================================
-        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "weather", "worldclock" };
+        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "shelf", "weather", "worldclock" };
         int slideDir;
         Point swipeStart;
         bool swipeTracking, pageDrag;
@@ -2498,6 +2508,18 @@ namespace DynamicIsland
             if (focus) Dispatcher.BeginInvoke(new Action(a.FocusInput), DispatcherPriority.Loaded);
         }
 
+        // ---- Ablage ----
+        public void ShowShelf()
+        {
+            var a = ShelfAct();
+            a.ExpiresAt = DateTime.Now.AddSeconds(60);
+            if (activities.Contains(a)) Rebuild(a);
+            else Add(a);
+            Expand(a);
+        }
+
+        ShelfActivity ShelfAct() => activities.OfType<ShelfActivity>().FirstOrDefault() ?? new ShelfActivity(this) { Host = this };
+
         // ---- Weltuhr ----
         public void ShowWorldClock()
         {
@@ -2695,12 +2717,28 @@ namespace DynamicIsland
                 dragLeaveTimer.Stop();
                 if (CursorOver(pill)) return;
                 EndObsidianHint();
+                if (shelfDrag) { shelfDrag = false; ShelfAct().EndDrop(); if (dragOpened && expandedAct is ShelfActivity) Collapse(); }
                 ai?.EndDrop();
                 if (dragOpened && expandedAct is AiActivity) Collapse();
                 dragOpened = false;
             };
             DragEnter += (s, e) =>
             {
+                if (Shelf.DraggingOut) { e.Effects = DragDropEffects.None; return; }   // aus der eigenen Ablage herausgezogen
+                // Ablage: Dateien und Bilder immer, Text nur ohne KI-Drop-Zone (dort gibt es die Aktionen für Text)
+                bool bmp = false;
+                try { bmp = e.Data.GetDataPresent(DataFormats.Bitmap); } catch { }
+                shelfDrag = Settings.ShelfDrop && (HasFiles(e.Data) || bmp || (!Settings.AiEnabled && AiActivity.HasText(e.Data)));
+                if (shelfDrag)
+                {
+                    e.Effects = DragDropEffects.Copy;
+                    dragLeaveTimer.Stop();
+                    lastActive = DateTime.Now;
+                    if (!(expandedAct is ShelfActivity)) dragOpened = true;
+                    ShowShelf();
+                    ShelfAct().BeginDrop(Settings.ObsidianEnabled && Obsidian.VaultPath(Settings) != null);
+                    return;
+                }
                 // Dateien immer, Text nur ohne KI-Drop-Zone → direkt in Obsidian (sonst dort als eigene Karte)
                 bool files = HasFiles(e.Data), text = AiActivity.HasText(e.Data);
                 obsDrag = (files || (text && !Settings.AiEnabled)) && Settings.ObsidianEnabled && Obsidian.VaultPath(Settings) != null;
@@ -2722,6 +2760,7 @@ namespace DynamicIsland
             };
             DragOver += (s, e) =>
             {
+                if (shelfDrag) { e.Effects = DragDropEffects.Copy; e.Handled = true; dragLeaveTimer.Stop(); return; }
                 if (obsDrag) { e.Effects = DragDropEffects.Copy; e.Handled = true; dragLeaveTimer.Stop(); return; }
                 if (!Settings.AiEnabled || !AiActivity.HasText(e.Data)) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
                 e.Effects = DragDropEffects.Copy;
@@ -2734,6 +2773,16 @@ namespace DynamicIsland
                 // nicht auf eine der vier Karten fallen gelassen → Text zeigen, Aktion per Chip wählen
                 dragLeaveTimer.Stop();
                 dragOpened = false;
+                if (shelfDrag)
+                {
+                    shelfDrag = false;
+                    var sa = ShelfAct();
+                    bool toObs = sa.ObsidianZone != null && CursorOver(sa.ObsidianZone);
+                    sa.EndDrop();
+                    if (toObs) { SaveToObsidian(e.Data); return; }
+                    if (Shelf.AddData(e.Data) != null) { Celebrate(ShelfActivity.Tint, "copy"); ShowShelf(); }
+                    return;
+                }
                 if (obsDrag) { obsDrag = false; SaveToObsidian(e.Data); return; }
                 var t = AiActivity.DroppedText(e.Data);
                 if (string.IsNullOrWhiteSpace(t)) { ai?.EndDrop(); return; }
@@ -2741,7 +2790,7 @@ namespace DynamicIsland
             };
         }
 
-        bool obsDrag;
+        bool obsDrag, shelfDrag;
         GenericActivity obsHint;
 
         static bool HasFiles(IDataObject d)
@@ -2905,6 +2954,7 @@ namespace DynamicIsland
             if (a is CalendarActivity) return "calendar";
             if (a is TodoActivity) return "todo";
             if (a is NoteActivity) return "note";
+            if (a is ShelfActivity) return "shelf";
             if (a is WorldClockActivity) return "worldclock";
             if (a is WeatherActivity) return "weather";
             return "live:" + a.Id;
@@ -2945,6 +2995,7 @@ namespace DynamicIsland
                 case "calendar": ShowCalendar(); break;
                 case "todo": ShowTodo(); break;
                 case "note": ShowNote(); break;
+                case "shelf": ShowShelf(); break;
                 case "worldclock": ShowWorldClock(); break;
                 case "weather": ShowWeather(); break;
                 case "airpods":
@@ -3046,6 +3097,7 @@ namespace DynamicIsland
                 case "calendar": return Ui.Red;
                 case "todo": return Ui.Blue;
                 case "note": return Ui.Yellow;
+                case "shelf": return ShelfActivity.Tint;
                 case "worldclock": return Ui.Orange;
                 case "weather": return Ui.Teal;
             }
@@ -3513,6 +3565,7 @@ namespace DynamicIsland
                 case "calendar": return CalendarActivity.Glyph;
                 case "todo": return TodoActivity.Glyph;
                 case "note": return NoteActivity.Glyph;
+                case "shelf": return ShelfActivity.Glyph;
                 case "worldclock": return WorldClockActivity.Glyph;
                 case "weather": return WeatherActivity.Glyph;
             }
@@ -3538,6 +3591,7 @@ namespace DynamicIsland
                 case "calendar": return "Kalender";
                 case "todo": return "To Do";
                 case "note": return "Notiz";
+                case "shelf": return "Ablage";
                 case "worldclock": return "Weltuhr";
                 case "weather": return "Wetter";
             }
@@ -4822,6 +4876,7 @@ namespace DynamicIsland
             if (tickCount % 5 == 0) { Media.Poll(); SyncMedia(); PollCapsLock(); Relayout(); }
             if (tickCount % 20 == 0) { Stats.Sample(); PollFullscreen(); }
             if (tickCount % 30 == 0) PollPrivacy();
+            if (tickCount % 20 == 10) BroadcastMedia();
             if (tickCount % 40 == 0) { PollPower(); PollUsb(); }
             if (tickCount % 60 == 0) _ = Media.RefreshPropsAsync();
             if (tickCount % 80 == 0)
@@ -5011,6 +5066,170 @@ namespace DynamicIsland
             lastCaps = caps;
         }
 
+        // ---- Bildschirmfoto-Vorschau ----
+        // Nach Snipping Tool, Win + Druck, ShareX … kurz ein Vorschaubild zeigen: herausziehen, in die Ablage, Text lesen.
+        static readonly HashSet<string> ShotTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "ScreenClippingHost", "SnippingTool", "ScreenSketch", "ShareX", "Greenshot", "Lightshot", "Flameshot", "PicPick", "Snagit32", "SnagitEditor" };
+        System.IO.FileSystemWatcher shotWatcher;
+        DateTime lastShotAt;
+        string lastShotPath;
+        BitmapSource lastShot;
+
+        void StartScreenshotWatch()
+        {
+            try
+            {
+                string dir = Native.ScreenshotsFolder();
+                if (dir == null || !System.IO.Directory.Exists(dir)) return;
+                shotWatcher = new System.IO.FileSystemWatcher(dir, "*.png") { IncludeSubdirectories = false };
+                shotWatcher.Created += (s, e) => Dispatcher.BeginInvoke(new Action(() => _ = OnShotFile(e.FullPath)));
+                shotWatcher.EnableRaisingEvents = true;
+            }
+            catch (Exception ex) { Program.Log(ex); }
+        }
+
+        async Task OnShotFile(string path)
+        {
+            if (!Settings.ShowScreenshots) return;
+            // eben schon aus der Zwischenablage gezeigt? Dann nur die gespeicherte Datei nachtragen
+            if ((DateTime.Now - lastShotAt).TotalSeconds < 6 && lastShotPath == null) { lastShotPath = path; return; }
+            BitmapSource img = null;
+            for (int i = 0; i < 12 && img == null; i++)
+            {
+                await Task.Delay(250);   // Datei wird evtl. noch geschrieben
+                img = LoadShot(path);
+            }
+            if (img != null) ShowScreenshot(img, path);
+        }
+
+        static BitmapSource LoadShot(string path)
+        {
+            try
+            {
+                var bi = new BitmapImage();
+                bi.BeginInit();
+                bi.CacheOption = BitmapCacheOption.OnLoad;
+                bi.UriSource = new Uri(path);
+                bi.EndInit();
+                bi.Freeze();
+                return bi;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Kam das Bild in der Zwischenablage von einem Screenshot-Werkzeug?</summary>
+        static bool FromScreenshotTool()
+        {
+            var src = Native.ClipboardSource();
+            return src != null && ShotTools.Contains(src);
+        }
+
+        public void ShowScreenshot(BitmapSource img, string path)
+        {
+            if (img == null) return;
+            lastShot = img;
+            lastShotPath = path;
+            lastShotAt = DateTime.Now;
+            Celebrate(Ui.Teal, "copy");
+            Alert("shot", 8, g =>
+            {
+                g.Banner = true;
+                g.Accent = Ui.Teal;
+                g.Glyph = "\uE722";
+                g.Title = "Bildschirmfoto";
+                g.Subtitle = $"{img.PixelWidth} × {img.PixelHeight} · zum Teilen herausziehen";
+                g.IconFactory = size => ShotThumb(img, size);
+                g.CompactW = 380;
+                g.Buttons.Clear();
+                g.Buttons.Add(new ActionButton(ShelfActivity.Glyph, Ui.Br(ShelfActivity.Tint), () => { ShotToShelf(); g.Finished = true; Relayout(); }));
+                if (Settings.AiEnabled) g.Buttons.Add(new ActionButton("\uE722", Ui.Br(Ui.Purple), () => { g.Finished = true; _ = ShotOcr(img); }));
+                g.Buttons.Add(new ActionButton("\uE838", Ui.Br(Color.FromRgb(0x48, 0x48, 0x4A)), () => { var f = ShotFile(); if (f != null) ShowInFolder(f); g.Finished = true; Relayout(); }));
+                g.TapAction = () => { var f = ShotFile(); if (f != null) OpenFile(f); g.Finished = true; Relayout(); return true; };
+            });
+        }
+
+        /// <summary>Vorschaubild für den Hinweis; lässt sich als Datei herausziehen.</summary>
+        FrameworkElement ShotThumb(BitmapSource img, double size)
+        {
+            double h = Math.Max(size, 30), w = Math.Min(h * 1.7, Math.Max(h, h * img.PixelWidth / Math.Max(1.0, img.PixelHeight)));
+            var b = new Border
+            {
+                Width = w, Height = h, CornerRadius = new CornerRadius(6), ClipToBounds = true,
+                Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill },
+                BorderBrush = Ui.Br(Colors.White, 60), BorderThickness = new Thickness(0.8),
+                Cursor = Cursors.Hand, ToolTip = "Herausziehen = als Bild in eine App legen"
+            };
+            Point? start = null;
+            b.PreviewMouseLeftButtonDown += (s, e) => { start = e.GetPosition(b); b.CaptureMouse(); e.Handled = true; };
+            b.PreviewMouseMove += (s, e) =>
+            {
+                if (start == null || e.LeftButton != MouseButtonState.Pressed) return;
+                var p = e.GetPosition(b);
+                if (Math.Abs(p.X - start.Value.X) < 5 && Math.Abs(p.Y - start.Value.Y) < 5) return;
+                start = null;
+                b.ReleaseMouseCapture();
+                var f = ShotFile();
+                if (f == null) return;
+                var d = new DataObject();
+                d.SetFileDropList(new StringCollection { f });
+                d.SetImage(img);
+                Shelf.DraggingOut = true;
+                try { DragDrop.DoDragDrop(b, d, DragDropEffects.Copy); }
+                catch (Exception ex) { Program.Log(ex); }
+                finally { Shelf.DraggingOut = false; }
+            };
+            b.PreviewMouseLeftButtonUp += (s, e) =>
+            {
+                bool tap = start != null;
+                start = null;
+                b.ReleaseMouseCapture();
+                if (!tap) e.Handled = true;   // Antippen läuft weiter an den Hinweis (öffnet das Bild)
+            };
+            return b;
+        }
+
+        /// <summary>Datei zum letzten Bildschirmfoto – die von Windows gespeicherte oder eine eigene Kopie im Temp-Ordner.</summary>
+        string ShotFile()
+        {
+            if (lastShotPath != null && System.IO.File.Exists(lastShotPath)) return lastShotPath;
+            if (lastShot == null) return null;
+            try
+            {
+                string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Die Geile Insel");
+                System.IO.Directory.CreateDirectory(dir);
+                string f = System.IO.Path.Combine(dir, $"Bildschirmfoto {lastShotAt:yyyy-MM-dd HHmmss}.png");
+                if (!System.IO.File.Exists(f)) Shelf.SavePng(lastShot, f);
+                lastShotPath = f;
+                return f;
+            }
+            catch (Exception ex) { Program.Log(ex); return null; }
+        }
+
+        void ShotToShelf()
+        {
+            bool own = lastShotPath == null || lastShotPath.StartsWith(System.IO.Path.GetTempPath(), StringComparison.OrdinalIgnoreCase);
+            if (!own && System.IO.File.Exists(lastShotPath)) Shelf.AddFiles(new[] { lastShotPath });
+            else Shelf.AddImage(lastShot, "Bildschirmfoto");
+            ShowShelf();
+        }
+
+        async Task ShotOcr(BitmapSource img)
+        {
+            if (ocrRunning) return;
+            ocrRunning = true;
+            try
+            {
+                AiAct.ShowBusy("Text wird erkannt …");
+                string text;
+                try { text = await ScreenOcr.RecognizeAsync(img); }
+                catch (Exception ex) { AiAct.ShowResult("Texterkennung", ex.Message, false); return; }
+                if (string.IsNullOrWhiteSpace(text)) AiAct.ShowResult("Texterkennung", "Auf dem Bildschirmfoto wurde kein Text gefunden.", false);
+                else { CopyText(text); AiAct.ShowResult("Erkannter Text · kopiert", text, true); }
+            }
+            catch (Exception ex) { Program.Log(ex); }
+            finally { ocrRunning = false; }
+        }
+
         // ---- Zwischenablage ----
         void OnClipboard()
         {
@@ -5021,6 +5240,7 @@ namespace DynamicIsland
                 {
                     string title, sub = null;
                     ClipItem item = null;
+                    BitmapSource shot = null;
                     if (Clipboard.ContainsText())
                     {
                         var t = Clipboard.GetText().Trim().Replace("\r", " ").Replace("\n", " ");
@@ -5040,6 +5260,7 @@ namespace DynamicIsland
                         {
                             if (img.CanFreeze) img.Freeze();
                             item = new ClipItem { Image = img };
+                            if (Settings.ShowScreenshots && FromScreenshotTool()) shot = img;
                         }
                     }
                     else if (Clipboard.ContainsFileDropList())
@@ -5052,6 +5273,7 @@ namespace DynamicIsland
                     else return;
 
                     if (item != null && Settings.ClipHistory) AddClip(item);
+                    if (shot != null) { ShowScreenshot(shot, null); return; }   // Bildschirmfoto: Vorschau statt „Bild kopiert“
                     if (!Settings.ShowClipboard) return;
 
                     if (SpotlightOn("copy"))
@@ -5085,6 +5307,12 @@ namespace DynamicIsland
             while (ClipHistory.Count > 25) ClipHistory.RemoveAt(ClipHistory.Count - 1);
             var panel = activities.OfType<ClipboardActivity>().FirstOrDefault();
             if (panel != null) Rebuild(panel);
+        }
+
+        /// <summary>Text in die Zwischenablage legen, ohne dass die Island „Kopiert“ meldet.</summary>
+        public void CopyText(string text)
+        {
+            try { ignoreClipUntil = DateTime.Now.AddMilliseconds(700); Clipboard.SetText(text ?? ""); } catch (Exception ex) { Program.Log(ex); }
         }
 
         /// <summary>Eintrag aus dem Verlauf wieder in die Zwischenablage legen (und einfügen).</summary>
@@ -5250,6 +5478,24 @@ namespace DynamicIsland
             lastCam = cam;
             lastMic = mic;
             privacyInit = true;
+        }
+
+        /// <summary>Hinweis mit den Apps, die gerade Kamera und Mikrofon benutzen.</summary>
+        public void ShowPrivacyApps()
+        {
+            if (lastCam.Count == 0 && lastMic.Count == 0) return;
+            Alert("privacy", 5, g =>
+            {
+                g.Banner = true;
+                g.Glyph = lastCam.Count > 0 ? "" : "";
+                g.Accent = lastCam.Count > 0 ? Ui.Green : Ui.Orange;
+                g.Title = lastCam.Count > 0 && lastMic.Count > 0 ? "Kamera und Mikrofon aktiv" : lastCam.Count > 0 ? "Kamera aktiv" : "Mikrofon aktiv";
+                var parts = new List<string>();
+                if (lastCam.Count > 0) parts.Add("Kamera: " + string.Join(", ", lastCam));
+                if (lastMic.Count > 0) parts.Add("Mikrofon: " + string.Join(", ", lastMic));
+                g.Subtitle = string.Join(" · ", parts);
+                g.CompactW = 380;
+            });
         }
 
         // ---- USB-Sticks ----
@@ -5613,6 +5859,67 @@ namespace DynamicIsland
             Expand(g);
         }
 
+        // ---- Erweiterungen und Abfragen der lokalen API ----
+        string lastMediaKey;
+
+        void StartExtensions()
+        {
+            Extensions.StartEnabled(Settings);
+            var fresh = Extensions.Unseen(Settings);
+            if (fresh.Count == 0) return;
+            Settings.Save();
+            Alert("ext-new", 8, g =>
+            {
+                g.Banner = true;
+                g.Glyph = "\uEA86";
+                g.Accent = Ui.Blue;
+                g.Title = fresh.Count == 1 ? "Neue Erweiterung: " + fresh[0].Name : fresh.Count + " neue Erweiterungen";
+                g.Subtitle = "Antippen zum Einschalten";
+                g.TapAction = () => { OpenSetup("extensions"); return true; };
+            });
+        }
+
+        /// <summary>Songwechsel und Play/Pause an verbundene Ereignis-Ströme melden (nicht im Demo-Modus).</summary>
+        void BroadcastMedia()
+        {
+            if (!api.HasListeners || Demo) return;
+            bool has = Media.ShouldShow;
+            string key = has ? Media.Title + "\u0001" + Media.Artist + "\u0001" + Media.Playing : "";
+            if (key == lastMediaKey) return;
+            lastMediaKey = key;
+            api.Broadcast("media", new { type = "media", title = has ? Media.Title : null, artist = has ? Media.Artist : null, playing = has && Media.Playing, app = has ? Media.AppId : null });
+        }
+
+        public bool ApiRunning => api.Running;
+
+        /// <summary>Testpille wie von einer Erweiterung (Einstellungen → Erweiterungen).</summary>
+        public void ApiTest()
+        {
+            var q = new NameValueCollection { { "id", "test" }, { "title", "Hallo von der API" }, { "right", "Test" }, { "icon", "EA86" }, { "color", "0A84FF" }, { "seconds", "6" } };
+            OnApi("/show", q, "");
+        }
+
+        /// <summary>Abfragen mit Antwort: /state (JSON). null = kein Abfrage-Pfad.</summary>
+        string OnApiQuery(string path, NameValueCollection q)
+        {
+            if (!path.StartsWith("/state")) return null;
+            return Dispatcher.Invoke(() =>
+            {
+                bool has = Media.ShouldShow && !Demo;
+                var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+                return System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    app = "Die Geile Insel",
+                    version = ver == null ? null : $"{ver.Major}.{ver.Minor}.{ver.Build}",
+                    expanded = expandedAct != null,
+                    page = expandedAct != null ? PageKeyOf(expandedAct) : null,
+                    media = has ? new { title = Media.Title, artist = Media.Artist, playing = Media.Playing, app = Media.AppId } : null,
+                    activities = activities.Where(a => a.Id.StartsWith("api-")).Select(a => a.Id.Substring(4)).ToArray(),
+                    shelf = Shelf.Items.Count
+                });
+            });
+        }
+
         // ---- Lokale API ----
         void OnApi(string path, NameValueCollection q, string body)
         {
@@ -5637,6 +5944,22 @@ namespace DynamicIsland
                     var pr = BackgroundReply.Check(pa, null, ps);
                     try { System.IO.File.WriteAllText(System.IO.Path.Combine(Program.DataDir, "replyprobe.txt"), pa + " / " + ps + ": " + pr + "\nletzter Versuch: " + lastBgProbe); } catch { }
                 });
+                return;
+            }
+            if (path.StartsWith("/test") && q["event"] == "shot")   // Bildschirmfoto-Vorschau vorführen (?path=Bild, sonst Bildschirm)
+            {
+                var img = q["path"] != null ? LoadShot(q["path"]) : ScreenOcr.CapturePrimary();
+                if (img != null && img.CanFreeze && !img.IsFrozen) img.Freeze();
+                ShowScreenshot(img, q["path"]);
+                return;
+            }
+            if (path.StartsWith("/shelf"))   // Ablage: ?add=Pfad (mehrfach), ?text=…, ?clear=1, sonst Seite öffnen
+            {
+                if (q["clear"] == "1") Shelf.Clear();
+                var adds = q.GetValues("add");
+                if (adds != null) Shelf.AddFiles(adds);
+                if (q["text"] != null) Shelf.AddText(q["text"]);
+                if (q["open"] != "0") ShowShelf(); else { var sa = activities.OfType<ShelfActivity>().FirstOrDefault(); if (sa != null) Rebuild(sa); }
                 return;
             }
             if (path.StartsWith("/test") && q["event"] == "site") { TestSiteLogo(q["title"] ?? ""); return; }   // Webseiten-Logo für einen Fenstertitel prüfen (speichert site-logo.png)
@@ -5681,6 +6004,37 @@ namespace DynamicIsland
                 try { g.Glyph = char.ConvertFromUtf32(Convert.ToInt32(q["icon"], 16)); g.GlyphFont = Ui.IconFont; } catch { }
             }
             if (q["emoji"] != null) { g.Glyph = q["emoji"]; g.GlyphFont = Ui.EmojiFont; }
+            if (q["image"] != null)   // Bild statt Symbol (Pfad zu PNG/JPG auf diesem PC)
+            {
+                var src = ShelfActivity.Thumb(q["image"], 96);
+                g.IconFactory = src == null ? null : (Func<double, FrameworkElement>)(size => new Border
+                {
+                    Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.24), ClipToBounds = true,
+                    Background = new ImageBrush(src) { Stretch = Stretch.UniformToFill }
+                });
+            }
+            // Knöpfe: ?btn=E768&btn=E769 (Symbol als Hex-Code), Druck wird als Ereignis „button“ gemeldet
+            string apiId = q["id"] ?? "1";
+            g.Buttons.Clear();
+            var btns = q.GetValues("btn");
+            if (btns != null)
+                for (int bi = 0; bi < Math.Min(btns.Length, 3); bi++)
+                {
+                    int idx = bi;
+                    string glyph = "";
+                    try { glyph = char.ConvertFromUtf32(Convert.ToInt32(btns[bi].Split(':')[0], 16)); } catch { }
+                    g.Buttons.Add(new ActionButton(glyph, Ui.Br(Color.FromArgb(70, 255, 255, 255)), () => api.Broadcast("button", new { type = "button", id = apiId, index = idx })));
+                }
+            // Antippen: als Ereignis „tap“ melden; mit ?open=https://… zusätzlich die Webseite öffnen (nur http/https)
+            string openTarget = q["open"];
+            if (openTarget != null && !(Uri.TryCreate(openTarget, UriKind.Absolute, out var ou) && (ou.Scheme == Uri.UriSchemeHttp || ou.Scheme == Uri.UriSchemeHttps))) openTarget = null;
+            g.TapAction = () =>
+            {
+                api.Broadcast("tap", new { type = "tap", id = apiId });
+                if (string.IsNullOrWhiteSpace(openTarget)) return false;
+                Open(openTarget);
+                return true;
+            };
             if (q["color"] != null)
             {
                 try
@@ -5873,6 +6227,7 @@ namespace DynamicIsland
             cm.Items.Add(MItem("Downloads", ShowDownloads));
             cm.Items.Add(MItem("Ton & Ausgabegerät", ShowSound));
             cm.Items.Add(MItem("Zwischenablage", ShowClipboardHistory));
+            cm.Items.Add(MItem("Ablage", ShowShelf));
             cm.Items.Add(MItem("Nachrichten", ShowMessageHistory));
             cm.Items.Add(MItem("Apps", ShowApps));
             cm.Items.Add(MItem("Helligkeit", ShowBrightness));

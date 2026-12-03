@@ -201,6 +201,7 @@ flowchart LR
   - `calendar` – Kalender: nächste Termine, optional Wetter links
   - `todo` – Microsoft To Do
   - `note` – Notiz: ein Zettel zum schnellen Aufschreiben, speichert beim Tippen (`notiz.txt` im Datenordner), Kopieren und Leeren im Kopf
+  - `shelf` – Ablage: geparkte Dateien, Bilder und Texte zum Herausziehen (siehe 8.17)
   - `worldclock` – Weltuhr: bis zu 6 Städte mit Uhrzeit, Zeitunterschied und kleinem Ziffernblatt (hell am Tag, dunkel in der Nacht); öffnet sich auch beim Antippen der Uhr in der Übersicht
   - `ai` – KI-Chat, Rechner, Text-Drop-Zone
   - `player` – Spotify- oder Medien-Player
@@ -492,7 +493,8 @@ flowchart LR
 - **Design** (`AlertSize`): Klein (Standard) · Groß · Mitteilung (iPhone-Stil) · Minimal · Leuchtend
 - **Erscheinen** (`AlertMotion`): Schieben (Standard) · Tropfen · Ohne
 - Vorschau-Knöpfe für Claude, Gerät, Nachricht
-- **Kurz anzeigen:** Lautstärke, Kopieren, Feststelltaste, Geräte, Kamera-/Mikro-Punkte, Downloads
+- **Kurz anzeigen:** Lautstärke, Kopieren, Feststelltaste, Geräte, Kamera-/Mikro-Punkte, Downloads, Bildschirmfoto-Vorschau
+- **Kamera-/Mikro-Punkte antippen:** Hinweis mit den Apps, die gerade Kamera bzw. Mikrofon benutzen
 - **Reihenfolge** (`AlertPriority`): oben zuerst, wichtigere unterbrechen
 
 ### 8.16 Position und Monitore
@@ -503,14 +505,47 @@ flowchart LR
 
 ---
 
+### 8.17 Ablage
+
+- Seite `shelf` und Kachel „Ablage“: geparkte Dateien, Ordner, Bilder und Texte als Kacheln (`ShelfActivity`, `Shelf.cs`)
+- **Hinein:** Dateien und Bilder auf die Island ziehen (`ShelfDrop`, Standard an; Text nur, wenn die KI-Drop-Zone aus ist), Knopf „Aus Zwischenablage“, API `/shelf`, Knopf in der Bildschirmfoto-Vorschau
+- Beim Hineinziehen zeigt die Seite eine Ablagefläche; ist Obsidian eingerichtet, daneben die Fläche „In Obsidian“
+- **Heraus:** Kachel in eine App oder einen Ordner ziehen (echtes Drag & Drop: Dateiliste, Text), Griff „Alle herausziehen“; Antippen öffnet (Text: kopieren), × entfernt
+- Dateien bleiben am Ort (nur Verweis), fehlende verschwinden aus der Liste; gezogene Bilder und Screenshots als PNG in `ablage\` im Datenordner, beim Entfernen gelöscht
+- Liste in `ablage.json`, höchstens 40 Einträge
+
+### 8.18 Bildschirmfoto-Vorschau
+
+- Nach einem Bildschirmfoto (`ShowScreenshots`, Standard an) ein Hinweis mit Vorschaubild, 8 s
+- Erkennung: Bild in der Zwischenablage von Snipping Tool, ScreenClippingHost, ShareX, Greenshot, Lightshot, Flameshot, PicPick, Snagit (Besitzer der Zwischenablage) und neue PNG im Screenshot-Ordner von Windows (Win + Druck); doppelte Meldungen werden zusammengefasst
+- Vorschaubild herausziehen = als Bilddatei in eine App legen; Antippen öffnet das Bild
+- Knöpfe: in die Ablage, Text lesen (bei eingeschalteter KI), im Ordner zeigen
+- Ohne gespeicherte Datei legt die Island eine PNG im Temp-Ordner an
+
+### 8.19 Erweiterungen
+
+- Skripte und Programme im Ordner `Erweiterungen` im Datenordner, einzeln oder als Ordner mit `start.*` (`Extensions.cs`)
+- Windows: `.ps1` (PowerShell, `-ExecutionPolicy Bypass`), `.py`/`.pyw`, `.js`, `.bat`/`.cmd`, `.exe`
+- Laufen nur, wenn eingeschaltet (`Extensions`), neue werden einmal gemeldet (`ExtensionsSeen`), Einstellungsseite „Erweiterungen“ mit Schalter, Beschreibung (erste Kommentarzeile), Ordner öffnen, Beispiel anlegen (CPU-Last als Pille)
+- Umgebung: `INSEL_API`, `INSEL_PORT`, `INSEL_ERWEITERUNG`; Ausgaben in `<Name>.log` (ab 256 KB neu)
+- Beim Beenden der Island werden alle Erweiterungen samt Unterprozessen beendet
+- Steuern die Island über die lokale API (9.1)
+
+
 ## 9. Schnittstellen
 
 ### 9.1 Lokale API (`http://localhost:7843`, nur dieser PC)
 
 - **`/show`** (GET) – eigene Aktivität anzeigen/aktualisieren
-  - Parameter: `id`, `title`, `sub`, `left`, `right`, `detail`, `icon` (Hex-Glyph), `emoji`, `color`, `progress` (0–1), `banner=1`, `width`, `seconds` (als Hinweis), `glow` (orbit/halo/shine/ring, mehrere mit Komma)
+  - Parameter: `id`, `title`, `sub`, `left`, `right`, `detail`, `icon` (Hex-Glyph), `emoji`, `image` (Pfad zu PNG/JPG statt Symbol), `color`, `progress` (0–1), `banner=1`, `width`, `seconds` (als Hinweis), `glow` (orbit/halo/shine/ring, mehrere mit Komma), `btn` (Knopf mit Hex-Glyph, mehrfach, max. 3 → Ereignis `button`), `open` (nur http/https: Antippen öffnet die Seite)
+  - Antippen meldet immer das Ereignis `tap`
   - Beispiel: `/show?id=spiel&title=FCB%202:1%20BVB&right=67'&icon=E7FC`
 - **`/hide`** (GET) – Aktivität `id` entfernen
+- **`/state`** (GET) – JSON: `version`, `expanded`, `page`, `media` (Titel, Interpret, läuft, App; `null` im Demo-Modus), `activities` (eigene `id`s), `shelf` (Anzahl)
+- **`/events`** (GET) – Server-Sent Events: `tap`, `button` (`id`, `index`), `media` (Songwechsel, Play/Pause; nicht im Demo-Modus)
+- **`/shelf`** (GET) – Ablage: `add=Pfad` (mehrfach), `text=…`, `clear=1`, `open=0` (Seite nicht öffnen)
+- Aufrufe aus Webseiten (Kopf `Sec-Fetch-Site` ≠ `none`) werden mit 403 abgelehnt; Skripte, curl und PowerShell senden ihn nicht
+- Beschreibung für Entwickler: [docs/ERWEITERUNGEN.md](docs/ERWEITERUNGEN.md)
 - **`/claude`** (POST) – Claude-Code-Hook-JSON
 - **`/claude-limits`** (POST) – Statuszeilen-JSON (Nutzungs-Limits)
 - **`/logitech`** (GET) – Akku von Logitech-Maus/-Tastatur zeigen
@@ -525,6 +560,7 @@ flowchart LR
   - `?event=song&dir=1|-1`: Songwechsel-Animation im offenen Player vorführen
   - `?event=pause`: Play/Pause-Animation im offenen Player vorführen (2,5 s)
   - `?event=usb`: Meldung „USB-Stick eingesteckt“ vorführen
+  - `?event=shot&path=…`: Bildschirmfoto-Vorschau vorführen (ohne `path`: Bildschirm)
   - `?event=replyprobe&app=…&sender=…`: prüfen, ob unsichtbares Antworten ginge (sendet nichts), Ergebnis in `replyprobe.txt`
   - `?event=fg&title=…`: Fenster nach vorn holen (Zurückspringen testen)
 - **`/player`** (GET) – `?app=…`: Player wechseln (Teil von App-Name, App-ID oder Titel)
@@ -553,7 +589,7 @@ flowchart LR
   - Uhr: `ClockDate`, `ClockBattery`, `ClockSeconds`, `ClockStyle`, `ClockSize`
   - Ausblenden: `AutoHide`, `HideWithActivities`, `HideDelay`, `HideInFullscreen`
   - Animationen: `AnimModes`, `AnimColors`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
-  - Hinweise: `AlertSize`, `AlertMotion`, `AlertPriority`, `ShowVolume`, `ShowClipboard`, `ShowCapsLock`, `ShowBluetooth`, `ShowPrivacy`, `MirrorNotifications`, `ReplyAutoSend`, `ReplyBackground`, `ReplyReturn`, `ShowDownloads`, `MessageHistory`, `ReplyApps`
+  - Hinweise: `AlertSize`, `AlertMotion`, `AlertPriority`, `ShowVolume`, `ShowClipboard`, `ShowCapsLock`, `ShowBluetooth`, `ShowPrivacy`, `ShowScreenshots`, `MirrorNotifications`, `ReplyAutoSend`, `ReplyBackground`, `ReplyReturn`, `ShowDownloads`, `MessageHistory`, `ReplyApps`
   - Geräte-Licht: `BatteryGlow`, `BatteryLow`, `BatteryHigh`
   - Kopfhörer/AirPods: `AirPodsEnabled`, `AirPodsAap`, `AirPodsAutoPause`, `AirPodsAutoResume`, `AirPodsAutoSwitch`, `AirPodsNameFilter`
   - Wetter: `WeatherEnabled` (kleine Ansicht), `WeatherCity`, `WeatherUseLocation`
@@ -563,17 +599,19 @@ flowchart LR
   - KI: `AiEnabled`, `AiProvider`, `AiKeysProtected`, `AiModelFor`
   - Geräte: `LogitechEnabled`, `LogitechWarnAt`
   - Obsidian: `ObsidianEnabled`, `ObsidianVault`, `ObsidianTarget`, `ObsidianFolder`, `ObsidianNote`, `ObsidianTime`
+  - Ablage und Erweiterungen: `ShelfDrop`, `Extensions`, `ExtensionsSeen`
   - Claude: `ClaudeEnabled`, `ClaudeLimitWarn`
   - Timer: `LastTimerSeconds`
 - **Seitenleiste:** jede Seite mit farbigem Quadrat und Symbol (`PageIcon`); Discord, Claude, Teams mit echtem Logo; Spotify fest grün
-- **Migrationen** beim Laden: neue Seiten einfügen, Wetter/Kalender trennen (v8), alte Schalter übernehmen, `FeatureVersion` 1 (Gerät mit Licht, AirPods-Funktionen aus)
+- **Migrationen** beim Laden: neue Seiten einfügen, Wetter/Kalender trennen (v8), Ablage hinter der Notiz (v10), alte Schalter übernehmen, `FeatureVersion` 1 (Gerät mit Licht, AirPods-Funktionen aus)
 
 ---
 
 ## 11. Datenschutz und Sicherheit
 
 - Keine eigenen Server, keine Telemetrie
-- Lokale API nur auf `localhost`
+- Lokale API nur auf `localhost`; Aufrufe aus Webseiten im Browser werden abgelehnt
+- Erweiterungen laufen nur nach Einschalten in den Einstellungen
 - **Verschlüsselt (DPAPI):** KI-Schlüssel, To-Do-Token, Kalender-Adressen
 - **Unverschlüsselt** in `einstellungen.json`: Spotify- und Discord-Tokens, Discord-Client-Secret (offener Punkt)
 - Zwischenablage-Verlauf nur im Arbeitsspeicher, passwortähnliche Einträge verdeckt
@@ -637,19 +675,21 @@ DynamicIsland/
 │  ├─ DiscordVoice.cs, TeamsActivity.cs, ReplyActivity.cs
 │  ├─ AirPodsActivity.cs, HeadphonesActivity.cs, BluetoothActivity.cs
 │  ├─ Cats.cs              Katzen, Kratzbaum
+│  ├─ ShelfActivity.cs     Seite „Ablage“
 │  ├─ Logos.cs             gezeichnete Claude-/Discord-/Teams-Logos
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs
 │  ├─ Discord.cs, DiscordUi.cs, Teams.cs, Notifications.cs, CallUi.cs
-│  ├─ ClaudeTracker.cs, LocalApi.cs
+│  ├─ ClaudeTracker.cs, LocalApi.cs, Extensions.cs
+│  ├─ Shelf.cs             Ablage (Liste, Bilder, Drag-Daten)
 │  ├─ Weather.cs, CalendarService.cs, TodoService.cs, Gemini.cs, Obsidian.cs
 │  ├─ AirPods.cs, AirPodsAap.cs, Logitech.cs, SystemInfo.cs
 │  ├─ Downloads.cs, GameDownloads.cs
 │  ├─ ScreenOcr.cs, SystemTools.cs, Native.cs, LiquidGlass.cs
 │  └─ Settings.cs
 ├─ README.md, CHANGELOG.md, SPEZIFIKATION.md
-└─ docs/                   README-Grafiken
+└─ docs/                   README-Grafiken, ERWEITERUNGEN.md (API und Erweiterungen)
                            icons/: Symbole für „Auf einen Blick“ (SVG)
                            PNG: banner, player, claude, animationen, katzen
                            GIF: uebersicht, seiten, wetter, teams, ereignisse, claude-fertig, licht-effekte,

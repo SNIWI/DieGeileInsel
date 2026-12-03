@@ -31,6 +31,7 @@
   <ItemGroup>
     <Compile Include="../Services/Settings.cs" Link="Shared/Settings.cs" />
     <Compile Include="../Services/LocalApi.cs" Link="Shared/LocalApi.cs" />
+    <Compile Include="../Services/Extensions.cs" Link="Shared/Extensions.cs" />
     <Compile Include="../Services/Gemini.cs" Link="Shared/Gemini.cs" />
     <Compile Include="../Services/Spotify.cs" Link="Shared/Spotify.cs" />
     <Compile Include="../Services/TodoService.cs" Link="Shared/TodoService.cs" />
