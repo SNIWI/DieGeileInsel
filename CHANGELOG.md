@@ -6,6 +6,7 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ### Neu
 
+- Android-Version für Tablets (Ordner `Android/`, eigene README): native App ohne Fremdbibliotheken, Insel als Überlagerung über allen Apps mit Federanimationen; Musik aus jeder Mediensitzung mit Cover, Balken und Wischen zum Titelwechsel; Mitteilungen mit Antworten direkt aus der Insel und Verlauf; Timer, Download-Fortschritt, Ladekabel und Bluetooth als Live-Aktivität bzw. Hinweis; große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Mitteilungen; Einstellungen mit Einrichtung, Schnelleinstellungs-Kachel und Autostart; Workflow „Android-APK“ (Tag `android-v…`)
 - Ablage: Dateien, Bilder und Texte auf die Island ziehen, dort parken und später wieder herausziehen; Seite und Kachel „Ablage“, Knopf „Aus Zwischenablage“, beim Hineinziehen auf Wunsch direkt in Obsidian
 - Bildschirmfoto-Vorschau: nach Snipping Tool, Win + Druck oder ShareX ein Vorschaubild zum Herausziehen, mit Knöpfen für Ablage, Text lesen und Ordner
 - Erweiterungen: eigene Skripte (PowerShell, Python, Node, Programme) im Ordner „Erweiterungen“ starten mit der Island und steuern sie über die lokale API; Einstellungsseite mit Schaltern und Beispiel, Anleitung in `docs/ERWEITERUNGEN.md`

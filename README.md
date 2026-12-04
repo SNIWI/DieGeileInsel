@@ -129,6 +129,10 @@ Weitere Beispiele unter [Lokale Schnittstelle](#lokale-schnittstelle).
 
 Die Linux-Version ist ab 2.0 deckungsgleich mit der Windows-Version: gleiche Oberfläche, Seiten, Hinweise und Einstellungen, übertragen nach Avalonia, mit Systemzugriff über D-Bus, BlueZ, PipeWire und X11. Sie liegt im Ordner [`Linux/`](Linux/README.md). Dort stehen Installation, Voraussetzungen und die [Linux-Spezifikation](Linux/SPEZIFIKATION.md).
 
+### Android
+
+Für Android-Tablets (und Handys ab Android 8) gibt es eine eigene, native App im Ordner [`Android/`](Android/README.md): Insel über allen Apps mit Musik, Mitteilungen samt Antworten, Timer, Downloads, Ladekabel und Bluetooth, dazu die große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Mitteilungen. Die APK baut der Workflow „Android-APK“.
+
 ### Aus dem Quellcode starten
 
 - Voraussetzung: [.NET 8 SDK](https://dotnet.microsoft.com/download)
