@@ -133,6 +133,10 @@ Die Linux-Version ist ab 2.0 deckungsgleich mit der Windows-Version: gleiche Obe
 
 Für Android-Tablets (und Handys ab Android 8) gibt es eine eigene, native App im Ordner [`Android/`](Android/README.md): Insel über allen Apps mit Musik, Mitteilungen samt Antworten, Timer, Downloads, Ladekabel und Bluetooth, dazu die große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Mitteilungen. Die APK baut der Workflow „Android-APK“.
 
+### Mac
+
+Für MacBooks gibt es eine native App im Ordner [`Mac/`](Mac/README.md): Die Insel schmiegt sich an die Notch und zeigt Musik aus Spotify und der Musik-App, Timer, Ladekabel und Bluetooth. Dazu kommt die große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Ablage. Gebaut wird sie mit Xcode über `Mac/Insel-bauen.command`.
+
 ### Aus dem Quellcode starten
 
 - Voraussetzung: [.NET 8 SDK](https://dotnet.microsoft.com/download)

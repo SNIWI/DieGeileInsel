@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Die Geile Insel</string>
+    <key>CFBundleDisplayName</key>
+    <string>Die Geile Insel</string>
+    <key>CFBundleIdentifier</key>
+    <string>de.sniwi.insel</string>
+    <key>CFBundleExecutable</key>
+    <string>DieGeileInsel</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>2.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Die Insel zeigt und steuert die Musik aus Spotify und der Musik-App.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Die Insel zeigt deine nächsten Termine.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Die Insel zeigt deine nächsten Termine.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Die Insel meldet, wenn sich Kopfhörer und andere Geräte verbinden.</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Die Geile Insel</string>
+</dict>
+</plist>

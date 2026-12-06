@@ -6,6 +6,7 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ### Neu
 
+- Mac-Version für MacBooks (Ordner `Mac/`, eigene README): native App mit Swift und SwiftUI, Insel an der Notch (ohne Notch als Pille oben), Öffnen beim Drüberfahren, Federanimationen; Musik aus Spotify und der Musik-App mit Cover, Balken und Songwechsel-Hinweis; Timer, Ladekabel und Bluetooth; große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Ablage zum Hineinziehen; Menüleisten-Symbol, Einstellungen, Beim Anmelden starten; Bauen mit `Insel-bauen.command`, Workflow „Mac-App“ (Tag `mac-v…`)
 - Android-Version für Tablets (Ordner `Android/`, eigene README): native App ohne Fremdbibliotheken, Insel als Überlagerung über allen Apps mit Federanimationen; Musik aus jeder Mediensitzung mit Cover, Balken und Wischen zum Titelwechsel; Mitteilungen mit Antworten direkt aus der Insel und Verlauf; Timer, Download-Fortschritt, Ladekabel und Bluetooth als Live-Aktivität bzw. Hinweis; große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Mitteilungen; Einstellungen mit Einrichtung, Schnelleinstellungs-Kachel und Autostart; Workflow „Android-APK“ (Tag `android-v…`)
 - Ablage: Dateien, Bilder und Texte auf die Island ziehen, dort parken und später wieder herausziehen; Seite und Kachel „Ablage“, Knopf „Aus Zwischenablage“, beim Hineinziehen auf Wunsch direkt in Obsidian
 - Bildschirmfoto-Vorschau: nach Snipping Tool, Win + Druck oder ShareX ein Vorschaubild zum Herausziehen, mit Knöpfen für Ablage, Text lesen und Ordner

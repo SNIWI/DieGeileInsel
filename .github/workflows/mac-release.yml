@@ -1,0 +1,45 @@
+# Baut die Mac-App (Apple Silicon und Intel, ab macOS 13) als ZIP.
+# Startet bei Änderungen im Ordner Mac/ (ZIP als Artefakt), bei einem Tag „mac-v…“
+# (ZIP wird zusätzlich an das Release gehängt) oder von Hand (Actions → Mac-App → Run workflow).
+name: Mac-App
+
+on:
+  push:
+    paths: ['Mac/**', '.github/workflows/mac-release.yml']
+    tags: ['mac-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional: Release-Tag, an das die App gehängt wird (z. B. mac-v2.0.0)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bauen
+        working-directory: Mac
+        run: |
+          swift --version
+          swift build -c release --arch arm64 --arch x86_64
+          ./Insel-bauen.command
+          mkdir -p ../out
+          ditto -c -k --keepParent "Fertig/Die Geile Insel.app" "../out/DieGeileInsel-mac.zip"
+          cd ../out && shasum -a 256 * > SHA256SUMS.txt && ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DieGeileInsel-mac
+          path: out/
+
+      - name: An das Release hängen
+        if: startsWith(github.ref, 'refs/tags/mac-v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: gh release upload "$TAG" out/* --clobber
