@@ -5927,7 +5927,10 @@ namespace DynamicIsland
                     page = expandedAct != null ? PageKeyOf(expandedAct) : null,
                     media = has ? new { title = Media.Title, artist = Media.Artist, playing = Media.Playing, app = Media.AppId } : null,
                     activities = activities.Where(a => a.Id.StartsWith("api-")).Select(a => a.Id.Substring(4)).ToArray(),
-                    shelf = Shelf.Items.Count
+                    shelf = Shelf.Items.Count,
+                    claude = ClaudeStateJson(),
+                    weather = Weather.HasData ? new { temp = Math.Round(Weather.Temp), code = Weather.Code, day = Weather.IsDay, text = WeatherService.Text(Weather.Code), place = Weather.Place } : null,
+                    next = NextEventJson()
                 });
             });
         }
@@ -5939,6 +5942,32 @@ namespace DynamicIsland
         {
             var q = new NameValueCollection { { "id", "test" }, { "title", "Hallo von der API" }, { "right", "Test" }, { "icon", "EA86" }, { "color", "0A84FF" }, { "seconds", "6" } };
             OnApi("/show", q, "");
+        }
+
+        /// <summary>Für /state: wichtigste Claude-Sitzung (arbeitet vor wartet vor fertig) und die Nutzungs-Limits.</summary>
+        object ClaudeStateJson()
+        {
+            var c = activities.OfType<ClaudeActivity>().Where(a => !a.Removed)
+                .OrderBy(a => a.State == ClaudeState.Working ? 0 : a.State == ClaudeState.Waiting ? 1 : 2).FirstOrDefault();
+            if (c == null && ClaudeTracker.FivePct == null && ClaudeTracker.WeekPct == null) return null;
+            return new
+            {
+                page = c == null ? null : "live:" + c.Id,   // für /page?key=…
+                state = c == null ? null : c.State == ClaudeState.Working ? "working" : c.State == ClaudeState.Waiting ? "waiting" : "done",
+                project = c?.Project,
+                action = c?.Action,
+                seconds = c == null ? (double?)null : Math.Round((c.State == ClaudeState.Done ? c.DoneAfter : DateTime.Now - c.TaskStart).TotalSeconds),
+                five = ClaudeTracker.FivePct,
+                week = ClaudeTracker.WeekPct
+            };
+        }
+
+        /// <summary>Für /state: nächster Termin (ohne ganztägige) in den nächsten 24 Stunden.</summary>
+        object NextEventJson()
+        {
+            var e = Calendar.Next;
+            if (e == null || e.Start > DateTime.Now.AddHours(24)) return null;
+            return new { title = e.Title, start = e.Start.ToString("yyyy-MM-ddTHH:mm:ss"), end = e.End.ToString("yyyy-MM-ddTHH:mm:ss"), location = e.Location };
         }
 
         // ---- Lokale API ----
