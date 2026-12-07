@@ -76,6 +76,46 @@ namespace DynamicIsland
             SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(ex));
         }
 
+        /// <summary>Name (SSID) des WLANs, mit dem der PC gerade verbunden ist – null ohne WLAN. Langsam (startet netsh): nicht im UI-Thread aufrufen.</summary>
+        public static string CurrentWifiName()
+        {
+            try
+            {
+                // chcp 65001: Ausgabe als UTF-8, damit Umlaute im Namen heil ankommen
+                var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c chcp 65001 >nul & netsh wlan show interfaces")
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+                    StandardOutputEncoding = System.Text.Encoding.UTF8
+                };
+                using var p = System.Diagnostics.Process.Start(psi);
+                if (p == null) return null;
+                string output = p.StandardOutput.ReadToEnd();
+                p.WaitForExit(3000);
+                bool connected = false;
+                string ssid = null;
+                foreach (var raw in output.Split('\n'))
+                {
+                    int colon = raw.IndexOf(':');
+                    if (colon < 0) continue;
+                    string key = raw.Substring(0, colon).Trim(), value = raw.Substring(colon + 1).Trim();
+                    // „Status : Verbunden“ (de) bzw. „State : connected“ (en)
+                    if (key == "Status" || key == "State")
+                        connected = value.StartsWith("verbunden", StringComparison.OrdinalIgnoreCase) || value.StartsWith("connected", StringComparison.OrdinalIgnoreCase);
+                    else if (key == "SSID" && ssid == null && value.Length > 0) ssid = value;   // nicht „BSSID“
+                }
+                return connected ? ssid : null;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Mausklicks gehen durch das Fenster hindurch (WS_EX_TRANSPARENT + WS_EX_LAYERED).</summary>
+        public static void MakeClickThrough(IntPtr h)
+        {
+            long ex = (long)GetWindowLongPtr(h, GWL_EXSTYLE);
+            ex |= 0x20 | 0x80000;
+            SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(ex));
+        }
+
         public static void KeepTopmost(IntPtr h)
         {
             if (h != IntPtr.Zero) SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);

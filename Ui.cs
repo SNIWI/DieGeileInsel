@@ -778,7 +778,10 @@ namespace DynamicIsland
     public sealed class BatteryIcon : StackPanel
     {
         readonly Border fill;
+        readonly Rectangle shine;
+        readonly TranslateTransform shineMove = new TranslateTransform();
         readonly TextBlock bolt;
+        readonly ScaleTransform boltScale = new ScaleTransform(1, 1);
         readonly double innerW;
 
         public BatteryIcon(double w = 26, double h = 13)
@@ -787,17 +790,36 @@ namespace DynamicIsland
             VerticalAlignment = VerticalAlignment.Center;
             var g = new Grid { Width = w, Height = h };
             g.Children.Add(new Border { BorderBrush = Ui.Dim, BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(3.5) });
+            // Lichtstreifen, der beim Laden über die Füllung wandert
+            var shineBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+            shineBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0));
+            shineBrush.GradientStops.Add(new GradientStop(Color.FromArgb(150, 255, 255, 255), 0.5));
+            shineBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
+            shine = new Rectangle
+            {
+                Width = 9,
+                Fill = shineBrush,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                RenderTransform = shineMove,
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false
+            };
             fill = new Border
             {
                 CornerRadius = new CornerRadius(2),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(2.2),
-                Background = Ui.White
+                Background = Ui.White,
+                ClipToBounds = true,
+                Child = shine
             };
             g.Children.Add(fill);
             bolt = Ui.Glyph("", h * 0.72, Brushes.Black);
             bolt.Visibility = Visibility.Collapsed;
+            bolt.RenderTransformOrigin = new Point(0.5, 0.5);
+            bolt.RenderTransform = boltScale;
             g.Children.Add(bolt);
+            Unloaded += (_, __) => StopAnimations();
             Children.Add(g);
             Children.Add(new Border
             {
@@ -811,12 +833,66 @@ namespace DynamicIsland
             innerW = w - 4.4;
         }
 
-        public void Set(int pct, bool charging)
+        /// <param name="anim">Beim Laden: Teile der Animation, kommagetrennt – fill (Füllung läuft hoch), bolt (Blitz springt auf),
+        /// shine (Lichtstreifen wandert durch). null oder leer = keine Animation.</param>
+        /// <param name="speed">Zeitfaktor: 1 = normal, größer = langsamer.</param>
+        /// <param name="chargeColor">Farbe der Füllung beim Laden (Standard: Grün).</param>
+        public void Set(int pct, bool charging, string anim = null, double speed = 1, Color? chargeColor = null)
         {
+            StopAnimations();
             pct = Math.Max(0, Math.Min(100, pct));
-            fill.Width = Math.Max(1.5, innerW * pct / 100.0);
-            fill.Background = charging ? Ui.Br(Ui.Green) : pct <= 20 ? Ui.Br(Ui.Red) : Ui.White;
+            double target = Math.Max(1.5, innerW * pct / 100.0);
+            fill.Width = target;
+            fill.Background = charging ? Ui.Br(chargeColor ?? Ui.Green) : pct <= 20 ? Ui.Br(Ui.Red) : Ui.White;
             bolt.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
+            if (string.IsNullOrWhiteSpace(anim) || !charging || Ui.ReduceMotion) return;
+            speed = Math.Max(0.2, speed);
+            TimeSpan Ms(double ms) => TimeSpan.FromMilliseconds(ms * speed);
+            bool doFill = anim.Contains("fill"), doBolt = anim.Contains("bolt"), doShine = anim.Contains("shine");
+
+            // Füllung von leer auf den aktuellen Stand
+            if (doFill)
+                fill.BeginAnimation(WidthProperty, new DoubleAnimation(1.5, target, Ms(850))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+
+            // Blitz springt kurz nach dem Start federnd auf
+            if (doBolt)
+            {
+                var pop = new DoubleAnimation(0, 1, Ms(520))
+                {
+                    BeginTime = Ms(doFill ? 180 : 0),
+                    EasingFunction = new SpringEase { Damping = 0.5 },
+                    FillBehavior = FillBehavior.Stop
+                };
+                boltScale.ScaleX = boltScale.ScaleY = 0;
+                pop.Completed += (_, __) => { boltScale.ScaleX = boltScale.ScaleY = 1; };
+                boltScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+                boltScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+            }
+
+            // Lichtstreifen wandert immer wieder von links nach rechts durch die Füllung
+            if (doShine)
+            {
+                shine.Visibility = Visibility.Visible;
+                shineMove.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-shine.Width, target, Ms(900))
+                {
+                    BeginTime = Ms(doFill ? 700 : 0),
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                    RepeatBehavior = RepeatBehavior.Forever
+                });
+            }
+        }
+
+        void StopAnimations()
+        {
+            fill.BeginAnimation(WidthProperty, null);
+            shineMove.BeginAnimation(TranslateTransform.XProperty, null);
+            boltScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            boltScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            boltScale.ScaleX = boltScale.ScaleY = 1;
+            shine.Visibility = Visibility.Collapsed;
         }
     }
 

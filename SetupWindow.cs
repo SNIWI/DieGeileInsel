@@ -484,9 +484,20 @@ namespace DynamicIsland
             size.Children.Add(SegmentRow("Position", new[] { "Links", "Mitte", "Rechts" }, pos, i => host.PlaceTop(i)));
             size.Children.Add(Divider());
             size.Children.Add(ToggleRow("Island bleibt genau in der Mitte", s.IslandFixedCenter, v => { s.IslandFixedCenter = v; Apply(); }, out _));
+            size.Children.Add(Divider());
+            size.Children.Add(ToggleRow("Notch-Modus (oben am Rand wie beim MacBook)", s.NotchMode, v => { s.NotchMode = v; Apply(); Later(() => ShowPage("general")); }, out _));
+            var notchShapes = new[] { "curve", "straight" };
+            size.Children.Add(Divider());
+            size.Children.Add(SegmentRow("Notch-Form", new[] { "Geschwungen (MacBook)", "Gerade" },
+                Math.Max(0, Array.IndexOf(notchShapes, s.NotchShape ?? "curve")),
+                i => { s.NotchShape = notchShapes[i]; Apply(); host.PreviewNotch(); }));
+            size.Children.Add(Divider());
+            size.Children.Add(ButtonRow(SmallButton("Beispiel: Notch ansehen", host.PreviewNotch)));
             root.Children.Add(Card(size));
             root.Children.Add(Footer("Frei verschieben: rechte Maustaste auf der Island gedrückt halten und ziehen – auch auf einen anderen Bildschirm. Rastet nur in der Mitte ein. " +
-                                     "„Genau in der Mitte“: Die Island rutscht nicht zur Seite, wenn rechts daneben der kleine Kreis erscheint. Aus: Island und Kreis werden zusammen zentriert."));
+                                     "„Genau in der Mitte“: Die Island rutscht nicht zur Seite, wenn rechts daneben der kleine Kreis erscheint. Aus: Island und Kreis werden zusammen zentriert. " +
+                                     "Notch-Modus: Die Island klebt direkt am oberen Bildschirmrand – oben gerade, nur unten abgerundet – und lässt sich nur noch seitlich verschieben. " +
+                                     "Geschwungen: oben links und rechts geht sie mit einer nach innen gewölbten Rundung in den Rand über, wie beim MacBook. Gerade: glatte Seiten bis ganz nach oben."));
 
             // ---------- Seiten: Schrift + Stil ----------
             root.Children.Add(Header("Seiten"));
@@ -747,6 +758,7 @@ namespace DynamicIsland
                 a.Children.Add(Divider());
                 a.Children.Add(SegmentRow("Melden unter", warnSteps.Select(x => x + " %").ToArray(), Math.Max(0, Array.IndexOf(warnSteps, s.LogitechWarnAt)), i => { s.LogitechWarnAt = warnSteps[i]; Apply(); }));
             }
+            Row("WLAN-Name beim Verbinden", s.ShowWifiName, v => { s.ShowWifiName = v; if (v) host.ShowWifiAlert("Mein WLAN"); });
             Row("Kamera- und Mikrofon-Punkte (antippen zeigt die Apps)", s.ShowPrivacy, v => s.ShowPrivacy = v);
             Row("Vorschau nach einem Bildschirmfoto", s.ShowScreenshots, v => s.ShowScreenshots = v);
             Row("Auf die Island ziehen = in die Ablage", s.ShelfDrop, v => s.ShelfDrop = v);
@@ -758,7 +770,38 @@ namespace DynamicIsland
             });
             root.Children.Add(Card(a));
             root.Children.Add(Footer("Downloads aus Chrome, Edge, Firefox und Opera mit Größe und Geschwindigkeit. Ordner: " +
-                                     (host.Downloads.Folder ?? Native.DownloadsFolder())));
+                                     (host.Downloads.Folder ?? Native.DownloadsFolder()) + ". " +
+                                     "WLAN-Name: Windows verrät ihn nur, wenn unter Datenschutz › Standort „Desktop-Apps den Zugriff erlauben“ an ist – sonst steht dort nur „Online“."));
+            root.Children.Add(ButtonRow(SmallButton("Beispiel: WLAN verbunden", () => host.ShowWifiAlert("Mein WLAN")),
+                                        SmallButton("Beispiel: langer Name", () => host.ShowWifiAlert("FRITZ!Box 7590 Gäste-WLAN 5 GHz")),
+                                        SmallButton("Standort-Einstellungen öffnen", () => IslandWindow.Open("ms-settings:privacy-location"))));
+
+            // ---------- Beispiele: alle Demos zum Antippen ----------
+            root.Children.Add(Header("Beispiele"));
+            var demos = new StackPanel();
+            demos.Children.Add(ButtonRow(
+                SmallButton("Navigation", () => Demos.Navigation(host)),
+                SmallButton("Flug", () => Demos.Flight(host)),
+                SmallButton("Fahrdienst", () => Demos.Ride(host)),
+                SmallButton("Essenslieferung", () => Demos.Food(host)),
+                SmallButton("Sport-Ticker", () => Demos.Sports(host)),
+                SmallButton("Anruf", () => Demos.Call(host)),
+                SmallButton("Bildschirmaufnahme", () => Demos.ScreenRecording(host)),
+                SmallButton("Hotspot", () => Demos.Hotspot(host)),
+                SmallButton("AirDrop", () => Demos.AirDrop(host))));
+            demos.Children.Add(Divider());
+            demos.Children.Add(ButtonRow(
+                SmallButton("Face ID", () => Demos.FaceId(host)),
+                SmallButton("Apple Pay", () => Demos.Pay(host)),
+                SmallButton("AirPods", () => Demos.AirPods(host)),
+                SmallButton("Laden", () => Demos.Charging(host)),
+                SmallButton("Laden am Rand", () => host.ShowChargingAlert(true, 78, "right")),
+                SmallButton("WLAN", () => host.ShowWifiAlert("Mein WLAN")),
+                SmallButton("Stummmodus", () => Demos.Silent(host)),
+                SmallButton("Notch-Modus", host.PreviewNotch)));
+            root.Children.Add(Card(demos));
+            root.Children.Add(Footer("Zum Ausprobieren: Jedes Beispiel erscheint sofort in der Island. Laufende Beispiele (Navigation, Flug …) beendest du mit dem roten Knopf " +
+                                     "oder über das Menü der Island (Demos › Alle Demos beenden)."));
 
             root.Children.Add(Header("Mitteilungen & Anrufe"));
             var nt = new StackPanel();
@@ -966,6 +1009,69 @@ namespace DynamicIsland
             root.Children.Add(Card(orbitCard));
             root.Children.Add(Footer("Komet: heller Kopf mit weichem Schweif. Streifen: gleichmäßig hell. " +
                                      "Weich auslaufen: bremst ab und verglüht. Rahmen schließen: der Rand leuchtet kurz auf und verblasst."));
+
+            // ---------- Aufladen ----------
+            root.Children.Add(Header("Aufladen"));
+            var charge = new StackPanel();
+            void TestCharge() => host.ShowChargingAlert(true, 78);
+            FrameworkElement partsRow = null, speedRow = null;
+            void SyncCharge()
+            {
+                var v = s.ChargeAnim ? Visibility.Visible : Visibility.Collapsed;
+                foreach (var el in new[] { partsRow, speedRow }) if (el != null) el.Visibility = v;
+            }
+            charge.Children.Add(ToggleRow("Animation beim Einstecken des Ladegeräts", s.ChargeAnim,
+                v => { s.ChargeAnim = v; s.Save(); SyncCharge(); TestCharge(); }, out _));
+
+            var chargePartDefs = new[] { ("fill", "Füllung läuft hoch"), ("bolt", "Blitz springt auf"), ("shine", "Lichtstreifen") };
+            var partChips = new ChipSet(chargePartDefs, p => SplitSet(s.ChargeAnimParts).Contains(p), p =>
+            {
+                var set = SplitSet(s.ChargeAnimParts);
+                if (!set.Remove(p)) set.Add(p);
+                if (set.Count == 0) return;                   // mindestens ein Teil bleibt an – sonst lieber ausschalten
+                s.ChargeAnimParts = JoinSet(chargePartDefs, set);
+                s.Save();
+                TestCharge();
+            });
+            partsRow = new StackPanel { Margin = new Thickness(0, 0, 0, 2), Children = { Divider(), new Border { Height = 8 }, ChipLine("Ablauf", partChips) } };
+            charge.Children.Add(partsRow);
+
+            var speedKeys = new[] { "slow", "normal", "fast" };
+            speedRow = new StackPanel { Children = { Divider(), SegmentRow("Tempo", new[] { "Langsam", "Normal", "Schnell" },
+                Math.Max(0, Array.IndexOf(speedKeys, s.ChargeAnimSpeed ?? "normal")),
+                i => { s.ChargeAnimSpeed = speedKeys[i]; s.Save(); TestCharge(); }) } };
+            charge.Children.Add(speedRow);
+
+            var placeKeys = new[] { "island", "left", "right" };
+            charge.Children.Add(Divider());
+            charge.Children.Add(SegmentRow("Ort", new[] { "In der Island", "Links oben", "Rechts oben" },
+                Math.Max(0, Array.IndexOf(placeKeys, s.ChargePlace ?? "island")),
+                i => { s.ChargePlace = placeKeys[i]; s.Save(); TestCharge(); }));
+
+            var chargeColorDefs = new[] { ("", "Grün"), ("#FFD60A", "Gelb"), ("#FF9F0A", "Orange"), ("#64D2FF", "Türkis"),
+                                          ("#0A84FF", "Blau"), ("#BF5AF2", "Lila"), ("#F5F5F7", "Weiß") };
+            var colorChips = new ChipSet(chargeColorDefs, h => (s.ChargeColor ?? "") == h, h =>
+            {
+                s.ChargeColor = h == "" ? null : h;
+                s.Save();
+                TestCharge();
+            });
+            charge.Children.Add(Divider());
+            charge.Children.Add(new Border { Height = 8 });
+            charge.Children.Add(ChipLine("Farbe", colorChips));
+            charge.Children.Add(Divider());
+            charge.Children.Add(ButtonRow(SmallButton("Beispiel: lädt (78 %)", TestCharge),
+                                          SmallButton("Fast leer (12 %)", () => host.ShowChargingAlert(true, 12)),
+                                          SmallButton("Voll (100 %)", () => host.ShowChargingAlert(true, 100)),
+                                          SmallButton("Akkubetrieb", () => host.ShowChargingAlert(false, 78)),
+                                          SmallButton("In der Island", () => host.ShowChargingAlert(true, 78, "island")),
+                                          SmallButton("Links oben", () => host.ShowChargingAlert(true, 78, "left")),
+                                          SmallButton("Rechts oben", () => host.ShowChargingAlert(true, 78, "right"))));
+            SyncCharge();
+            root.Children.Add(Card(charge));
+            root.Children.Add(Footer("Erscheint, wenn du das Ladegerät einsteckst – in der Island oder als eigene kleine Pille oben am linken bzw. rechten Bildschirmrand. Füllung: der Akku füllt sich bis zum aktuellen Stand. " +
+                                     "Blitz: das Lade-Symbol springt federnd auf. Lichtstreifen: ein heller Schimmer läuft immer wieder durch die Füllung. " +
+                                     "Die Farbe gilt für Füllung und Text „Lädt“. Sind in Windows Animationen ausgeschaltet, bleibt das Symbol ruhig."));
 
             // ---------- Pro Ereignis: eine Karte je Ereignis ----------
             root.Children.Add(Header("Pro Ereignis"));

@@ -6,6 +6,11 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ### Neu
 
+- Lade-Animation: Beim Einstecken des Ladegeräts läuft die Akkufüllung hoch, der Blitz springt federnd auf und ein Lichtstreifen wandert durch die Füllung; einstellbar unter Animationen › Aufladen (an/aus, Ablauf, Tempo, Farbe)
+- Lade-Anzeige am Bildschirmrand: auf Wunsch als eigene kleine Pille oben links oder oben rechts statt in der Island
+- WLAN-Name beim Verbinden und beim Wechsel des Netzes (braucht unter Windows 11 die Standortfreigabe für Desktop-Apps, sonst wie bisher „Online“)
+- Notch-Modus: Island klebt oben am Bildschirmrand, oben gerade und unten rund; Form „Geschwungen (MacBook)“ mit nach innen gewölbten Übergängen oder „Gerade“
+- Beispiele in den Einstellungen: Knöpfe bei Laden, WLAN und Notch sowie ein Abschnitt „Beispiele“ mit allen Demos; im Demo-Menü neu „Laden am Rand“, „WLAN verbunden“ und „Notch-Modus“
 - Android-Version für Tablets (Ordner `Android/`, eigene README): native App ohne Fremdbibliotheken, Insel als Überlagerung über allen Apps mit Federanimationen; Musik aus jeder Mediensitzung mit Cover, Balken und Wischen zum Titelwechsel; Mitteilungen mit Antworten direkt aus der Insel und Verlauf; Timer, Download-Fortschritt, Ladekabel und Bluetooth als Live-Aktivität bzw. Hinweis; große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Mitteilungen; Einstellungen mit Einrichtung, Schnelleinstellungs-Kachel und Autostart; Workflow „Android-APK“ (Tag `android-v…`)
 - Ablage: Dateien, Bilder und Texte auf die Island ziehen, dort parken und später wieder herausziehen; Seite und Kachel „Ablage“, Knopf „Aus Zwischenablage“, beim Hineinziehen auf Wunsch direkt in Obsidian
 - Bildschirmfoto-Vorschau: nach Snipping Tool, Win + Druck oder ShareX ein Vorschaubild zum Herausziehen, mit Knöpfen für Ablage, Text lesen und Ordner

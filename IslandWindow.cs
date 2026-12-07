@@ -66,6 +66,87 @@ namespace DynamicIsland
         // verschiebt die ganze Reihe: X hält sie am Bildschirmrand sichtbar, Y fährt sie nach oben weg
         readonly TranslateTransform rowMove = new TranslateTransform();
         StackPanel rowPanel;
+        Grid pillInner;
+        System.Windows.Shapes.Path notchEarL, notchEarR;
+        double notchEarSize = -1;
+
+        /// <summary>Ecken der Island: rundum rund – im Notch-Modus oben eckig (klebt am Bildschirmrand), nur unten rund,
+        /// bei „Geschwungen“ mit nach innen gewölbten Übergängen oben links und rechts.</summary>
+        void UpdatePillCorners()
+        {
+            if (pill == null || pillInner == null) return;
+            double w = pill.ActualWidth, h = pill.ActualHeight;
+            if (w <= 0 || h <= 0) return;
+            bool notch = NotchOn;
+            // Notch: straffere Rundung unten als bei der Island (MacBook-Notch ist eher eckig als pillenförmig),
+            // groß aufgeklappt etwas weicher; Island: halbe Höhe, groß wie die iPhone-Island
+            double r = notch ? Math.Min(h / 2, Math.Max(10, Math.Min(h * 0.38, 26))) : Math.Min(h / 2, 44);
+            pill.CornerRadius = notch ? new CornerRadius(0, 0, r, r) : new CornerRadius(r);
+            // Notch: obere Rundung liegt oberhalb der sichtbaren Fläche → oben gerade Kante
+            pillInner.Clip = notch
+                ? new RectangleGeometry(new Rect(0, -r, w, h + r), r, r)
+                : new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+            UpdateNotchEars(notch && Settings.NotchShape != "straight", h);
+        }
+
+        /// <summary>Gewölbte Übergänge oben an der Notch: wachsen mit der Höhe mit (klein 7 px, groß bis 12 px).</summary>
+        void UpdateNotchEars(bool on, double h)
+        {
+            if (notchEarL == null) return;
+            var vis = on ? Visibility.Visible : Visibility.Collapsed;
+            notchEarL.Visibility = notchEarR.Visibility = vis;
+            if (!on) return;
+            double e = Math.Round(Math.Max(7, Math.Min(12, h * 0.24)), 1);
+            if (Math.Abs(e - notchEarSize) < 0.05) return;
+            notchEarSize = e;
+            var ci = CultureInfo.InvariantCulture;
+            string s = e.ToString(ci);
+            // links: oben gerade Kante, rechts an der Notch entlang nach unten, dann Viertelkreis zurück nach oben links
+            notchEarL.Data = Geometry.Parse($"M0,0 L{s},0 L{s},{s} A{s},{s} 0 0 0 0,0 Z");
+            // rechts gespiegelt
+            notchEarR.Data = Geometry.Parse($"M0,0 L{s},0 A{s},{s} 0 0 0 0,{s} Z");
+            notchEarL.Width = notchEarL.Height = notchEarR.Width = notchEarR.Height = e;
+            // knapp überlappen (0,5 px), damit keine helle Haarlinie zwischen Ohr und Notch bleibt
+            notchEarL.Margin = new Thickness(-e + 0.5, 0, 0, 0);
+            notchEarR.Margin = new Thickness(0, 0, -e + 0.5, 0);
+        }
+
+        bool notchPreview;
+        DispatcherTimer notchPreviewTimer;
+
+        /// <summary>Notch-Modus an – dauerhaft (Einstellung) oder gerade als Beispiel.</summary>
+        bool NotchOn => Settings.NotchMode || notchPreview;
+
+        /// <summary>Beispiel aus den Einstellungen: zeigt die Island ein paar Sekunden als Notch (mit einem Hinweis darin).</summary>
+        public void PreviewNotch()
+        {
+            notchPreviewTimer?.Stop();
+            if (!Settings.NotchMode)
+            {
+                notchPreview = true;
+                ApplyNotch();
+                notchPreviewTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+                notchPreviewTimer.Tick += (s, e) => { notchPreviewTimer.Stop(); notchPreview = false; ApplyNotch(); };
+                notchPreviewTimer.Start();
+            }
+            lastActive = DateTime.Now;
+            SetTucked(false);
+            Alert("demo-notch", 5, g =>
+            {
+                g.Glyph = ""; g.Accent = Ui.Accent;
+                g.LeftText = "Notch-Modus"; g.RightText = "Beispiel";
+                g.RightColor = Color.FromArgb(170, 255, 255, 255);
+                g.CompactW = 260;
+            });
+        }
+
+        /// <summary>Notch-Modus an/aus: Abstand oben, Ecken und Position anpassen.</summary>
+        void ApplyNotch()
+        {
+            if (rowPanel != null) rowPanel.Margin = new Thickness(0, NotchOn ? 0 : 6, 0, 0);
+            UpdatePillCorners();
+            if (IsLoaded && !dragging) MoveTo(Settings.PosX, Settings.PosY, false, true);
+        }
         Activity currentAct, bubbleAct, expandedAct;
         DateTime expandedSince;
         string currentKey = "";
@@ -179,6 +260,7 @@ namespace DynamicIsland
             CatView.Walk = Settings.CatsWalk;     // Katzen: neben der Island herumlaufen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
+            ApplyNotch();
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
             BuildVisuals();
 
@@ -213,7 +295,7 @@ namespace DynamicIsland
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 6, 0, 0),
+                Margin = new Thickness(0, Settings.NotchMode ? 0 : 6, 0, 0),   // Notch-Modus: direkt am oberen Rand
                 RenderTransform = rowMove
             };
             rowPanel = row;
@@ -251,14 +333,19 @@ namespace DynamicIsland
             var inner = new Grid();
             contentHost = new Grid();
             inner.Children.Add(contentHost);
-            pill.Child = inner;
-            pill.SizeChanged += (s, e) =>
-            {
-                double w = pill.ActualWidth, h = pill.ActualHeight;
-                double r = Math.Min(h / 2, 44); // groß: runde Ecken wie die iPhone-Island
-                pill.CornerRadius = new CornerRadius(r);
-                inner.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
-            };
+            // Notch-Ohren: kleine, nach innen gewölbte Ecken links und rechts oben – so geht die Notch weich in den
+            // Bildschirmrand über (wie beim MacBook). Liegen außerhalb der Pille und werden nicht mit beschnitten.
+            notchEarL = new System.Windows.Shapes.Path { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            notchEarR = new System.Windows.Shapes.Path { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            foreach (var ear in new[] { notchEarL, notchEarR })
+                ear.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding("Background") { Source = pill });
+            var frame = new Grid();
+            frame.Children.Add(inner);
+            frame.Children.Add(notchEarL);
+            frame.Children.Add(notchEarR);
+            pill.Child = frame;
+            pillInner = inner;
+            pill.SizeChanged += (s, e) => UpdatePillCorners();
             targetW = 124;
             targetH = 30;
 
@@ -496,6 +583,8 @@ namespace DynamicIsland
             RefreshCats();
             HookServices();
             NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
+            NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
+            _ = CheckWifi(false, true);   // aktuelles WLAN merken, ohne Hinweis
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, e) => OnDisplaysChanged();
             api.Query = OnApiQuery;
             api.Start(OnApi);
@@ -527,6 +616,7 @@ namespace DynamicIsland
             }
             try { Native.RemoveClipboardFormatListener(hwnd); } catch { }
             NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
+            NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
             Extensions.StopAll();
             api.Stop();
             for (int i = 1; i <= 6; i++) { try { Native.UnregisterHotKey(hwnd, i); } catch { } }
@@ -1567,6 +1657,7 @@ namespace DynamicIsland
             { RePlace(); return; }
             var r = MonRect;
             var (cx, cy) = Clamp(r, Settings.PosX, Settings.PosY);
+            if (NotchOn) cy = 0;   // Notch klebt immer oben am Rand
             double wantLeft = r.Left + (r.Width - Width) / 2 + cx, wantTop = r.Top + cy;
             if (Math.Abs(Left - wantLeft) > 1.5 || Math.Abs(Top - wantTop) > 1.5) RePlace();
         }
@@ -1585,6 +1676,7 @@ namespace DynamicIsland
             var r = MonRect;
             var (cx, cy) = Clamp(r, x, y);
             if (snap && Math.Abs(cx) < 18) cx = 0; // rastet nur in der Mitte ein – sonst frei verschiebbar
+            if (NotchOn) cy = 0;        // Notch klebt immer oben am Rand – nur seitlich verschiebbar
             // keep: nur neu hinsetzen (Monitor-Wechsel) – die gespeicherte Stelle bleibt, auch wenn der Bildschirm
             // gerade kurz kleiner ist (sonst wanderte die Island nach dem Aufwachen dauerhaft zur Seite)
             if (!keep) { Settings.PosX = cx; Settings.PosY = cy; }
@@ -5427,23 +5519,56 @@ namespace DynamicIsland
             lastPct = BatteryPct;
         }
 
-        public void ShowChargingAlert(bool charging, int pct)
+        /// <param name="place">Ort für ein Beispiel (island / left / right) – null = aus den Einstellungen.</param>
+        public void ShowChargingAlert(bool charging, int pct, string place = null)
         {
+            place ??= Settings.ChargePlace;
             pct = Math.Max(0, pct);
+            var color = ChargeColor();
+            string anim = Settings.ChargeAnim ? Settings.ChargeAnimParts : null;
+            double speed = ChargeAnimSpeedFactor(Settings.ChargeAnimSpeed);
+            // Am Bildschirmrand statt in der Island: eigene kleine Pille links oder rechts oben
+            if (place == "left" || place == "right")
+            {
+                var accent = charging ? color : Ui.Gray;
+                var b = new BatteryIcon();
+                b.Set(pct, charging, anim, speed, color);
+                var content = Ui.HStack(7,
+                    Ui.Glyph("", 15, Ui.Br(accent)),
+                    Ui.Text(charging ? "Lädt" : "Akkubetrieb", 13, Ui.White, true, true),
+                    new Border { Width = 10 },
+                    Ui.Text($"{pct} %", 13.5, charging ? Ui.Br(color) : Ui.White, true, true),
+                    b);
+                content.VerticalAlignment = VerticalAlignment.Center;
+                SideToast.Show(content, place == "right", MonRect);
+                return;
+            }
             Alert("power", 3.5, g =>
             {
                 g.Glyph = "";
-                g.Accent = charging ? Ui.Green : Ui.Gray;
+                g.Accent = charging ? color : Ui.Gray;
                 g.LeftText = charging ? "Lädt" : "Akkubetrieb";
                 g.CompactW = 280;
                 g.RightFactory = () =>
                 {
                     var b = new BatteryIcon();
-                    b.Set(pct, charging);
-                    return Ui.HStack(7, Ui.Text($"{pct} %", 13.5, charging ? Ui.Br(Ui.Green) : Ui.White, true, true), b);
+                    b.Set(pct, charging, anim, speed, color);
+                    return Ui.HStack(7, Ui.Text($"{pct} %", 13.5, charging ? Ui.Br(color) : Ui.White, true, true), b);
                 };
             });
         }
+
+        /// <summary>Farbe beim Laden aus den Einstellungen (Standard: Grün).</summary>
+        public Color ChargeColor() =>
+            !string.IsNullOrEmpty(Settings.ChargeColor) && CatStyle.TryColor(Settings.ChargeColor, out var c) ? c : Ui.Green;
+
+        /// <summary>Zeitfaktor der Lade-Animation: langsam / normal / schnell.</summary>
+        public static double ChargeAnimSpeedFactor(string speed) => speed switch
+        {
+            "slow" => 1.6,
+            "fast" => 0.6,
+            _ => 1.0
+        };
 
         // ---- Kamera / Mikrofon ----
         List<string> lastCam = new List<string>(), lastMic = new List<string>();
@@ -5708,10 +5833,61 @@ namespace DynamicIsland
         });
 
         // ---- Netzwerk ----
+        string lastWifi;
+        int wifiCheckId;
+        DispatcherTimer wifiDebounce;
+
         void OnNetworkChanged(object sender, NetworkAvailabilityEventArgs e)
         {
             bool on = e.IsAvailable;
-            Dispatcher.BeginInvoke(new Action(() => Alert("net", 2.5, g =>
+            if (!on) lastWifi = null;
+            // online und WLAN-Name an: der WLAN-Hinweis (mit Namen) ersetzt „Online“, falls es ein WLAN ist
+            if (on && Settings.ShowWifiName) { _ = CheckWifi(true, false); return; }
+            Dispatcher.BeginInvoke(new Action(() => ShowNetAlert(on)));
+        }
+
+        /// <summary>Adressen ändern sich auch beim Wechsel von einem WLAN ins andere – dann den neuen Namen zeigen.</summary>
+        void OnNetworkAddressChanged(object sender, EventArgs e) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!Settings.ShowWifiName) return;
+            // Windows meldet beim Verbinden mehrere Änderungen kurz hintereinander → kurz abwarten
+            wifiDebounce ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+            wifiDebounce.Stop();
+            wifiDebounce.Tick -= WifiDebounceTick;
+            wifiDebounce.Tick += WifiDebounceTick;
+            wifiDebounce.Start();
+        }));
+
+        void WifiDebounceTick(object sender, EventArgs e)
+        {
+            wifiDebounce.Stop();
+            _ = CheckWifi(false, false);
+        }
+
+        /// <summary>Fragt das aktuelle WLAN ab. onlineAlert: auf jeden Fall etwas zeigen (sonst „Online“), silent: nur merken.</summary>
+        async System.Threading.Tasks.Task CheckWifi(bool onlineAlert, bool silent)
+        {
+            int id = ++wifiCheckId;
+            string ssid = await System.Threading.Tasks.Task.Run(Native.CurrentWifiName);
+            if (id != wifiCheckId) return;   // eine neuere Abfrage läuft schon
+            bool changed = ssid != null && ssid != lastWifi;
+            lastWifi = ssid;
+            if (silent) return;
+            if (ssid != null && (changed || onlineAlert)) ShowWifiAlert(ssid);
+            else if (onlineAlert) ShowNetAlert(true);
+        }
+
+        public void ShowWifiAlert(string ssid) => Alert("net", 3, g =>
+        {
+            g.Glyph = "";
+            g.Accent = Ui.Blue;
+            g.LeftText = ssid;
+            g.RightText = "Verbunden";
+            g.RightColor = Color.FromArgb(170, 255, 255, 255);
+            g.CompactW = Math.Min(340, Math.Max(250, 150 + ssid.Length * 7.5));
+        });
+
+        void ShowNetAlert(bool on) => Alert("net", 2.5, g =>
             {
                 g.Glyph = "";
                 g.Accent = on ? Ui.Green : Ui.Red;
@@ -5719,8 +5895,7 @@ namespace DynamicIsland
                 g.RightText = on ? "Verbunden" : "Kein Netzwerk";
                 g.RightColor = Color.FromArgb(170, 255, 255, 255);
                 g.CompactW = 250;
-            })));
-        }
+            });
 
         // ---- Vollbild ----
         void PollFullscreen()
@@ -6145,6 +6320,9 @@ namespace DynamicIsland
             items.Add(MItem("Apple Pay", () => Demos.Pay(this)));
             items.Add(MItem("AirPods verbunden", () => Demos.AirPods(this)));
             items.Add(MItem("Laden", () => Demos.Charging(this)));
+            items.Add(MItem("Laden am Rand (rechts oben)", () => ShowChargingAlert(true, 78, "right")));
+            items.Add(MItem("WLAN verbunden", () => ShowWifiAlert("Mein WLAN")));
+            items.Add(MItem("Notch-Modus", PreviewNotch));
             items.Add(MItem("Stummmodus", () => Demos.Silent(this)));
             items.Add(new Separator());
             items.Add(MItem("Alle Demos beenden", () =>
@@ -6224,6 +6402,7 @@ namespace DynamicIsland
             CatView.Walk = Settings.CatsWalk;     // Katzen: neben der Island herumlaufen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
+            ApplyNotch();
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
             RefreshCatsIfChanged();   // nicht bei jeder Einstellung neu aufbauen (weckte die Katzen und ließ eine hüpfen)
             if (!Settings.ClaudeEnabled) Claude.Clear();   // Claude aus: laufende Kreise sofort weg statt einzufrieren

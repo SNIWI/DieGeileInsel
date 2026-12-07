@@ -40,6 +40,8 @@
 - Blendet Hinweise kurz ein: Nachrichten mit App-Logo, „Claude ist fertig“, Gerät verbunden, Termine
 - Klappt zu einer großen Island mit wischbaren Seiten auf: Übersicht, Wetter, Kalender, Player, Kopfhörer, KI, To Do
 - Parkt Dateien, Bilder und Texte in der **Ablage** zum späteren Herausziehen und zeigt nach jedem Bildschirmfoto eine Vorschau
+- Animiert das Einstecken des Ladegeräts (Füllung, Blitz, Lichtstreifen) – in der Island oder als Pille am Bildschirmrand – und zeigt beim Verbinden den **WLAN-Namen**
+- Sitzt auf Wunsch als **Notch** direkt am oberen Bildschirmrand, mit geschwungenen Übergängen wie beim MacBook
 - Läuft komplett lokal als einzelne EXE
 
 <table>
@@ -203,6 +205,17 @@ Die macOS-Version (Vorabversion) nutzt dieselbe Oberfläche wie die Linux-Versio
 </tr>
 </table>
 
+#### Laden, WLAN und Notch
+
+| Animation | So sieht sie aus |
+|---|---|
+| **Laden** | Beim Einstecken läuft die Akkufüllung bis zum aktuellen Stand hoch, der Blitz springt federnd auf, ein Lichtstreifen wandert immer wieder durch die Füllung. Teile, Tempo (langsam / normal / schnell) und Farbe sind einstellbar |
+| **Laden am Rand** | Statt in der Island als eigene kleine Pille oben links oder oben rechts am Bildschirm – gleitet federnd vom Rand herein und wieder hinaus, klaut nie den Fokus |
+| **WLAN verbunden** | WLAN-Symbol, Name des Netzes und „Verbunden“ – auch beim Wechsel von einem WLAN ins andere |
+| **Notch-Modus** | Die Island klebt oben am Bildschirmrand: oben gerade, unten abgerundet, auf Wunsch mit nach innen gewölbten Übergängen wie beim MacBook |
+
+Alle lassen sich in den Einstellungen per Knopf ausprobieren, ebenso alle Demos (Abschnitt **Beispiele** auf der Seite *Hinweise*).
+
 #### Katzen
 
 <p align="center"><img src="docs/katzen.png" alt="Katzen" width="85%"><br><sub><b>Bis zu vier eigene Katzen</b> · Fell, Augen, Muster, Zubehör – auf dem Kratzbaum in der großen Island</sub></p>
@@ -221,6 +234,8 @@ Die macOS-Version (Vorabversion) nutzt dieselbe Oberfläche wie die Linux-Versio
 | **Teams** | Besprechung steuern: Mikro, Kamera, Hand, Chat, Reaktionen, Verlassen |
 | **Kopfhörer** | Akku und Wiedergabegerät; AirPods-Funktionen mit WPods auf Wunsch |
 | **Logitech** | Akku von Maus und Tastatur, Warnung nur bei wenig Akku |
+| **Laden** | Animierter Akku beim Einstecken, in der Island oder am Bildschirmrand; Teile, Tempo und Farbe wählbar |
+| **WLAN** | Name des Netzes beim Verbinden und beim Wechsel |
 | **Downloads** | Browser, Steam und Epic mit Fortschritt und Restzeit |
 | **Zwischenablage** | Verlauf der letzten 25 Einträge, nur im Arbeitsspeicher |
 | **Timer** | Countdown und Pomodoro in der Pille |
@@ -256,12 +271,12 @@ Die macOS-Version (Vorabversion) nutzt dieselbe Oberfläche wie die Linux-Versio
 
 | | |
 |---|---|
-| **Größe** | große Island, Breite, alles skalieren, Position |
+| **Größe** | große Island, Breite, alles skalieren, Position, Notch-Modus mit Form (geschwungen / gerade) |
 | **Seiten** | Reihenfolge, an/aus, eigene Widget-Seiten |
 | **Schrift & Stil** | global oder pro Seite |
 | **Aussehen** | Form, Design, Akzentfarbe, farbige oder weiße Seitensymbole |
-| **Hinweise** | welche Ereignisse, Dauer, Reihenfolge |
-| **Animationen** | pro Ereignis App, Licht und Hüpfen frei kombinierbar; mehrere Licht-Effekte; Farbe pro Ereignis, App und Gerät |
+| **Hinweise** | welche Ereignisse, Dauer, Reihenfolge, WLAN-Name; Abschnitt „Beispiele“ mit allen Demos |
+| **Animationen** | pro Ereignis App, Licht und Hüpfen frei kombinierbar; mehrere Licht-Effekte; Farbe pro Ereignis, App und Gerät; Lade-Animation (Ablauf, Tempo, Farbe, Ort) |
 | **Uhr** | Format, Datum, Sekunden, Wetter in der kleinen Ansicht |
 
 Gespeichert wird alles in `%APPDATA%\DynamicIsland\einstellungen.json`.
@@ -395,7 +410,8 @@ DynamicIsland/
 ├─ Program.cs          Einstieg, Einzelinstanz, Fehlerprotokoll
 ├─ IslandWindow.cs     Fenster, Layout, Gesten, Ereignisse, API-Routen
 ├─ SetupWindow.cs      Einstellungsfenster
-├─ Ui.cs               Design-Bausteine, Farben, Federanimation
+├─ Ui.cs               Design-Bausteine, Farben, Federanimation, animiertes Akku-Symbol
+├─ SideToast.cs        kleine Pille am Bildschirmrand (Laden links/rechts oben)
 ├─ Activities/         Anzeigen: Player, Wetter, Kalender, Claude, Teams, Discord, Katzen …
 ├─ Services/           Dienste: Medien, Spotify, Claude, Teams, Discord, Wetter, AirPods …
 └─ docs/               Bilder und Animationen für dieses README
@@ -410,6 +426,8 @@ Ausführlich in [SPEZIFIKATION.md](SPEZIFIKATION.md), Abschnitt 14.
 - Teams: Kopplung nur während einer Besprechung; Teilnehmerliste liefert die Schnittstelle nicht
 - Spotify-, Discord- und Teams-Tokens liegen noch unverschlüsselt in den Einstellungen
 - Epic-Downloads ohne Prozent, Steam-Fortschritt teils sprunghaft
+- WLAN-Name nur, wenn in Windows unter Datenschutz › Standort der Zugriff für Desktop-Apps erlaubt ist – sonst erscheint nur „Online“
+- Lade-Animation, Pille am Rand, WLAN-Name und Notch-Modus gibt es bisher nur unter Windows
 
 Vollständige Liste: [SPEZIFIKATION.md](SPEZIFIKATION.md), Abschnitt 15.
 

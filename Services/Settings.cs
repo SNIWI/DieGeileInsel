@@ -87,6 +87,22 @@ namespace DynamicIsland
         public string OrbitLook { get; set; } = "comet";
         /// <summary>Umlauf-Ende: soft (läuft weich aus und verglüht) oder close (schließt sich zum leuchtenden Rahmen).</summary>
         public string OrbitEnd { get; set; } = "soft";
+        /// <summary>Animation des Akku-Symbols beim Einstecken des Ladegeräts.</summary>
+        public bool ChargeAnim { get; set; } = true;
+        /// <summary>Teile der Lade-Animation: fill (Füllung läuft hoch), bolt (Blitz springt auf), shine (Lichtstreifen).</summary>
+        public string ChargeAnimParts { get; set; } = "fill,bolt,shine";
+        /// <summary>Tempo der Lade-Animation: slow, normal, fast.</summary>
+        public string ChargeAnimSpeed { get; set; } = "normal";
+        /// <summary>Farbe von Füllung und „Lädt“ beim Laden (Hex, leer = Grün).</summary>
+        public string ChargeColor { get; set; }
+        /// <summary>Wo die Lade-Anzeige erscheint: island (in der Island), left / right (eigene Pille am Bildschirmrand oben).</summary>
+        public string ChargePlace { get; set; } = "island";
+        /// <summary>Notch-Modus: Die Island klebt oben am Bildschirmrand – oben flach, nur unten abgerundet (wie beim MacBook).</summary>
+        public bool NotchMode { get; set; }
+        /// <summary>Form der Notch: curve (oben geschwungen in den Bildschirmrand übergehend, wie beim MacBook) oder straight (gerade Seiten).</summary>
+        public string NotchShape { get; set; } = "curve";
+        /// <summary>Beim Verbinden mit einem WLAN dessen Namen in der Island zeigen.</summary>
+        public bool ShowWifiName { get; set; } = true;
         /// <summary>Eigene Farbe pro App bei Nachrichten (App-Name → Hex).</summary>
         public Dictionary<string, string> AppColors { get; set; } = new Dictionary<string, string>();
         /// <summary>Eigene Farbe pro Gerät (Gerätename → Hex).</summary>

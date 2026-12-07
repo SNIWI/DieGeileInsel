@@ -132,6 +132,17 @@ flowchart LR
 - Aus: Pille und Kreis werden zusammen zentriert
 - Schatten auf eigener Fläche hinter der Pille, damit Wischen und Animationen flüssig bleiben
 
+### 4.4 Notch-Modus
+
+- `NotchMode` (Standard aus): Island klebt direkt am oberen Bildschirmrand (Reihe ohne 6-px-Abstand, `PosY` wird als 0 behandelt – nur seitlich verschiebbar)
+- Ecken: oben eckig, unten rund; Rundung `min(h/2, max(10, min(0,38·h, 26)))` – straffer als die Pille (iPhone: `min(h/2, 44)`)
+  - Zuschnitt des Inhalts: abgerundetes Rechteck, das um den Radius nach oben über die sichtbare Fläche hinausragt → oben gerade Kante
+- `NotchShape`: `curve` (Standard) oder `straight`
+  - `curve`: zwei „Ohren“ links und rechts oben außerhalb der Pille – nach innen gewölbter Viertelkreis, Größe `clamp(0,24·h, 7, 12)` px, 0,5 px Überlappung gegen Haarlinien, Füllung an den Hintergrund der Pille gebunden; skalieren mit allen Transformationen der Pille
+  - `straight`: glatte Seiten bis oben
+- `UpdatePillCorners()` bei jeder Größenänderung, `ApplyNotch()` beim Start und nach jeder Einstellungsänderung
+- **Beispiel** (`PreviewNotch`): schaltet die Notch 6 s lang vorübergehend ein (`notchPreview`), zeigt einen Hinweis darin, danach zurück
+
 ---
 
 ## 5. Bedienung
@@ -412,6 +423,14 @@ flowchart LR
   - schlafendes Gerät: letzter Wert bis 24 h mit „Ruhezustand“
   - Warnung nur unter `LogitechWarnAt` (10/15/20/30 %, Standard 15 %) und bei 5 %, je einmal bis geladen wird
   - Anzeige: Bluetooth-Seite (zuerst), Kachel „Maus & Tastatur“, API `/logitech`
+- **Ladegerät** (`PollPower`, `ShowChargingAlert`): Hinweis „Lädt“ / „Akkubetrieb“ beim Ein- und Ausstecken (3,5 s), siehe 8.14 Lade-Animation
+  - `ChargePlace`: `island` (Standard, Pille in der Island) · `left` / `right` (eigenes Fenster `SideToast` oben am Bildschirmrand der Island: schwarze 36-px-Pille, federt vom Rand herein, gleitet nach 3,5 s hinaus, Werkzeugfenster ohne Fokus, klickdurchlässig; ein neuer Hinweis ersetzt den alten)
+  - Farbe `ChargeColor` (leer = Grün) gilt für Symbol, Füllung und Prozent
+- **WLAN** (`ShowWifiName`, Standard an):
+  - `NetworkAvailabilityChanged` online → WLAN abfragen; mit WLAN Hinweis „Name · Verbunden“ (Symbol E701, blau, 3 s, Breite 250–340 je nach Name), sonst wie bisher „Online“
+  - `NetworkAddressChanged` (z. B. Wechsel von einem WLAN ins andere) → nach 1,5 s Ruhe abfragen, Hinweis nur bei neuem Namen
+  - Abfrage `Native.CurrentWifiName()` im Hintergrund über `netsh wlan show interfaces` (UTF-8), liest „Status/State“ und „SSID“ (nicht „BSSID“); beim Start nur merken, ohne Hinweis
+  - Windows gibt den Namen nur mit Standortfreigabe für Desktop-Apps heraus; ohne sie bleibt es bei „Online“ (Hinweis + Knopf „Standort-Einstellungen öffnen“ in den Einstellungen)
 
 ### 8.9 Downloads
 
@@ -487,13 +506,22 @@ flowchart LR
   - Kopieren: Symbol · Textanfang
   - Nachricht/Gerät: Banner + Hüpfer
 - Katzen hüpfen mit; „Bewegungen reduzieren“ (Windows) schaltet Animationen ab
+- **Lade-Animation** (`BatteryIcon.Set(pct, charging, anim, speed, color)`, nur beim Laden):
+  - `ChargeAnim` (Standard an) schaltet sie ab; `ChargeAnimParts` frei kombinierbar, mindestens ein Teil (Standard `fill,bolt,shine`):
+    - `fill`: Füllung von leer auf den aktuellen Stand, 850 ms, kubisch auslaufend
+    - `bolt`: Blitz springt federnd auf (Feder ζ 0,5, 520 ms, nach 180 ms)
+    - `shine`: weißer Verlaufsstreifen (9 px) läuft endlos durch die Füllung (900 ms, ab 700 ms)
+  - `ChargeAnimSpeed`: `slow` (×1,6) · `normal` · `fast` (×0,6) – Faktor auf alle Zeiten
+  - endlose Animation wird beim Entladen des Symbols (`Unloaded`) gestoppt; „Bewegungen reduzieren“ → ruhiges Symbol
+  - Einstellungen › Animationen › „Aufladen“: Schalter, Kapseln „Ablauf“, Tempo, Ort, Farbe (Grün, Gelb, Orange, Türkis, Blau, Lila, Weiß); jede Änderung spielt die Animation ab; Beispiele 78 % / 12 % / 100 % / Akkubetrieb und je Ort
 
 ### 8.15 Hinweise
 
 - **Design** (`AlertSize`): Klein (Standard) · Groß · Mitteilung (iPhone-Stil) · Minimal · Leuchtend
 - **Erscheinen** (`AlertMotion`): Schieben (Standard) · Tropfen · Ohne
 - Vorschau-Knöpfe für Claude, Gerät, Nachricht
-- **Kurz anzeigen:** Lautstärke, Kopieren, Feststelltaste, Geräte, Kamera-/Mikro-Punkte, Downloads, Bildschirmfoto-Vorschau
+- **Kurz anzeigen:** Lautstärke, Kopieren, Feststelltaste, Geräte, WLAN-Name, Kamera-/Mikro-Punkte, Downloads, Bildschirmfoto-Vorschau
+- **Beispiele:** Abschnitt mit allen Demos als Knöpfe (Navigation, Flug, Fahrdienst, Essen, Sport, Anruf, Bildschirmaufnahme, Hotspot, AirDrop, Face ID, Apple Pay, AirPods, Laden, Laden am Rand, WLAN, Stummmodus, Notch); dieselben neuen Einträge auch im Demo-Menü der Island
 - **Kamera-/Mikro-Punkte antippen:** Hinweis mit den Apps, die gerade Kamera bzw. Mikrofon benutzen
 - **Reihenfolge** (`AlertPriority`): oben zuerst, wichtigere unterbrechen
 
@@ -583,13 +611,14 @@ flowchart LR
   - durchsucht Seitennamen und alle Texte, Umlaute egal
   - bis zu 3 Fundstellen je Seite, Antippen hebt die Stelle hervor
 - **Schlüssel (Auswahl):**
-  - Größe & Position: `PageScale`, `PageWide`, `Scale`, `PosX`, `PosY`, `MonitorName`, `IslandFixedCenter`
+  - Größe & Position: `PageScale`, `PageWide`, `Scale`, `PosX`, `PosY`, `MonitorName`, `IslandFixedCenter`, `NotchMode`, `NotchShape`
   - Seiten: `Pages`, `WidgetPages`, `DashboardTiles`, `PageFont`, `PageStyle`, `PageLooks`, `NavIconsColor`
   - Aussehen: `AccentColor`, `IdlePill`, `Material`, `GlassTint`, `SpotifyColor`
   - Uhr: `ClockDate`, `ClockBattery`, `ClockSeconds`, `ClockStyle`, `ClockSize`
   - Ausblenden: `AutoHide`, `HideWithActivities`, `HideDelay`, `HideInFullscreen`
   - Animationen: `AnimModes`, `AnimColors`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
-  - Hinweise: `AlertSize`, `AlertMotion`, `AlertPriority`, `ShowVolume`, `ShowClipboard`, `ShowCapsLock`, `ShowBluetooth`, `ShowPrivacy`, `ShowScreenshots`, `MirrorNotifications`, `ReplyAutoSend`, `ReplyBackground`, `ReplyReturn`, `ShowDownloads`, `MessageHistory`, `ReplyApps`
+  - Laden: `ChargeAnim`, `ChargeAnimParts`, `ChargeAnimSpeed`, `ChargeColor`, `ChargePlace`
+  - Hinweise: `AlertSize`, `AlertMotion`, `AlertPriority`, `ShowVolume`, `ShowClipboard`, `ShowCapsLock`, `ShowBluetooth`, `ShowWifiName`, `ShowPrivacy`, `ShowScreenshots`, `MirrorNotifications`, `ReplyAutoSend`, `ReplyBackground`, `ReplyReturn`, `ShowDownloads`, `MessageHistory`, `ReplyApps`
   - Geräte-Licht: `BatteryGlow`, `BatteryLow`, `BatteryHigh`
   - Kopfhörer/AirPods: `AirPodsEnabled`, `AirPodsAap`, `AirPodsAutoPause`, `AirPodsAutoResume`, `AirPodsAutoSwitch`, `AirPodsNameFilter`
   - Wetter: `WeatherEnabled` (kleine Ansicht), `WeatherCity`, `WeatherUseLocation`
@@ -659,7 +688,8 @@ DynamicIsland/
 ├─ Program.cs              Einstieg, Einzelinstanz, Fehlerprotokoll
 ├─ IslandWindow.cs         Fenster, Layout, Gesten, Takt, Menüs, Ereignisse, API-Routen
 ├─ SetupWindow.cs          Einstellungsfenster
-├─ Ui.cs                   Design-Bausteine, Farben, Federanimation, TextBoost
+├─ Ui.cs                   Design-Bausteine, Farben, Federanimation, TextBoost, BatteryIcon (Lade-Animation)
+├─ SideToast.cs            kleine Pille am Bildschirmrand (Laden links/rechts oben)
 ├─ Activities/
 │  ├─ Activity.cs          Basisklasse + GenericActivity
 │  ├─ Activities.cs        Medien-Player, Timer, Stoppuhr, Sprachmemo, Uhr, Übersicht
@@ -720,4 +750,7 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 - Browser-Tabs als Musikdienst nur erkennbar, wenn der Songtitel im Fenstertitel steht (aktiver Tab)
 - Wetter-Tagesansicht für andere Tage nur in 2-Stunden-Schritten
 - Nachrichten-Verlauf geht beim Beenden verloren (gewollt)
+- WLAN-Name braucht die Standortfreigabe für Desktop-Apps (Windows 11); ohne sie nur „Online“
+- Lade-Animation, Pille am Rand, WLAN-Name und Notch-Modus bisher nur unter Windows (Linux und macOS noch nicht übertragen)
+- Notch-Modus: der kleine Kreis neben der Island bleibt rund und rückt mit nach oben
 - Noch keine Lizenzdatei im Repository
