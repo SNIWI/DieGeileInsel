@@ -699,6 +699,8 @@ DynamicIsland/
 
 Der Ordner `Linux/` (eigenes Projekt, vom Windows-Projekt ausgeschlossen) ist in der [Linux-Spezifikation](Linux/SPEZIFIKATION.md) beschrieben. Die Linux-Version übernimmt die Oberfläche dieses Projekts (Übertragung mit `Linux/tools/`) und bindet gemeinsame Dienste aus `Services/` direkt ein; Linux-Weichen darin stehen in `#if LINUX`. Nach Änderungen an Oberfläche oder Diensten deshalb auch das Linux-Projekt bauen.
 
+Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgeschlossen) baut die macOS-Version aus den Quellen der Linux-Version mit `LINUX` und `MACOS`. Ersetzt werden nur die Systemdienste (`Mac/Services/`: Objective-C-Brücke, CoreAudio, CoreGraphics, IOBluetooth, CoreBluetooth, Carbon-Tastenkürzel, Vision, Mitteilungsdatenbank); macOS-Abweichungen in gemeinsamen Dateien stehen in `#if MACOS`. Gebaut und signiert (ad hoc) wird auf einem Mac mit `Mac/build-mac.sh` oder im Workflow „macOS-App“ (`.github/workflows/mac-release.yml`, Tag `mac-v…`, von Hand ohne Tag nur als Artefakt). Beschreibung und Berechtigungen: [Mac/README.md](Mac/README.md).
+
 ---
 
 ## 15. Bekannte Einschränkungen und offene Punkte

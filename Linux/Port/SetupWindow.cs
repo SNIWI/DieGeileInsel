@@ -549,6 +549,26 @@ namespace DynamicIsland
             sys.Children.Add(Divider());
             sys.Children.Add(ToggleRow("Nach neuen Versionen suchen (GitHub)", s.UpdateCheck, v => { s.UpdateCheck = v; s.Save(); }, out _));
             root.Children.Add(Card(sys));
+#if MACOS
+            // macOS fragt für jede Fähigkeit einzeln; hier geht es direkt zur passenden Stelle der Systemeinstellungen
+            root.Children.Add(Header("Berechtigungen (macOS)"));
+            var perm = new StackPanel();
+            void Perm(string title, string why, string anchor)
+            {
+                if (perm.Children.Count > 0) perm.Children.Add(Divider());
+                perm.Children.Add(InfoRow(title, why));
+                perm.Children.Add(ButtonRow(SmallButton("Öffnen", () => LinuxShell.OpenPrivacy(anchor))));
+            }
+            Perm("Bedienungshilfen", "Einfügen aus dem Verlauf, Antworten, Tasten", "Privacy_Accessibility");
+            Perm("Bildschirmaufnahme", "Text vom Bildschirm lesen, Fenstertitel im App-Umschalter", "Privacy_ScreenCapture");
+            Perm("Festplattenvollzugriff", "Mitteilungen anderer Apps", "Privacy_AllFiles");
+            Perm("Bluetooth", "AirPods-Akku, Ohrerkennung, Geräuschkontrolle", "Privacy_Bluetooth");
+            Perm("Automation", "Spotify und Musik steuern", "Privacy_Automation");
+            Perm("Mikrofon", "Sprachmemos", "Privacy_Microphone");
+            root.Children.Add(Card(perm));
+            root.Children.Add(Footer("Alles ist freiwillig: Ohne eine Erlaubnis fällt nur die zugehörige Funktion weg. Musik aus Browsern und anderen Playern zeigt die Insel, " +
+                                     "wenn „media-control“ installiert ist (brew install media-control)."));
+#endif
 
             var quit = PressBorder(new Border
             {
@@ -781,8 +801,17 @@ namespace DynamicIsland
             notifStatus = StatusText("Status: " + host.Notifications.Status);
             nt.Children.Add(notifStatus);
             nt.Children.Add(Divider());
+#if MACOS
+            nt.Children.Add(ButtonRow(SmallButton("Festplattenvollzugriff erlauben", () => LinuxShell.OpenPrivacy("Privacy_AllFiles")),
+                                      SmallButton("Bedienungshilfen erlauben", () => LinuxShell.OpenPrivacy("Privacy_Accessibility"))));
+            root.Children.Add(Card(nt));
+            root.Children.Add(Footer("macOS gibt Mitteilungen anderer Apps nicht heraus. Die Insel liest sie deshalb aus der Datenbank der Mitteilungszentrale – " +
+                                     "dafür braucht sie „Festplattenvollzugriff“. Für Antworten tippt die Insel in die App; dafür braucht sie „Bedienungshilfen“. " +
+                                     "Nach dem Erlauben die Insel einmal neu starten."));
+#else
             nt.Children.Add(ButtonRow(SmallButton("Systemeinstellungen öffnen", () => IslandWindow.Open("ms-settings:privacy-notifications"))));
             root.Children.Add(Card(nt));
+#endif
 
             // ---------- Antworten pro App ----------
             root.Children.Add(Header("Antworten-Knopf pro App"));
@@ -1416,7 +1445,12 @@ namespace DynamicIsland
             lc.Children.Add(ButtonRow(SmallButton("In der Island zeigen", () => host.ShowClaudeLimits())));
             root.Children.Add(Card(lc));
             root.Children.Add(Footer("Die Limits (5 Stunden und Woche, nur mit Pro/Max-Abo) schickt Claude Code über seine Statuszeile – „Verbinden“ trägt sie mit ein, falls du noch keine eigene hast. " +
-                                     "Sie stehen auch in den Details der Claude-Pille und auf der Kachel „Claude-Limits“. Mit der Kachel „Claude diktieren“ sprichst du deine Nachricht an Claude (Spracheingabe mit nerd-dictation)."));
+                                     "Sie stehen auch in den Details der Claude-Pille und auf der Kachel „Claude-Limits“. Mit der Kachel „Claude diktieren“ sprichst du deine Nachricht an Claude (Spracheingabe mit " +
+#if MACOS
+                                     "der Diktierfunktion von macOS: zweimal die Fn-Taste)."));
+#else
+                                     "nerd-dictation)."));
+#endif
         }
 
         // =================================================================
@@ -1820,19 +1854,27 @@ namespace DynamicIsland
             w.Children.Add(Divider());
             w.Children.Add(ButtonRow(
                 FilledSmall("Bluetooth-Einstellungen", () => IslandWindow.Open("ms-settings:bluetooth")),
+#if !MACOS
                 SmallButton("LibrePods schließen & übernehmen", () =>
                 {
                     AapLink.CloseWPodsApp();
                     if (eng != null) { eng.Aap.Stop(); if (s.AirPodsEnabled && s.AirPodsAap) eng.Aap.Start(); }
                     Later(() => ShowPage("airpods"));
                 }),
+#endif
                 SmallButton("Neu prüfen", () => Later(() => ShowPage("airpods")))));
             root.Children.Add(Card(w));
             root.Children.Add(Footer(
                 "Damit schaltet die Island ANC, Transparenz, Adaptiv und Aus um, steuert die Konversationserkennung und zeigt den Akku auf 1 % genau. " +
+#if MACOS
+                "Unter macOS öffnet die Island den AirPods-Kanal (L2CAP) über IOBluetooth. macOS steuert die AirPods auch selbst: " +
+                "Lehnt das System den zweiten Kanal ab, steht das im Status, und die Geräuschkontrolle bleibt im Kontrollzentrum.\n\n" +
+                "Voraussetzung: Die AirPods sind gekoppelt und verbunden, und die Insel darf Bluetooth benutzen (Systemeinstellungen → Datenschutz & Sicherheit → Bluetooth)."));
+#else
                 "Unter Linux öffnet die Island den AirPods-Kanal (L2CAP) selbst über BlueZ – ohne Zusatzdienst, Treiber oder Testmodus.\n\n" +
                 "Voraussetzung: Die AirPods sind gekoppelt und verbunden. Nur ein Programm kann den Kanal gleichzeitig nutzen – läuft LibrePods, " +
                 "übernimmt „LibrePods schließen & übernehmen“ den Kanal für die Island."));
+#endif
 
             root.Children.Add(Header("Automatik"));
             var a = new StackPanel();
@@ -2206,6 +2248,15 @@ namespace DynamicIsland
             root.Children.Add(Card(r));
 
             root.Children.Add(Header("Apple Erinnerungen & Notizen"));
+#if MACOS
+            root.Children.Add(Card(StatusText(
+                "Erinnerungen: Liegen deine Listen in einem Microsoft-Konto (Systemeinstellungen → Internetaccounts → Microsoft Exchange → Erinnerungen), " +
+                "sind es dieselben wie in Microsoft To Do – die Island zeigt und meldet sie automatisch.\n\n" +
+                "Notizen: „Apple Notizen öffnen“ öffnet die App direkt.")));
+            root.Children.Add(ButtonRow(SmallButton("Erinnerungen öffnen", () => IslandWindow.Open("Reminders")),
+                                        SmallButton("Apple Notizen öffnen", () => IslandWindow.Open("Notes"))));
+            return;
+#endif
             root.Children.Add(Card(StatusText(
                 "Apple bietet für Erinnerungen und Notizen keine Schnittstelle für Linux. Der einfachste Weg:\n\n" +
                 "Erinnerungen: Auf dem iPhone unter Einstellungen → Apps → Erinnerungen → Accounts dein Outlook-/Microsoft-Konto hinzufügen " +
@@ -2398,7 +2449,12 @@ namespace DynamicIsland
             b.Children.Add(Divider());
             b.Children.Add(InfoRow("Text zusammenfassen / übersetzen", "Markieren und auf die Island ziehen"));
             root.Children.Add(Card(b));
-            root.Children.Add(Footer("Die Texterkennung läuft offline mit Tesseract (Pakete tesseract und tesseract-langpack-deu) – erkannter Text landet automatisch in der Zwischenablage. " +
+            root.Children.Add(Footer(
+#if MACOS
+                                     "Die Texterkennung läuft offline mit der Texterkennung von macOS (braucht die Erlaubnis „Bildschirmaufnahme“) – erkannter Text landet automatisch in der Zwischenablage. " +
+#else
+                                     "Die Texterkennung läuft offline mit Tesseract (Pakete tesseract und tesseract-langpack-deu) – erkannter Text landet automatisch in der Zwischenablage. " +
+#endif
                                      "Einfache Rechnungen wie 23 * 19 rechnet die Island selbst, ohne Gemini."));
         }
 

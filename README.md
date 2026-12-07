@@ -133,6 +133,10 @@ Die Linux-Version ist ab 2.0 deckungsgleich mit der Windows-Version: gleiche Obe
 
 Für Android-Tablets (und Handys ab Android 8) gibt es eine eigene, native App im Ordner [`Android/`](Android/README.md): Insel über allen Apps mit Musik, Mitteilungen samt Antworten, Timer, Downloads, Ladekabel und Bluetooth, dazu die große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Mitteilungen. Die APK baut der Workflow „Android-APK“.
 
+### macOS
+
+Die macOS-Version (Vorabversion) nutzt dieselbe Oberfläche wie die Linux-Version, mit Systemzugriff über CoreAudio, Bluetooth, AppKit und Vision. Die Insel liegt über der Menüleiste und auf MacBooks am Notch. Sie liegt im Ordner [`Mac/`](Mac/README.md), dort stehen Installation, Berechtigungen und die [Testliste](Mac/TESTLISTE.md).
+
 ### Aus dem Quellcode starten
 
 - Voraussetzung: [.NET 8 SDK](https://dotnet.microsoft.com/download)

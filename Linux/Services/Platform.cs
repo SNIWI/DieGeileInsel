@@ -71,6 +71,11 @@ namespace DynamicIsland
         public static async Task SpeakAsync(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
+#if MACOS
+            if ((await Proc.RunAsync("/usr/bin/say", "-v", "Anna", text)).ok) return;
+            await Proc.RunAsync("/usr/bin/say", text);
+            return;
+#endif
             if ((await Proc.RunAsync("spd-say", "-l", "de", "-w", text)).output != null) return;
             await Proc.RunAsync("espeak-ng", "-v", "de", text);
         }
@@ -153,6 +158,31 @@ namespace DynamicIsland
     /// <summary>Autostart über ~/.config/autostart (Gegenstück zum Run-Schlüssel der Registry).</summary>
     public static class Autostart
     {
+#if MACOS
+        // macOS: Startobjekt in ~/Library/LaunchAgents (startet die App beim Anmelden)
+        static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "LaunchAgents", "de.diegeileinsel.plist");
+
+        public static bool Enabled => File.Exists(FilePath);
+
+        public static void Set(bool on)
+        {
+            try
+            {
+                if (!on) { if (File.Exists(FilePath)) File.Delete(FilePath); return; }
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                string exe = Environment.ProcessPath ?? "";
+                int app = exe.IndexOf(".app/Contents/MacOS/", StringComparison.Ordinal);
+                string args = app > 0
+                    ? "<string>/usr/bin/open</string><string>-a</string><string>" + System.Security.SecurityElement.Escape(exe.Substring(0, app + 4)) + "</string>"
+                    : "<string>" + System.Security.SecurityElement.Escape(exe) + "</string>";
+                File.WriteAllText(FilePath,
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n" +
+                    "<plist version=\"1.0\"><dict><key>Label</key><string>de.diegeileinsel</string><key>ProgramArguments</key><array>" + args +
+                    "</array><key>RunAtLoad</key><true/></dict></plist>\n");
+            }
+            catch (Exception ex) { Program.Log(ex); }
+        }
+#else
         static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "autostart", "die-geile-insel.desktop");
 
         public static bool Enabled => File.Exists(FilePath);
@@ -168,6 +198,7 @@ namespace DynamicIsland
             }
             catch (Exception ex) { Program.Log(ex); }
         }
+#endif
     }
 
     /// <summary>Einstellungen, die es nur unter Linux gibt, und die Übernahme der früheren Linux-Einstellungen.</summary>

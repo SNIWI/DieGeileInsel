@@ -23,6 +23,19 @@ namespace DynamicIsland
         public static Bitmap CapturePrimary()
         {
             string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "insel-shot-" + Guid.NewGuid().ToString("N") + ".png");
+#if MACOS
+            // macOS: screencapture (Hauptbildschirm, ohne Ton). Ohne Erlaubnis „Bildschirmaufnahme“ kommt nur der Hintergrund.
+            try
+            {
+                using (var p = Process.Start(new ProcessStartInfo("/usr/sbin/screencapture", "-x -m \"" + file + "\"") { UseShellExecute = false, CreateNoWindow = true }))
+                    p?.WaitForExit(8000);
+                if (!File.Exists(file) || new FileInfo(file).Length == 0)
+                    throw new Exception("Bildschirmfoto fehlgeschlagen – bitte der Insel „Bildschirmaufnahme“ erlauben (Systemeinstellungen → Datenschutz & Sicherheit).");
+                using var fs = File.OpenRead(file);
+                return new Bitmap(fs);
+            }
+            finally { try { if (File.Exists(file)) File.Delete(file); } catch { } }
+#endif
             bool wayland = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
             var tools = wayland
                 ? new[] { ("grim", new[] { file }), ("gnome-screenshot", new[] { "-f", file }), ("spectacle", new[] { "-b", "-n", "-f", "-o", file }) }
@@ -61,6 +74,18 @@ namespace DynamicIsland
         /// <summary>Text im Bild erkennen (tesseract, Deutsch und Englisch).</summary>
         public static async Task<string> RecognizeAsync(Bitmap bmp)
         {
+#if MACOS
+            // macOS: Texterkennung des Systems (Vision), offline, Deutsch und Englisch
+            {
+                string f = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "insel-ocr-" + Guid.NewGuid().ToString("N") + ".png");
+                try
+                {
+                    using (var fs = File.Create(f)) bmp.Save(fs);
+                    return await Task.Run(() => MacVision.Recognize(f));
+                }
+                finally { try { if (File.Exists(f)) File.Delete(f); } catch { } }
+            }
+#endif
             if (!Proc.Exists("tesseract")) throw new Exception("Für die Texterkennung fehlt tesseract (Paket „tesseract“ bzw. „tesseract-ocr“ mit deutscher Sprache).");
             string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "insel-ocr-" + Guid.NewGuid().ToString("N") + ".png");
             try
@@ -103,7 +128,22 @@ namespace DynamicIsland
                 CanResize = false;
                 ShowInTaskbar = false;
                 Topmost = true;
+#if MACOS
+                // macOS: kein Vollbild-Modus (eigener Schreibtisch mit Animation), sondern randloses Fenster über dem Hauptbildschirm
+                Opened += (s, e) =>
+                {
+                    var scr = Screens.Primary ?? Screens.All.FirstOrDefault();
+                    if (scr != null)
+                    {
+                        Position = scr.Bounds.Position;
+                        Width = scr.Bounds.Width / scr.Scaling;
+                        Height = scr.Bounds.Height / scr.Scaling;
+                    }
+                    InputShape.Float(InputShape.NSWindow(this), 1000);
+                };
+#else
                 WindowState = WindowState.FullScreen;
+#endif
                 Cursor = new Cursor(StandardCursorType.Cross);
                 Background = new ImageBrush(shot) { Stretch = Stretch.Fill };
                 UseLayoutRounding = true;

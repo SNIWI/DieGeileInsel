@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    macOS-Version: gleiche Oberfläche wie die Linux-Version (Avalonia, aus der Windows-Version übertragen).
+    Neu für macOS sind nur die Systemzugriffe im Ordner Services (CoreAudio, IOBluetooth, CoreBluetooth,
+    AppKit, Vision …). Gebaut wird mit LINUX und MACOS: Was für Avalonia gilt, kommt aus den #if LINUX-Zweigen,
+    was macOS anders macht, aus #if MACOS.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>DynamicIsland</RootNamespace>
+    <AssemblyName>die-geile-insel</AssemblyName>
+    <Version>2.0.0</Version>
+    <RollForward>Major</RollForward>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);LINUX;MACOS</DefineConstants>
+    <NoWarn>CS4014;CS1998;CS0067;CS0169;CS0414;CS0649;CS8632;CA1416;CS0162;CS0618</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+  </ItemGroup>
+
+  <!-- eigene macOS-Dienste -->
+  <ItemGroup>
+    <Compile Include="Services/**/*.cs" />
+  </ItemGroup>
+
+  <!-- Oberfläche und plattformneutrale Dienste der Linux-Version -->
+  <ItemGroup>
+    <Compile Include="../Linux/**/*.cs" Exclude="../Linux/obj/**;../Linux/bin/**;../Linux/tools/**;../Linux/Fertig/**" LinkBase="Linux" />
+    <!-- unter macOS ersetzt (Services dieses Ordners, gleiche Klassen und Schnittstellen) -->
+    <Compile Remove="../Linux/Services/WinCompat.cs" />
+    <Compile Remove="../Linux/Services/Desktop.cs" />
+    <Compile Remove="../Linux/Services/AirPodsLinux.cs" />
+    <Compile Remove="../Linux/Services/AirPodsAapLinux.cs" />
+    <Compile Remove="../Linux/Services/InputShape.cs" />
+    <Compile Remove="../Linux/Services/LinuxShell.cs" />
+    <Compile Remove="../Linux/Services/LogitechLinux.cs" />
+  </ItemGroup>
+
+  <!-- gemeinsamer Code mit der Windows-Version -->
+  <ItemGroup>
+    <Compile Include="../Services/Settings.cs" Link="Shared/Settings.cs" />
+    <Compile Include="../Services/LocalApi.cs" Link="Shared/LocalApi.cs" />
+    <Compile Include="../Services/Extensions.cs" Link="Shared/Extensions.cs" />
+    <Compile Include="../Services/Gemini.cs" Link="Shared/Gemini.cs" />
+    <Compile Include="../Services/Spotify.cs" Link="Shared/Spotify.cs" />
+    <Compile Include="../Services/TodoService.cs" Link="Shared/TodoService.cs" />
+    <Compile Include="../Services/Obsidian.cs" Link="Shared/Obsidian.cs" />
+    <Compile Include="../Services/Discord.cs" Link="Shared/Discord.cs" />
+    <Compile Include="../Services/Weather.cs" Link="Shared/Weather.cs" />
+    <Compile Include="../Services/CalendarService.cs" Link="Shared/CalendarService.cs" />
+    <Compile Include="../Services/Teams.cs" Link="Shared/Teams.cs" />
+    <Compile Include="../Services/AirPods.cs" Link="Shared/AirPods.cs" />
+    <Compile Include="../Services/Logitech.cs" Link="Shared/Logitech.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../Linux/Assets/die-geile-insel.svg" Link="die-geile-insel.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

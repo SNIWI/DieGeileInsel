@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -25,8 +25,13 @@ namespace DynamicIsland
         {
             Demo = args.Any(a => a == "--demo" || a.StartsWith("--demo-alert="));
             DemoAlert = args.FirstOrDefault(a => a.StartsWith("--demo-alert="))?.Substring(13);
+#if MACOS
+            MacMisc.FixPath();
+            single = new Mutex(true, "DieGeileInsel.Mac." + Environment.UserName + Environment.GetEnvironmentVariable("INSEL_INSTANZ"), out bool first);
+#else
             single = new Mutex(true, "DieGeileInsel.Linux." + Environment.UserName, out bool first);
-            if (!first) { Console.WriteLine("Die Geile Insel lÃ¤uft bereits."); return 0; }
+#endif
+            if (!first) { Console.WriteLine("Die Geile Insel läuft bereits."); return 0; }
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log(e.ExceptionObject as Exception);
             try
             {
@@ -39,14 +44,23 @@ namespace DynamicIsland
             AppBuilder.Configure<App>()
                 .UsePlatformDetect()
                 .WithInterFont()
+#if MACOS
+                .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true })
+#else
                 .With(new X11PlatformOptions { EnableMultiTouch = true })
+#endif
                 .LogToTrace();
 
-        /// <summary>Datenordner: $XDG_CONFIG_HOME/die-geile-insel (Standard ~/.config/die-geile-insel).</summary>
+        /// <summary>Datenordner: $XDG_CONFIG_HOME/die-geile-insel (Standard ~/.config/die-geile-insel), macOS: ~/Library/Application Support/die-geile-insel.</summary>
         public static string DataDir
         {
             get
             {
+#if MACOS
+                string own = Environment.GetEnvironmentVariable("INSEL_DATEN");
+                if (!string.IsNullOrWhiteSpace(own)) return own;
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "die-geile-insel");
+#endif
                 string cfg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
                 if (string.IsNullOrWhiteSpace(cfg)) cfg = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
                 return Path.Combine(cfg, "die-geile-insel");
@@ -77,7 +91,7 @@ namespace DynamicIsland
         public override void Initialize()
         {
             Styles.Add(new FluentTheme());
-            // WPF-Verhalten: Eingabefelder ohne MindestgrÃ¶ÃŸe des Fluent-Designs (sonst wachsen die Seiten)
+            // WPF-Verhalten: Eingabefelder ohne Mindestgröße des Fluent-Designs (sonst wachsen die Seiten)
             Styles.Add(new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.OfType<TextBox>(x))
             {
                 Setters = { new Avalonia.Styling.Setter(Avalonia.Layout.Layoutable.MinHeightProperty, 0.0),
@@ -96,7 +110,7 @@ namespace DynamicIsland
                 desktop.MainWindow = island;
                 island.Show();
                 SetupTray();
-                // Fehlersuche: INSEL_DUMP=1 â†’ liegt â€žbaum.jetztâ€œ im Datenordner, wird der Element-Baum nach â€žbaum.txtâ€œ geschrieben
+                // Fehlersuche: INSEL_DUMP=1 → liegt „baum.jetzt“ im Datenordner, wird der Element-Baum nach „baum.txt“ geschrieben
                 if (Environment.GetEnvironmentVariable("INSEL_DUMP") == "1")
                     AppDomain.CurrentDomain.FirstChanceException += (s, e) =>
                     {
@@ -131,7 +145,7 @@ namespace DynamicIsland
             try
             {
                 var menu = new NativeMenu();
-                var open = new NativeMenuItem("Insel Ã¶ffnen");
+                var open = new NativeMenuItem("Insel öffnen");
                 open.Click += (s, e) => island.OpenDashboard();
                 var settings = new NativeMenuItem("Einstellungen");
                 settings.Click += (s, e) => island.OpenSetup();

@@ -13,6 +13,11 @@ namespace DynamicIsland
     public sealed class UpdateService
     {
         const string Api = "https://api.github.com/repos/SNIWI/DieGeileInsel/releases?per_page=20";
+#if MACOS
+        const string TagPrefix = "mac-v", Agent = "DieGeileInsel-macOS";
+#else
+        const string TagPrefix = "linux-v", Agent = "DieGeileInsel-Linux";
+#endif
         public static readonly Version Current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
         public static string CurrentText => $"{Current.Major}.{Current.Minor}.{Current.Build}";
         // erst nach Current anlegen (CreateClient braucht die Versionsnummer)
@@ -26,7 +31,7 @@ namespace DynamicIsland
         static HttpClient CreateClient()
         {
             var c = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("DieGeileInsel-Linux/" + CurrentText);   // GitHub verlangt einen Namen, ohne persönliche Daten
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(Agent + "/" + CurrentText);   // GitHub verlangt einen Namen, ohne persönliche Daten
             c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             return c;
         }
@@ -44,8 +49,8 @@ namespace DynamicIsland
                 foreach (var r in list)
                 {
                     string tag = r?["tag_name"]?.GetValue<string>() ?? "";
-                    if (!tag.StartsWith("linux-v") || (r["draft"]?.GetValue<bool>() ?? false)) continue;
-                    if (!Version.TryParse(tag.Substring(7), out var v)) continue;
+                    if (!tag.StartsWith(TagPrefix) || (r["draft"]?.GetValue<bool>() ?? false)) continue;
+                    if (!Version.TryParse(tag.Substring(TagPrefix.Length), out var v)) continue;
                     if (best == null || v > best) { best = v; url = r["html_url"]?.GetValue<string>(); }
                 }
                 if (best == null) return;

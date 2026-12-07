@@ -13,6 +13,7 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 - Lokale API: `/state` (Zustand als JSON), `/events` (Ereignis-Strom für Antippen, Knöpfe und Songwechsel), `/shelf` (Ablage), bei `/show` neu `image`, `btn` und `open`
 - Kamera- und Mikrofon-Punkte antippen zeigt, welche Apps sie gerade benutzen
 - Linux: Ablage (über Zwischenablage und Dateiauswahl, da X11 unter Avalonia kein Ziehen zwischen Programmen kennt), Bildschirmfoto-Vorschau über den Screenshot-Ordner, Erweiterungen (`.sh`, `.py`, `.js`, ausführbare Dateien)
+- macOS-Version (Vorabversion, noch nicht auf einem Mac geprüft): gleiche Oberfläche wie unter Windows und Linux, Systemzugriff über CoreAudio, IOBluetooth, CoreBluetooth, AppKit und Vision; Insel über der Menüleiste und am Notch, Musik aus Spotify und Musik (andere Player mit media-control), Mitteilungen über die Datenbank der Mitteilungszentrale, Texterkennung von macOS, Bereich „Berechtigungen (macOS)“; Ordner `Mac/`, GitHub-Workflow „macOS-App“ (Tag `mac-v…`)
 
 ### Geändert
 
@@ -22,6 +23,7 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 ### Behoben
 
 - Linux: kopierte Bilder landeten nie im Zwischenablage-Verlauf
+- Linux: Umlaute im Menü des Infobereichs waren verstümmelt („Insel Ã¶ffnen“)
 
 ## [2.0.0] – 03.12.2026
 

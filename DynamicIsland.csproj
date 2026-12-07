@@ -21,6 +21,9 @@
     <Compile Remove="Linux/**" />
     <None Remove="Linux/**" />
     <EmbeddedResource Remove="Linux/**" />
+    <Compile Remove="Mac/**" />
+    <None Remove="Mac/**" />
+    <EmbeddedResource Remove="Mac/**" />
   </ItemGroup>
 
 </Project>

@@ -22,7 +22,7 @@ namespace DynamicIsland
     /// alle Player am Sitzungsbus (Spotify, Firefox, Chrome, VLC …) direkt per busctl, ersatzweise playerctl.
     /// Mit D-Bus-Signalen kommen Titelwechsel sofort an.
     /// </summary>
-    public sealed class MediaService
+    public sealed partial class MediaService
     {
         static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         const char Sep = '\u001f';
@@ -173,6 +173,7 @@ namespace DynamicIsland
 
         DateTime lastRead = DateTime.MinValue;
 
+#if !MACOS
         async Task ReadAsync()
         {
             lastRead = DateTime.Now;
@@ -265,6 +266,7 @@ namespace DynamicIsland
 
         static TimeSpan Micro(string s) =>
             long.TryParse(s?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long us) && us > 0 ? TimeSpan.FromTicks(us * 10) : TimeSpan.Zero;
+#endif
 
         async Task<Bitmap> LoadCoverAsync(string url)
         {
@@ -304,6 +306,7 @@ namespace DynamicIsland
         public void Next() { if (Program.Demo) { DemoNext(1); return; } Command("Next", "next"); }
         public void Previous() { if (Program.Demo) { DemoNext(-1); return; } Command("Previous", "previous"); }
 
+#if !MACOS
         public void ToggleShuffle()
         {
             if (current == null) return;
@@ -368,6 +371,7 @@ namespace DynamicIsland
             await Task.Delay(250);
             await RefreshPropsAsync();
         }
+#endif
 
         // ---- Titel, Dienste, Namen (wie Windows) ----
         static readonly Regex UrlLike = new Regex(@"^(?:[a-z][a-z0-9+.-]*://)?(?<host>[\w-]+(?:\.[\w-]+)+)(?::\d+)?/\S*$", RegexOptions.IgnoreCase);
@@ -485,6 +489,7 @@ namespace DynamicIsland
             return id.Length == 0 ? "" : char.ToUpperInvariant(id[0]) + id.Substring(1);
         }
 
+#if !MACOS
         /// <summary>Öffnet bzw. holt die App nach vorn, aus der die Musik kommt (MPRIS „Raise“).</summary>
         public void OpenApp()
         {
@@ -492,6 +497,7 @@ namespace DynamicIsland
             if (!string.IsNullOrEmpty(b)) _ = Bus.SendAsync(false, b, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "Raise");
             else if (!string.IsNullOrEmpty(current?.Desktop)) Proc.Open(current.Desktop);
         }
+#endif
 
         /// <summary>Kräftigste Farbe des Covers (wie unter Windows).</summary>
         /// <summary>Verkleinert jedes Bild (auch gerenderte Demo-Cover) auf 16 × 16 Pixel.</summary>

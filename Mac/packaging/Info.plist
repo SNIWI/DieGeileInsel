@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>Die Geile Insel</string>
+  <key>CFBundleDisplayName</key>
+  <string>Die Geile Insel</string>
+  <key>CFBundleIdentifier</key>
+  <string>de.diegeileinsel.app</string>
+  <key>CFBundleExecutable</key>
+  <string>die-geile-insel</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>@VERSION@</string>
+  <key>CFBundleVersion</key>
+  <string>@VERSION@</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>de</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>12.0</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.utilities</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Die Insel nimmt Sprachmemos auf, wenn du sie startest.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Die Insel zeigt den Akku deiner AirPods, erkennt, ob sie im Ohr sind, und schaltet die Geräuschkontrolle.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Die Insel zeigt und steuert die Wiedergabe von Spotify und Musik.</string>
+</dict>
+</plist>

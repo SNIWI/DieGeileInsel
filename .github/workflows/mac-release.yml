@@ -1,0 +1,57 @@
+# Baut die macOS-App (Apple Silicon und Intel) als zip.
+# Bei einem Tag „mac-v…“ hängt sie an das Release. Von Hand (Actions → macOS-App → Run workflow) ohne Tag:
+# nur bauen, die zips liegen dann als Artefakt am Workflow-Lauf (zum Testen, ohne Release).
+name: macOS-App
+
+on:
+  push:
+    tags: ['mac-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag, an das die App gehängt wird (z. B. mac-v2.0.0). Leer = nur bauen.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'   # C# 14 (Erweiterungsmitglieder der WPF-Brücke); Ziel bleibt net8.0
+
+      - name: Werkzeug für das App-Symbol
+        run: brew install librsvg
+
+      - name: Bauen und packen
+        working-directory: Mac
+        run: |
+          set -e
+          chmod +x build-mac.sh
+          mkdir -p ../out
+          for rid in osx-arm64 osx-x64; do
+            ./build-mac.sh "$rid"
+            mv Fertig/*.zip ../out/
+          done
+          cd ../out && shasum -a 256 * > SHA256SUMS.txt && ls -l
+
+      - name: Als Artefakt ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: die-geile-insel-mac
+          path: out/*
+
+      - name: An das Release hängen
+        if: github.event_name == 'push' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: gh release upload "$TAG" out/* --clobber

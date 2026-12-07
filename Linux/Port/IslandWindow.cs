@@ -2480,8 +2480,14 @@ namespace DynamicIsland
             {
                 g.Glyph = "";
                 g.Accent = ClaudeTracker.Orange;
+#if MACOS
+                // macOS: Diktierfunktion des Systems, die Insel zeigt den Kurzbefehl
+                g.LeftText = "Diktieren: 2× Fn";
+                g.RightText = app ? "Claude" : "aktives Fenster";
+#else
                 g.LeftText = dict switch { Dictation.Result.Started => "Sprich jetzt", Dictation.Result.Stopped => "Diktat beendet", _ => "nerd-dictation fehlt" };
                 g.RightText = dict == Dictation.Result.Missing ? "installieren" : app ? "Claude" : "aktives Fenster";
+#endif
                 g.CompactW = 280;
             });
         }
@@ -4482,6 +4488,13 @@ namespace DynamicIsland
             bool found = false;
             try
             {
+#if MACOS
+                await MacBt.Refresh(true);
+                found = MacBt.Devices.Any(d => IsAirPodsName(d.Name));
+                pairedAirPods = found;
+                pairedAirPodsChecked = DateTime.Now;
+                return found;
+#endif
                 // Linux: gekoppelte Geräte aus BlueZ
                 var res = await Bus.CallAsync(true, "org.bluez", "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects");
                 if ((res as System.Text.Json.Nodes.JsonArray)?.FirstOrDefault() is System.Text.Json.Nodes.JsonObject objs)
@@ -5089,6 +5102,10 @@ namespace DynamicIsland
 
         static IEnumerable<string> ScreenshotFolders()
         {
+#if MACOS
+            // macOS: Ablageort von „Bildschirmfoto“ (Standard Schreibtisch), Dateien „Bildschirmfoto …“ bzw. „Screenshot …“
+            return new[] { MacMisc.ScreenshotFolder() }.Where(System.IO.Directory.Exists);
+#endif
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string pics = System.IO.Path.Combine(home, "Pictures");
             try
@@ -5118,6 +5135,15 @@ namespace DynamicIsland
                         if (root && !(n.StartsWith("screenshot") || n.StartsWith("bildschirmfoto") || n.Contains("_scrot") || n.StartsWith("flameshot"))) return;
                         Dispatcher.UIThread.Post(() => _ = OnShotFile(e.FullPath));
                     };
+#if MACOS
+                    // macOS schreibt erst eine versteckte Datei („.Bildschirmfoto …“) und benennt sie dann um
+                    w.Renamed += (s, e) =>
+                    {
+                        string n = System.IO.Path.GetFileName(e.FullPath).ToLowerInvariant();
+                        if (!(n.StartsWith("screenshot") || n.StartsWith("bildschirmfoto"))) return;
+                        Dispatcher.UIThread.Post(() => _ = OnShotFile(e.FullPath));
+                    };
+#endif
                     w.EnableRaisingEvents = true;
                     shotWatchers.Add(w);
                 }
