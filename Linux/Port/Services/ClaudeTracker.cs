@@ -488,6 +488,9 @@ namespace DynamicIsland
         /// <summary>Gesprächsverlauf von Claude Code (aus den Hooks) – verrät, ob mit Esc abgebrochen wurde.</summary>
         public string Transcript { get; set; } = "";
         public string Project => project;
+        /// <summary>Was Claude gerade tut (für /state).</summary>
+        public string Action => action;
+        public DateTime TaskStart => taskStart;
         public TimeSpan DoneAfter => doneAfter;
 
         // ---------------------------------------------------------------

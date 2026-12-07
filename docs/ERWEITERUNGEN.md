@@ -107,11 +107,16 @@ Ein zweiter Aufruf mit derselben `id` aktualisiert die Pille, statt eine neue an
   "page": null,
   "media": { "title": "…", "artist": "…", "playing": true, "app": "Spotify" },
   "activities": ["cpu"],
-  "shelf": 3
+  "shelf": 3,
+  "claude": { "state": "working", "project": "smart-dock", "action": "Bearbeitet App.cs", "seconds": 84, "five": 42, "week": 18 },
+  "weather": { "temp": 7, "code": 3, "day": true, "text": "Bewölkt", "place": "Berlin" },
+  "next": { "title": "Daily", "start": "2026-12-08T09:30:00", "end": "2026-12-08T09:45:00", "location": "Teams" }
 }
 ```
 
 `media` ist `null`, wenn nichts läuft oder der Demo-Modus aktiv ist. `activities` listet die `id`s der eigenen Pillen.
+
+`claude` zeigt die wichtigste Claude-Code-Sitzung (arbeitet vor wartet vor fertig): `state` ist `working`, `waiting` oder `done`, `seconds` die bisherige Dauer, `five` und `week` die Nutzungs-Limits in Prozent (`null`, solange die Statuszeile nichts geschickt hat). Ohne Sitzung und ohne Limits ist `claude` `null`. `weather` ist `null`, bis das Wetter geladen ist; `code` ist der WMO-Wettercode von Open-Meteo. `next` ist der nächste Termin in den kommenden 24 Stunden (ohne ganztägige), sonst `null`. Smart-Dock liest diese Felder für seine Widgets.
 
 ### `/events`: Ereignis-Strom
 

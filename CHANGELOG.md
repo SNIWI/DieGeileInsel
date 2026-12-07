@@ -16,6 +16,7 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ### Geändert
 
+- Lokale API: `/state` liefert jetzt auch `claude` (Sitzung und Limits), `weather` und `next` (nächster Termin), z. B. für Smart-Dock
 - Lokale API lehnt Aufrufe aus Webseiten im Browser ab, damit keine Seite Pillen setzen oder mitlesen kann
 - Für Tests: `INSEL_DATEN`, `INSEL_INSTANZ` und `INSEL_API_PORT` starten eine zweite, getrennte Insel
 
