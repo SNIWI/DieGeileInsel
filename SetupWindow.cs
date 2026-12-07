@@ -98,6 +98,17 @@ namespace DynamicIsland
         readonly HashSet<CatConfig> openCats = new HashSet<CatConfig>();
         TextBlock discordStatus, notifStatus, spotifyStatus;
         TextBlock teamsStatus;
+        /// <summary>Funktion, deren Tastenkürzel gerade aufgenommen wird (null = keine).</summary>
+        string recordingKey;
+        Func<KeyEventArgs, bool> recordKey;
+
+        /// <summary>Aufnahme abbrechen (Seitenwechsel, Fenster zu) – Kürzel wieder anmelden, sonst blieben sie aus.</summary>
+        void CancelHotkeyRecording()
+        {
+            if (recordingKey == null) return;
+            recordingKey = null;
+            host.RegisterHotkeys();
+        }
         TextBox spotifyIdBox;
         TextBox clientIdBox;
         PasswordBox secretBox;
@@ -126,6 +137,7 @@ namespace DynamicIsland
             host.Todo.StatusChanged += OnTodoStatus;
             Closed += (o, e) =>
             {
+                CancelHotkeyRecording();
                 host.Discord.StatusChanged -= OnDiscordStatus;
                 host.Teams.StatusChanged -= OnTeamsStatus;
                 host.Spotify.StatusChanged -= OnSpotifyStatus;
@@ -152,6 +164,8 @@ namespace DynamicIsland
             // Strg+F = suchen, Esc = Suche leeren
             PreviewKeyDown += (o, e) =>
             {
+                // neues Tastenkürzel wird gerade aufgenommen: Taste gehört dorthin
+                if (recordKey != null && recordingKey != null) { if (recordKey(e)) e.Handled = true; return; }
                 if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { searchBox.Focus(); searchBox.SelectAll(); e.Handled = true; }
                 else if (e.Key == Key.Escape && searchBox.Text.Length > 0) { searchBox.Text = ""; e.Handled = true; }
             };
@@ -169,6 +183,7 @@ namespace DynamicIsland
         {
             if (page == "discord") SaveDiscordFields();
             if (page == "spotify") SaveSpotifyId();
+            CancelHotkeyRecording();
             bool same = key == page;
             double offset = same ? content.VerticalOffset : 0;
             page = VisiblePages.Any(p => p.Key == key) ? key : "general";
@@ -492,12 +507,15 @@ namespace DynamicIsland
                 Math.Max(0, Array.IndexOf(notchShapes, s.NotchShape ?? "curve")),
                 i => { s.NotchShape = notchShapes[i]; Apply(); host.PreviewNotch(); }));
             size.Children.Add(Divider());
+            size.Children.Add(ToggleRow("Notch: Maus drauf = aufklappen", s.NotchHoverOpen, v => { s.NotchHoverOpen = v; Apply(); }, out _));
+            size.Children.Add(Divider());
             size.Children.Add(ButtonRow(SmallButton("Beispiel: Notch ansehen", host.PreviewNotch)));
             root.Children.Add(Card(size));
             root.Children.Add(Footer("Frei verschieben: rechte Maustaste auf der Island gedrückt halten und ziehen – auch auf einen anderen Bildschirm. Rastet nur in der Mitte ein. " +
                                      "„Genau in der Mitte“: Die Island rutscht nicht zur Seite, wenn rechts daneben der kleine Kreis erscheint. Aus: Island und Kreis werden zusammen zentriert. " +
                                      "Notch-Modus: Die Island klebt direkt am oberen Bildschirmrand – oben gerade, nur unten abgerundet – und lässt sich nur noch seitlich verschieben. " +
-                                     "Geschwungen: oben links und rechts geht sie mit einer nach innen gewölbten Rundung in den Rand über, wie beim MacBook. Gerade: glatte Seiten bis ganz nach oben."));
+                                     "Geschwungen: oben links und rechts geht sie mit einer nach innen gewölbten Rundung in den Rand über, wie beim MacBook. Gerade: glatte Seiten bis ganz nach oben. " +
+                                     "Maus drauf: die Notch klappt nach kurzem Verweilen zur Übersicht auf und schließt sich, wenn du wegfährst. Der kleine Kreis daneben wird zur zweiten kleinen Notch."));
 
             // ---------- Seiten: Schrift + Stil ----------
             root.Children.Add(Header("Seiten"));
@@ -1060,7 +1078,22 @@ namespace DynamicIsland
             charge.Children.Add(new Border { Height = 8 });
             charge.Children.Add(ChipLine("Farbe", colorChips));
             charge.Children.Add(Divider());
+            var fullSteps = new[] { 80, 90, 100 };
+            FrameworkElement fullRow = null;
+            charge.Children.Add(ToggleRow("„Akku voll“ melden", s.BatteryFullAlert, v =>
+            {
+                s.BatteryFullAlert = v; s.Save();
+                if (fullRow != null) fullRow.Visibility = v ? Visibility.Visible : Visibility.Collapsed;
+                if (v) host.ShowBatteryFullAlert(s.BatteryFullAt);
+            }, out _));
+            fullRow = new StackPanel { Children = { Divider(), SegmentRow("Melden bei", fullSteps.Select(x => x + " %").ToArray(),
+                Math.Max(0, Array.IndexOf(fullSteps, s.BatteryFullAt) < 0 ? 2 : Array.IndexOf(fullSteps, s.BatteryFullAt)),
+                i => { s.BatteryFullAt = fullSteps[i]; s.Save(); host.ShowBatteryFullAlert(fullSteps[i]); }) } };
+            fullRow.Visibility = s.BatteryFullAlert ? Visibility.Visible : Visibility.Collapsed;
+            charge.Children.Add(fullRow);
+            charge.Children.Add(Divider());
             charge.Children.Add(ButtonRow(SmallButton("Beispiel: lädt (78 %)", TestCharge),
+                                          SmallButton("Akku voll", () => host.ShowBatteryFullAlert(s.BatteryFullAt)),
                                           SmallButton("Fast leer (12 %)", () => host.ShowChargingAlert(true, 12)),
                                           SmallButton("Voll (100 %)", () => host.ShowChargingAlert(true, 100)),
                                           SmallButton("Akkubetrieb", () => host.ShowChargingAlert(false, 78)),
@@ -1071,7 +1104,8 @@ namespace DynamicIsland
             root.Children.Add(Card(charge));
             root.Children.Add(Footer("Erscheint, wenn du das Ladegerät einsteckst – in der Island oder als eigene kleine Pille oben am linken bzw. rechten Bildschirmrand. Füllung: der Akku füllt sich bis zum aktuellen Stand. " +
                                      "Blitz: das Lade-Symbol springt federnd auf. Lichtstreifen: ein heller Schimmer läuft immer wieder durch die Füllung. " +
-                                     "Die Farbe gilt für Füllung und Text „Lädt“. Sind in Windows Animationen ausgeschaltet, bleibt das Symbol ruhig."));
+                                     "Die Farbe gilt für Füllung und Text „Lädt“. „Akku voll“ kommt einmal pro Ladevorgang, wenn der gewählte Stand erreicht ist – 80 % schont den Akku. " +
+                "Bei „Akku schwach“ pulsiert der Akku rot. Sind in Windows Animationen ausgeschaltet, bleibt das Symbol ruhig."));
 
             // ---------- Pro Ereignis: eine Karte je Ereignis ----------
             root.Children.Add(Header("Pro Ereignis"));
@@ -2517,22 +2551,137 @@ namespace DynamicIsland
         void BuildKeys(StackPanel root)
         {
             root.Children.Add(Header("Überall verfügbar"));
+            s.Hotkeys ??= new Dictionary<string, string>();
             var hk = new StackPanel();
-            void AddKey(string what, string keys)
+            var keyStatus = StatusText("");
+            keyStatus.Margin = new Thickness(16, 4, 16, 8);
+            var refreshers = new List<Action>();
+            void RefreshAll() { foreach (var r in refreshers) r(); }
+            void ShowFailures()
             {
-                if (hk.Children.Count > 0) hk.Children.Add(Divider());
-                hk.Children.Add(InfoRow(what, keys));
+                var f = host.HotkeyFailures;
+                if (f.Count > 0) { keyStatus.Text = "Schon von einem anderen Programm belegt: " + string.Join(", ", f) + " – bitte ein anderes Kürzel wählen."; keyStatus.Foreground = Ui.Br(Ui.Orange); }
             }
-            AddKey("Übersicht öffnen", "Strg + Alt + Leertaste");
-            AddKey("Kurzbefehle", "Strg + Alt + K");
-            AddKey("Downloads", "Strg + Alt + D");
-            AddKey("Zwischenablage-Verlauf", "Strg + Alt + V");
-            AddKey("Offene Apps", "Strg + Alt + A");
-            AddKey("Mikro an / aus (Teams oder Discord)", "Strg + Alt + M");
-            AddKey("Gemini fragen", "Strg + Alt + G");
-            AddKey("Text vom Bildschirm lesen", "Strg + Alt + T");
-            AddKey("Neue Aufgabe (To Do)", "Strg + Alt + N");
+            void Save(string key, string combo)
+            {
+                var def = IslandWindow.HotkeyActions.First(a => a.Key == key).Default;
+                if (combo == def) s.Hotkeys.Remove(key); else s.Hotkeys[key] = combo;   // Standard nicht extra speichern
+                s.Save();
+                host.RegisterHotkeys();
+                keyStatus.Text = ""; keyStatus.Foreground = Secondary;
+                ShowFailures();
+                RefreshAll();
+            }
+
+            foreach (var (_, key, name, def) in IslandWindow.HotkeyActions)
+            {
+                var k = key; var d = def;
+                if (hk.Children.Count > 0) hk.Children.Add(Divider());
+                var row = new Grid { MinHeight = 48, Margin = new Thickness(16, 0, 12, 0) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var label = Ui.Text(name, 14.5, Ui.White, false);
+                label.VerticalAlignment = VerticalAlignment.Center;
+
+                var keyText = Ui.Text("", 13, Ui.White, true);
+                var keyBtn = new Border
+                {
+                    CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 6, 12, 6), MinWidth = 120,
+                    Background = FieldBrush, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center,
+                    Child = keyText, ToolTip = "Klicken und neues Kürzel drücken (Esc = abbrechen, Entf = aus)"
+                };
+                keyText.HorizontalAlignment = HorizontalAlignment.Center;
+                var reset = Ui.RoundButton("", 11, () => Save(k, d), 28, FieldBrush, Ui.White);
+                reset.ToolTip = "Standard (" + HotkeyText.Display(d) + ")";
+                reset.Margin = new Thickness(8, 0, 0, 0);
+                reset.VerticalAlignment = VerticalAlignment.Center;
+                var clear = Ui.RoundButton("", 11, () => Save(k, ""), 28, FieldBrush, Ui.White);
+                clear.ToolTip = "Kürzel aus";
+                clear.Margin = new Thickness(6, 0, 0, 0);
+                clear.VerticalAlignment = VerticalAlignment.Center;
+
+                void Paint()
+                {
+                    bool rec = recordingKey == k;
+                    var combo = host.HotkeyFor(k);
+                    keyText.Text = rec ? "Tasten drücken …" : HotkeyText.Display(combo);
+                    keyText.Foreground = rec ? Ui.White : string.IsNullOrEmpty(combo) ? Secondary : Ui.White;
+                    keyBtn.Background = rec ? BlueBrush : FieldBrush;
+                    reset.Visibility = combo == d ? Visibility.Hidden : Visibility.Visible;
+                    clear.Visibility = string.IsNullOrEmpty(combo) ? Visibility.Hidden : Visibility.Visible;
+                }
+                refreshers.Add(Paint);
+                keyBtn.MouseLeftButtonUp += (o, e) =>
+                {
+                    e.Handled = true;
+                    if (recordingKey == k) { StopRecording(); return; }
+                    recordingKey = k;
+                    host.UnregisterHotkeys();   // sonst fängt Windows das Kürzel ab, bevor es hier ankommt
+                    keyStatus.Text = "„" + name + "“: neues Kürzel drücken – mit Strg, Alt oder Win (oder eine F-Taste). Esc bricht ab, Entf schaltet es aus.";
+                    keyStatus.Foreground = Secondary;
+                    RefreshAll();
+                    Focus();
+                };
+                Grid.SetColumn(keyBtn, 1); Grid.SetColumn(reset, 2); Grid.SetColumn(clear, 3);
+                row.Children.Add(label); row.Children.Add(keyBtn); row.Children.Add(reset); row.Children.Add(clear);
+                hk.Children.Add(row);
+                Paint();
+            }
+
+            void StopRecording()
+            {
+                recordingKey = null;
+                host.RegisterHotkeys();
+                keyStatus.Text = "";
+                ShowFailures();
+                RefreshAll();
+            }
+
+            // Tastendruck beim Aufnehmen (wird aus PreviewKeyDown des Fensters aufgerufen)
+            recordKey = e =>
+            {
+                if (recordingKey == null) return false;
+                var key = e.Key == Key.System ? e.SystemKey : e.Key;
+                var mods = Keyboard.Modifiers;
+                if (key == Key.Escape && mods == ModifierKeys.None) { StopRecording(); return true; }
+                if ((key == Key.Delete || key == Key.Back) && mods == ModifierKeys.None) { var rk = recordingKey; recordingKey = null; Save(rk, ""); return true; }
+                if (HotkeyText.IsModifier(key)) return true;   // auf die eigentliche Taste warten
+                var combo = HotkeyText.FromKeys(mods, key);
+                if (combo == null)
+                {
+                    keyStatus.Text = "Bitte mit Strg, Alt oder Win kombinieren (allein gehen nur F-Tasten).";
+                    keyStatus.Foreground = Ui.Br(Ui.Orange);
+                    return true;
+                }
+                var other = IslandWindow.HotkeyActions.FirstOrDefault(a => a.Key != recordingKey && string.Equals(host.HotkeyFor(a.Key), combo, StringComparison.OrdinalIgnoreCase));
+                if (other.Key != null)
+                {
+                    keyStatus.Text = HotkeyText.Display(combo) + " ist schon „" + other.Name + "“ zugeordnet.";
+                    keyStatus.Foreground = Ui.Br(Ui.Orange);
+                    return true;
+                }
+                var target = recordingKey;
+                recordingKey = null;
+                Save(target, combo);
+                return true;
+            };
+
             root.Children.Add(Card(hk));
+            root.Children.Add(keyStatus);
+            root.Children.Add(ButtonRow(SmallButton("Alle auf Standard", () =>
+            {
+                recordingKey = null;
+                s.Hotkeys.Clear();
+                s.Save();
+                host.RegisterHotkeys();
+                keyStatus.Text = ""; ShowFailures();
+                RefreshAll();
+            })));
+            root.Children.Add(Footer("Feld anklicken und das neue Kürzel drücken. ↺ setzt den Standard zurück, ✕ schaltet das Kürzel aus. " +
+                                     "Die Kürzel wirken überall in Windows – nimm am besten Strg + Alt oder Win mit einer Taste, die andere Programme nicht brauchen."));
+            ShowFailures();
 
             root.Children.Add(Header("Auf der Island"));
             var g = new StackPanel();

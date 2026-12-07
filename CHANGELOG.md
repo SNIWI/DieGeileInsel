@@ -10,6 +10,9 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 - Lade-Anzeige am Bildschirmrand: auf Wunsch als eigene kleine Pille oben links oder oben rechts statt in der Island
 - WLAN-Name beim Verbinden und beim Wechsel des Netzes (braucht unter Windows 11 die Standortfreigabe für Desktop-Apps, sonst wie bisher „Online“)
 - Notch-Modus: Island klebt oben am Bildschirmrand, oben gerade und unten rund; Form „Geschwungen (MacBook)“ mit nach innen gewölbten Übergängen oder „Gerade“
+- Eigene Tastenkürzel: jede Funktion unter Einstellungen › Tastenkürzel frei belegen (aufnehmen, zurücksetzen, ausschalten), Warnung bei doppelt oder von anderen Programmen belegten Kürzeln; neue Funktionen Timer, Einstellungen, Notch an/aus und Akkustand
+- Akku voll: Hinweis mit Aufleuchten, wenn beim Laden 80, 90 oder 100 % erreicht sind; bei „Akku schwach“ pulsiert der Akku rot
+- Notch: Maus drauf klappt die Notch auf (abschaltbar), der kleine Kreis daneben wird zur zweiten kleinen Notch
 - Beispiele in den Einstellungen: Knöpfe bei Laden, WLAN und Notch sowie ein Abschnitt „Beispiele“ mit allen Demos; im Demo-Menü neu „Laden am Rand“, „WLAN verbunden“ und „Notch-Modus“
 - Android-Version für Tablets (Ordner `Android/`, eigene README): native App ohne Fremdbibliotheken, Insel als Überlagerung über allen Apps mit Federanimationen; Musik aus jeder Mediensitzung mit Cover, Balken und Wischen zum Titelwechsel; Mitteilungen mit Antworten direkt aus der Insel und Verlauf; Timer, Download-Fortschritt, Ladekabel und Bluetooth als Live-Aktivität bzw. Hinweis; große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Mitteilungen; Einstellungen mit Einrichtung, Schnelleinstellungs-Kachel und Autostart; Workflow „Android-APK“ (Tag `android-v…`)
 - Ablage: Dateien, Bilder und Texte auf die Island ziehen, dort parken und später wieder herausziehen; Seite und Kachel „Ablage“, Knopf „Aus Zwischenablage“, beim Hineinziehen auf Wunsch direkt in Obsidian
@@ -22,12 +25,14 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ### Geändert
 
+- README gekürzt: nur noch Animationen und kurze Stichpunkte, Details in der Spezifikation
 - Lokale API: `/state` liefert jetzt auch `claude` (Sitzung und Limits), `weather` und `next` (nächster Termin), z. B. für Smart-Dock
 - Lokale API lehnt Aufrufe aus Webseiten im Browser ab, damit keine Seite Pillen setzen oder mitlesen kann
 - Für Tests: `INSEL_DATEN`, `INSEL_INSTANZ` und `INSEL_API_PORT` starten eine zweite, getrennte Insel
 
 ### Behoben
 
+- Tastenkürzel 7–9 (KI, Texterkennung, To Do) blieben nach dem Beenden bei Windows angemeldet
 - Linux: kopierte Bilder landeten nie im Zwischenablage-Verlauf
 - Linux: Umlaute im Menü des Infobereichs waren verstümmelt („Insel Ã¶ffnen“)
 

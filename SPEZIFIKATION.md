@@ -140,7 +140,9 @@ flowchart LR
 - `NotchShape`: `curve` (Standard) oder `straight`
   - `curve`: zwei „Ohren“ links und rechts oben außerhalb der Pille – nach innen gewölbter Viertelkreis, Größe `clamp(0,24·h, 7, 12)` px, 0,5 px Überlappung gegen Haarlinien, Füllung an den Hintergrund der Pille gebunden; skalieren mit allen Transformationen der Pille
   - `straight`: glatte Seiten bis oben
-- `UpdatePillCorners()` bei jeder Größenänderung, `ApplyNotch()` beim Start und nach jeder Einstellungsänderung
+- Kreis daneben: im Notch-Modus zweite kleine Notch (Ecken unten 14 px, oben gerade, ohne Schatten)
+- **Maus drauf = aufklappen** (`NotchHoverOpen`, Standard an): 380 ms auf der Notch verweilen → Übersicht; nicht beim Drücken oder Ziehen; Wegfahren schließt wie sonst nach 1,6 s
+- `UpdatePillCorners()` bei jeder Größenänderung, `ApplyNotch()` beim Start, nach dem Laden des Fensters und nach jeder Einstellungsänderung
 - **Beispiel** (`PreviewNotch`): schaltet die Notch 6 s lang vorübergehend ein (`notchPreview`), zeigt einen Hinweis darin, danach zurück
 
 ---
@@ -173,6 +175,14 @@ flowchart LR
 - `Strg + Alt + G` – KI-Chat
 - `Strg + Alt + T` – Text vom Bildschirm erkennen (OCR)
 - `Strg + Alt + N` – neue Aufgabe (To Do)
+- ohne Standard (frei belegbar): Timer mit letzter Dauer, Einstellungen öffnen, Notch-Modus an/aus, Akkustand zeigen
+- **Eigene Kürzel** (`Hotkeys`: Funktion → „Ctrl+Alt+Space“, leer = aus, fehlt = Standard; `IslandWindow.HotkeyActions` mit fester Id je Funktion):
+  - Einstellungen › Tastenkürzel: Feld anklicken, Kürzel drücken; ↺ = Standard, ✕ = aus, „Alle auf Standard“
+  - gültig: mindestens Strg, Alt oder Win – allein nur F1–F24; Esc bricht ab, Entf/Rücktaste schaltet aus
+  - doppelt belegt → abgelehnt mit Hinweis; von einem anderen Programm belegt (`RegisterHotKey` schlägt fehl) → Liste in Orange
+  - während der Aufnahme sind alle Kürzel abgemeldet (sonst fängt Windows den Tastendruck ab); Seitenwechsel oder Schließen meldet sie wieder an
+  - Abmelden betrifft jetzt alle Ids (früher nur 1–6, 7–9 blieben beim Beenden registriert)
+  - Text ↔ Windows: `HotkeyText` (Parsen, deutsche Anzeige „Strg + Alt + Leertaste“)
 
 ---
 
@@ -426,6 +436,8 @@ flowchart LR
 - **Ladegerät** (`PollPower`, `ShowChargingAlert`): Hinweis „Lädt“ / „Akkubetrieb“ beim Ein- und Ausstecken (3,5 s), siehe 8.14 Lade-Animation
   - `ChargePlace`: `island` (Standard, Pille in der Island) · `left` / `right` (eigenes Fenster `SideToast` oben am Bildschirmrand der Island: schwarze 36-px-Pille, federt vom Rand herein, gleitet nach 3,5 s hinaus, Werkzeugfenster ohne Fokus, klickdurchlässig; ein neuer Hinweis ersetzt den alten)
   - Farbe `ChargeColor` (leer = Grün) gilt für Symbol, Füllung und Prozent
+  - **Akku voll** (`BatteryFullAlert`, Standard an; `BatteryFullAt` 80/90/100, Standard 100): beim Laden einmal, wenn der Stand die Grenze überschreitet – Banner „Akku voll“ / „Akku bei 80 %“ mit vollem Akku (Füllung + Blitz), 5 s, dazu Licht in der Ladefarbe
+  - **Akku schwach** (20 % / 10 % ohne Netz): Füllung pulsiert rot (`BatteryIcon.Pulse`, 650 ms hin und zurück)
 - **WLAN** (`ShowWifiName`, Standard an):
   - `NetworkAvailabilityChanged` online → WLAN abfragen; mit WLAN Hinweis „Name · Verbunden“ (Symbol E701, blau, 3 s, Breite 250–340 je nach Name), sonst wie bisher „Online“
   - `NetworkAddressChanged` (z. B. Wechsel von einem WLAN ins andere) → nach 1,5 s Ruhe abfragen, Hinweis nur bei neuem Namen
@@ -611,13 +623,14 @@ flowchart LR
   - durchsucht Seitennamen und alle Texte, Umlaute egal
   - bis zu 3 Fundstellen je Seite, Antippen hebt die Stelle hervor
 - **Schlüssel (Auswahl):**
-  - Größe & Position: `PageScale`, `PageWide`, `Scale`, `PosX`, `PosY`, `MonitorName`, `IslandFixedCenter`, `NotchMode`, `NotchShape`
+  - Größe & Position: `PageScale`, `PageWide`, `Scale`, `PosX`, `PosY`, `MonitorName`, `IslandFixedCenter`, `NotchMode`, `NotchShape`, `NotchHoverOpen`
   - Seiten: `Pages`, `WidgetPages`, `DashboardTiles`, `PageFont`, `PageStyle`, `PageLooks`, `NavIconsColor`
   - Aussehen: `AccentColor`, `IdlePill`, `Material`, `GlassTint`, `SpotifyColor`
   - Uhr: `ClockDate`, `ClockBattery`, `ClockSeconds`, `ClockStyle`, `ClockSize`
   - Ausblenden: `AutoHide`, `HideWithActivities`, `HideDelay`, `HideInFullscreen`
   - Animationen: `AnimModes`, `AnimColors`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
-  - Laden: `ChargeAnim`, `ChargeAnimParts`, `ChargeAnimSpeed`, `ChargeColor`, `ChargePlace`
+  - Laden: `ChargeAnim`, `ChargeAnimParts`, `ChargeAnimSpeed`, `ChargeColor`, `ChargePlace`, `BatteryFullAlert`, `BatteryFullAt`
+  - Tastenkürzel: `Hotkeys`
   - Hinweise: `AlertSize`, `AlertMotion`, `AlertPriority`, `ShowVolume`, `ShowClipboard`, `ShowCapsLock`, `ShowBluetooth`, `ShowWifiName`, `ShowPrivacy`, `ShowScreenshots`, `MirrorNotifications`, `ReplyAutoSend`, `ReplyBackground`, `ReplyReturn`, `ShowDownloads`, `MessageHistory`, `ReplyApps`
   - Geräte-Licht: `BatteryGlow`, `BatteryLow`, `BatteryHigh`
   - Kopfhörer/AirPods: `AirPodsEnabled`, `AirPodsAap`, `AirPodsAutoPause`, `AirPodsAutoResume`, `AirPodsAutoSwitch`, `AirPodsNameFilter`
@@ -711,7 +724,7 @@ DynamicIsland/
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs
 │  ├─ Discord.cs, DiscordUi.cs, Teams.cs, Notifications.cs, CallUi.cs
-│  ├─ ClaudeTracker.cs, LocalApi.cs, Extensions.cs
+│  ├─ ClaudeTracker.cs, LocalApi.cs, Extensions.cs, HotkeyText.cs
 │  ├─ Shelf.cs             Ablage (Liste, Bilder, Drag-Daten)
 │  ├─ Weather.cs, CalendarService.cs, TodoService.cs, Gemini.cs, Obsidian.cs
 │  ├─ AirPods.cs, AirPodsAap.cs, Logitech.cs, SystemInfo.cs
@@ -752,5 +765,4 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 - Nachrichten-Verlauf geht beim Beenden verloren (gewollt)
 - WLAN-Name braucht die Standortfreigabe für Desktop-Apps (Windows 11); ohne sie nur „Online“
 - Lade-Animation, Pille am Rand, WLAN-Name und Notch-Modus bisher nur unter Windows (Linux und macOS noch nicht übertragen)
-- Notch-Modus: der kleine Kreis neben der Island bleibt rund und rückt mit nach oben
 - Noch keine Lizenzdatei im Repository

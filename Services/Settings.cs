@@ -101,6 +101,14 @@ namespace DynamicIsland
         public bool NotchMode { get; set; }
         /// <summary>Form der Notch: curve (oben geschwungen in den Bildschirmrand übergehend, wie beim MacBook) oder straight (gerade Seiten).</summary>
         public string NotchShape { get; set; } = "curve";
+        /// <summary>Notch-Modus: mit der Maus drüberfahren klappt die Notch auf (Übersicht).</summary>
+        public bool NotchHoverOpen { get; set; } = true;
+        /// <summary>Hinweis, wenn der Akku beim Laden <see cref="BatteryFullAt"/> erreicht.</summary>
+        public bool BatteryFullAlert { get; set; } = true;
+        /// <summary>Ab welchem Akkustand „Akku voll“ gemeldet wird (80, 90 oder 100 %).</summary>
+        public int BatteryFullAt { get; set; } = 100;
+        /// <summary>Eigene Tastenkürzel: Funktion → Kürzel („Ctrl+Alt+Space“, leer = aus). Fehlt eine Funktion, gilt der Standard.</summary>
+        public Dictionary<string, string> Hotkeys { get; set; } = new Dictionary<string, string>();
         /// <summary>Beim Verbinden mit einem WLAN dessen Namen in der Island zeigen.</summary>
         public bool ShowWifiName { get; set; } = true;
         /// <summary>Eigene Farbe pro App bei Nachrichten (App-Name → Hex).</summary>

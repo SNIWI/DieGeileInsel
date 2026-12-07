@@ -885,8 +885,22 @@ namespace DynamicIsland
             }
         }
 
+        /// <summary>Füllung pulsiert sanft (z. B. rot bei „Akku schwach“). Endet mit dem nächsten <see cref="Set"/> oder beim Entladen.</summary>
+        public void Pulse(Color c)
+        {
+            fill.Background = Ui.Br(c);
+            if (Ui.ReduceMotion) return;
+            fill.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(650))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            });
+        }
+
         void StopAnimations()
         {
+            fill.BeginAnimation(OpacityProperty, null);
             fill.BeginAnimation(WidthProperty, null);
             shineMove.BeginAnimation(TranslateTransform.XProperty, null);
             boltScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);

@@ -112,7 +112,26 @@ namespace DynamicIsland
         }
 
         bool notchPreview;
-        DispatcherTimer notchPreviewTimer;
+        DispatcherTimer notchPreviewTimer, notchHoverTimer;
+        System.Windows.Media.Effects.Effect bubbleShadow;
+
+        /// <summary>Notch-Modus: Maus kurz auf der Notch lassen → klappt auf (wie bei Notch-Apps am MacBook). Wegfahren schließt wie gewohnt.</summary>
+        void NotchHoverStart()
+        {
+            if (!NotchOn || !Settings.NotchHoverOpen || expandedAct != null || dragging || rightDown) return;
+            notchHoverTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(380) };
+            notchHoverTimer.Stop();
+            notchHoverTimer.Tick -= NotchHoverTick;
+            notchHoverTimer.Tick += NotchHoverTick;
+            notchHoverTimer.Start();
+        }
+
+        void NotchHoverTick(object sender, EventArgs e)
+        {
+            notchHoverTimer.Stop();
+            // nur wenn die Maus noch drauf ist und nicht gerade gedrückt/gezogen wird
+            if (hovering && NotchOn && expandedAct == null && !mouseDown && !dragging && !rightDown) Expand(dashboard);
+        }
 
         /// <summary>Notch-Modus an – dauerhaft (Einstellung) oder gerade als Beispiel.</summary>
         bool NotchOn => Settings.NotchMode || notchPreview;
@@ -145,6 +164,13 @@ namespace DynamicIsland
         {
             if (rowPanel != null) rowPanel.Margin = new Thickness(0, NotchOn ? 0 : 6, 0, 0);
             UpdatePillCorners();
+            // kleiner Kreis daneben: im Notch-Modus eine zweite kleine Notch (oben gerade, unten rund, ohne Schatten nach oben)
+            if (bubble != null)
+            {
+                bubbleShadow ??= bubble.Effect;
+                bubble.CornerRadius = NotchOn ? new CornerRadius(0, 0, 14, 14) : new CornerRadius(18);
+                bubble.Effect = NotchOn ? null : bubbleShadow;
+            }
             if (IsLoaded && !dragging) MoveTo(Settings.PosX, Settings.PosY, false, true);
         }
         Activity currentAct, bubbleAct, expandedAct;
@@ -501,10 +527,12 @@ namespace DynamicIsland
                 collapseTimer.Stop();
                 UpdateHoverScale();
                 Relayout();
+                NotchHoverStart();
             };
             pill.MouseLeave += (s, e) =>
             {
                 hovering = false;
+                notchHoverTimer?.Stop();
                 UpdateHoverScale();
                 if (expandedAct != null) collapseTimer.Start();
                 Relayout();
@@ -572,6 +600,7 @@ namespace DynamicIsland
 
         async void OnLoaded(object sender, RoutedEventArgs e)
         {
+            ApplyNotch();   // Notch-Form auch für Pille und Kreis, die erst nach den Einstellungen gebaut wurden
             _ = Calendar.RefreshAsync();
             _ = Todo.RefreshAsync();
             Stats.Sample();
@@ -619,7 +648,7 @@ namespace DynamicIsland
             NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
             Extensions.StopAll();
             api.Stop();
-            for (int i = 1; i <= 6; i++) { try { Native.UnregisterHotKey(hwnd, i); } catch { } }
+            UnregisterHotkeys();   // alle Kürzel (früher nur 1–6, 7–9 blieben hängen)
             try { Discord.Stop(); } catch { }
             try { Teams.Stop(); } catch { }
             try { AirPods?.Dispose(); } catch { }
@@ -4822,22 +4851,59 @@ namespace DynamicIsland
         }
 
         // ---- Tastenkürzel ----
-        void RegisterHotkeys()
+        /// <summary>Alle Funktionen mit Tastenkürzel: feste Id (für WM_HOTKEY), Schlüssel in den Einstellungen, Name, Standard ("" = aus).</summary>
+        public static readonly (int Id, string Key, string Name, string Default)[] HotkeyActions =
         {
-            const uint Alt = 0x1, Ctrl = 0x2, NoRepeat = 0x4000;
+            (1,  "overview",  "Übersicht öffnen",                     "Ctrl+Alt+Space"),
+            (2,  "shortcuts", "Kurzbefehle",                          "Ctrl+Alt+K"),
+            (3,  "downloads", "Downloads",                            "Ctrl+Alt+D"),
+            (5,  "clipboard", "Zwischenablage-Verlauf",               "Ctrl+Alt+V"),
+            (6,  "apps",      "Offene Apps",                          "Ctrl+Alt+A"),
+            (4,  "mic",       "Mikro an / aus (Teams oder Discord)",  "Ctrl+Alt+M"),
+            (7,  "ai",        "Gemini fragen",                        "Ctrl+Alt+G"),
+            (8,  "ocr",       "Text vom Bildschirm lesen",            "Ctrl+Alt+T"),
+            (9,  "todo",      "Neue Aufgabe (To Do)",                 "Ctrl+Alt+N"),
+            (10, "timer",     "Timer starten (letzte Dauer)",         ""),
+            (11, "settings",  "Einstellungen öffnen",                 ""),
+            (12, "notch",     "Notch-Modus an / aus",                 ""),
+            (13, "battery",   "Akkustand zeigen",                     ""),
+        };
+
+        /// <summary>Kürzel einer Funktion: eigenes aus den Einstellungen, sonst der Standard.</summary>
+        public string HotkeyFor(string key)
+        {
+            if (Settings.Hotkeys != null && Settings.Hotkeys.TryGetValue(key, out var v)) return v ?? "";
+            foreach (var a in HotkeyActions) if (a.Key == key) return a.Default;
+            return "";
+        }
+
+        /// <summary>Funktionen, deren Kürzel beim letzten Registrieren nicht geklappt hat (schon von einem anderen Programm belegt).</summary>
+        public List<string> HotkeyFailures { get; private set; } = new List<string>();
+
+        /// <summary>Meldet alle Kürzel ab und mit den aktuellen Einstellungen neu an. Liefert die Namen der Funktionen, deren Kürzel belegt war.</summary>
+        public List<string> RegisterHotkeys()
+        {
+            const uint NoRepeat = 0x4000;
+            UnregisterHotkeys();
+            var failed = new List<string>();
             try
             {
-                Native.RegisterHotKey(hwnd, 1, Ctrl | Alt | NoRepeat, 0x20); // Leertaste → Übersicht
-                Native.RegisterHotKey(hwnd, 2, Ctrl | Alt | NoRepeat, 0x4B); // K → Kurzbefehle
-                Native.RegisterHotKey(hwnd, 3, Ctrl | Alt | NoRepeat, 0x44); // D → Downloads
-                Native.RegisterHotKey(hwnd, 4, Ctrl | Alt | NoRepeat, 0x4D); // M → Discord-Mikro
-                Native.RegisterHotKey(hwnd, 5, Ctrl | Alt | NoRepeat, 0x56); // V → Zwischenablage
-                Native.RegisterHotKey(hwnd, 6, Ctrl | Alt | NoRepeat, 0x41); // A → Apps
-                Native.RegisterHotKey(hwnd, 7, Ctrl | Alt | NoRepeat, 0x47); // G → Gemini-Chat
-                Native.RegisterHotKey(hwnd, 8, Ctrl | Alt | NoRepeat, 0x54); // T → Text vom Bildschirm
-                Native.RegisterHotKey(hwnd, 9, Ctrl | Alt | NoRepeat, 0x4E); // N → neue Aufgabe
+                foreach (var a in HotkeyActions)
+                {
+                    if (!HotkeyText.TryParse(HotkeyFor(a.Key), out uint mods, out uint vk)) continue;
+                    if (!Native.RegisterHotKey(hwnd, a.Id, mods | NoRepeat, vk)) failed.Add(a.Name);
+                }
             }
             catch (Exception ex) { Program.Log(ex); }
+            HotkeyFailures = failed;
+            return failed;
+        }
+
+        /// <summary>Alle Kürzel abmelden – auch beim Aufnehmen eines neuen Kürzels in den Einstellungen, damit der Tastendruck dort ankommt.</summary>
+        public void UnregisterHotkeys()
+        {
+            if (hwnd == IntPtr.Zero) return;
+            foreach (var a in HotkeyActions) { try { Native.UnregisterHotKey(hwnd, a.Id); } catch { } }
         }
 
         void OnHotkey(int id)
@@ -4860,6 +4926,23 @@ namespace DynamicIsland
                     break;
                 case 8: if (Settings.AiEnabled) StartOcr(); break;
                 case 9: ShowTodo(true); break;
+                case 10: StartTimer(TimeSpan.FromSeconds(Math.Max(10, Settings.LastTimerSeconds))); break;
+                case 11: OpenSetup(); break;
+                case 12:
+                    Settings.NotchMode = !Settings.NotchMode;
+                    ApplySettings();
+                    Alert("notch-toggle", 1.8, g =>
+                    {
+                        g.Glyph = ""; g.Accent = Ui.Accent;
+                        g.LeftText = "Notch-Modus"; g.RightText = Settings.NotchMode ? "An" : "Aus";
+                        g.RightColor = Color.FromArgb(170, 255, 255, 255);
+                        g.CompactW = 240;
+                    });
+                    break;
+                case 13:
+                    if (HasBattery) ShowChargingAlert(OnAc, BatteryPct);
+                    else Alert("nobat", 2, g => { g.Glyph = ""; g.Accent = Ui.Gray; g.LeftText = "Kein Akku"; g.RightText = "Netzbetrieb"; g.RightColor = Ui.Gray; g.CompactW = 230; });
+                    break;
                 case 4:
                     // in einer Teams-Besprechung (und keinem Discord-Kanal): Teams-Mikro
                     if (Teams.Active && Discord.Channel == null)
@@ -5512,11 +5595,32 @@ namespace DynamicIsland
                     g.Accent = Ui.Red;
                     g.Title = "Akku schwach";
                     g.Subtitle = $"Noch {pct} % – Ladegerät anschließen";
-                    g.RightFactory = () => { var b = new BatteryIcon(); b.Set(pct, false); return b; };
+                    g.RightFactory = () => { var b = new BatteryIcon(); b.Set(pct, false); b.Pulse(Ui.Red); return b; };
                 });
             }
+            // Akku voll: beim Laden die eingestellte Grenze erreicht (einmal pro Ladevorgang)
+            int fullAt = Math.Max(50, Math.Min(100, Settings.BatteryFullAt));
+            if (HasBattery && OnAc && Settings.BatteryFullAlert && BatteryPct >= fullAt && lastPct >= 0 && lastPct < fullAt)
+                ShowBatteryFullAlert(BatteryPct);
             lastAc = OnAc;
             lastPct = BatteryPct;
+        }
+
+        /// <summary>„Akku voll“ (bzw. „Akku bei 80 %“): Banner mit vollem Akku, dazu kurzes Aufleuchten in der Ladefarbe.</summary>
+        public void ShowBatteryFullAlert(int pct)
+        {
+            var color = ChargeColor();
+            bool full = pct >= 100;
+            Alert("batfull", 5, g =>
+            {
+                g.Banner = true;
+                g.Glyph = "";
+                g.Accent = color;
+                g.Title = full ? "Akku voll" : $"Akku bei {pct} %";
+                g.Subtitle = full ? "Ladegerät kann ab" : "Für einen schonenden Akku jetzt abstecken";
+                g.RightFactory = () => { var b = new BatteryIcon(); b.Set(pct, true, Settings.ChargeAnim ? "fill,bolt" : null, ChargeAnimSpeedFactor(Settings.ChargeAnimSpeed), color); return b; };
+            });
+            Glow(color);
         }
 
         /// <param name="place">Ort für ein Beispiel (island / left / right) – null = aus den Einstellungen.</param>
