@@ -5926,6 +5926,7 @@ namespace DynamicIsland
             if (c == null && ClaudeTracker.FivePct == null && ClaudeTracker.WeekPct == null) return null;
             return new
             {
+                page = c == null ? null : "live:" + c.Id,   // für /page?key=…
                 state = c == null ? null : c.State == ClaudeState.Working ? "working" : c.State == ClaudeState.Waiting ? "waiting" : "done",
                 project = c?.Project,
                 action = c?.Action,
