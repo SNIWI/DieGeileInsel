@@ -178,6 +178,7 @@ namespace DynamicIsland
     sealed class BatteryWidget : Widget
     {
         TextBlock val, sub;
+        public override Action Tap => () => H.ShowBattery();
         Bar bar;
         public override FrameworkElement Build()
         {
@@ -197,7 +198,8 @@ namespace DynamicIsland
             }
             int p = H.BatteryPct;
             val.Text = p + " %";
-            sub.Text = H.OnAc ? "lädt ⚡" : "Akku";
+            sub.Text = H.OnAc ? (p >= 100 ? "voll" : H.Power.TimeToFull is TimeSpan tf ? "voll in " + PowerInfo.Duration(tf) : "lädt ⚡")
+                              : H.Power.TimeLeft is TimeSpan tl && H.Settings.ShowBatteryTime ? "noch " + PowerInfo.Duration(tl) : "Akku";
             bar.Value = p / 100.0;
             bar.Fill = Ui.Br(H.OnAc ? Ui.Green : p <= 20 ? Ui.Red : Ui.WhiteC);
         }

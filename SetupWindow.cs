@@ -40,22 +40,26 @@ namespace DynamicIsland
         }
 
         /// <summary>Farbiges Quadrat mit Symbol bzw. Logo für die Seitenleiste und die Suche.</summary>
-        static Border PageIcon(Page p)
+        static Border PageIcon(Page p, double size = 24)
         {
+            double k = size / 24;
             FrameworkElement child;
-            if (p.Emoji) child = Ui.Glyph(p.Glyph, 16, Ui.White, Ui.EmojiFont);
+            if (p.Emoji) child = Ui.Glyph(p.Glyph, 16 * k, Ui.White, Ui.EmojiFont);
             else if (p.Logo != null)
             {
-                try { child = p.Logo(p.Key == "teams" ? 24 : 15); }
-                catch { child = Ui.Glyph(p.Glyph, 13, Ui.White); }
+                try { child = p.Logo((p.Key == "teams" ? 24 : 15) * k); }
+                catch { child = Ui.Glyph(p.Glyph, 13 * k, Ui.White); }
             }
-            else child = Ui.Glyph(p.Glyph, 13, Ui.White);
+            else child = Ui.Glyph(p.Glyph, 13 * k, Ui.White);
             child.HorizontalAlignment = HorizontalAlignment.Center;
             child.VerticalAlignment = VerticalAlignment.Center;
+            var tint = p.Tint;
             return new Border
             {
-                Width = 24, Height = 24, CornerRadius = new CornerRadius(6), ClipToBounds = true,
-                Background = p.Emoji ? Brushes.Transparent : Ui.Br(p.Tint),
+                Width = size, Height = size, CornerRadius = new CornerRadius(6 * k), ClipToBounds = true,
+                // leichter Verlauf von hell nach dunkel wie bei den Symbolen der Systemeinstellungen
+                Background = p.Emoji ? Brushes.Transparent
+                    : new LinearGradientBrush(CatStyle.Mix(tint, Colors.White, 0.18), CatStyle.Mix(tint, Colors.Black, 0.12), 90),
                 Child = child
             };
         }
@@ -76,6 +80,7 @@ namespace DynamicIsland
             new Page { Group = "Medien & Geräte",   Key = "discord",   Title = "Discord",      Glyph = "\uE8F2", Logo = s => Logos.Discord(s, 1, Colors.White), Tint = DiscordVoiceActivity.Blurple, Subtitle = "Nachrichten und Sprach-Overlay" },
             new Page { Group = "Medien & Geräte",   Key = "teams",     Title = "Teams",        Glyph = "\uE716", Logo = s => Logos.Teams(s), Tint = Logos.TeamsPurple, Subtitle = "Besprechungen steuern: Mikro, Kamera, Hand, Reaktionen" },
             new Page { Group = "Medien & Geräte",   Key = "airpods",   Title = "Kopfh\u00F6rer",    Glyph = "\uE7F6", Tint = Color.FromRgb(0x63, 0x63, 0x66), Subtitle = "Akku und Wiedergabeger\u00E4t \u2013 AirPods-Funktionen auf Wunsch" },
+            new Page { Group = "Medien & Geräte",   Key = "power",     Title = "Laptop",       Glyph = "", Tint = Ui.Green, Subtitle = "Akku, Restzeit, Energiemodus, Bildschirme, Flugmodus und Bluetooth" },
             new Page { Group = "Planen",            Key = "calendar",  Title = "Kalender",     Glyph = "\uE787", Tint = Ui.Red,    Subtitle = "Termine anzeigen, erinnern und ansagen" },
             new Page { Group = "Planen",            Key = "todo",      Title = "To Do & Erinnerungen", Glyph = "\uE73A", Tint = Ui.Blue, Subtitle = "Microsoft To Do – und Apple-Erinnerungen über dein Outlook-Konto" },
             new Page { Group = "Planen",            Key = "weather",   Title = "Wetter",       Glyph = WeatherActivity.Glyph, Tint = Ui.Teal, Subtitle = "Wetter jetzt, die nächsten Stunden und Tage" },
@@ -119,8 +124,9 @@ namespace DynamicIsland
             host = h;
             s = h.Settings;
             Title = "Dynamic Island – Einstellungen";
-            Width = 880;
-            Height = 660;
+            Width = 940;
+            Height = 720;
+            Resources.MergedDictionaries.Add(SlimScrollbars());   // schmale, dunkle Bildlaufleisten statt der grauen Windows-Leisten
             MinWidth = 720;
             MinHeight = 460;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -190,13 +196,26 @@ namespace DynamicIsland
             BuildNav();
 
             var pg = Pages.First(p => p.Key == page);
-            var root = new StackPanel { Margin = new Thickness(30, 22, 30, 32), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
-            var title = Ui.Text(pg.Title, 28, Ui.White);
+            var root = new StackPanel { Margin = new Thickness(34, 26, 34, 40), MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left };
+            // Kopf: großes Seitensymbol, Titel und eine Zeile Beschreibung
+            var title = Ui.Text(pg.Title, 26, Ui.White);
             title.FontWeight = FontWeights.Bold;
-            root.Children.Add(title);
             var sub = Ui.Text(pg.Subtitle, 13, Secondary, false);
-            sub.Margin = new Thickness(0, 2, 0, 0);
-            root.Children.Add(sub);
+            sub.TextWrapping = TextWrapping.Wrap;
+            sub.TextTrimming = TextTrimming.None;
+            sub.Margin = new Thickness(0, 1, 0, 0);
+            var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, sub } };
+            var bigIcon = PageIcon(pg, 46);
+            bigIcon.VerticalAlignment = VerticalAlignment.Center;
+            bigIcon.Margin = new Thickness(0, 0, 16, 0);
+            var headGrid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+            headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(titles, 1);
+            headGrid.Children.Add(bigIcon); headGrid.Children.Add(titles);
+            root.Children.Add(headGrid);
+            var example = ExampleCard(page);
+            if (example != null) root.Children.Add(example);
 
             discordStatus = null;
             teamsStatus = null;
@@ -209,6 +228,158 @@ namespace DynamicIsland
             content.Content = root;
             if (same) Dispatcher.BeginInvoke(new Action(() => content.ScrollToVerticalOffset(offset)), DispatcherPriority.Loaded);
             else content.ScrollToTop();
+        }
+
+        /// <summary>Beispiel-GIFs pro Seite (Datei in docs/, Name für die Auswahl).</summary>
+        static readonly Dictionary<string, (string file, string name)[]> Examples = new Dictionary<string, (string, string)[]>
+        {
+            ["overview"] = new[] { ("uebersicht.gif", "Übersicht") },
+            ["pages"] = new[] { ("seiten.gif", "Seiten wischen") },
+            ["alerts"] = new[] { ("ereignisse.gif", "Ereignisse"), ("kopieren.gif", "Kopieren"), ("logitech.gif", "Logitech") },
+            ["anim"] = new[] { ("licht-effekte.gif", "Licht-Effekte"), ("lichtring.gif", "Lichtring") },
+            ["teams"] = new[] { ("teams.gif", "Besprechung") },
+            ["weather"] = new[] { ("wetter.gif", "Wetter") },
+            ["claude"] = new[] { ("claude-fertig.gif", "Fertig"), ("claude-limits.gif", "Limits") },
+        };
+
+        static readonly Dictionary<string, int> exampleChoice = new Dictionary<string, int>();
+
+        /// <summary>Kopf-Karte „Beispiel“: animiertes GIF, bei mehreren eine Auswahl darüber.</summary>
+        FrameworkElement ExampleCard(string key)
+        {
+            if (!Examples.TryGetValue(key, out var list) || list.Length == 0) return null;
+            int sel = exampleChoice.TryGetValue(key, out var c) ? Math.Min(c, list.Length - 1) : 0;
+            var frame = new Border { CornerRadius = new CornerRadius(10), Background = Brushes.Black, ClipToBounds = true };
+            var caption = Ui.Text("Beispiel", 12, Secondary, false);
+            caption.VerticalAlignment = VerticalAlignment.Center;
+            var chips = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            void Show(int i)
+            {
+                sel = i; exampleChoice[key] = i;
+                GifView gif = null;
+                try { gif = new GifView(new Uri("pack://application:,,,/docs/" + list[i].file)); } catch (Exception ex) { Program.Log(ex); }
+                frame.Child = gif;
+                if (gif != null)
+                {
+                    // Rahmen rund zuschneiden: Höhe aus dem Seitenverhältnis
+                    frame.SizeChanged -= Fit; frame.SizeChanged += Fit;
+                    void Fit(object o, SizeChangedEventArgs e) { if (frame.ActualWidth > 0) frame.Height = frame.ActualWidth / gif.Aspect; }
+                    if (frame.ActualWidth > 0) frame.Height = frame.ActualWidth / gif.Aspect;
+                }
+                chips.Children.Clear();
+                if (list.Length < 2) return;
+                for (int k = 0; k < list.Length; k++)
+                {
+                    int idx = k;
+                    bool on = k == sel;
+                    var t = Ui.Text(list[k].name, 12, on ? Ui.White : Secondary, false);
+                    var chip = new Border
+                    {
+                        CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 3, 10, 4), Margin = new Thickness(6, 0, 0, 0),
+                        Background = on ? Ui.Br(Colors.White, 34) : Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, Child = t
+                    };
+                    chip.MouseLeftButtonUp += (o, e) => { if (idx != sel) Show(idx); };
+                    chips.Children.Add(chip);
+                }
+            }
+            var top = new Grid { Margin = new Thickness(2, 0, 0, 8) };
+            top.Children.Add(caption);
+            top.Children.Add(chips);
+            Show(sel);
+            // Ecken der Karte sauber abrunden (Bild hat eckige Kanten)
+            frame.SizeChanged += (o, e) => frame.Clip = new RectangleGeometry(new Rect(0, 0, frame.ActualWidth, frame.ActualHeight), 10, 10);
+            var panel = new StackPanel { Margin = new Thickness(14, 12, 14, 14), Children = { top, frame } };
+            var card = Card(panel);
+            card.Margin = new Thickness(0, 18, 0, 0);
+            return card;
+        }
+
+        /// <summary>Schmale Bildlaufleiste wie am Mac: nur ein halbdurchsichtiger, runder Griff, beim Drüberfahren heller.</summary>
+        static ResourceDictionary SlimScrollbars()
+        {
+            const string xaml = @"
+<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <ControlTemplate x:Key='SlimThumb' TargetType='Thumb'>
+    <Border x:Name='b' CornerRadius='3' Background='#40FFFFFF' Margin='2'/>
+    <ControlTemplate.Triggers>
+      <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#80FFFFFF'/></Trigger>
+      <Trigger Property='IsDragging' Value='True'><Setter TargetName='b' Property='Background' Value='#A0FFFFFF'/></Trigger>
+    </ControlTemplate.Triggers>
+  </ControlTemplate>
+  <Style TargetType='ScrollBar'>
+    <Setter Property='Background' Value='Transparent'/>
+    <Setter Property='Width' Value='10'/>
+    <Setter Property='MinWidth' Value='10'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='ScrollBar'>
+          <Grid Background='Transparent'>
+            <Track x:Name='PART_Track' IsDirectionReversed='True'>
+              <Track.Thumb><Thumb Template='{StaticResource SlimThumb}'/></Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property='Orientation' Value='Horizontal'>
+        <Setter Property='Width' Value='Auto'/>
+        <Setter Property='MinWidth' Value='0'/>
+        <Setter Property='Height' Value='10'/>
+        <Setter Property='MinHeight' Value='10'/>
+        <Setter Property='Template'>
+          <Setter.Value>
+            <ControlTemplate TargetType='ScrollBar'>
+              <Grid Background='Transparent'>
+                <Track x:Name='PART_Track' IsDirectionReversed='False'>
+                  <Track.Thumb><Thumb Template='{StaticResource SlimThumb}'/></Track.Thumb>
+                </Track>
+              </Grid>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+</ResourceDictionary>";
+            try { return (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(xaml); }
+            catch (Exception ex) { Program.Log(ex); return new ResourceDictionary(); }
+        }
+
+        /// <summary>Test: aufklappbare Zeilen öffnen (Kennungen mit Komma getrennt, z. B. anim-charge,anim-ev-claude) und die Seite neu bauen.</summary>
+        public void OpenSections(string ids)
+        {
+            foreach (var id in (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) openSections.Add(id);
+            var keep = page; page = null; ShowPage(keep);
+        }
+
+        /// <summary>Test: zeichnet Seitenleiste und die ganze aktuelle Seite (auch den Teil unterhalb des Fensters) in eine PNG-Datei.</summary>
+        public void Snap(string path)
+        {
+            try
+            {
+                if (content.Content is not FrameworkElement root || !(Content is Grid grid) || grid.Children.Count == 0) return;
+                var side = (FrameworkElement)grid.Children[0];
+                var m = root.Margin;
+                double cw = Math.Max(content.ActualWidth, root.ActualWidth + m.Left + m.Right);
+                double w = side.ActualWidth + cw, h = Math.Max(ActualHeight, root.ActualHeight + m.Top + m.Bottom);
+                var dpi = VisualTreeHelper.GetDpi(this);
+                var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(w * dpi.DpiScaleX), (int)(h * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+                var dv = new DrawingVisual();
+                using (var dc = dv.RenderOpen())
+                {
+                    dc.DrawRectangle(BgBrush, null, new Rect(0, 0, w, h));
+                    dc.DrawRectangle(SideBrush, null, new Rect(0, 0, side.ActualWidth, h));
+                    dc.DrawRectangle(new VisualBrush(side), null, new Rect(0, 0, side.ActualWidth, side.ActualHeight));
+                    dc.DrawRectangle(new VisualBrush(root), null, new Rect(side.ActualWidth + m.Left, m.Top, root.ActualWidth, root.ActualHeight));
+                }
+                bmp.Render(dv);
+                var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                using var fs = System.IO.File.Create(path);
+                enc.Save(fs);
+            }
+            catch (Exception ex) { Program.Log(ex); }
         }
 
         void FillPage(string key, StackPanel root)
@@ -231,6 +402,7 @@ namespace DynamicIsland
                 case "claude": BuildClaude(root); break;
                 case "weather": BuildWeather(root); break;
                 case "worldclock": BuildWorldClock(root); break;
+                case "power": BuildPower(root); break;
                 case "calendar": BuildCalendar(root); break;
                 case "todo": BuildTodo(root); break;
                 case "obsidian": BuildObsidian(root); break;
@@ -315,7 +487,7 @@ namespace DynamicIsland
 
         static void Collect(DependencyObject d, List<string> into)
         {
-            if (d is TextBlock tb && !string.IsNullOrWhiteSpace(tb.Text)) into.Add(tb.Text.Trim());
+            if (d is TextBlock tb && TextOf(tb) is string tx && !string.IsNullOrWhiteSpace(tx)) into.Add(tx.Trim());
             foreach (var c in LogicalTreeHelper.GetChildren(d))
                 if (c is DependencyObject dc) Collect(dc, into);
         }
@@ -368,10 +540,13 @@ namespace DynamicIsland
             }), DispatcherPriority.Loaded);
         }
 
+        /// <summary>Ganzer Text eines Textblocks – bei gekürzten Erklärtexten der volle Text aus <c>Tag</c>.</summary>
+        static string TextOf(TextBlock tb) => tb.Tag as string ?? tb.Text;
+
         static TextBlock FindText(DependencyObject d, string text)
         {
             if (d == null) return null;
-            if (d is TextBlock tb && tb.Text.Trim() == text) return tb;
+            if (d is TextBlock tb && (TextOf(tb) ?? "").Trim() == text) return tb;
             foreach (var c in LogicalTreeHelper.GetChildren(d))
                 if (c is DependencyObject dc) { var r = FindText(dc, text); if (r != null) return r; }
             return null;
@@ -433,7 +608,7 @@ namespace DynamicIsland
                 if (p.Group != group)
                 {
                     group = p.Group;
-                    var gh = Ui.Text(group.ToUpperInvariant(), 10.5, Secondary, true);
+                    var gh = Ui.Text(group, 11.5, Secondary, true);
                     gh.Margin = new Thickness(10, nav.Children.Count == 0 ? 0 : 14, 0, 5);
                     nav.Children.Add(gh);
                 }
@@ -499,23 +674,41 @@ namespace DynamicIsland
             size.Children.Add(SegmentRow("Position", new[] { "Links", "Mitte", "Rechts" }, pos, i => host.PlaceTop(i)));
             size.Children.Add(Divider());
             size.Children.Add(ToggleRow("Island bleibt genau in der Mitte", s.IslandFixedCenter, v => { s.IslandFixedCenter = v; Apply(); }, out _));
-            size.Children.Add(Divider());
-            size.Children.Add(ToggleRow("Notch-Modus (oben am Rand wie beim MacBook)", s.NotchMode, v => { s.NotchMode = v; Apply(); Later(() => ShowPage("general")); }, out _));
-            var notchShapes = new[] { "curve", "straight" };
-            size.Children.Add(Divider());
-            size.Children.Add(SegmentRow("Notch-Form", new[] { "Geschwungen (MacBook)", "Gerade" },
-                Math.Max(0, Array.IndexOf(notchShapes, s.NotchShape ?? "curve")),
-                i => { s.NotchShape = notchShapes[i]; Apply(); host.PreviewNotch(); }));
-            size.Children.Add(Divider());
-            size.Children.Add(ToggleRow("Notch: Maus drauf = aufklappen", s.NotchHoverOpen, v => { s.NotchHoverOpen = v; Apply(); }, out _));
-            size.Children.Add(Divider());
-            size.Children.Add(ButtonRow(SmallButton("Beispiel: Notch ansehen", host.PreviewNotch)));
             root.Children.Add(Card(size));
             root.Children.Add(Footer("Frei verschieben: rechte Maustaste auf der Island gedrückt halten und ziehen – auch auf einen anderen Bildschirm. Rastet nur in der Mitte ein. " +
-                                     "„Genau in der Mitte“: Die Island rutscht nicht zur Seite, wenn rechts daneben der kleine Kreis erscheint. Aus: Island und Kreis werden zusammen zentriert. " +
-                                     "Notch-Modus: Die Island klebt direkt am oberen Bildschirmrand – oben gerade, nur unten abgerundet – und lässt sich nur noch seitlich verschieben. " +
-                                     "Geschwungen: oben links und rechts geht sie mit einer nach innen gewölbten Rundung in den Rand über, wie beim MacBook. Gerade: glatte Seiten bis ganz nach oben. " +
-                                     "Maus drauf: die Notch klappt nach kurzem Verweilen zur Übersicht auf und schließt sich, wenn du wegfährst. Der kleine Kreis daneben wird zur zweiten kleinen Notch."));
+                                     "„Genau in der Mitte“: Die Island rutscht nicht zur Seite, wenn rechts daneben der kleine Kreis erscheint. Aus: Island und Kreis werden zusammen zentriert."));
+
+            // ---------- Notch: eigener Abschnitt, Einzelheiten nur wenn eingeschaltet ----------
+            root.Children.Add(Header("Notch"));
+            var notch = new StackPanel();
+            var notchMore = new StackPanel { Visibility = s.NotchMode ? Visibility.Visible : Visibility.Collapsed };
+            notch.Children.Add(ToggleRow("Notch-Modus (oben am Rand wie beim MacBook)", s.NotchMode, v =>
+            {
+                s.NotchMode = v; Apply();
+                notchMore.Visibility = v ? Visibility.Visible : Visibility.Collapsed;
+            }, out _));
+            var notchShapes = new[] { "curve", "straight" };
+            notchMore.Children.Add(Divider());
+            notchMore.Children.Add(SegmentRow("Form", new[] { "Geschwungen (MacBook)", "Gerade" },
+                Math.Max(0, Array.IndexOf(notchShapes, s.NotchShape ?? "curve")),
+                i => { s.NotchShape = notchShapes[i]; Apply(); host.PreviewNotch(); }));
+            var notchCorners = new[] { "center", "left", "right" };
+            notchMore.Children.Add(Divider());
+            notchMore.Children.Add(SegmentRow("Platz", new[] { "Mitte", "Ecke links", "Ecke rechts" },
+                Math.Max(0, Array.IndexOf(notchCorners, s.NotchCorner ?? "center")),
+                i => { s.NotchCorner = notchCorners[i]; Apply(); if (!s.NotchMode) host.PreviewNotchCorner(notchCorners[i]); else host.PreviewNotch(); }));
+            notchMore.Children.Add(Divider());
+            notchMore.Children.Add(ToggleRow("Maus drauf klappt auf", s.NotchHoverOpen, v => { s.NotchHoverOpen = v; Apply(); }, out _));
+            notch.Children.Add(notchMore);
+            notch.Children.Add(Divider());
+            notch.Children.Add(ButtonRow(SmallButton("Beispiel: Notch ansehen", host.PreviewNotch),
+                                         SmallButton("Ecke links", () => host.PreviewNotchCorner("left")),
+                                         SmallButton("Ecke rechts", () => host.PreviewNotchCorner("right"))));
+            root.Children.Add(Card(notch));
+            root.Children.Add(Footer("Die Island klebt direkt am oberen Bildschirmrand – oben gerade, nur unten abgerundet – und lässt sich nur noch seitlich verschieben. " +
+                                     "Geschwungen: sie geht mit einer nach innen gewölbten Rundung in den Rand über, wie beim MacBook. Gerade: glatte Seiten bis ganz nach oben. " +
+                                     "Maus drauf: die Notch klappt nach kurzem Verweilen zur Übersicht auf. Der kleine Kreis daneben wird zur zweiten kleinen Notch. " +
+                                     "Ecke: die Notch klebt oben und seitlich am Rand, nur die innere Ecke ist rund; sie wächst von der Ecke aus. Ziehen mit der rechten Maustaste wechselt die Ecke."));
 
             // ---------- Seiten: Schrift + Stil ----------
             root.Children.Add(Header("Seiten"));
@@ -754,7 +947,8 @@ namespace DynamicIsland
             root.Children.Add(Footer("Klein: flache Pille mit kleinem Symbol und einer Zeile. Groß: großes Symbol mit Leuchten, zwei Zeilen. " +
                                      "Mitteilung: wie beim iPhone – App-Symbol im abgerundeten Quadrat, Titel mit „jetzt“, darunter der Text. " +
                                      "Minimal: nur das farbige Symbol und eine schmale Zeile. Leuchtend: Symbol im leuchtenden Kreis, farbiger Schimmer und Titel in der Ereignisfarbe. " +
-                                     "Schieben: die Island wird sanft länger, der Inhalt gleitet hinein. Tropfen: die Island federt wie beim iPhone. Ohne: einfach einblenden."));
+                                     "Schieben: die Island wird sanft länger, der Inhalt gleitet hinein. Tropfen: die Island federt wie beim iPhone. Ohne: einfach einblenden." +
+                                     (s.CleanAnim ? " Der Clean-Modus (Animationen › Stil) ist an: Hinweise gleiten dann immer ruhig hinein, ohne zu federn." : "")));
 
             root.Children.Add(Header("Kurz in der Island anzeigen"));
             var a = new StackPanel();
@@ -796,6 +990,7 @@ namespace DynamicIsland
 
             // ---------- Beispiele: alle Demos zum Antippen ----------
             root.Children.Add(Header("Beispiele"));
+            root.Children.Add(AnimTourCard());
             var demos = new StackPanel();
             demos.Children.Add(ButtonRow(
                 SmallButton("Navigation", () => Demos.Navigation(host)),
@@ -817,9 +1012,18 @@ namespace DynamicIsland
                 SmallButton("WLAN", () => host.ShowWifiAlert("Mein WLAN")),
                 SmallButton("Stummmodus", () => Demos.Silent(host)),
                 SmallButton("Notch-Modus", host.PreviewNotch)));
+                demos.Children.Add(Divider());
+                demos.Children.Add(ButtonRow(
+                    SmallButton("Akku kritisch", () => host.ShowBatteryCritical(true)),
+                    SmallButton("Energiemodus", () => host.ShowPowerModeAlert("performance")),
+                    SmallButton("Energiesparen", () => host.ShowEnergySaverAlert(true)),
+                    SmallButton("Bildschirm", () => host.ShowMonitorAlert(true)),
+                    SmallButton("Flugmodus", () => host.ShowAirplaneAlert(true)),
+                    SmallButton("Bluetooth", () => host.ShowBluetoothRadioAlert(false)),
+                    SmallButton("Akku-Seite", host.ShowBattery)));
             root.Children.Add(Card(demos));
-            root.Children.Add(Footer("Zum Ausprobieren: Jedes Beispiel erscheint sofort in der Island. Laufende Beispiele (Navigation, Flug …) beendest du mit dem roten Knopf " +
-                                     "oder über das Menü der Island (Demos › Alle Demos beenden)."));
+            root.Children.Add(Footer("Zum Ausprobieren: Jedes Beispiel erscheint sofort in der Island. Laufende Beispiele (Navigation, Flug …) beendest du mit „Alle Test-Animationen stoppen“ " +
+                                     "hier oben oder im Menü der Island (Demos)."));
 
             root.Children.Add(Header("Mitteilungen & Anrufe"));
             var nt = new StackPanel();
@@ -988,14 +1192,127 @@ namespace DynamicIsland
         static string DescribeAnim(HashSet<string> parts) =>
             parts.Count == 0 ? "Aus" : string.Join(" + ", AnimPartDefs.Where(d => parts.Contains(d.Key)).Select(d => d.Name));
 
+        // =================================================================
+        //  Animationen – oben der Stil (Standard/Clean), darunter aufklappbare Zeilen statt langer Karten
+        // =================================================================
+        /// <summary>Welche aufklappbaren Zeilen offen sind (bleibt beim Neuaufbau der Seite erhalten).</summary>
+        readonly HashSet<string> openSections = new HashSet<string>();
+
+        /// <summary>Aufklappbare Zeile: links Symbol/Punkt, Titel, rechts eine kurze Zusammenfassung, optional ein Knopf, Pfeil.
+        /// Der Inhalt wird erst beim ersten Aufklappen gebaut.</summary>
+        FrameworkElement Disclosure(string id, FrameworkElement lead, string title, Func<string> summary, Func<FrameworkElement> body, FrameworkElement trailing = null)
+        {
+            var panel = new StackPanel();
+            var head = new Grid { MinHeight = 50, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var inner = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 0, 12, 0), Child = head, Background = Brushes.Transparent };
+            if (lead != null)
+            {
+                lead.VerticalAlignment = VerticalAlignment.Center;
+                lead.Margin = new Thickness(0, 0, 12, 0);
+                head.Children.Add(lead);
+            }
+            var t = Ui.Text(title, 14.5, Ui.White, false);
+            t.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(t, 1);
+            head.Children.Add(t);
+            var sum = Ui.Text("", 12.5, Secondary, false);
+            sum.VerticalAlignment = VerticalAlignment.Center;
+            sum.Margin = new Thickness(10, 0, 10, 0);
+            sum.TextTrimming = TextTrimming.CharacterEllipsis;
+            sum.MaxWidth = 230;
+            Grid.SetColumn(sum, 2);
+            head.Children.Add(sum);
+            if (trailing != null)
+            {
+                trailing.VerticalAlignment = VerticalAlignment.Center;
+                trailing.Margin = new Thickness(0, 0, 10, 0);
+                Grid.SetColumn(trailing, 3);
+                head.Children.Add(trailing);
+            }
+            var rot = new RotateTransform(0);
+            var chev = Ui.Glyph("", 10, Secondary);
+            chev.VerticalAlignment = VerticalAlignment.Center;
+            chev.RenderTransformOrigin = new Point(0.5, 0.5);
+            chev.RenderTransform = rot;
+            Grid.SetColumn(chev, 4);
+            head.Children.Add(chev);
+            var host = new Border { Visibility = Visibility.Collapsed };
+            void Set(bool open, bool anim)
+            {
+                if (open && host.Child == null)
+                {
+                    FrameworkElement b = null;
+                    try { b = body(); } catch (Exception ex) { Program.Log(ex); }
+                    host.Child = new StackPanel { Children = { Divider(), b ?? new Border(), new Border { Height = 6 } } };
+                }
+                host.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                double to = open ? 90 : 0;
+                if (anim && !Ui.ReduceMotion) rot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                else { rot.BeginAnimation(RotateTransform.AngleProperty, null); rot.Angle = to; }
+                try { sum.Text = summary?.Invoke() ?? ""; } catch { sum.Text = ""; }
+            }
+            inner.MouseEnter += (o, e) => inner.Background = Ui.Br(Colors.White, 8);
+            inner.MouseLeave += (o, e) => inner.Background = Brushes.Transparent;
+            inner.MouseLeftButtonUp += (o, e) =>
+            {
+                if (e.Handled) return;
+                bool open = !openSections.Contains(id);
+                if (open) openSections.Add(id); else openSections.Remove(id);
+                Set(open, true);
+            };
+            panel.Children.Add(inner);
+            panel.Children.Add(host);
+            Set(openSections.Contains(id), false);
+            return panel;
+        }
+
+        /// <summary>Mehrere Zeilen in einer Karte, getrennt durch feine Linien.</summary>
+        static Border Rows(params FrameworkElement[] rows)
+        {
+            var p = new StackPanel();
+            for (int i = 0; i < rows.Length; i++)
+            {
+                if (i > 0) p.Children.Add(Divider());
+                p.Children.Add(rows[i]);
+            }
+            return Card(p);
+        }
+
+        /// <summary>Kleines farbiges Symbol-Quadrat für Zeilen (wie in der Seitenleiste).</summary>
+        static Border RowIcon(string glyph, Color tint) => new Border
+        {
+            Width = 26, Height = 26, CornerRadius = new CornerRadius(7),
+            Background = new LinearGradientBrush(CatStyle.Mix(tint, Colors.White, 0.18), CatStyle.Mix(tint, Colors.Black, 0.12), 90),
+            Child = new ContentControl { Content = Ui.Glyph(glyph, 13, Ui.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Focusable = false }
+        };
+
+        /// <summary>Erklärtext innerhalb einer aufgeklappten Zeile.</summary>
+        static TextBlock Note(string text)
+        {
+            var t = Footer(text);
+            t.Margin = new Thickness(16, 6, 16, 8);
+            return t;
+        }
+
         void BuildAnim(StackPanel root)
         {
             s.AnimModes ??= new Dictionary<string, string>();
             s.GlowStyles ??= new Dictionary<string, string>();
 
-            // ---------- Licht-Effekte (Standard für alle Ereignisse) ----------
-            root.Children.Add(Header("Licht-Effekte"));
-            var glowCard = new StackPanel { Margin = new Thickness(0, 12, 0, 6) };
+            // ---------- Stil: Standard oder Clean ----------
+            root.Children.Add(Header("Stil"));
+            root.Children.Add(StyleCard());
+            root.Children.Add(Footer("Clean macht alle Animationen ruhig und schlicht: nichts federt oder wackelt, die Island gleitet weich in ihre Größe, " +
+                                     "Hüpfen wird zu einem sanften Puls, das Licht ist ein dünner Streifen ohne Schweif, der Rahmen leuchtet nur einmal, " +
+                                     "die Katzen bleiben sitzen und Laptop-Symbole zittern nicht. Gilt für alles, auch für die Hinweise. „Testen“ zeigt ein Beispiel, ohne etwas umzustellen."));
+
+            // ---------- Licht ----------
+            root.Children.Add(Header("Licht"));
             var stdChips = new ChipSet(GlowDefs, k => SplitSet(s.GlowStyle ?? "orbit").Contains(k), k =>
             {
                 var set = SplitSet(s.GlowStyle ?? "orbit");
@@ -1005,31 +1322,339 @@ namespace DynamicIsland
                 s.Save();
                 host.Glow(Ui.Accent);
             });
-            glowCard.Children.Add(ChipLine("Standard", stdChips));
-            root.Children.Add(Card(glowCard));
-            root.Children.Add(Footer("Mehrere Effekte laufen gleichzeitig. Umlauf: Licht läuft einmal um die Island. Schein: weicher Schimmer dahinter. " +
-                                     "Glanz: Reflex zieht über die Island. Rahmen: Rand leuchtet auf. Die Farbe kommt vom jeweiligen Ereignis."));
-
-            root.Children.Add(Header("Umlauf"));
-            var orbitCard = new StackPanel();
             var orbitLooks = new[] { "comet", "line" };
-            orbitCard.Children.Add(SegmentRow("Look", new[] { "Komet", "Streifen" },
-                Math.Max(0, Array.IndexOf(orbitLooks, s.OrbitLook ?? "comet")),
-                i => { s.OrbitLook = orbitLooks[i]; s.Save(); host.Glow(Ui.Accent, "orbit"); }));
-            orbitCard.Children.Add(Divider());
             var orbitEnds = new[] { "soft", "close" };
-            orbitCard.Children.Add(SegmentRow("Ende", new[] { "Weich auslaufen", "Rahmen schließen" },
-                Math.Max(0, Array.IndexOf(orbitEnds, s.OrbitEnd ?? "soft")),
-                i => { s.OrbitEnd = orbitEnds[i]; s.Save(); host.Glow(Ui.Accent, "orbit"); }));
-            orbitCard.Children.Add(Divider());
-            orbitCard.Children.Add(ButtonRow(SmallButton("Vorschau Umlauf", () => host.Glow(Ui.Accent, "orbit")),
-                                             SmallButton("Vorschau Standard", () => host.Glow(Ui.Accent))));
-            root.Children.Add(Card(orbitCard));
-            root.Children.Add(Footer("Komet: heller Kopf mit weichem Schweif. Streifen: gleichmäßig hell. " +
-                                     "Weich auslaufen: bremst ab und verglüht. Rahmen schließen: der Rand leuchtet kurz auf und verblasst."));
+            root.Children.Add(Rows(
+                new StackPanel { Margin = new Thickness(0, 12, 0, 6), Children = { ChipLine("Effekt", stdChips) } },
+                SegmentRow("Umlauf-Look", new[] { "Komet", "Streifen" }, Math.Max(0, Array.IndexOf(orbitLooks, s.OrbitLook ?? "comet")),
+                    i => { s.OrbitLook = orbitLooks[i]; s.Save(); host.Glow(Ui.Accent, "orbit"); }),
+                SegmentRow("Umlauf-Ende", new[] { "Weich auslaufen", "Rahmen schließen" }, Math.Max(0, Array.IndexOf(orbitEnds, s.OrbitEnd ?? "soft")),
+                    i => { s.OrbitEnd = orbitEnds[i]; s.Save(); host.Glow(Ui.Accent, "orbit"); }),
+                ButtonRow(SmallButton("Vorschau", () => host.Glow(Ui.Accent)), SmallButton("Nur Umlauf", () => host.Glow(Ui.Accent, "orbit")))));
+            root.Children.Add(Footer("Umlauf: ein Licht läuft einmal um die Island. Schein: weicher Schimmer dahinter. Glanz: ein Reflex zieht darüber. Rahmen: der Rand leuchtet auf. " +
+                                     "Mehrere Effekte laufen gleichzeitig, die Farbe kommt vom Ereignis. Im Clean-Modus läuft immer nur der erste Effekt, als schlichter Streifen."));
 
-            // ---------- Aufladen ----------
-            root.Children.Add(Header("Aufladen"));
+            // ---------- Ereignisse: eine Zeile je Ereignis ----------
+            root.Children.Add(Header("Ereignisse"));
+            var evRows = new List<FrameworkElement>();
+            foreach (var (key, name, color) in IslandWindow.AnimEvents)
+                evRows.Add(EventRow(key, name, color));
+            root.Children.Add(Rows(evRows.ToArray()));
+            root.Children.Add(Footer("App: die Island wird länger und zeigt das App-Symbol groß. Licht: die Licht-Effekte. Hüpfen: ein kleiner Federhüpfer. " +
+                                     "Alles lässt sich kombinieren. Farbpunkt antippen = eigene Farbe, ▶ = testen."));
+            root.Children.Add(ButtonRow(
+                SmallButton("Alle: App + Licht", () => SetAllAnim("app,glow")),
+                SmallButton("Alle: App + Licht + Hüpfen", () => SetAllAnim("app,glow,bounce")),
+                SmallButton("Alle: nur Licht", () => SetAllAnim("glow")),
+                SmallButton("Alle aus", () => SetAllAnim("off"), true)));
+            ((FrameworkElement)root.Children[root.Children.Count - 1]).Margin = new Thickness(0, 10, 0, 0);
+
+            // ---------- Laden & Laptop ----------
+            root.Children.Add(Header("Laden & Laptop"));
+            s.IconMotion ??= new Dictionary<string, string>();
+            s.LaptopAnimParts ??= new Dictionary<string, string>();
+            s.LaptopPlace ??= new Dictionary<string, string>();
+            var lapRows = new List<FrameworkElement>
+            {
+                Disclosure("anim-charge", RowIcon("", Ui.Green), "Aufladen",
+                    () => !s.ChargeAnim ? "Aus" : (s.ChargePlace == "left" ? "Links oben" : s.ChargePlace == "right" ? "Rechts oben" : "In der Island"), ChargeBody,
+                    PlayButton(() => host.ShowChargingAlert(true, 78)))
+            };
+            foreach (var (evKey, evName, evGlyph) in LaptopAnims.Events)
+            {
+                var k = evKey;
+                var fallback = IslandWindow.AnimEvents.FirstOrDefault(e => e.Key == k).Color;
+                lapRows.Add(Disclosure("anim-lap-" + k, RowIcon(evGlyph, host.EventColor(k, fallback)), evName,
+                    () => LaptopSummary(k), () => LaptopBody(k), PlayButton(() => host.TestEvent(k, fallback))));
+            }
+            root.Children.Add(Rows(lapRows.ToArray()));
+            root.Children.Add(Footer("Bewegte Symbole beim Einstecken, für Akku, Energiemodus, Bildschirme, Flugmodus und Bluetooth. Zeile aufklappen für Ablauf, Tempo, Ort und Farbe."));
+
+            // ---------- Farben ----------
+            s.AppColors ??= new Dictionary<string, string>();
+            s.DeviceColors ??= new Dictionary<string, string>();
+            s.SeenApps ??= new List<string>();
+            s.SeenDevices ??= new List<string>();
+            root.Children.Add(Header("Farben"));
+            root.Children.Add(Rows(
+                Disclosure("anim-appcolors", RowIcon("", Ui.Blue), "Farbe pro App", () => CountText(s.AppColors.Count),
+                    () => new StackPanel { Children = { NamedColorList(s.SeenApps, s.AppColors, "App-Name, z. B. WhatsApp", "message"),
+                        Note("Gilt für Nachrichten dieser App: Licht und Rand der Mitteilung. Apps erscheinen hier, sobald eine Nachricht von ihnen kam, oder du trägst sie selbst ein. Ohne eigene Farbe gilt „Neue Nachricht“.") } }),
+                Disclosure("anim-devcolors", RowIcon("", Ui.Purple), "Farbe pro Gerät", () => CountText(s.DeviceColors.Count),
+                    () => new StackPanel { Children = { NamedColorList(s.SeenDevices, s.DeviceColors, "Gerätename, z. B. soundcore Q20i", "device"),
+                        Note("Gilt, wenn sich das Gerät verbindet: Licht und Symbol – Bluetooth-Geräte, Controller und USB-Sticks (Name des Laufwerks). Ohne eigene Farbe gilt „Gerät verbunden“.") } }),
+                Disclosure("anim-batglow", RowIcon("", Ui.Orange), "Licht nach Akkustand", () => s.BatteryGlow ? $"Rot < {s.BatteryLow} %, grün ab {s.BatteryHigh} %" : "Aus", BatteryGlowBody)));
+
+            // ---------- Alle abspielen ----------
+            root.Children.Add(Header("Alle abspielen"));
+            root.Children.Add(AnimTourCard());
+
+            // ---------- Apple Design Test ----------
+            var dh = Header("Apple Design Test");
+            designTestAnchor = dh;
+            root.Children.Add(dh);
+            root.Children.Add(DesignTestCard());
+            root.Children.Add(Footer("Prüft die Island gegen Apples Regeln für flüssige Oberflächen: Gesten (1:1 folgen, Schwung vorausberechnen, Schwellen, langer Druck), " +
+                                     "Bewegung (Federn, die sich mitten drin übernehmen lassen, Gummiband), Haptik, Vorschläge, Fehlerkosten und die übergeordneten Prinzipien. " +
+                                     "Die Federn werden live gemessen – die Island wächst dafür kurz und wird mitten in der Bewegung zurückgelenkt. Das Ergebnis liegt auch als Textdatei „apple-design-test.txt“ im Datenordner."));
+        }
+
+        FrameworkElement designTestAnchor;
+
+        /// <summary>Zum Abschnitt „Apple Design Test“ blättern (nach dem Aufbau der Seite).</summary>
+        public void ScrollToDesignTest()
+        {
+            if (page != "anim") ShowPage("anim");
+            Dispatcher.BeginInvoke(new Action(() => designTestAnchor?.BringIntoView()), DispatcherPriority.Loaded);
+        }
+
+        /// <summary>Knopf „Apple Design Test“ mit Zusammenfassung und Ergebnisliste nach Bereichen.</summary>
+        FrameworkElement DesignTestCard()
+        {
+            var panel = new StackPanel { Margin = new Thickness(16, 14, 16, 12) };
+            var top = new Grid();
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var status = Ui.Text("", 12.5, Secondary, false);
+            status.TextWrapping = TextWrapping.Wrap;
+            status.TextTrimming = TextTrimming.None;
+            status.VerticalAlignment = VerticalAlignment.Center;
+            status.Margin = new Thickness(12, 0, 0, 0);
+            Grid.SetColumn(status, 1);
+            var list = new StackPanel();
+            void Show()
+            {
+                list.Children.Clear();
+                var res = host.LastDesignTest;
+                if (host.DesignTestRunning) { status.Text = "Läuft … die Island bewegt sich kurz."; return; }
+                if (res == null) { status.Text = "Noch nicht gelaufen."; return; }
+                status.Text = IslandWindow.DesignSummary(res) + " · " + host.LastDesignTestAt.ToString("HH:mm");
+                foreach (var g in res.GroupBy(r => r.Area))
+                {
+                    var gh = Ui.Text(g.Key, 12.5, HeaderBrush, true);
+                    gh.Margin = new Thickness(0, 16, 0, 4);
+                    list.Children.Add(gh);
+                    foreach (var r in g) list.Children.Add(DesignRow(r));
+                }
+            }
+            var btn = FilledSmall("Apple Design Test", () =>
+            {
+                if (host.DesignTestRunning) return;
+                host.RunAppleDesignTest(null);
+                Show();
+            });
+            top.Children.Add(btn);
+            top.Children.Add(status);
+            panel.Children.Add(top);
+            panel.Children.Add(list);
+            Action handler = () => Dispatcher.BeginInvoke(new Action(Show));
+            host.DesignTestDone += handler;
+            panel.Unloaded += (o, e) => host.DesignTestDone -= handler;
+            panel.Loaded += (o, e) => { host.DesignTestDone -= handler; host.DesignTestDone += handler; Show(); };
+            Show();
+            return Card(panel);
+        }
+
+        /// <summary>Eine Zeile im Ergebnis: farbiges Zeichen (✓ erfüllt, ≈ teilweise, ✗ fehlt, – trifft nicht zu), Regel, Befund.</summary>
+        static FrameworkElement DesignRow(DesignCheck r)
+        {
+            var (glyph, col) = r.Status switch
+            {
+                "ok" => ("✓", Ui.Green),
+                "part" => ("≈", Ui.Orange),
+                "fail" => ("✗", Ui.Red),
+                _ => ("–", Color.FromRgb(0x63, 0x63, 0x66))
+            };
+            var mark = new Border
+            {
+                Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = Ui.Br(col), VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 1, 10, 0), ToolTip = IslandWindow.StatusLabel(r.Status),
+                Child = new TextBlock { Text = glyph, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Ui.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+            var rule = Ui.Text(r.Rule, 13.5, r.Status == "na" ? Secondary : Ui.White, false);
+            rule.TextWrapping = TextWrapping.Wrap;
+            rule.TextTrimming = TextTrimming.None;
+            var detail = Ui.Text(r.Detail, 12, Secondary, false);
+            detail.TextWrapping = TextWrapping.Wrap;
+            detail.TextTrimming = TextTrimming.None;
+            detail.LineHeight = 16.5;
+            detail.Margin = new Thickness(0, 2, 0, 0);
+            var g = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var texts = new StackPanel { Children = { rule, detail } };
+            Grid.SetColumn(texts, 1);
+            g.Children.Add(mark); g.Children.Add(texts);
+            return g;
+        }
+
+        static string CountText(int n) => n == 0 ? "Standard" : n == 1 ? "1 eigene" : $"{n} eigene";
+
+        /// <summary>Runder ▶-Knopf in einer Zeile (Beispiel abspielen, ohne die Zeile aufzuklappen).</summary>
+        static Border PlayButton(Action play)
+        {
+            var b = Ui.RoundButton("", 11, play, 28, FieldBrush, Ui.White);
+            b.ToolTip = "Testen";
+            return b;
+        }
+
+        /// <summary>Zwei große Kacheln „Standard“ und „Clean“ – antippen wählt den Stil, „Testen“ zeigt ein Beispiel.</summary>
+        FrameworkElement StyleCard()
+        {
+            var grid = new Grid { Margin = new Thickness(12) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var tiles = new List<(Border tile, bool clean, Border check)>();
+            void Paint()
+            {
+                foreach (var (tile, clean, check) in tiles)
+                {
+                    bool sel = s.CleanAnim == clean;
+                    tile.BorderBrush = sel ? BlueBrush : Ui.Br(Colors.White, 16);
+                    tile.Background = sel ? Ui.Br(Color.FromArgb(34, 0x0A, 0x84, 0xFF)) : Ui.Br(Colors.White, 6);
+                    check.Visibility = sel ? Visibility.Visible : Visibility.Hidden;
+                }
+            }
+            Border Tile(bool clean, string name, string desc)
+            {
+                // kleine Vorschau: schwarze Pille, Standard mit leuchtendem Kometen, Clean mit dünner Linie
+                var c = Ui.Accent;
+                var pillPrev = new Grid { Width = 100, Height = 28, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 12) };
+                pillPrev.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = Brushes.Black, BorderBrush = Ui.Br(Colors.White, 30), BorderThickness = new Thickness(1) });
+                var light = CatStyle.Mix(c, Colors.White, 0.25);
+                // Standard: kräftiger Komet mit Schweif (Verlauf) und Leuchten; Clean: dünne, gleichmäßige Linie
+                var stroke = new Rectangle
+                {
+                    RadiusX = 14, RadiusY = 14, StrokeThickness = clean ? 1.3 : 2.6, Margin = new Thickness(clean ? 0.6 : 1.3),
+                    Stroke = clean ? Ui.Br(light, 190)
+                        : new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.05), new GradientStop(c, 0.55), new GradientStop(Colors.White, 0.95) }, 0),
+                    StrokeDashArray = clean ? null : new DoubleCollection { 22, 100 }, StrokeDashCap = PenLineCap.Round, StrokeDashOffset = clean ? 0 : -14
+                };
+                if (!clean) stroke.Effect = new DropShadowEffect { Color = c, BlurRadius = 10, ShadowDepth = 0, Opacity = 1 };
+                pillPrev.Children.Add(stroke);
+                var check = new Border
+                {
+                    Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = BlueBrush,
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                    Child = new ContentControl { Content = Ui.Glyph("", 10, Ui.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Focusable = false }
+                };
+                var title = Ui.Text(name, 15, Ui.White, true);
+                var d = Ui.Text(desc, 12, Secondary, false);
+                d.TextWrapping = TextWrapping.Wrap;
+                d.TextTrimming = TextTrimming.None;
+                d.Margin = new Thickness(0, 3, 0, 12);
+                var test = SmallButton("▶ Testen", () => host.TestAnimStyle(clean));
+                test.HorizontalAlignment = HorizontalAlignment.Left;
+                var g = new Grid();
+                g.Children.Add(new StackPanel { Children = { pillPrev, title, d, test } });
+                g.Children.Add(check);
+                var tile = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), Padding = new Thickness(14, 14, 14, 14), Cursor = Cursors.Hand, Child = g };
+                tile.MouseLeftButtonUp += (o, e) =>
+                {
+                    if (e.Handled || s.CleanAnim == clean) return;
+                    s.CleanAnim = clean;
+                    Apply();
+                    Paint();
+                    host.TestAnimStyle(clean);
+                };
+                tiles.Add((tile, clean, check));
+                return tile;
+            }
+            var std = Tile(false, "Standard", "Federnd und lebendig – Licht mit Schweif, Hüpfer, Tropfen und hüpfende Katzen.");
+            var cl = Tile(true, "Clean", "Ruhig und schlicht – weiches Gleiten, sanfter Puls, dünnes Licht, nichts wackelt.");
+            Grid.SetColumn(cl, 2);
+            grid.Children.Add(std); grid.Children.Add(cl);
+            Paint();
+            return Card(grid);
+        }
+
+        /// <summary>Zeile eines Ereignisses: Farbpunkt, Name, Zusammenfassung, ▶; aufgeklappt App/Licht/Hüpfen und Licht-Effekt.</summary>
+        FrameworkElement EventRow(string key, string name, Color color)
+        {
+            var k = key; var c = color;
+            string Mode() => s.AnimModes.TryGetValue(k, out var m) ? m : "off";
+            HashSet<string> Over() => s.GlowStyles.TryGetValue(k, out var g) ? SplitSet(g) : new HashSet<string>();
+            var dot = new Border
+            {
+                Width = 18, Height = 18, CornerRadius = new CornerRadius(9),
+                Background = Ui.Br(host.EventColor(k, c)), BorderBrush = Ui.Br(Colors.White, 90), BorderThickness = new Thickness(1.5),
+                Cursor = Cursors.Hand, ToolTip = "Farbe ändern", Margin = new Thickness(4, 0, 0, 0)
+            };
+            dot.MouseLeftButtonUp += (o, e) =>
+            {
+                e.Handled = true;   // nicht zugleich auf- oder zuklappen
+                var cm = new ContextMenu();
+                void Pick(string hex)
+                {
+                    s.AnimColors ??= new Dictionary<string, string>();
+                    if (hex == null) s.AnimColors.Remove(k); else s.AnimColors[k] = hex;
+                    s.Save();
+                    dot.Background = Ui.Br(host.EventColor(k, c));
+                    host.TestEvent(k, c);
+                }
+                var std = new MenuItem { Header = "Standardfarbe" };
+                std.Click += (o2, e2) => Pick(null);
+                cm.Items.Add(std);
+                cm.Items.Add(new Separator());
+                foreach (var (hex, label) in AnimPalette)
+                {
+                    var h = hex;
+                    CatStyle.TryColor(h, out var col);
+                    var mi = new MenuItem { Header = label, Icon = new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = Ui.Br(col) } };
+                    mi.Click += (o2, e2) => Pick(h);
+                    cm.Items.Add(mi);
+                }
+                cm.PlacementTarget = dot;
+                cm.IsOpen = true;
+            };
+            FrameworkElement row = null;
+            FrameworkElement Body()
+            {
+                var card = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+                var animChips = new ChipSet(AnimPartDefs, p => IslandWindow.ParseAnim(Mode()).Contains(p), p =>
+                {
+                    var set = IslandWindow.ParseAnim(Mode());
+                    if (!set.Remove(p)) set.Add(p);
+                    s.AnimModes[k] = set.Count == 0 ? "off" : JoinSet(AnimPartDefs, set);
+                    s.Save();
+                    if (set.Count > 0) host.TestEvent(k, c);
+                });
+                card.Children.Add(ChipLine("Animation", animChips));
+                var lightDefs = new[] { ("", "Standard") }.Concat(GlowDefs).ToArray();
+                var lightChips = new ChipSet(lightDefs, g => g == "" ? Over().Count == 0 : Over().Contains(g), g =>
+                {
+                    if (g == "") s.GlowStyles.Remove(k);
+                    else
+                    {
+                        var set = Over();
+                        if (!set.Remove(g)) set.Add(g);
+                        if (set.Count == 0) s.GlowStyles.Remove(k); else s.GlowStyles[k] = JoinSet(GlowDefs, set);
+                    }
+                    s.Save();
+                    host.TestEvent(k, c);
+                });
+                var lightLine = ChipLine("Licht", lightChips);
+                card.Children.Add(lightLine);
+                if (LaptopAnims.Events.Any(e => e.Key == k))
+                    card.Children.Add(Note("Symbol, Ablauf, Tempo, Ort und Farbe stellst du unter „Laden & Laptop“ ein."));
+                void Sync()
+                {
+                    lightLine.Visibility = IslandWindow.ParseAnim(Mode()).Contains("glow") ? Visibility.Visible : Visibility.Collapsed;
+                    if (row is StackPanel sp && sp.Children[0] is Border b && b.Child is Grid hg)
+                        foreach (var tb in hg.Children.OfType<TextBlock>()) if (Grid.GetColumn(tb) == 2) tb.Text = DescribeAnim(IslandWindow.ParseAnim(Mode()));
+                }
+                animChips.Changed = Sync;
+                Sync();
+                return card;
+            }
+            row = Disclosure("anim-ev-" + k, dot, name, () => DescribeAnim(IslandWindow.ParseAnim(Mode())), Body, PlayButton(() => host.TestEvent(k, c)));
+            return row;
+        }
+
+        /// <summary>Inhalt der Zeile „Aufladen“: Animation, Ablauf, Tempo, Ort, Farbe, „Akku voll“ und Beispiele.</summary>
+        FrameworkElement ChargeBody()
+        {
             var charge = new StackPanel();
             void TestCharge() => host.ShowChargingAlert(true, 78);
             FrameworkElement partsRow = null, speedRow = null;
@@ -1038,34 +1663,30 @@ namespace DynamicIsland
                 var v = s.ChargeAnim ? Visibility.Visible : Visibility.Collapsed;
                 foreach (var el in new[] { partsRow, speedRow }) if (el != null) el.Visibility = v;
             }
-            charge.Children.Add(ToggleRow("Animation beim Einstecken des Ladegeräts", s.ChargeAnim,
+            charge.Children.Add(ToggleRow("Animation beim Einstecken", s.ChargeAnim,
                 v => { s.ChargeAnim = v; s.Save(); SyncCharge(); TestCharge(); }, out _));
-
             var chargePartDefs = new[] { ("fill", "Füllung läuft hoch"), ("bolt", "Blitz springt auf"), ("shine", "Lichtstreifen") };
             var partChips = new ChipSet(chargePartDefs, p => SplitSet(s.ChargeAnimParts).Contains(p), p =>
             {
                 var set = SplitSet(s.ChargeAnimParts);
                 if (!set.Remove(p)) set.Add(p);
-                if (set.Count == 0) return;                   // mindestens ein Teil bleibt an – sonst lieber ausschalten
+                if (set.Count == 0) return;
                 s.ChargeAnimParts = JoinSet(chargePartDefs, set);
                 s.Save();
                 TestCharge();
             });
             partsRow = new StackPanel { Margin = new Thickness(0, 0, 0, 2), Children = { Divider(), new Border { Height = 8 }, ChipLine("Ablauf", partChips) } };
             charge.Children.Add(partsRow);
-
             var speedKeys = new[] { "slow", "normal", "fast" };
             speedRow = new StackPanel { Children = { Divider(), SegmentRow("Tempo", new[] { "Langsam", "Normal", "Schnell" },
                 Math.Max(0, Array.IndexOf(speedKeys, s.ChargeAnimSpeed ?? "normal")),
                 i => { s.ChargeAnimSpeed = speedKeys[i]; s.Save(); TestCharge(); }) } };
             charge.Children.Add(speedRow);
-
             var placeKeys = new[] { "island", "left", "right" };
             charge.Children.Add(Divider());
             charge.Children.Add(SegmentRow("Ort", new[] { "In der Island", "Links oben", "Rechts oben" },
                 Math.Max(0, Array.IndexOf(placeKeys, s.ChargePlace ?? "island")),
                 i => { s.ChargePlace = placeKeys[i]; s.Save(); TestCharge(); }));
-
             var chargeColorDefs = new[] { ("", "Grün"), ("#FFD60A", "Gelb"), ("#FF9F0A", "Orange"), ("#64D2FF", "Türkis"),
                                           ("#0A84FF", "Blau"), ("#BF5AF2", "Lila"), ("#F5F5F7", "Weiß") };
             var colorChips = new ChipSet(chargeColorDefs, h => (s.ChargeColor ?? "") == h, h =>
@@ -1092,139 +1713,120 @@ namespace DynamicIsland
             fullRow.Visibility = s.BatteryFullAlert ? Visibility.Visible : Visibility.Collapsed;
             charge.Children.Add(fullRow);
             charge.Children.Add(Divider());
-            charge.Children.Add(ButtonRow(SmallButton("Beispiel: lädt (78 %)", TestCharge),
+            charge.Children.Add(ButtonRow(SmallButton("Lädt (78 %)", TestCharge),
                                           SmallButton("Akku voll", () => host.ShowBatteryFullAlert(s.BatteryFullAt)),
                                           SmallButton("Fast leer (12 %)", () => host.ShowChargingAlert(true, 12)),
-                                          SmallButton("Voll (100 %)", () => host.ShowChargingAlert(true, 100)),
                                           SmallButton("Akkubetrieb", () => host.ShowChargingAlert(false, 78)),
-                                          SmallButton("In der Island", () => host.ShowChargingAlert(true, 78, "island")),
                                           SmallButton("Links oben", () => host.ShowChargingAlert(true, 78, "left")),
                                           SmallButton("Rechts oben", () => host.ShowChargingAlert(true, 78, "right"))));
+            charge.Children.Add(Note("Erscheint beim Einstecken – in der Island oder als kleine Pille oben am Rand. Füllung: der Akku füllt sich bis zum aktuellen Stand. " +
+                                     "Blitz: das Symbol springt auf. Lichtstreifen: ein Schimmer läuft durch die Füllung. „Akku voll“ kommt einmal pro Ladevorgang – 80 % schont den Akku."));
             SyncCharge();
-            root.Children.Add(Card(charge));
-            root.Children.Add(Footer("Erscheint, wenn du das Ladegerät einsteckst – in der Island oder als eigene kleine Pille oben am linken bzw. rechten Bildschirmrand. Füllung: der Akku füllt sich bis zum aktuellen Stand. " +
-                                     "Blitz: das Lade-Symbol springt federnd auf. Lichtstreifen: ein heller Schimmer läuft immer wieder durch die Füllung. " +
-                                     "Die Farbe gilt für Füllung und Text „Lädt“. „Akku voll“ kommt einmal pro Ladevorgang, wenn der gewählte Stand erreicht ist – 80 % schont den Akku. " +
-                "Bei „Akku schwach“ pulsiert der Akku rot. Sind in Windows Animationen ausgeschaltet, bleibt das Symbol ruhig."));
+            return charge;
+        }
 
-            // ---------- Pro Ereignis: eine Karte je Ereignis ----------
-            root.Children.Add(Header("Pro Ereignis"));
-            root.Children.Add(Footer("App: Die Island wird länger und zeigt groß das App-Symbol mit Inhalt. Licht: die Licht-Effekte. " +
-                                     "Hüpfen: kleiner Federhüpfer. Alles lässt sich kombinieren. Farbpunkt antippen = eigene Farbe, ▶ = testen."));
-            foreach (var (key, name, color) in IslandWindow.AnimEvents)
+        string LaptopSummary(string k)
+        {
+            string m = s.IconMotion.TryGetValue(k, out var v) ? v : "normal";
+            if (m == "off") return "Ruhig";
+            string place = k == "batcrit" ? "" : host.LaptopPlace(k) switch { "left" => " · links oben", "right" => " · rechts oben", _ => "" };
+            return (m == "slow" ? "Langsam" : m == "fast" ? "Schnell" : "Bewegt") + place;
+        }
+
+        /// <summary>Inhalt einer Laptop-Zeile: Animation, Ablauf, Tempo, Ort, Farbe und Beispiele.</summary>
+        FrameworkElement LaptopBody(string k)
+        {
+            var fallback = IslandWindow.AnimEvents.FirstOrDefault(e => e.Key == k).Color;
+            void Test() => host.TestEvent(k, fallback);
+            var box = new StackPanel();
+            FrameworkElement partsLine = null, speedLine = null;
+            string Motion() => s.IconMotion.TryGetValue(k, out var m) ? m : "normal";
+            void SyncLaptop()
             {
-                var k = key; var c = color;
-                string Mode() => s.AnimModes.TryGetValue(k, out var m) ? m : "off";
-                HashSet<string> Over() => s.GlowStyles.TryGetValue(k, out var g) ? SplitSet(g) : new HashSet<string>();
-
-                var card = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-                // Kopf: Farbpunkt, Name, Zusammenfassung, Testen
-                var head = new Grid { MinHeight = 48, Margin = new Thickness(16, 0, 10, 0) };
-                head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var dot = new Border
-                {
-                    Width = 18, Height = 18, CornerRadius = new CornerRadius(9),
-                    Background = Ui.Br(host.EventColor(k, c)), BorderBrush = Ui.Br(Colors.White, 90), BorderThickness = new Thickness(1.5),
-                    Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-                    Cursor = Cursors.Hand, ToolTip = "Farbe ändern"
-                };
-                dot.MouseLeftButtonUp += (o, e) =>
-                {
-                    var cm = new ContextMenu();
-                    void Pick(string hex)
-                    {
-                        s.AnimColors ??= new Dictionary<string, string>();
-                        if (hex == null) s.AnimColors.Remove(k); else s.AnimColors[k] = hex;
-                        s.Save();
-                        dot.Background = Ui.Br(host.EventColor(k, c));
-                        host.TestEvent(k, c);
-                    }
-                    var std = new MenuItem { Header = "Standardfarbe" };
-                    std.Click += (o2, e2) => Pick(null);
-                    cm.Items.Add(std);
-                    cm.Items.Add(new Separator());
-                    foreach (var (hex, label) in AnimPalette)
-                    {
-                        var h = hex;
-                        CatStyle.TryColor(h, out var col);
-                        var mi = new MenuItem { Header = label, Icon = new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = Ui.Br(col) } };
-                        mi.Click += (o2, e2) => Pick(h);
-                        cm.Items.Add(mi);
-                    }
-                    cm.PlacementTarget = dot;
-                    cm.IsOpen = true;
-                };
-                var title = Ui.HStack(0, dot, Ui.Text(name, 14, Ui.White, true));
-                title.VerticalAlignment = VerticalAlignment.Center;
-                var summary = Ui.Text(DescribeAnim(IslandWindow.ParseAnim(Mode())), 12.5, Secondary, false);
-                summary.VerticalAlignment = VerticalAlignment.Center;
-                summary.Margin = new Thickness(0, 0, 10, 0);
-                var test = Ui.RoundButton("", 12, () => host.TestEvent(k, c), 30, FieldBrush, Ui.White);
-                test.ToolTip = "Testen";
-                test.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(summary, 1); Grid.SetColumn(test, 2);
-                head.Children.Add(title); head.Children.Add(summary); head.Children.Add(test);
-                card.Children.Add(head);
-
-                // Animation: App / Licht / Hüpfen
-                var animChips = new ChipSet(AnimPartDefs, p => IslandWindow.ParseAnim(Mode()).Contains(p), p =>
-                {
-                    var set = IslandWindow.ParseAnim(Mode());
-                    if (!set.Remove(p)) set.Add(p);
-                    s.AnimModes[k] = set.Count == 0 ? "off" : JoinSet(AnimPartDefs, set);
-                    s.Save();
-                    if (set.Count > 0) host.TestEvent(k, c);
-                });
-                card.Children.Add(ChipLine("Animation", animChips, 44));
-
-                // Licht: Standard oder eigene Effekte (nur sichtbar, wenn Licht an ist)
-                var lightDefs = new[] { ("", "Standard") }.Concat(GlowDefs).ToArray();
-                var lightChips = new ChipSet(lightDefs, g => g == "" ? Over().Count == 0 : Over().Contains(g), g =>
-                {
-                    if (g == "") s.GlowStyles.Remove(k);
-                    else
-                    {
-                        var set = Over();
-                        if (!set.Remove(g)) set.Add(g);
-                        if (set.Count == 0) s.GlowStyles.Remove(k); else s.GlowStyles[k] = JoinSet(GlowDefs, set);
-                    }
-                    s.Save();
-                    host.TestEvent(k, c);
-                });
-                var lightLine = ChipLine("Licht", lightChips, 44);
-                card.Children.Add(lightLine);
-                void Sync()
-                {
-                    var parts = IslandWindow.ParseAnim(Mode());
-                    summary.Text = DescribeAnim(parts);
-                    lightLine.Visibility = parts.Contains("glow") ? Visibility.Visible : Visibility.Collapsed;
-                }
-                animChips.Changed = Sync;
-                Sync();
-                card.Children.Add(new Border { Height = 6 });
-                var cardBox = Card(card);
-                cardBox.Margin = new Thickness(cardBox.Margin.Left, cardBox.Margin.Top, cardBox.Margin.Right, cardBox.Margin.Bottom + 8);
-                root.Children.Add(cardBox);
+                var v = Motion() != "off" ? Visibility.Visible : Visibility.Collapsed;
+                foreach (var el in new[] { partsLine, speedLine }) if (el != null) el.Visibility = v;
             }
+            box.Children.Add(ToggleRow("Bewegtes Symbol", Motion() != "off", v =>
+            {
+                if (v) s.IconMotion.Remove(k); else s.IconMotion[k] = "off";
+                s.Save(); SyncLaptop(); Test();
+            }, out _));
+            var defs = LaptopAnims.Parts(k);
+            HashSet<string> Cur() => SplitSet(s.LaptopAnimParts.TryGetValue(k, out var p) ? p : LaptopAnims.DefaultParts(k));
+            var parts = new ChipSet(defs, p => Cur().Contains(p), p =>
+            {
+                var set = Cur();
+                if (!set.Remove(p)) set.Add(p);
+                if (set.Count == 0) return;
+                string joined = JoinSet(defs, set);
+                if (joined == LaptopAnims.DefaultParts(k)) s.LaptopAnimParts.Remove(k); else s.LaptopAnimParts[k] = joined;
+                s.Save(); Test();
+            });
+            partsLine = new StackPanel { Margin = new Thickness(0, 0, 0, 2), Children = { Divider(), new Border { Height = 8 }, ChipLine("Ablauf", parts) } };
+            box.Children.Add(partsLine);
+            var speeds = new[] { "slow", "normal", "fast" };
+            speedLine = new StackPanel { Children = { Divider(), SegmentRow("Tempo", new[] { "Langsam", "Normal", "Schnell" },
+                Math.Max(0, Array.IndexOf(speeds, Motion())),
+                i => { if (speeds[i] == "normal") s.IconMotion.Remove(k); else s.IconMotion[k] = speeds[i]; s.Save(); Test(); }) } };
+            box.Children.Add(speedLine);
+            if (k != "batcrit")   // Warnung mit Countdown bleibt in der Island
+            {
+                var places = new[] { "island", "left", "right" };
+                box.Children.Add(Divider());
+                box.Children.Add(SegmentRow("Ort", new[] { "In der Island", "Links oben", "Rechts oben" },
+                    Math.Max(0, Array.IndexOf(places, host.LaptopPlace(k))),
+                    i => { if (i == 0) s.LaptopPlace.Remove(k); else s.LaptopPlace[k] = places[i]; s.Save(); Test(); }));
+            }
+            var colorDefs = new[] { ("", "Standard"), ("#FF453A", "Rot"), ("#FF9F0A", "Orange"), ("#FFD60A", "Gelb"), ("#30D158", "Grün"),
+                                    ("#64D2FF", "Türkis"), ("#0A84FF", "Blau"), ("#BF5AF2", "Lila"), ("#F5F5F7", "Weiß") };
+            string CurColor() => s.AnimColors != null && s.AnimColors.TryGetValue(k, out var h) ? h ?? "" : "";
+            var colors = new ChipSet(colorDefs, h => CurColor().Equals(h, StringComparison.OrdinalIgnoreCase), h =>
+            {
+                s.AnimColors ??= new Dictionary<string, string>();
+                if (h == "") s.AnimColors.Remove(k); else s.AnimColors[k] = h;
+                s.Save(); Test();
+            });
+            box.Children.Add(Divider());
+            box.Children.Add(new Border { Height = 8 });
+            box.Children.Add(ChipLine("Farbe", colors));
+            box.Children.Add(Divider());
+            switch (k)
+            {
+                case "batcrit":
+                    box.Children.Add(ButtonRow(SmallButton("Beispiel: 5 %", () => host.ShowBatteryCritical(true))));
+                    break;
+                case "powermode":
+                    box.Children.Add(ButtonRow(SmallButton("Effizienz", () => host.ShowPowerModeAlert("efficiency", "balanced")),
+                                               SmallButton("Ausbalanciert", () => host.ShowPowerModeAlert("balanced", "performance")),
+                                               SmallButton("Beste Leistung", () => host.ShowPowerModeAlert("performance", "balanced")),
+                                               SmallButton("Energiesparen an", () => host.ShowEnergySaverAlert(true)),
+                                               SmallButton("Energiesparen aus", () => host.ShowEnergySaverAlert(false))));
+                    break;
+                case "monitor":
+                    box.Children.Add(ButtonRow(SmallButton("Verbunden", () => host.ShowMonitorAlert(true)),
+                                               SmallButton("Getrennt", () => host.ShowMonitorAlert(false, null, 1))));
+                    break;
+                default:
+                    box.Children.Add(ButtonRow(SmallButton("Flugmodus an", () => host.ShowAirplaneAlert(true)),
+                                               SmallButton("Flugmodus aus", () => host.ShowAirplaneAlert(false)),
+                                               SmallButton("Bluetooth an", () => host.ShowBluetoothRadioAlert(true)),
+                                               SmallButton("Bluetooth aus", () => host.ShowBluetoothRadioAlert(false))));
+                    break;
+            }
+            box.Children.Add(Note(k switch
+            {
+                "batcrit" => "Pulsieren: der Akku blinkt. Zittern: alle zwei Sekunden ein kurzes Wackeln. Countdown: Zeit bis leer statt nur Prozent. Bleibt immer in der Island.",
+                "powermode" => "Nadel schwingt: der Tacho zeigt vom alten zum neuen Modus. Abschnitt leuchtet: der neue Bereich glimmt auf. Blatt wächst: beim Energiesparen wächst ein Blatt.",
+                "monitor" => "Hereinrutschen: der Bildschirm federt herein (beim Trennen fällt er hinaus). Aufleuchten: die Fläche blitzt kurz. Zittern beim Trennen: kurzes Wackeln.",
+                _ => "Flugzeug fliegt: es steigt auf bzw. landet. Neigen: es richtet sich dabei auf. Funkwellen: Wellen um das Bluetooth-Symbol. Aufspringen: das Symbol federt auf."
+            } + " App, Licht und Hüpfen stellst du unter „Ereignisse“ ein."));
+            SyncLaptop();
+            return box;
+        }
 
-            // ---------- Farben pro App / Gerät ----------
-            s.AppColors ??= new Dictionary<string, string>();
-            s.DeviceColors ??= new Dictionary<string, string>();
-            s.SeenApps ??= new List<string>();
-            s.SeenDevices ??= new List<string>();
-            root.Children.Add(Header("Farbe pro App"));
-            root.Children.Add(Card(NamedColorList(s.SeenApps, s.AppColors, "App-Name, z. B. WhatsApp", "message")));
-            root.Children.Add(Footer("Gilt für Nachrichten dieser App: Licht und Rand der Mitteilung. Apps erscheinen hier, sobald von ihnen eine Nachricht kam, " +
-                                     "oder du trägst sie selbst ein. Ohne eigene Farbe gilt die Farbe von „Neue Nachricht“."));
-            root.Children.Add(Header("Farbe pro Gerät"));
-            root.Children.Add(Card(NamedColorList(s.SeenDevices, s.DeviceColors, "Gerätename, z. B. soundcore Q20i", "device")));
-            root.Children.Add(Footer("Gilt, wenn sich das Gerät verbindet: Licht und Symbol. Dazu zählen Bluetooth-Geräte, Controller und USB-Sticks " +
-                                     "(Name = Name des Laufwerks). Ohne eigene Farbe gilt die Farbe von „Gerät verbunden“."));
-
-            // ---------- Licht nach Akkustand ----------
-            root.Children.Add(Header("Licht nach Akkustand"));
+        /// <summary>Inhalt der Zeile „Licht nach Akkustand“.</summary>
+        FrameworkElement BatteryGlowBody()
+        {
             var bat = new StackPanel();
             var lows = new[] { 10, 15, 20, 25, 30, 40 };
             var highs = new[] { 50, 60, 70, 80, 90 };
@@ -1242,23 +1844,13 @@ namespace DynamicIsland
                 Math.Max(0, Array.IndexOf(highs, s.BatteryHigh) < 0 ? 3 : Array.IndexOf(highs, s.BatteryHigh)),
                 i => { s.BatteryHigh = highs[i]; s.Save(); host.PreviewBatteryGlow(highs[i]); }) } };
             testRow = new StackPanel { Children = { Divider(), ButtonRow(
-                SmallButton("Test: wenig Akku", () => host.PreviewBatteryGlow(Math.Max(1, s.BatteryLow - 5))),
-                SmallButton("Test: mittel", () => host.PreviewBatteryGlow((s.BatteryLow + s.BatteryHigh) / 2)),
-                SmallButton("Test: voll", () => host.PreviewBatteryGlow(Math.Min(100, s.BatteryHigh + 5)))) } };
+                SmallButton("Wenig Akku", () => host.PreviewBatteryGlow(Math.Max(1, s.BatteryLow - 5))),
+                SmallButton("Mittel", () => host.PreviewBatteryGlow((s.BatteryLow + s.BatteryHigh) / 2)),
+                SmallButton("Voll", () => host.PreviewBatteryGlow(Math.Min(100, s.BatteryHigh + 5)))) } };
             bat.Children.Add(lowRow); bat.Children.Add(highRow); bat.Children.Add(testRow);
+            bat.Children.Add(Note("Beim Verbinden eines Bluetooth-Geräts oder Controllers mit bekanntem Akku: rot unter dem ersten Wert, gelb dazwischen, grün ab dem zweiten. Geht vor der Gerätefarbe."));
             SyncBat();
-            root.Children.Add(Card(bat));
-            root.Children.Add(Footer("Beim Verbinden eines Bluetooth-Geräts oder Controllers mit bekanntem Akku: rot unter dem ersten Wert, gelb dazwischen, grün ab dem zweiten. " +
-                                     "Das gilt für Licht und Akku-Ring und geht vor der Gerätefarbe. Geräte ohne Akkuangabe und USB-Sticks behalten ihre Farbe."));
-
-            root.Children.Add(Header("Schnell einstellen"));
-            var quick = new StackPanel();
-            quick.Children.Add(ButtonRow(
-                SmallButton("Alle: App + Licht", () => SetAllAnim("app,glow")),
-                SmallButton("Alle: App + Licht + Hüpfen", () => SetAllAnim("app,glow,bounce")),
-                SmallButton("Alle: nur Licht", () => SetAllAnim("glow")),
-                SmallButton("Alle aus", () => SetAllAnim("off"), true)));
-            root.Children.Add(Card(quick));
+            return bat;
         }
 
         /// <summary>Liste mit Farbpunkt pro App bzw. Gerät, dazu ein Feld zum selbst Eintragen.</summary>
@@ -1434,6 +2026,64 @@ namespace DynamicIsland
                                      "dafür wird nur der Ort (bzw. die ungefähren Koordinaten) übertragen. Aktualisiert sich alle 15 Minuten."));
         }
 
+        void BuildPower(StackPanel root)
+        {
+            // ---------- Akku ----------
+            root.Children.Add(Header("Akku"));
+            var bat = new StackPanel();
+            bat.Children.Add(ToggleRow("Eigene Seite „Akku“ (Zustand, Verlauf, Energiemodus)", s.Pages?.Contains("battery") == true, v => SetIslandPage("battery", v), out _));
+            bat.Children.Add(Divider());
+            bat.Children.Add(ToggleRow("Restzeit zeigen („noch 3:20 h“, „voll in 45 min“)", s.ShowBatteryTime, v => { s.ShowBatteryTime = v; Apply(); }, out _));
+            bat.Children.Add(Divider());
+            bat.Children.Add(ToggleRow("Warnung bei 5 % mit Countdown", s.BatteryCritical, v => { s.BatteryCritical = v; Apply(); if (v) host.ShowBatteryCritical(true); }, out _));
+            root.Children.Add(Card(bat));
+            var p = host.Power;
+            string state = !host.HasBattery ? "Kein Akku gefunden – der PC läuft am Netz."
+                : (p.Health is double h ? $"Zustand {h * 100:0} %" : "Zustand wird gelesen …")
+                  + (p.CycleCount is int c ? $" · {c} Ladezyklen" : "")
+                  + (p.FullMwh > 0 && p.DesignMwh > 0 ? $" · {p.FullMwh / 1000.0:0.0} von {p.DesignMwh / 1000.0:0.0} Wh" : "");
+            root.Children.Add(Footer(state + ". Der Zustand kommt aus dem Akkubericht von Windows (powercfg) und wird alle 6 Stunden neu gelesen. " +
+                                     "Der Verlauf der letzten 12 Stunden bleibt auch nach einem Neustart erhalten."));
+            root.Children.Add(ButtonRow(SmallButton("Akku-Seite zeigen", host.ShowBattery),
+                                        SmallButton("Beispiel: 5 %", () => host.ShowBatteryCritical(true)),
+                                        SmallButton("Zustand neu lesen", async () => { await host.Power.RefreshReportAsync(true); Later(() => ShowPage("power")); })));
+
+            // ---------- Energiemodus ----------
+            root.Children.Add(Header("Energiemodus"));
+            var pm = new StackPanel();
+            pm.Children.Add(ToggleRow("Hinweis beim Wechsel des Energiemodus und beim Energiesparen", s.ShowPowerMode, v => { s.ShowPowerMode = v; Apply(); }, out _));
+            string cur = PowerInfo.PowerMode();
+            int sel = Math.Max(0, PowerInfo.Modes.ToList().FindIndex(m => m.Key == cur));
+            pm.Children.Add(Divider());
+            pm.Children.Add(SegmentRow("Jetzt", PowerInfo.Modes.Select(m => m.Name).ToArray(), sel, i => host.SetPowerMode(PowerInfo.Modes[i].Key)));
+            root.Children.Add(Card(pm));
+            root.Children.Add(Footer((cur == null ? "Windows meldet gerade keinen Energiemodus (eigener Energiesparplan) – Umschalten geht dann nicht. " : "") +
+                                     "Umschalten geht auch auf der Akku-Seite der Island. Energiesparen schaltet Windows selbst ein (meist bei 20 %)."));
+            root.Children.Add(ButtonRow(SmallButton("Beispiel: Beste Leistung", () => host.ShowPowerModeAlert("performance")),
+                                        SmallButton("Beispiel: Energiesparen an", () => host.ShowEnergySaverAlert(true)),
+                                        SmallButton("Energie-Einstellungen öffnen", () => IslandWindow.Open("ms-settings:powersleep"))));
+
+            // ---------- Bildschirme ----------
+            root.Children.Add(Header("Bildschirme"));
+            var mon = new StackPanel();
+            mon.Children.Add(ToggleRow("Hinweis beim Anschließen und Trennen", s.ShowMonitors, v => { s.ShowMonitors = v; Apply(); }, out _));
+            mon.Children.Add(Divider());
+            mon.Children.Add(ToggleRow("Island zieht auf den neuen Bildschirm mit", s.FollowNewMonitor, v => { s.FollowNewMonitor = v; Apply(); }, out _));
+            root.Children.Add(Card(mon));
+            root.Children.Add(Footer("Praktisch mit Dock: Steckst du einen externen Bildschirm an, wandert die Island dorthin. Ziehst du ihn ab, kommt sie zurück."));
+            root.Children.Add(ButtonRow(SmallButton("Beispiel: verbunden", () => host.ShowMonitorAlert(true)),
+                                        SmallButton("Beispiel: getrennt", () => host.ShowMonitorAlert(false, null, 1))));
+
+            // ---------- Funk ----------
+            root.Children.Add(Header("Flugmodus & Bluetooth"));
+            var rad = new StackPanel();
+            rad.Children.Add(ToggleRow("Kurzer Hinweis beim An- und Ausschalten", s.ShowRadios, v => { s.ShowRadios = v; Apply(); }, out _));
+            root.Children.Add(Card(rad));
+            root.Children.Add(Footer("Wie bei der Feststelltaste. Den Flugmodus erkennt die Island daran, dass WLAN und Bluetooth gleichzeitig ausgehen."));
+            root.Children.Add(ButtonRow(SmallButton("Beispiel: Flugmodus an", () => host.ShowAirplaneAlert(true)),
+                                        SmallButton("Beispiel: Bluetooth aus", () => host.ShowBluetoothRadioAlert(false))));
+        }
+
         void BuildWorldClock(StackPanel root)
         {
             root.Children.Add(Header("In der Island"));
@@ -1556,6 +2206,24 @@ namespace DynamicIsland
             root.Children.Add(Card(lc));
             root.Children.Add(Footer("Die Limits (5 Stunden und Woche, nur mit Pro/Max-Abo) schickt Claude Code über seine Statuszeile – „Verbinden“ trägt sie mit ein, falls du noch keine eigene hast. " +
                                      "Sie stehen auch in den Details der Claude-Pille und auf der Kachel „Claude-Limits“. Mit der Kachel „Claude diktieren“ sprichst du deine Nachricht an Claude (Windows-Spracheingabe, Win+H)."));
+            // ---------- Büro ----------
+            root.Children.Add(Header("Büro"));
+            var of = new StackPanel();
+            of.Children.Add(ToggleRow("Eigene Seite „Büro“", s.Pages?.Contains("office") == true, v => SetIslandPage("office", v), out _));
+            of.Children.Add(Divider());
+            of.Children.Add(ToggleRow("Büro öffnen, wenn ein Agent eine Erlaubnis braucht", s.OfficeOnPermission, v => { s.OfficeOnPermission = v; Apply(); }, out _));
+            of.Children.Add(Divider());
+            of.Children.Add(ToggleRow("Gesprochenen Text gleich abschicken (Enter)", s.OfficeAutoSend, v => { s.OfficeAutoSend = v; Apply(); }, out _));
+            of.Children.Add(Divider());
+            of.Children.Add(ButtonRow(SmallButton("Büro zeigen", host.ShowOffice),
+                                      SmallButton("Beispiel mit 4 Agenten", host.OfficeDemo),
+                                      SmallButton("Spracherkennung (Windows)", () => IslandWindow.Open("ms-settings:privacy-speech"))));
+            root.Children.Add(Card(of));
+            root.Children.Add(Footer("Im Büro sitzt jede laufende Claude-Code-Sitzung an ihrem Schreibtisch und tippt. Braucht ein Agent deine Erlaubnis, steht er auf, " +
+                                     "geht am Tisch vorbei nach vorne und meldet sich mit einer gelben Sprechblase – antippen holt sein Fenster nach vorn. Fertige Agenten lehnen sich mit einem Haken zurück. " +
+                                     "Unten sprichst du mit dem gewählten Agenten: Mikro antippen, sprechen, Senden – der Text landet in seinem Fenster. " +
+                                     "Dafür braucht Windows die Online-Spracherkennung (Datenschutz › Spracherkennung); ohne sie springt die Windows-Spracheingabe (Win+H) ein. " +
+                                     "Welches Fenster zu welcher Sitzung gehört, verrät Windows nicht – die Island sucht den Projektnamen im Fenstertitel, sonst ein Claude-Fenster."));
         }
 
         // =================================================================
@@ -1698,7 +2366,7 @@ namespace DynamicIsland
         {
             ("player", "Player", "\uE8D6"), ("sound", "Ton", "\uE767"), ("brightness", "Helligkeit", "\uE706"),
             ("clipboard", "Zwischenablage", "\uE77F"), ("apps", "Apps", "\uE7C4"), ("shortcuts", "Kurzbefehle", "\uE8A9"),
-            ("downloads", "Downloads", "\uE896"), ("bluetooth", "Bluetooth / AirPods", "\uE702"), ("ai", "Gemini", "\uE8BD"), ("weather", "Wetter", WeatherActivity.Glyph), ("calendar", "Kalender", "\uE787"), ("todo", "To Do", "\uE73A"), ("note", "Notiz", NoteActivity.Glyph), ("shelf", "Ablage", ShelfActivity.Glyph), ("worldclock", "Weltuhr", WorldClockActivity.Glyph),
+            ("downloads", "Downloads", "\uE896"), ("bluetooth", "Bluetooth / AirPods", "\uE702"), ("ai", "Gemini", "\uE8BD"), ("weather", "Wetter", WeatherActivity.Glyph), ("calendar", "Kalender", "\uE787"), ("todo", "To Do", "\uE73A"), ("note", "Notiz", NoteActivity.Glyph), ("shelf", "Ablage", ShelfActivity.Glyph), ("worldclock", "Weltuhr", WorldClockActivity.Glyph), ("battery", "Akku", BatteryActivity.Glyph), ("office", "Büro (Claude-Agenten)", OfficeActivity.Glyph),
         };
 
         (string name, string glyph) PageInfo(string key)
@@ -3240,19 +3908,61 @@ namespace DynamicIsland
 
         static TextBlock Header(string text)
         {
-            var t = Ui.Text(text.ToUpper(Ui.De), 12, Secondary, false);
-            t.Margin = new Thickness(16, 26, 16, 7);
+            // Abschnittsüberschrift wie in den neuen Systemeinstellungen: normale Schreibweise, halbfett, etwas heller als Fußtext
+            var t = Ui.Text(text, 13.5, HeaderBrush, true);
+            t.Margin = new Thickness(4, 28, 16, 8);
             return t;
         }
 
+        static readonly SolidColorBrush HeaderBrush = Ui.Br(Color.FromRgb(0xE5, 0xE5, 0xEA));
+        static readonly SolidColorBrush CardRim = Ui.Br(Color.FromArgb(18, 255, 255, 255));
+
+        /// <summary>Erklärtext unter einer Karte. Lange Texte zeigen erst den ersten Satz und „Mehr“ – so bleibt die Seite übersichtlich.
+        /// Der volle Text steht in <c>Tag</c> (für die Suche).</summary>
         static TextBlock Footer(string text)
         {
-            var t = Ui.Text(text, 12, Secondary, false);
+            var t = Ui.Text("", 12, Secondary, false);
             t.TextWrapping = TextWrapping.Wrap;
             t.TextTrimming = TextTrimming.None;
-            t.Margin = new Thickness(16, 7, 16, 0);
+            t.Margin = new Thickness(4, 8, 16, 0);
             t.LineHeight = 17;
+            t.Tag = text;
+            int cut = ShortCut(text ?? "");
+            if (cut < 0) { t.Text = text; return t; }
+            void Link(string label, Action click)
+            {
+                var h = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(label))
+                {
+                    Foreground = BlueBrush, TextDecorations = null, Cursor = Cursors.Hand, FocusVisualStyle = null
+                };
+                h.Click += (o, e) => click();
+                t.Inlines.Add(h);
+            }
+            void Short()
+            {
+                t.Inlines.Clear();
+                var head = text.Substring(0, cut).TrimEnd();
+                t.Inlines.Add(new System.Windows.Documents.Run(head + (head.EndsWith(".") || head.EndsWith(":") ? " " : " … ")));
+                Link("Mehr", Long);
+            }
+            void Long()
+            {
+                t.Inlines.Clear();
+                t.Inlines.Add(new System.Windows.Documents.Run(text + " "));
+                Link("Weniger", Short);
+            }
+            Short();
             return t;
+        }
+
+        /// <summary>Wo ein langer Erklärtext gekürzt wird: nach dem ersten Satz (40–170 Zeichen), sonst am Wortende; −1 = nicht kürzen.</summary>
+        static int ShortCut(string text)
+        {
+            if (text.Length <= 170) return -1;
+            for (int i = 40; i < Math.Min(170, text.Length - 1); i++)
+                if ((text[i] == '.' || text[i] == '!' || text[i] == '?') && text[i + 1] == ' ' && !char.IsDigit(text[i - 1])) return i + 1;
+            int sp = text.LastIndexOf(' ', 130);
+            return sp > 40 ? sp : -1;
         }
 
         static TextBlock StatusText(string text)
@@ -3274,7 +3984,9 @@ namespace DynamicIsland
         static Border Card(UIElement content) => new Border
         {
             Background = CardBrush,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(12),
+            BorderBrush = CardRim,           // hauchdünner heller Rand – Karten heben sich ruhig vom Hintergrund ab
+            BorderThickness = new Thickness(1),
             Child = content
         };
 
@@ -3394,6 +4106,47 @@ namespace DynamicIsland
             Padding = new Thickness(12, 7, 12, 7),
             Child = Ui.Text(text, 13, destructive ? RedBrush : BlueBrush, false)
         }, onClick);
+
+        /// <summary>Knopf „Alle Animationen abspielen“ mit Fortschritt darunter (erneut drücken = stoppen).</summary>
+        FrameworkElement AnimTourCard()
+        {
+            var panel = new StackPanel { Margin = new Thickness(16, 14, 16, 14) };
+            var status = Ui.Text("", 12, Secondary, false);
+            status.Margin = new Thickness(2, 8, 0, 0);
+            status.TextWrapping = TextWrapping.Wrap;
+            Border btn = null;
+            void Show(int step, int count, string name)
+            {
+                bool running = name != null;
+                if (btn?.Child is TextBlock t) t.Text = running ? "Stopp" : "▶ Alle Animationen abspielen";
+                status.Text = running ? $"{step} von {count}: {name}" : $"{count} Animationen nacheinander – Licht, Hüpfen, Hinweise, Laden und Laptop, in der aktuellen Form (Island oder Notch).";
+            }
+            btn = FilledSmall("▶ Alle Animationen abspielen", () => host.PlayAllAnimations());
+            // stoppt alles, was gerade zum Testen läuft (Vorführung, Beispiele, Licht, Hüpfer, Demos, Notch-Vorschau)
+            var stop = PressBorder(new Border
+            {
+                Background = Ui.Br(Colors.White, 26),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(14, 7, 14, 7),
+                Margin = new Thickness(8, 0, 0, 0),
+                ToolTip = "Beendet die Vorführung, alle Beispiele, Demos, Licht und Hüpfer sofort",
+                Child = Ui.Text("■  Alle Test-Animationen stoppen", 13, RedBrush, true)
+            }, () => host.StopAllTestAnimations());
+            panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { btn, stop } });
+            panel.Children.Add(status);
+            Action<int, int, string> handler = null;
+            handler = (step, count, name) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!panel.IsLoaded && PresentationSource.FromVisual(panel) == null && name == null) { host.AnimTourProgress -= handler; return; }
+                Show(step, count, name);
+            }));
+            host.AnimTourProgress += handler;
+            panel.Unloaded += (s, e) => host.AnimTourProgress -= handler;
+            panel.Loaded += (s, e) => { host.AnimTourProgress -= handler; host.AnimTourProgress += handler; };
+            Show(0, host.AnimTourCount, null);
+            if (host.AnimTourRunning && btn.Child is TextBlock tb) tb.Text = "Stopp";
+            return Card(panel);
+        }
 
         static Border FilledSmall(string text, Action onClick) => PressBorder(new Border
         {

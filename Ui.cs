@@ -73,6 +73,10 @@ namespace DynamicIsland
         public static string AlertDesign = "small";
         /// <summary>Erscheinen von Hinweisen: slide · morph · none.</summary>
         public static string AlertMotion = "slide";
+        /// <summary>Clean-Modus (Einstellungen › Animationen): ruhige, schlichte Bewegungen ohne Federn und Wackeln.</summary>
+        public static bool Clean;
+        /// <summary>Island als Notch oben am Bildschirmrand (Mitte): Inhalte kommen von oben statt von der Seite.</summary>
+        public static bool NotchDrop;
 
         public static SolidColorBrush Br(Color c)
         {
@@ -923,7 +927,8 @@ namespace DynamicIsland
             if (t >= 1) return 1;
             if (t <= 0) return 0;
             if (Ui.ReduceMotion) return 1 - Math.Pow(1 - t, 3); // ohne Überschwingen
-            double z = Math.Max(0.3, Math.Min(1.0, Damping));
+            // Clean-Modus: alle Federn kritisch gedämpft – kommen weich an, ohne Über- und Nachschwingen
+            double z = Ui.Clean ? 1.0 : Math.Max(0.3, Math.Min(1.0, Damping));
             double w = 7.5 / z;                 // so gewählt, dass die Feder am Ende der Dauer ruht
             if (z >= 0.999) return 1 - Math.Exp(-w * t) * (1 + w * t);
             double wd = w * Math.Sqrt(1 - z * z);

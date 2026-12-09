@@ -74,6 +74,9 @@ namespace DynamicIsland
             t.closeTimer.Start();
         }
 
+        /// <summary>Ausgeblendet ziehen (auch für „Alle Test-Animationen stoppen“).</summary>
+        public static void DismissCurrent() => current?.Dismiss(false);
+
         void SlideIn(double w)
         {
             double from = right ? w : -w;

@@ -77,12 +77,20 @@ namespace DynamicIsland
         public bool IslandFixedCenter { get; set; } = true;
         /// <summary>Wie Hinweise erscheinen: slide (sanft hineinschieben), morph (Apple-Tropfen mit Federn), none (ohne).</summary>
         public string AlertMotion { get; set; } = "slide";
+        /// <summary>Clean-Modus: alle Animationen ruhig und schlicht (kein Federn, Hüpfen nur als sanfter Puls, dünnes Licht).</summary>
+        public bool CleanAnim { get; set; }
         /// <summary>Reihenfolge, wenn mehrere Hinweise gleichzeitig kommen (oben = zuerst; höhere Priorität unterbricht).</summary>
         public List<string> AlertPriority { get; set; } = new List<string> { "call", "message", "claude", "reminder", "timer", "download", "device", "copy", "other" };
         /// <summary>Zuletzt gewählte Timer-Dauer in Sekunden.</summary>
         public int LastTimerSeconds { get; set; } = 300;
         /// <summary>Eigene Farbe pro Ereignis (Hex, leer = Standardfarbe).</summary>
         public Dictionary<string, string> AnimColors { get; set; } = new Dictionary<string, string>();
+        /// <summary>Bewegtes Symbol der Laptop-Hinweise pro Ereignis: off (ruhig), slow, normal (Standard), fast.</summary>
+        public Dictionary<string, string> IconMotion { get; set; } = new Dictionary<string, string>();
+        /// <summary>Ablauf der Laptop-Animationen pro Ereignis (z. B. powermode = "needle,arc"); fehlt = alle Teile.</summary>
+        public Dictionary<string, string> LaptopAnimParts { get; set; } = new Dictionary<string, string>();
+        /// <summary>Ort der Laptop-Hinweise pro Ereignis: island (Standard), left, right (Pille am Bildschirmrand).</summary>
+        public Dictionary<string, string> LaptopPlace { get; set; } = new Dictionary<string, string>();
         /// <summary>Umlauf-Look: comet (Komet mit weichem Schweif) oder line (gleichmäßiger Streifen).</summary>
         public string OrbitLook { get; set; } = "comet";
         /// <summary>Umlauf-Ende: soft (läuft weich aus und verglüht) oder close (schließt sich zum leuchtenden Rahmen).</summary>
@@ -101,12 +109,26 @@ namespace DynamicIsland
         public bool NotchMode { get; set; }
         /// <summary>Form der Notch: curve (oben geschwungen in den Bildschirmrand übergehend, wie beim MacBook) oder straight (gerade Seiten).</summary>
         public string NotchShape { get; set; } = "curve";
+        /// <summary>Wo die Notch sitzt: center (oben mittig), left / right (in der Ecke oben links bzw. rechts).</summary>
+        public string NotchCorner { get; set; } = "center";
         /// <summary>Notch-Modus: mit der Maus drüberfahren klappt die Notch auf (Übersicht).</summary>
         public bool NotchHoverOpen { get; set; } = true;
         /// <summary>Hinweis, wenn der Akku beim Laden <see cref="BatteryFullAt"/> erreicht.</summary>
         public bool BatteryFullAlert { get; set; } = true;
         /// <summary>Ab welchem Akkustand „Akku voll“ gemeldet wird (80, 90 oder 100 %).</summary>
         public int BatteryFullAt { get; set; } = 100;
+        /// <summary>Restzeit („noch 3:20 h“) bzw. Zeit bis voll („voll in 45 min“) beim Laden-Hinweis und in der Akku-Kachel.</summary>
+        public bool ShowBatteryTime { get; set; } = true;
+        /// <summary>Warnung mit Countdown, wenn der Akku ohne Netz auf 5 % fällt.</summary>
+        public bool BatteryCritical { get; set; } = true;
+        /// <summary>Hinweis beim Wechsel des Energiemodus (Effizienz / Ausbalanciert / Beste Leistung) und des Energiesparmodus.</summary>
+        public bool ShowPowerMode { get; set; } = true;
+        /// <summary>Hinweis, wenn ein Bildschirm angeschlossen oder getrennt wird.</summary>
+        public bool ShowMonitors { get; set; } = true;
+        /// <summary>Neu angeschlossener Bildschirm: Island zieht mit dorthin (zurück, sobald er getrennt wird).</summary>
+        public bool FollowNewMonitor { get; set; }
+        /// <summary>Hinweis bei Flugmodus und Bluetooth an/aus.</summary>
+        public bool ShowRadios { get; set; } = true;
         /// <summary>Eigene Tastenkürzel: Funktion → Kürzel („Ctrl+Alt+Space“, leer = aus). Fehlt eine Funktion, gilt der Standard.</summary>
         public Dictionary<string, string> Hotkeys { get; set; } = new Dictionary<string, string>();
         /// <summary>Beim Verbinden mit einem WLAN dessen Namen in der Island zeigen.</summary>
@@ -209,6 +231,10 @@ namespace DynamicIsland
         public bool CatsWalk { get; set; } = true;
         /// <summary>Warnen, wenn das Claude-Limit (5 Std / Woche) bei 80 % bzw. 95 % ist.</summary>
         public bool ClaudeLimitWarn { get; set; } = true;
+        /// <summary>Büro: Text nach dem Einfügen gleich mit Enter abschicken.</summary>
+        public bool OfficeAutoSend { get; set; } = true;
+        /// <summary>Büro öffnen, sobald ein Agent eine Erlaubnis braucht.</summary>
+        public bool OfficeOnPermission { get; set; }
 
         // ---- Obsidian: auf die Island gezogene Texte / Dateien landen in einer Notiz ----
         public bool ObsidianEnabled { get; set; }
@@ -480,6 +506,12 @@ namespace DynamicIsland
                 s.AirPodsEnabled = false;
                 s.FeatureVersion = 1;
             }
+            // neue Laptop-Ereignisse: Standard-Animation, solange noch nichts gewählt ist
+            foreach (var (k, m) in new[] { ("batcrit", "glow,bounce"), ("powermode", "glow"), ("monitor", "bounce"), ("radio", "off") })
+                s.AnimModes.TryAdd(k, m);
+            s.IconMotion ??= new Dictionary<string, string>();
+            s.LaptopAnimParts ??= new Dictionary<string, string>();
+            s.LaptopPlace ??= new Dictionary<string, string>();
             s.Shortcuts ??= DynamicIsland.Shortcuts.Defaults();
             s.DiscordClientId ??= "";
             s.DiscordClientSecret ??= "";

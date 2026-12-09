@@ -27,8 +27,8 @@
 - Kurze Hinweise mit App-Logo und Licht-Effekt: Nachrichten, „Claude ist fertig“, Gerät verbunden, Termine, WLAN, Laden
 - Antippen klappt die große Island auf: Übersicht, Wetter, Kalender, Player, Kopfhörer, KI, To Do – seitlich wischen
 - Ablage für Dateien, Bilder und Texte; Vorschau nach jedem Bildschirmfoto
-- Auf Wunsch als Notch direkt am oberen Bildschirmrand
-- Federanimationen wie beim iPhone, alles einstellbar: Größe, Farben, Animationen, Tastenkürzel, Katzen
+- Auf Wunsch als Notch direkt am oberen Bildschirmrand – mittig oder in der linken bzw. rechten Ecke
+- Federanimationen wie beim iPhone – oder der ruhige **Clean-Modus** ohne Federn und Wackeln; alles einstellbar: Größe, Farben, Animationen, Tastenkürzel, Katzen
 - Komplett lokal, keine Telemetrie, eine einzige EXE ohne Installation
 
 ## Animationen
@@ -70,14 +70,21 @@
 </tr>
 </table>
 
-### Laden, WLAN und Notch
+### Laden, Laptop, WLAN und Notch
 
 - **Laden:** Akkufüllung läuft hoch, Blitz springt federnd auf, Lichtstreifen wandert durch – Ablauf, Tempo und Farbe wählbar
 - **Laden am Rand:** eigene kleine Pille oben links oder rechts, gleitet vom Rand herein
 - **Akku voll:** Hinweis mit Aufleuchten bei 80, 90 oder 100 %
 - **Akku schwach:** Akku pulsiert rot
+- **Akku kritisch (5 %):** Warnung mit Countdown bis leer
+- **Restzeit:** „noch 3:20 h“ im Akkubetrieb, „voll in 45 min“ beim Laden
+- **Akku-Seite:** Zustand mit Kapazität und Ladezyklen, Verlauf der letzten 12 Stunden, Energiemodus umschalten
+- **Energiemodus:** Hinweis beim Wechsel (Effizienz, Ausbalanciert, Beste Leistung) und beim Energiesparen
+- **Bildschirm verbunden/getrennt:** Island zieht auf Wunsch mit auf den externen Bildschirm
+- **Flugmodus und Bluetooth:** kurzer Hinweis wie bei der Feststelltaste
+- **Bewegte Symbole:** Tacho-Nadel schwingt, Blatt wächst, Bildschirm rutscht herein, Flugzeug hebt ab, Funkwellen, zitternder Akku – Ablauf, Tempo, Ort und Farbe einstellbar wie beim Laden
 - **WLAN verbunden:** Name des Netzes beim Verbinden und beim Wechsel
-- **Notch-Modus:** oben am Rand, geschwungene Übergänge wie beim MacBook, Maus drauf klappt sie auf
+- **Notch-Modus:** oben am Rand, geschwungene Übergänge wie beim MacBook, Maus drauf klappt sie auf; auch in der linken oder rechten Ecke
 
 ### Katzen
 
@@ -87,10 +94,12 @@
 
 - **Medien:** Spotify mit Playlists und Geräten, jeder Windows-Player, erkennt YouTube Music, Deezer, TIDAL u. a.
 - **Claude Code:** Laufzeit, aktuelles Werkzeug, Fertig-Meldung, Nutzungs-Limits, Spracheingabe
+- **Büro:** alle Claude-Agenten als Figuren, wer eine Erlaubnis braucht, kommt nach vorne; Sprechen und an den Agenten schicken
 - **Nachrichten und Anrufe:** Windows-Mitteilungen mit App-Logo, Antworten aus der Island, WhatsApp/Teams/Discord annehmen
 - **Teams und Discord:** Besprechung bzw. Sprachkanal steuern
 - **Wetter und Kalender:** Open-Meteo ohne Konto, iCal mit Erinnerung und „Beitreten“
 - **Geräte:** Kopfhörer, AirPods (auf Wunsch), Logitech-Akku, USB-Sticks, Laden, WLAN
+- **Laptop:** Restzeit, Akku-Zustand und Verlauf, Energiemodus, externe Bildschirme, Flugmodus
 - **Werkzeuge:** Downloads, Zwischenablage-Verlauf, Timer und Pomodoro, KI-Chat, Texterkennung, Obsidian
 - **Erweiterungen:** eigene Skripte über die lokale Schnittstelle ([Anleitung](docs/ERWEITERUNGEN.md))
 

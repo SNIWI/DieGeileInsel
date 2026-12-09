@@ -29,6 +29,9 @@ namespace DynamicIsland
 
         public ClaudeTracker(IslandWindow host) => this.host = host;
 
+        /// <summary>Alle laufenden Sitzungen (für das Büro), älteste zuerst.</summary>
+        public List<ClaudeActivity> Sessions => sessions.Values.Where(a => !a.Removed && !a.Finished).OrderBy(a => a.CreatedAt).ToList();
+
         public DateTime LastEvent { get; private set; }
 
         // ---- Nutzungs-Limits (aus der Statuszeile von Claude Code: rate_limits) ----
@@ -201,6 +204,7 @@ namespace DynamicIsland
                     }
                     else act.Waiting(permission ? "Braucht deine Erlaubnis" : "Wartet auf dich");
                     host.Nudge();
+                    if (permission && host.Settings.OfficeOnPermission) host.ShowOffice();   // Büro: Agent steht auf und kommt nach vorne
                     break;
                 }
 
@@ -480,6 +484,9 @@ namespace DynamicIsland
         /// <summary>Gesprächsverlauf von Claude Code (aus den Hooks) – verrät, ob mit Esc abgebrochen wurde.</summary>
         public string Transcript { get; set; } = "";
         public string Project => project;
+        /// <summary>Ordner der Sitzung (cwd) und deine letzte Nachricht – für das Büro.</summary>
+        public string Cwd { get; private set; } = "";
+        public string Prompt => prompt;
         /// <summary>Was Claude gerade tut (für /state).</summary>
         public string Action => action;
         public DateTime TaskStart => taskStart;
@@ -588,6 +595,7 @@ namespace DynamicIsland
         public void SetProject(string cwd)
         {
             if (string.IsNullOrWhiteSpace(cwd)) return;
+            Cwd = cwd;
             try { project = Path.GetFileName(cwd.TrimEnd('\\', '/')); } catch { project = cwd; }
         }
 

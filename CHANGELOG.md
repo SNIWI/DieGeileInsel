@@ -2,7 +2,7 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.1.0] – 09.12.2026
 
 ### Neu
 
@@ -14,6 +14,20 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 - Akku voll: Hinweis mit Aufleuchten, wenn beim Laden 80, 90 oder 100 % erreicht sind; bei „Akku schwach“ pulsiert der Akku rot
 - Notch: Maus drauf klappt die Notch auf (abschaltbar), der kleine Kreis daneben wird zur zweiten kleinen Notch
 - Beispiele in den Einstellungen: Knöpfe bei Laden, WLAN und Notch sowie ein Abschnitt „Beispiele“ mit allen Demos; im Demo-Menü neu „Laden am Rand“, „WLAN verbunden“ und „Notch-Modus“
+- Laptop: Restzeit („noch 3:20 h“, „voll in 45 min“) im Lade-Hinweis und Akku-Widget, neue Seite „Akku“ mit Zustand (Kapazität, Ladezyklen), Verlauf der letzten 12 Stunden und Energiemodus-Umschalter, Warnung bei 5 % mit Countdown
+- Energiemodus: Hinweis beim Wechsel zwischen Effizienz, Ausbalanciert und Beste Leistung sowie beim Ein- und Ausschalten des Energiesparmodus
+- Bildschirm verbunden/getrennt: Hinweis, auf Wunsch zieht die Island auf den externen Bildschirm mit und beim Trennen zurück
+- Flugmodus und Bluetooth an/aus als kurzer Hinweis
+- Büro: neue Seite mit allen laufenden Claude-Code-Agenten als kleine Figuren an Schreibtischen; wer arbeitet, tippt, wer fertig ist, lehnt sich mit Haken zurück, wer eine Erlaubnis braucht, steht auf und kommt nach vorne; antippen holt das Fenster nach vorn
+- Sprechen im Büro: Mikro antippen und diktieren (Windows-Spracherkennung, sonst Win+H), Text geht an den gewählten oder wartenden Agenten
+- Notch in der Ecke: Einstellungen › Allgemein › Notch-Platz (Mitte, Ecke links, Ecke rechts); nur die innere Ecke ist rund, bei „Geschwungen“ geht auch die Unterkante mit einer leichten Rundung in den seitlichen Bildschirmrand über (das Licht fährt die Rundung mit), alle Animationen wachsen aus der Ecke heraus, Ziehen wechselt die Ecke
+- Animationen im Notch-Design: Licht kommt am Bildschirmrand heran, läuft einmal um die Notch und am Bildschirmrand weiter, wo es langsam ausblendet, Hüpfen zieht nach unten wie ein Tropfen, Rahmen und Schein nur an den sichtbaren Kanten; Notch und zweiter Kreis fahren beim Verschwinden in den Bildschirmrand hinein, im Leerlauf ist die Notch ganz weg
+- Seiten im Notch-Modus: Seitensymbole kleben nicht mehr am Bildschirmrand, weichere untere Rundung bei aufgeklappten Seiten
+- „Alle Animationen abspielen“: ein Knopf in den Einstellungen (Animationen und Beispiele) bzw. im Demo-Menü spielt alle Licht-Effekte, Hinweise, Lade- und Laptop-Animationen nacheinander ab, mit Fortschritt; nochmal drücken stoppt
+- Notch-Bewegungen statt Island-Bewegungen: wächst erst in die Breite und dann aus dem Rand heraus (beim Schließen umgekehrt), „Tropfen“ fällt aus dem Rand statt schmal und hoch zu werden, Inhalte kommen von oben, Drüberfahren zieht die Notch etwas nach unten, in der Ecke dehnt Wischen die Notch nach innen
+- Windows-Mitteilungen zu Akku und Energie (Energiesparmodus, Akku schwach …) erscheinen nicht mehr als Nachricht – dafür gibt es die eigenen Laptop-Animationen
+- Animationen für die Laptop-Hinweise: Tacho mit schwingender Nadel, wachsendes Blatt, hereinrutschender Bildschirm, startendes Flugzeug, Funkwellen und zitternder Akku; unter Animationen › Laptop je eine Karte wie bei „Aufladen“ mit Schalter, Ablauf (Teile einzeln an/aus), Tempo, Ort (Island oder Pille am linken/rechten Rand), Farbe und Beispielen
+- Einstellungsseite „Laptop“ mit allen Schaltern und Beispielen; neue Beispiele im Abschnitt „Beispiele“
 - Android-Version für Tablets (Ordner `Android/`, eigene README): native App ohne Fremdbibliotheken, Insel als Überlagerung über allen Apps mit Federanimationen; Musik aus jeder Mediensitzung mit Cover, Balken und Wischen zum Titelwechsel; Mitteilungen mit Antworten direkt aus der Insel und Verlauf; Timer, Download-Fortschritt, Ladekabel und Bluetooth als Live-Aktivität bzw. Hinweis; große Island mit Übersicht, Player, Wetter, Kalender, Timer, To Do, Notiz und Mitteilungen; Einstellungen mit Einrichtung, Schnelleinstellungs-Kachel und Autostart; Workflow „Android-APK“ (Tag `android-v…`)
 - Ablage: Dateien, Bilder und Texte auf die Island ziehen, dort parken und später wieder herausziehen; Seite und Kachel „Ablage“, Knopf „Aus Zwischenablage“, beim Hineinziehen auf Wunsch direkt in Obsidian
 - Bildschirmfoto-Vorschau: nach Snipping Tool, Win + Druck oder ShareX ein Vorschaubild zum Herausziehen, mit Knöpfen für Ablage, Text lesen und Ordner
@@ -22,11 +36,16 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 - Kamera- und Mikrofon-Punkte antippen zeigt, welche Apps sie gerade benutzen
 - Linux: Ablage (über Zwischenablage und Dateiauswahl, da X11 unter Avalonia kein Ziehen zwischen Programmen kennt), Bildschirmfoto-Vorschau über den Screenshot-Ordner, Erweiterungen (`.sh`, `.py`, `.js`, ausführbare Dateien)
 - macOS-Version (Vorabversion, noch nicht auf einem Mac geprüft): gleiche Oberfläche wie unter Windows und Linux, Systemzugriff über CoreAudio, IOBluetooth, CoreBluetooth, AppKit und Vision; Insel über der Menüleiste und am Notch, Musik aus Spotify und Musik (andere Player mit media-control), Mitteilungen über die Datenbank der Mitteilungszentrale, Texterkennung von macOS, Bereich „Berechtigungen (macOS)“; Ordner `Mac/`, GitHub-Workflow „macOS-App“ (Tag `mac-v…`)
+- Clean-Modus für Animationen (Animationen › Stil): alles ruhig und schlicht – nichts federt oder wackelt, Hüpfen wird ein sanfter Puls, das Licht ein dünner Streifen, der Rahmen leuchtet nur einmal, Katzen und Laptop-Symbole bleiben ruhig; mit Test-Knopf für Clean und Standard zum Vergleichen
+- Apple Design Test (Animationen › Apple Design Test, auch im Demo-Menü der Island): prüft die Island gegen Apples Regeln für flüssige Oberflächen – Gesten, Federn, Gummiband, Schwellen, Haptik, Vorschläge, Fehlerkosten – mit Ergebnisliste (erfüllt / teilweise / fehlt / trifft nicht zu); die Federn werden live an der Island gemessen, das Ergebnis liegt auch als `apple-design-test.txt` im Datenordner
+- Beispiel-GIFs oben in den Einstellungen (Übersicht, Seiten, Hinweise, Animationen, Teams, Wetter, Claude), bei mehreren mit Auswahl; laufen nur, solange die Seite offen ist
+- Knopf „Alle Test-Animationen stoppen“ (Animationen und Hinweise › Beispiele, neben „Alle abspielen“; im Demo-Menü statt „Alle Demos beenden“): beendet sofort Vorführung, Stil-Test, wartende und sichtbare Hinweise, Demos, Licht, Hüpfer, die Pille am Rand und die Notch-Vorschau – Musik, Timer und andere dauerhafte Anzeigen bleiben
 
 ### Geändert
 
+- Einstellungen überarbeitet: großes Seitensymbol im Kopf, ruhigere Überschriften und Karten, lange Erklärtexte mit „Mehr“, schmale Bildlaufleisten; Animationen neu sortiert (Stil, Licht, Ereignisse, Laden & Laptop, Farben) mit aufklappbaren Zeilen statt vieler langer Karten – die Seite ist nur noch halb so lang; Notch unter Allgemein als eigener Abschnitt
 - README gekürzt: nur noch Animationen und kurze Stichpunkte, Details in der Spezifikation
-- Lokale API: `/state` liefert jetzt auch `claude` (Sitzung und Limits), `weather` und `next` (nächster Termin), z. B. für Smart-Dock
+- Lokale API: `/state` liefert jetzt auch `claude` (Sitzung und Limits), `weather` und `next` (nächster Termin), z. B. für Smart-Dock, sowie `tour` (Fortschritt von „Alle Animationen abspielen“)
 - Lokale API lehnt Aufrufe aus Webseiten im Browser ab, damit keine Seite Pillen setzen oder mitlesen kann
 - Für Tests: `INSEL_DATEN`, `INSEL_INSTANZ` und `INSEL_API_PORT` starten eine zweite, getrennte Insel
 
@@ -35,6 +54,8 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 - Tastenkürzel 7–9 (KI, Texterkennung, To Do) blieben nach dem Beenden bei Windows angemeldet
 - Linux: kopierte Bilder landeten nie im Zwischenablage-Verlauf
 - Linux: Umlaute im Menü des Infobereichs waren verstümmelt („Insel Ã¶ffnen“)
+- Animationen, die gleichzeitig kamen, brachen sich gegenseitig ab: Hüpfen und Tropfen überschrieben den Zoom beim Drüberfahren (die Pille sprang), ein Hüpfer schnitt einen laufenden Tropfen ab, ein neues Licht lief über das alte, und das Licht im Notch-Modus lief neben der Kante, solange die Notch noch wuchs
+- „Alle Animationen abspielen“ wartet jetzt, bis Hinweis, Licht und Hüpfer eines Schritts wirklich fertig sind, statt nach fester Zeit weiterzuschalten
 
 ## [2.0.0] – 03.12.2026
 
