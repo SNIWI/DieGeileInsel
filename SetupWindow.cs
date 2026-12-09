@@ -233,10 +233,12 @@ namespace DynamicIsland
         /// <summary>Beispiel-GIFs pro Seite (Datei in docs/, Name für die Auswahl).</summary>
         static readonly Dictionary<string, (string file, string name)[]> Examples = new Dictionary<string, (string, string)[]>
         {
+            ["general"] = new[] { ("notch.gif", "Notch"), ("notch-ecke.gif", "Ecke"), ("design-pro.gif", "Pro") },
             ["overview"] = new[] { ("uebersicht.gif", "Übersicht") },
             ["pages"] = new[] { ("seiten.gif", "Seiten wischen") },
             ["alerts"] = new[] { ("ereignisse.gif", "Ereignisse"), ("kopieren.gif", "Kopieren"), ("logitech.gif", "Logitech") },
-            ["anim"] = new[] { ("licht-effekte.gif", "Licht-Effekte"), ("lichtring.gif", "Lichtring") },
+            ["anim"] = new[] { ("licht-effekte.gif", "Licht-Effekte"), ("lichtring.gif", "Lichtring"), ("clean-modus.gif", "Clean"), ("laden.gif", "Laden") },
+            ["power"] = new[] { ("laptop.gif", "Laptop"), ("laden.gif", "Laden") },
             ["teams"] = new[] { ("teams.gif", "Besprechung") },
             ["weather"] = new[] { ("wetter.gif", "Wetter") },
             ["claude"] = new[] { ("claude-fertig.gif", "Fertig"), ("claude-limits.gif", "Limits") },
@@ -725,6 +727,18 @@ namespace DynamicIsland
             // ---------- Aussehen ----------
             root.Children.Add(Header("Aussehen"));
             var look = new StackPanel();
+            // Design „Pro“: flache Icon-Leiste, große Panel-Ecken, Musik-Pille mit Cover-Verlauf, Timer als Verlaufsbalken
+            look.Children.Add(SegmentRow("Design", new[] { "Standard", "Pro" }, s.DesignPro ? 1 : 0,
+                i => { s.DesignPro = i == 1; Apply(); }));
+            Border proBtn = null;
+            void ProBtnText() { if (proBtn?.Child is TextBlock pt) pt.Text = host.ProDemoRunning ? "■ Test stoppen" : "▶ Pro testen"; }
+            proBtn = SmallButton("▶ Pro testen", () => { host.TestDesignPro(); ProBtnText(); });
+            look.Children.Add(ButtonRow(proBtn));
+            Action proChanged = () => Dispatcher.BeginInvoke(new Action(ProBtnText));
+            host.ProDemoChanged += proChanged;
+            look.Unloaded += (o, e) => host.ProDemoChanged -= proChanged;
+            ProBtnText();
+            look.Children.Add(Divider());
             look.Children.Add(ColorRow("Akzentfarbe", AccentPalette, s.AccentColor ?? "#0A84FF", v => { s.AccentColor = v; Apply(); Later(() => ShowPage("general")); }));
             look.Children.Add(Divider());
             look.Children.Add(ToggleRow("Seitensymbole farbig", s.NavIconsColor, v => { s.NavIconsColor = v; Apply(); }, out _));
@@ -742,7 +756,8 @@ namespace DynamicIsland
             }
             root.Children.Add(Card(look));
             root.Children.Add(Footer(string.IsNullOrEmpty(LiquidGlass.Problem)
-                ? "Seitensymbole: farbig oder alle weiß. Leerlauf: Pille oder dünner Strich. Animationen findest du links unter „Animationen“."
+                ? "Design „Pro“: schlichte graue Seitensymbole mit Punkt unter der aktiven Seite, aufgeklappt große runde Ecken, Musik-Pille mit Verlauf aus der Cover-Farbe und Play/Weiter, Timer als Balken von Dunkelrot nach Gold. „Pro testen“ zeigt es gut 10 Sekunden lang, ohne die Einstellung zu ändern. " +
+                  "Seitensymbole: farbig oder alle weiß (bei Pro immer grau). Leerlauf: Pille oder dünner Strich. Animationen findest du links unter „Animationen“."
                 : "Liquid Glass: " + LiquidGlass.Problem));
 
             // ---------- Ausblenden ----------

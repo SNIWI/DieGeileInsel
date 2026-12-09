@@ -2,6 +2,18 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+### Neu
+
+- Design „Pro“ (Allgemein › Aussehen › Design, mit Knopf „Pro testen“ und im Demo-Menü): schlichte graue Seitensymbole mit Punkt unter der aktiven Seite, aufgeklappte Island mit großen runden Ecken (Radius 26), Musik-Pille mit Verlauf aus der Cover-Farbe, Künstler und Play/Weiter, Timer-Pille mit Fortschrittsbalken von Dunkelrot nach Gold
+- Neue Beispiel-Animationen (GIFs) für Notch, Notch in der Ecke, Laden, Laptop-Hinweise, Clean-Modus und Design „Pro“ – in der README (neuer Abschnitt „Notch und Stile“) und als Beispiel-Karten in den Einstellungen (Allgemein, Animationen, Laptop)
+- GIF-Aufnahme der Island eingebaut (Test-Route `/test?event=record`, ohne Fremdprogramm) samt Routen zum Umschalten der Modi (`/test?event=set`) und für einzelne Animationen (`/test?event=play`)
+
+### Geändert
+
+- Spezifikation überarbeitet: neuer Abschnitt 4.5 „Design-Stil“, 13.1 „Beispiel-GIFs aufnehmen“, alle Test-Routen in 9.1, neue Dateien in der Projektstruktur
+
 ## [2.1.0] – 09.12.2026
 
 ### Neu

@@ -48,8 +48,44 @@ namespace DynamicIsland
         public override double CompactWidth => 300;
         public override Size ExpandedSize => new Size(420, 240);
 
+        Border cBg;
+        TextBlock cArtist, cPlay;
+
+        /// <summary>Pro: Verlauf aus der Cover-Farbe (links kräftig, nach rechts in Schwarz).</summary>
+        static Brush ProGradient(Color c)
+        {
+            var g = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(230, (byte)(c.R * 0.75), (byte)(c.G * 0.75), (byte)(c.B * 0.75)), 0));
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(150, (byte)(c.R * 0.45), (byte)(c.G * 0.3), (byte)(c.B * 0.45)), 0.55));
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1));
+            g.Freeze();
+            return g;
+        }
+
+        /// <summary>Pro: Cover, Titel und Künstler, rechts Play/Pause und Weiter, Hintergrund im Verlauf der Cover-Farbe.</summary>
+        FrameworkElement BuildCompactPro()
+        {
+            cViz = null;
+            var art = Ui.ArtBox(24, 6, out cArt);
+            cTitle = Ui.Text("", 12, Ui.White, true);
+            cArtist = Ui.Text("", 10.5, Ui.Br(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)), false);
+            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 8, 0), Children = { cTitle, cArtist } };
+            cPlay = Ui.Glyph(m.Playing ? "" : "", 13, Ui.White);
+            var play = Ui.RoundButton("", 13, () => m.PlayPause(), 26, Brushes.Transparent, Ui.White);
+            play.Child = cPlay;
+            cPlay.HorizontalAlignment = HorizontalAlignment.Center; cPlay.VerticalAlignment = VerticalAlignment.Center;
+            var next = Ui.RoundButton("", 13, () => m.Next(), 26, Brushes.Transparent, Ui.White);
+            var g = Ui.Row3(art, texts, Ui.HStack(0, play, next), new Thickness(6, 0, 8, 0));
+            cBg = new Border { Background = ProGradient(m.Accent), Child = g };
+            forceArt = true;
+            Update();
+            return cBg;
+        }
+
         public override FrameworkElement BuildCompact()
         {
+            if (Ui.Pro) return BuildCompactPro();
+            cBg = null; cArtist = null; cPlay = null;
             var art = Ui.ArtBox(24, 6, out cArt);
             cViz = new Visualizer(4, 16, 3, 2.5);
             cTitle = Ui.Text("", 13, Ui.White, true);
@@ -168,7 +204,10 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
                 cViz?.SetColor(m.Accent);
                 eViz?.SetColor(m.Accent);
                 mViz?.SetColor(m.Accent);
+                if (cBg != null) cBg.Background = ProGradient(m.Accent);
             }
+            if (cArtist != null) cArtist.Text = m.Artist;
+            if (cPlay != null) cPlay.Text = m.Playing ? "" : "";
             double lvl = audio.Peak;
             cViz?.Step(lvl, m.Playing);
             eViz?.Step(lvl, m.Playing);
@@ -275,8 +314,34 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             return t;
         }
 
+        ScaleTransform cFill;
+
+        /// <summary>Pro: Symbol links, Fortschrittsbalken im Verlauf Dunkelrot → Gold, Restzeit rechts.</summary>
+        FrameworkElement BuildCompactPro()
+        {
+            cRing = null;
+            var icon = Ui.Glyph("", 14, Ui.Br(Color.FromRgb(0xE8, 0xB0, 0x3A)));
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            cTime = Digits(14, Ui.White);
+            cTime.VerticalAlignment = VerticalAlignment.Center;
+            var grad = new LinearGradientBrush(Color.FromRgb(0x8E, 0x1B, 0x1B), Color.FromRgb(0xE8, 0xB0, 0x3A), 0);
+            grad.Freeze();
+            cFill = new ScaleTransform(0, 1);
+            var fill = new Border { Background = grad, CornerRadius = new CornerRadius(2.5), RenderTransform = cFill };
+            var track = new Grid
+            {
+                Height = 5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0),
+                Children = { new Border { Background = Ui.Br(Colors.White, 34), CornerRadius = new CornerRadius(2.5) }, fill }
+            };
+            var g = Ui.Row3(icon, track, cTime, new Thickness(12, 0, 14, 0));
+            Refresh();
+            return g;
+        }
+
         public override FrameworkElement BuildCompact()
         {
+            if (Ui.Pro) return BuildCompactPro();
+            cFill = null;
             cRing = new TimerRing(20, 2.6, Color) { VerticalAlignment = VerticalAlignment.Center };
             cTime = Digits(15, Ui.Br(Color));
             var label = Ui.Text(Label, 12.5, Ui.Dim, false, true);
@@ -365,6 +430,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             if (eSub != null) eSub.Text = "von " + Ui.Fmt(total);
             if (ePlay != null) ePlay.Text = paused ? "" : "";
             if (eBar != null) eBar.Value = 1 - left;
+            if (cFill != null) cFill.ScaleX = 1 - left;   // Pro: Balken füllt sich mit der abgelaufenen Zeit
             if (mText != null) mText.Text = r.TotalMinutes >= 1 ? $"{(int)Math.Ceiling(r.TotalMinutes)}m" : $"{(int)Math.Ceiling(r.TotalSeconds)}s";
         }
 

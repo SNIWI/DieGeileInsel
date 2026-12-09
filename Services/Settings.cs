@@ -79,6 +79,8 @@ namespace DynamicIsland
         public string AlertMotion { get; set; } = "slide";
         /// <summary>Clean-Modus: alle Animationen ruhig und schlicht (kein Federn, Hüpfen nur als sanfter Puls, dünnes Licht).</summary>
         public bool CleanAnim { get; set; }
+        /// <summary>Design „Pro“ der Island (siehe Ui.Pro).</summary>
+        public bool DesignPro { get; set; }
         /// <summary>Reihenfolge, wenn mehrere Hinweise gleichzeitig kommen (oben = zuerst; höhere Priorität unterbricht).</summary>
         public List<string> AlertPriority { get; set; } = new List<string> { "call", "message", "claude", "reminder", "timer", "download", "device", "copy", "other" };
         /// <summary>Zuletzt gewählte Timer-Dauer in Sekunden.</summary>
