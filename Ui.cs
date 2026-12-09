@@ -75,6 +75,13 @@ namespace DynamicIsland
         public static string AlertMotion = "slide";
         /// <summary>Clean-Modus (Einstellungen › Animationen): ruhige, schlichte Bewegungen ohne Federn und Wackeln.</summary>
         public static bool Clean;
+        /// <summary>Design „Pro“ (Einstellungen › Allgemein › Aussehen): flache Icon-Leiste mit Punkt unter der aktiven Seite,
+        /// Panels mit Radius 26, Musik-Pille mit Verlauf aus der Cover-Farbe und Wiedergabeknöpfen, Timer als Verlaufsbalken.</summary>
+        public static bool Pro;
+        /// <summary>Pro: Farbe der inaktiven Seitensymbole.</summary>
+        public static readonly Color ProIcon = Color.FromRgb(0x9A, 0xA0, 0xA6);
+        /// <summary>Pro: Radius der aufgeklappten Island.</summary>
+        public const double ProPanelRadius = 26;
         /// <summary>Island als Notch oben am Bildschirmrand (Mitte): Inhalte kommen von oben statt von der Seite.</summary>
         public static bool NotchDrop;
 

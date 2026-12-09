@@ -725,6 +725,18 @@ namespace DynamicIsland
             // ---------- Aussehen ----------
             root.Children.Add(Header("Aussehen"));
             var look = new StackPanel();
+            // Design „Pro“: flache Icon-Leiste, große Panel-Ecken, Musik-Pille mit Cover-Verlauf, Timer als Verlaufsbalken
+            look.Children.Add(SegmentRow("Design", new[] { "Standard", "Pro" }, s.DesignPro ? 1 : 0,
+                i => { s.DesignPro = i == 1; Apply(); }));
+            Border proBtn = null;
+            void ProBtnText() { if (proBtn?.Child is TextBlock pt) pt.Text = host.ProDemoRunning ? "■ Test stoppen" : "▶ Pro testen"; }
+            proBtn = SmallButton("▶ Pro testen", () => { host.TestDesignPro(); ProBtnText(); });
+            look.Children.Add(ButtonRow(proBtn));
+            Action proChanged = () => Dispatcher.BeginInvoke(new Action(ProBtnText));
+            host.ProDemoChanged += proChanged;
+            look.Unloaded += (o, e) => host.ProDemoChanged -= proChanged;
+            ProBtnText();
+            look.Children.Add(Divider());
             look.Children.Add(ColorRow("Akzentfarbe", AccentPalette, s.AccentColor ?? "#0A84FF", v => { s.AccentColor = v; Apply(); Later(() => ShowPage("general")); }));
             look.Children.Add(Divider());
             look.Children.Add(ToggleRow("Seitensymbole farbig", s.NavIconsColor, v => { s.NavIconsColor = v; Apply(); }, out _));
@@ -742,7 +754,8 @@ namespace DynamicIsland
             }
             root.Children.Add(Card(look));
             root.Children.Add(Footer(string.IsNullOrEmpty(LiquidGlass.Problem)
-                ? "Seitensymbole: farbig oder alle weiß. Leerlauf: Pille oder dünner Strich. Animationen findest du links unter „Animationen“."
+                ? "Design „Pro“: schlichte graue Seitensymbole mit Punkt unter der aktiven Seite, aufgeklappt große runde Ecken, Musik-Pille mit Verlauf aus der Cover-Farbe und Play/Weiter, Timer als Balken von Dunkelrot nach Gold. „Pro testen“ zeigt es gut 10 Sekunden lang, ohne die Einstellung zu ändern. " +
+                  "Seitensymbole: farbig oder alle weiß (bei Pro immer grau). Leerlauf: Pille oder dünner Strich. Animationen findest du links unter „Animationen“."
                 : "Liquid Glass: " + LiquidGlass.Problem));
 
             // ---------- Ausblenden ----------

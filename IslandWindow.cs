@@ -89,7 +89,8 @@ namespace DynamicIsland
             bool notch = NotchOn;
             // Notch: straffere Rundung unten als bei der Island (MacBook-Notch ist eher eckig als pillenförmig),
             // groß aufgeklappt etwas weicher; Island: halbe Höhe, groß wie die iPhone-Island
-            double r = notch ? NotchRadius(h) : Math.Min(h / 2, 44);
+            // Pro: Pille bleibt ganz rund, aufgeklappt ein Rechteck mit großem Radius
+            double r = notch ? NotchRadius(h) : Ui.Pro && h > 60 ? Ui.ProPanelRadius : Math.Min(h / 2, 44);
             string corner = NotchCornerSide;
             if (corner == "left" || corner == "right")
             {
@@ -378,6 +379,7 @@ namespace DynamicIsland
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
             if (cleanDemo == null) Ui.Clean = Settings.CleanAnim;
+            if (proDemo == null) Ui.Pro = Settings.DesignPro;
             ApplyNotch();
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
             BuildVisuals();
@@ -3569,32 +3571,48 @@ namespace DynamicIsland
                 string g = PageGlyph(key);
                 var liveAct = key.StartsWith("live:") ? activities.FirstOrDefault(x => "live:" + x.Id == key) : null;
                 // entweder alle Symbole farbig oder alle weiß (Einstellungen → Allgemein)
-                bool colored = Settings.NavIconsColor;
-                double op = cur ? 1 : colored ? 0.6 : 0.45;
-                Color? mono = colored ? (Color?)null : Colors.White;
-                Color tint = colored ? PageColor(key, liveAct) : Colors.White;
+                // Pro: alle Symbole schlicht grau, die aktive Seite weiß mit Punkt darunter (kein Hintergrund)
+                bool pro = Ui.Pro;
+                bool colored = Settings.NavIconsColor && !pro;
+                double op = cur ? 1 : pro ? 1 : colored ? 0.6 : 0.45;
+                Color? mono = colored ? (Color?)null : pro && !cur ? Ui.ProIcon : Colors.White;
+                Color tint = colored ? PageColor(key, liveAct) : pro && !cur ? Ui.ProIcon : Colors.White;
                 var brush = Ui.Br(tint, (byte)(op * 255));
-                if (liveAct is ClaudeActivity) icon = Logos.Claude(15, op, mono);
-                else if (liveAct is DiscordVoiceActivity) icon = Logos.Discord(16, op, mono);
-                else if (liveAct is TeamsActivity) icon = Logos.Teams(16, op, mono);
-                else if (g != null) icon = Ui.Glyph(g, 13, brush);
+                double gs = pro ? 12 : 13;
+                if (liveAct is ClaudeActivity) icon = Logos.Claude(pro ? 14 : 15, op, mono);
+                else if (liveAct is DiscordVoiceActivity) icon = Logos.Discord(pro ? 15 : 16, op, mono);
+                else if (liveAct is TeamsActivity) icon = Logos.Teams(pro ? 15 : 16, op, mono);
+                else if (g != null) icon = Ui.Glyph(g, gs, brush);
                 else icon = new System.Windows.Shapes.Ellipse { Width = 6.5, Height = 6.5, Fill = brush };
+                if (pro)
+                {
+                    // Punkt unter dem aktiven Symbol
+                    var stackIcon = new Grid();
+                    if (icon is FrameworkElement ife) { ife.HorizontalAlignment = HorizontalAlignment.Center; ife.VerticalAlignment = VerticalAlignment.Center; ife.Margin = new Thickness(0, 0, 0, 6); }
+                    stackIcon.Children.Add(icon);
+                    if (cur) stackIcon.Children.Add(new System.Windows.Shapes.Ellipse
+                    {
+                        Width = 3.5, Height = 3.5, Fill = Brushes.White,
+                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom
+                    });
+                    icon = stackIcon;
+                }
                 var cell = new Border
                 {
                     Child = icon,
-                    Height = 21,
+                    Height = pro ? 25 : 21,   // Pro: Platz für den Punkt unter dem Symbol
                     MinWidth = 25,
                     Padding = new Thickness(6, 0, 6, 0),
                     Margin = new Thickness(1, 0, 1, 0),
                     CornerRadius = new CornerRadius(10.5),
-                    Background = cur ? Ui.Br(Colors.White, 38) : Brushes.Transparent,
+                    Background = cur && !pro ? Ui.Br(Colors.White, 38) : Brushes.Transparent,
                     Cursor = cur ? null : Cursors.Hand,
                     ToolTip = PageTitle(key)
                 };
                 if (icon is FrameworkElement fe) { fe.HorizontalAlignment = HorizontalAlignment.Center; fe.VerticalAlignment = VerticalAlignment.Center; }
                 if (!cur)
                 {
-                    cell.MouseEnter += (s, e) => cell.Background = Ui.Br(Colors.White, 22);
+                    cell.MouseEnter += (s, e) => cell.Background = Ui.Br(Colors.White, (byte)(pro ? 16 : 22));
                     cell.MouseLeave += (s, e) => cell.Background = Brushes.Transparent;
                 }
                 Ui.Pressable(cell, 0.88);
@@ -3929,6 +3947,7 @@ namespace DynamicIsland
         {
             StopAnimationTour();
             if (cleanDemo != null) { cleanDemo.Stop(); cleanDemo = null; }
+            StopProDemo();
             Ui.Clean = Settings.CleanAnim;
             // Hinweise: Warteschlange leeren, sichtbare und Demos beenden
             alertQueue.Clear();
@@ -7419,9 +7438,19 @@ namespace DynamicIsland
             }
             if (path.StartsWith("/test") && q["event"] == "battery") { PreviewBatteryGlow(int.TryParse(q["pct"], out var bp) ? Math.Max(0, Math.Min(100, bp)) : 50); return; }   // Licht nach Akkustand vorführen
             if (path.StartsWith("/test") && q["event"] == "tour") { PlayAllAnimations(); return; }   // alle Animationen nacheinander (erneut = stoppen)
+            if (path.StartsWith("/test") && q["event"] == "pro") { if (q["on"] == "1") { Settings.DesignPro = true; ApplySettings(); } else if (q["on"] == "0") { Settings.DesignPro = false; ApplySettings(); } else TestDesignPro(); return; }   // Design „Pro“ testen bzw. an/aus
             if (path.StartsWith("/test") && q["event"] == "stopall") { StopAllTestAnimations(); return; }   // alle Test-Animationen stoppen
             if (path.StartsWith("/test") && q["event"] == "appledesign") { RunAppleDesignTest(null); return; }   // Apple Design Test (Ergebnis in apple-design-test.txt im Datenordner)
             if (path.StartsWith("/test") && q["event"] == "style") { TestAnimStyle(q["clean"] != "0"); return; }   // Beispiel im Clean- (?clean=1) bzw. Standard-Stil (?clean=0)
+            if (path.StartsWith("/test") && q["event"] == "islandsnap" && q["snap"] != null)   // Island als Bild (?expand=1 große Island, ?timer=1 Beispiel-Timer, ?at=ms)
+            {
+                if (q["expand"] == "1") Expand(dashboard);
+                if (q["timer"] == "1") Add(new TimerActivity(TimeSpan.FromMinutes(24) + TimeSpan.FromSeconds(40), "Fokus", Ui.Orange) { Host = this, Id = "demo-snap-timer" });
+                var it = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(int.TryParse(q["at"], out var iat) ? iat : 1200) };
+                it.Tick += (s, e) => { it.Stop(); SnapIsland(q["snap"]); };
+                it.Start();
+                return;
+            }
             if (path.StartsWith("/test") && q["event"] == "setsnap" && q["snap"] != null)   // Einstellungsseite öffnen und als Bild speichern (?page=…&snap=Datei)
             {
                 OpenSetup(q["page"]);
@@ -7636,6 +7665,7 @@ namespace DynamicIsland
             items.Add(new Separator());
             items.Add(MItem(AnimTourRunning ? "Animationen-Vorführung stoppen" : "Alle Animationen abspielen", PlayAllAnimations));
             items.Add(MItem("Apple Design Test", OpenAppleDesignTest));
+            items.Add(MItem("Design „Pro“ testen", TestDesignPro));
             items.Add(new Separator());
             items.Add(MItem("Alle Test-Animationen stoppen", StopAllTestAnimations));
         }
@@ -7711,6 +7741,7 @@ namespace DynamicIsland
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
             if (cleanDemo == null) Ui.Clean = Settings.CleanAnim;
+            if (proDemo == null) Ui.Pro = Settings.DesignPro;
             ApplyNotch();
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
             RefreshCatsIfChanged();   // nicht bei jeder Einstellung neu aufbauen (weckte die Katzen und ließ eine hüpfen)
@@ -7720,6 +7751,7 @@ namespace DynamicIsland
             lastActive = DateTime.Now;
             currentKey = "";
             Relayout();
+            UpdatePillCorners();   // Design „Pro“ ändert den Radius, auch wenn die Größe gleich bleibt
         }
 
         /// <summary>0 = oben links, 1 = oben Mitte, 2 = oben rechts.</summary>

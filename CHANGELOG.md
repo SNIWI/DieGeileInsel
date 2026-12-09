@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+### Neu
+
+- Design „Pro“ (Allgemein › Aussehen › Design, mit Knopf „Pro testen“ und im Demo-Menü): schlichte graue Seitensymbole mit Punkt unter der aktiven Seite, aufgeklappte Island mit großen runden Ecken (Radius 26), Musik-Pille mit Verlauf aus der Cover-Farbe, Künstler und Play/Weiter, Timer-Pille mit Fortschrittsbalken von Dunkelrot nach Gold
+
 ## [2.1.0] – 09.12.2026
 
 ### Neu
