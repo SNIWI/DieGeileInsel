@@ -2,7 +2,7 @@
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
 - **Version:** 2.1.0 (Linux und macOS noch 2.0.0)
-- **Stand:** 03.12.2026
+- **Stand:** 09.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
@@ -162,6 +162,18 @@ flowchart LR
   - Drüberfahren: schaut weiter aus dem Rand heraus (Höhe 1,08, Breite 1,025) statt rundum 1,04 zu wachsen
   - Aufklappen: Seiten wachsen aus der Ecke (`GrowOrigin`); Wischen in der Ecke dehnt die Notch nach innen (`pillStretch`), statt sie vom Rand wegzuschieben
   - Test: `/test?event=glow&style=orbit|halo|shine|ring|none&hop=1&alert=claude&snap=Datei&at=ms` (alert löst einen Hinweis dazu aus) (ein Bild zum Zeitpunkt, ein Bild dauert ~1 s)
+
+### 4.5 Design-Stil (Standard / Pro)
+
+- Einstellung `DesignPro` (Allgemein › Aussehen › Design), zur Laufzeit `Ui.Pro`; gilt für Island, Notch und Ecken-Notch
+- **Standard:** Seitensymbole farbig oder weiß mit heller Pille hinter der aktiven Seite, Island aufgeklappt mit halber Höhe als Radius (höchstens 44), Musik-Pille mit Cover, Titel und Balken, Timer mit Ring
+- **Pro:**
+  - Icon-Leiste: Symbole 12 px in #9AA0A6, aktive Seite weiß mit Punkt (3,5 px) darunter, kein Hintergrund, Zelle 25 px hoch
+  - Form: Pille im Leerlauf ganz rund, aufgeklappt (Höhe > 60) Radius 26 (`Ui.ProPanelRadius`); die Notch behält ihre eigene Rundung
+  - Musik-Pille: Cover 24 px, Titel 12 / Künstler 10,5, rechts Play/Pause und Weiter, Hintergrund-Verlauf aus der Cover-Farbe (links kräftig, Mitte gedämpft, rechts Schwarz), wechselt mit dem Cover
+  - Timer-Pille: Stoppuhr-Symbol in Gold, Balken 5 px (Dunkelrot #8E1B1B → Gold #E8B03A) füllt sich mit der abgelaufenen Zeit, Restzeit weiß
+  - Farben: Schwarz #000, Flächen #1C1C1E, Nebentext #8E8E93 – wie im Standard-Design
+- **Pro testen** (`TestDesignPro`, Knopf in den Einstellungen, Demo-Menü, `/test?event=pro`): gut 10 s große Island, danach Beispiel-Timer „Fokus“ (24:40); erneut drücken bzw. „Alle Test-Animationen stoppen“ bricht ab, danach gilt wieder die Einstellung
 
 ---
 
@@ -679,6 +691,11 @@ flowchart LR
   - `?event=shot&path=…`: Bildschirmfoto-Vorschau vorführen (ohne `path`: Bildschirm)
   - `?event=replyprobe&app=…&sender=…`: prüfen, ob unsichtbares Antworten ginge (sendet nichts), Ergebnis in `replyprobe.txt`
   - `?event=fg&title=…`: Fenster nach vorn holen (Zurückspringen testen)
+  - `?event=play&what=bounce|claude|message|device|charge|full|wifi`: einzelne Animation vorführen
+  - `?event=laptop&kind=…`, `?event=style&clean=1|0`, `?event=pro` (Design „Pro“ testen, `&on=1|0` schaltet um), `?event=tour`, `?event=stopall`, `?event=appledesign`: siehe 8.14 und 10
+  - `?event=set&notch=0|1&corner=center|left|right&clean=0|1&pro=0|1`: Modi für Aufnahmen umschalten (speichert die Einstellungen)
+  - `?event=record&file=…&secs=5&scale=1.1&h=300&fps=20`: Island als GIF aufnehmen (siehe 13.1), fertig, wenn `Datei.txt` daneben liegt
+  - `?event=islandsnap&snap=…&expand=1&timer=1&at=ms`, `?event=setsnap&page=…&snap=…`: Island bzw. Einstellungsseite als PNG
 - **`/player`** (GET) – `?app=…`: Player wechseln (Teil von App-Name, App-ID oder Titel)
 
 ### 9.2 Externe Dienste (nur wenn eingerichtet)
@@ -701,7 +718,7 @@ flowchart LR
 - **Schlüssel (Auswahl):**
   - Größe & Position: `PageScale`, `PageWide`, `Scale`, `PosX`, `PosY`, `MonitorName`, `IslandFixedCenter`, `NotchMode`, `NotchShape`, `NotchCorner`, `NotchHoverOpen`
   - Seiten: `Pages`, `WidgetPages`, `DashboardTiles`, `PageFont`, `PageStyle`, `PageLooks`, `NavIconsColor`
-  - Aussehen: `AccentColor`, `IdlePill`, `Material`, `GlassTint`, `SpotifyColor`
+  - Aussehen: `DesignPro`, `AccentColor`, `IdlePill`, `Material`, `GlassTint`, `SpotifyColor`
   - Uhr: `ClockDate`, `ClockBattery`, `ClockSeconds`, `ClockStyle`, `ClockSize`
   - Ausblenden: `AutoHide`, `HideWithActivities`, `HideDelay`, `HideInFullscreen`
   - Animationen: `CleanAnim`, `AnimModes`, `AnimColors`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
@@ -729,7 +746,7 @@ flowchart LR
   - schmale dunkle Bildlaufleisten (nur ein runder Griff, beim Drüberfahren heller)
   - Allgemein: Notch als eigener Abschnitt, Form, Platz und „Maus drauf“ nur sichtbar, wenn der Notch-Modus an ist
 - **Test:** `/test?event=setsnap&page=…&snap=Datei` speichert Seitenleiste und ganze Seite als Bild, `&open=anim-charge,anim-ev-claude,…` klappt Zeilen vorher auf
-- **Beispiel-GIFs:** Seiten mit passendem GIF aus `docs/` (Übersicht, Seiten & Widgets, Hinweise, Animationen, Teams, Wetter, Claude) zeigen unter dem Kopf eine Karte „Beispiel“; mehrere GIFs sind über kleine Knöpfe rechts wählbar (Auswahl bleibt bis zum Beenden). Die GIFs sind als Ressource eingebaut; `GifView` setzt die Einzelbilder selbst zusammen (Versatz, Transparenz, Entsorgungsart), entpackt sie erst beim Zeigen und läuft nur, solange es sichtbar ist
+- **Beispiel-GIFs:** Seiten mit passendem GIF aus `docs/` (Allgemein, Übersicht, Seiten & Widgets, Hinweise, Animationen, Laptop, Teams, Wetter, Claude; Liste in 13.1) zeigen unter dem Kopf eine Karte „Beispiel“; mehrere GIFs sind über kleine Knöpfe rechts wählbar (Auswahl bleibt bis zum Beenden). Die GIFs sind als Ressource eingebaut; `GifView` setzt die Einzelbilder selbst zusammen (Versatz, Transparenz, Entsorgungsart), entpackt sie erst beim Zeigen und läuft nur, solange es sichtbar ist
 - **Apple Design Test** (Animationen, ganz unten; Demo-Menü der Island; `/test?event=appledesign`): prüft die Regeln für flüssige Oberflächen. Gemessen bzw. abgeleitet: Folgen 1:1 (Seiten ja, kleine Island 35 %), Schwung-Vorausberechnung (`SwipeDecel` 0,99 → 0,1 s, Apple 0,3 s), Schwellen (22 % / 70 px / 8 px), langer Druck (0,42 s, Apple ~0,33 s), Gummiband hyperbolisch (rechnerisch mit `Rubberband`), Federn live: die Island wächst um 140 px, wird nach 180 ms zurückgelenkt, und je Bild wird die Breite gemessen – kein Sprung = Position übernommen, Tempo direkt danach in gleicher Richtung = Schwung übernommen. Haptik, Tastatur, Zeiger-Beschleunigung und Wackeln gelten als „trifft auf einen PC nicht zu“. Ergebnis: Liste nach Bereichen mit ✓ / ≈ / ✗ / –, dazu `apple-design-test.txt` im Datenordner
 - **Alle Test-Animationen stoppen** (Knopf neben „Alle abspielen“ auf Animationen und Hinweise › Beispiele, Demo-Menü der Island, `/test?event=stopall`): `StopAllTestAnimations` beendet Vorführung und Stil-Test, leert die Hinweis-Warteschlange, beendet alle sichtbaren Hinweise und Demos, blendet laufendes Licht in 160 ms aus, setzt Hüpfen/Tropfen in 200 ms zurück, zieht die Pille am Rand ein und beendet die Notch-Vorschau. Dauerhafte Aktivitäten (Musik, Timer, Downloads) bleiben
 - **Design „Pro“** (Allgemein › Aussehen › Design: Standard / Pro; Einstellung `DesignPro`, zur Laufzeit `Ui.Pro`): Seitensymbole 12 px in #9AA0A6, aktive Seite weiß mit 3,5-px-Punkt darunter, ohne Hintergrund (farbige Symbole sind dann aus); aufgeklappte Island (Höhe > 60) mit Radius 26 statt halber Höhe (Notch behält ihre Rundung); Musik-Pille: Cover, Titel und Künstler, rechts Play/Pause und Weiter, Hintergrund-Verlauf aus der Cover-Farbe nach Schwarz; Timer-Pille: Stoppuhr-Symbol, Balken Dunkelrot #8E1B1B → Gold #E8B03A, Restzeit weiß. „Pro testen“ (auch Demo-Menü, `/test?event=pro`) zeigt gut 10 s lang große Island und einen Beispiel-Timer, ohne die Einstellung zu ändern; `/test?event=pro&on=1|0` schaltet um, `/test?event=islandsnap&expand=1&timer=1&snap=Datei` speichert die Island als Bild
@@ -781,6 +798,22 @@ flowchart LR
   - v2.0.0 – Notiz, Weltuhr, Player-Animationen, Antworten unsichtbar senden, Licht nach Akkustand; ab hier gleiche Nummer wie Linux (Details: [CHANGELOG.md](CHANGELOG.md))
   - v2.1.0 – Lade-Animation, Notch-Modus (auch in der Ecke), WLAN-Name, Akku-Seite, Laptop-Animationen, Clean-Modus, überarbeitete Einstellungen mit Beispiel-GIFs, Apple Design Test, eigene Tastenkürzel
 
+### 13.1 Beispiel-GIFs aufnehmen
+
+- **Recorder** (`GifRecorder.cs`, nur über `/test?event=record`): nimmt einen 860 px breiten Ausschnitt um die Island auf (am Bildschirmrand bündig, z. B. Ecken-Notch links), Höhe `h` in DIP, Skalierung `scale`
+  - Hintergrund #39395A wie die älteren GIFs; Aufnahme im Bildtakt (`CompositionTarget.Rendering`), Ziel 20 Bilder/s, real etwa 17 (eine Aufnahme kostet ~30 ms)
+  - am Ende: Ausschnitt auf den Inhalt plus 16 px Rand zuschneiden, eine Palette mit 254 Farben + Hintergrund per Median-Cut über alle Bilder, pro Bild nur der geänderte Bereich mit durchsichtigen Pixeln für Unverändertes, Dauer pro Bild aus der echten Zeit, endlos wiederholend
+  - kein Fremdprogramm nötig (kein ffmpeg)
+- **Ablauf** (Test-Instanz mit `INSEL_INSTANZ`, `INSEL_DATEN`, `INSEL_API_PORT`, `/demo?on=1` blendet Musik aus): Modus mit `/test?event=set&…` setzen, `stopall`, Aufnahme starten, nach 0,4 s die Animationen per `/test` auslösen, auf `Datei.txt` warten
+- **Aufnahmen in `docs/`** (Skalierung 1,1):
+  - `notch.gif` – Notch Mitte: Licht kommt am Rand heran und läuft um die Notch, Tropfen, Hinweis „Claude ist fertig“ (11 s)
+  - `notch-ecke.gif` – Ecken-Notch links: Licht fährt die Rundung mit, Hinweis wächst aus der Ecke (9 s)
+  - `laden.gif` – Island: Laden mit Lade-Animation, danach „Akku voll“ (9 s)
+  - `laptop.gif` – Energiemodus, Bildschirm verbunden, Flugmodus (15 s)
+  - `clean-modus.gif` – Stil-Test erst Standard, dann Clean (15 s)
+  - `design-pro.gif` – „Pro testen“: große Island mit Icon-Leiste, Timer mit Verlaufsbalken (11 s)
+- **Verwendung:** README (Abschnitte „Notch und Stile“ und „Laden, Laptop, WLAN und Notch“) und Beispiel-Karten der Einstellungen (Allgemein: Notch, Ecke, Pro; Animationen: Licht-Effekte, Lichtring, Clean, Laden; Laptop: Laptop, Laden)
+
 ---
 
 ## 14. Projektstruktur
@@ -792,6 +825,10 @@ DynamicIsland/
 ├─ SetupWindow.cs          Einstellungsfenster
 ├─ Ui.cs                   Design-Bausteine, Farben, Federanimation, TextBoost, BatteryIcon (Lade-Animation)
 ├─ SideToast.cs            kleine Pille am Bildschirmrand (Laden links/rechts oben)
+├─ DesignPro.cs            Design „Pro“: Test-Vorführung, Look neu aufbauen
+├─ AppleDesignTest.cs      Apple Design Test (Regeln prüfen, Federn live messen)
+├─ GifView.cs              GIF-Player für die Beispiel-Karten der Einstellungen
+├─ GifRecorder.cs          GIF-Aufnahme der Island (Test-Route record)
 ├─ Activities/
 │  ├─ Activity.cs          Basisklasse + GenericActivity
 │  ├─ Activities.cs        Medien-Player, Timer, Stoppuhr, Sprachmemo, Uhr, Übersicht
@@ -830,7 +867,8 @@ DynamicIsland/
                            icons/: Symbole für „Auf einen Blick“ (SVG)
                            PNG: banner, player, claude, animationen, katzen
                            GIF: uebersicht, seiten, wetter, teams, ereignisse, claude-fertig, licht-effekte,
-                                lichtring, kopieren, claude-limits, logitech
+                                lichtring, kopieren, claude-limits, logitech, notch, notch-ecke, laden,
+                                laptop, clean-modus, design-pro (die neuen mit GifRecorder, siehe 13.1)
                            (aufgenommen mit Skalierung 1,35, Demo-Modus, /test und nachgebauter Teams-API)
 ```
 

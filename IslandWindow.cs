@@ -7442,6 +7442,34 @@ namespace DynamicIsland
             if (path.StartsWith("/test") && q["event"] == "stopall") { StopAllTestAnimations(); return; }   // alle Test-Animationen stoppen
             if (path.StartsWith("/test") && q["event"] == "appledesign") { RunAppleDesignTest(null); return; }   // Apple Design Test (Ergebnis in apple-design-test.txt im Datenordner)
             if (path.StartsWith("/test") && q["event"] == "style") { TestAnimStyle(q["clean"] != "0"); return; }   // Beispiel im Clean- (?clean=1) bzw. Standard-Stil (?clean=0)
+            if (path.StartsWith("/test") && q["event"] == "play")   // einzelne Animation für Aufnahmen: what=bounce|claude|message|device|charge|full|wifi
+            {
+                switch (q["what"]) { case "bounce": Bounce(); break; case "claude": PreviewAlert("claude"); break; case "message": PreviewAlert("message"); break; case "device": PreviewAlert("device"); break; case "charge": ShowChargingAlert(true, 78); break; case "full": ShowBatteryFullAlert(Settings.BatteryFullAt); break; case "wifi": ShowWifiAlert("Mein WLAN"); break; }
+                return;
+            }
+            if (path.StartsWith("/test") && q["event"] == "record" && q["file"] != null)   // Island als GIF aufnehmen (?file=…&secs=5&scale=1.25&fps=20) – fertig, wenn Datei.txt daneben liegt
+            {
+                double secs = double.TryParse(q["secs"], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rs) ? rs : 5;
+                double sc = double.TryParse(q["scale"], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rsc) ? rsc : 1.25;
+                int fps = int.TryParse(q["fps"], out var rf) ? rf : 20;
+                string file = q["file"];
+                // Ausschnitt: 860 px breit um die Island (am Bildschirmrand bündig), Höhe ?h= DIP
+                double rw = 860 / sc, rh = double.TryParse(q["h"], out var qh) ? qh : 300;
+                double pcx = pill.TranslatePoint(new Point(pill.ActualWidth / 2, 0), rootGrid).X;
+                double rx = Math.Max(0, Math.Min(rootGrid.ActualWidth - rw, pcx - rw / 2));
+                var rec = new GifRecorder(rootGrid, sc, new Rect(rx, 0, Math.Min(rw, rootGrid.ActualWidth), rh));
+                rec.Start(secs, file, fps, 860, msg => { try { System.IO.File.WriteAllText(file + ".txt", msg); } catch { } });
+                return;
+            }
+            if (path.StartsWith("/test") && q["event"] == "set")   // Modi für Aufnahmen umschalten (?notch=0|1&corner=center|left|right&clean=0|1&pro=0|1)
+            {
+                if (q["notch"] != null) Settings.NotchMode = q["notch"] == "1";
+                if (q["corner"] != null) Settings.NotchCorner = q["corner"];
+                if (q["clean"] != null) Settings.CleanAnim = q["clean"] == "1";
+                if (q["pro"] != null) Settings.DesignPro = q["pro"] == "1";
+                ApplySettings();
+                return;
+            }
             if (path.StartsWith("/test") && q["event"] == "islandsnap" && q["snap"] != null)   // Island als Bild (?expand=1 große Island, ?timer=1 Beispiel-Timer, ?at=ms)
             {
                 if (q["expand"] == "1") Expand(dashboard);

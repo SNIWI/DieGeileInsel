@@ -70,7 +70,27 @@
 </tr>
 </table>
 
+### Notch und Stile
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/notch.gif" alt="Notch-Modus" width="100%"><br><sub><b>Notch</b> · Licht kommt am Rand heran, Hinweis wächst aus der Notch</sub></td>
+<td width="50%" align="center"><img src="docs/notch-ecke.gif" alt="Notch in der Ecke" width="100%"><br><sub><b>Notch in der Ecke</b> · Licht fährt die Rundung mit</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/clean-modus.gif" alt="Standard und Clean" width="100%"><br><sub><b>Standard und Clean</b> · erst federnd, dann ruhig und schlicht</sub></td>
+<td width="50%" align="center"><img src="docs/design-pro.gif" alt="Design Pro" width="100%"><br><sub><b>Design „Pro“</b> · Icon-Leiste mit Punkt, Timer als Verlaufsbalken</sub></td>
+</tr>
+</table>
+
 ### Laden, Laptop, WLAN und Notch
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/laden.gif" alt="Laden und Akku voll" width="100%"><br><sub><b>Laden</b> · Akku füllt sich, danach „Akku voll“</sub></td>
+<td width="50%" align="center"><img src="docs/laptop.gif" alt="Laptop-Hinweise" width="100%"><br><sub><b>Laptop</b> · Energiemodus, Bildschirm, Flugmodus</sub></td>
+</tr>
+</table>
 
 - **Laden:** Akkufüllung läuft hoch, Blitz springt federnd auf, Lichtstreifen wandert durch – Ablauf, Tempo und Farbe wählbar
 - **Laden am Rand:** eigene kleine Pille oben links oder rechts, gleitet vom Rand herein

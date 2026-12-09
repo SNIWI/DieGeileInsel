@@ -233,10 +233,12 @@ namespace DynamicIsland
         /// <summary>Beispiel-GIFs pro Seite (Datei in docs/, Name für die Auswahl).</summary>
         static readonly Dictionary<string, (string file, string name)[]> Examples = new Dictionary<string, (string, string)[]>
         {
+            ["general"] = new[] { ("notch.gif", "Notch"), ("notch-ecke.gif", "Ecke"), ("design-pro.gif", "Pro") },
             ["overview"] = new[] { ("uebersicht.gif", "Übersicht") },
             ["pages"] = new[] { ("seiten.gif", "Seiten wischen") },
             ["alerts"] = new[] { ("ereignisse.gif", "Ereignisse"), ("kopieren.gif", "Kopieren"), ("logitech.gif", "Logitech") },
-            ["anim"] = new[] { ("licht-effekte.gif", "Licht-Effekte"), ("lichtring.gif", "Lichtring") },
+            ["anim"] = new[] { ("licht-effekte.gif", "Licht-Effekte"), ("lichtring.gif", "Lichtring"), ("clean-modus.gif", "Clean"), ("laden.gif", "Laden") },
+            ["power"] = new[] { ("laptop.gif", "Laptop"), ("laden.gif", "Laden") },
             ["teams"] = new[] { ("teams.gif", "Besprechung") },
             ["weather"] = new[] { ("wetter.gif", "Wetter") },
             ["claude"] = new[] { ("claude-fertig.gif", "Fertig"), ("claude-limits.gif", "Limits") },
