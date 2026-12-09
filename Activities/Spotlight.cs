@@ -149,7 +149,7 @@ namespace DynamicIsland
                     iconScale.ScaleX = iconScale.ScaleY = 1; iconRot.Angle = 0; slide.X = 0; texts.Opacity = 1; texts.Effect = null;
                     return;
                 }
-                bool soft = Ui.AlertMotion != "morph";   // „Schieben“: Symbol blendet ruhig ein, ohne Federn und Drehung
+                bool soft = Ui.AlertMotion != "morph" || Ui.Clean;   // „Schieben“/Clean: Symbol blendet ruhig ein, ohne Federn und Drehung
                 var pop = soft
                     ? new DoubleAnimation(0.7, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
                     : new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(620)) { EasingFunction = new SpringEase { Damping = 0.55 } };
@@ -157,12 +157,19 @@ namespace DynamicIsland
                 iconScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
                 if (soft) iconRot.Angle = 0; else iconRot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-25, 0, TimeSpan.FromMilliseconds(520)) { EasingFunction = new SpringEase { Damping = 0.7 } });
                 var begin = TimeSpan.FromMilliseconds(140);
-                slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(soft ? -14 : 22, 0, TimeSpan.FromMilliseconds(420)) { BeginTime = begin, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                // Notch (Mitte): Texte kommen von oben aus dem Rand herunter; sonst von der Seite
+                if (Ui.NotchDrop) { slide.X = 0; slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10, 0, TimeSpan.FromMilliseconds(420)) { BeginTime = begin, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }); }
+                else slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(soft ? -14 : 22, 0, TimeSpan.FromMilliseconds(420)) { BeginTime = begin, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
                 texts.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)) { BeginTime = begin });
                 var sharpen = new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(460)) { BeginTime = begin, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
                 sharpen.Completed += (o, a) => texts.Effect = null;   // danach ohne Effekt (spart Leistung)
                 blur.BeginAnimation(BlurEffect.RadiusProperty, sharpen);
                 if (glow == null) return;
+                if (Ui.Clean)   // Clean: Leuchten blendet einmal ruhig ein statt zu pulsieren
+                {
+                    glow.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 0.55, TimeSpan.FromMilliseconds(600)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut } });
+                    return;
+                }
                 // Leuchten hinter dem Symbol pulsiert zweimal
                 var pulse = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1600) };
                 pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(250))));

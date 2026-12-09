@@ -1,7 +1,7 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.0.0 (gleiche Nummer wie die Linux-Version)
+- **Version:** 2.1.0 (Linux und macOS noch 2.0.0)
 - **Stand:** 03.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](CHANGELOG.md)
 - **Sprache der App:** Deutsch
@@ -132,6 +132,37 @@ flowchart LR
 - Aus: Pille und Kreis werden zusammen zentriert
 - Schatten auf eigener Fläche hinter der Pille, damit Wischen und Animationen flüssig bleiben
 
+### 4.4 Notch-Modus
+
+- `NotchMode` (Standard aus): Island klebt direkt am oberen Bildschirmrand (Reihe ohne 6-px-Abstand, `PosY` wird als 0 behandelt – nur seitlich verschiebbar)
+- Ecken: oben eckig, unten rund; Rundung `min(h/2, max(10, min(0,38·h, 26)))` – straffer als die Pille (iPhone: `min(h/2, 44)`)
+  - Zuschnitt des Inhalts: abgerundetes Rechteck, das um den Radius nach oben über die sichtbare Fläche hinausragt → oben gerade Kante
+- `NotchShape`: `curve` (Standard) oder `straight`
+  - `curve`: zwei „Ohren“ links und rechts oben außerhalb der Pille – nach innen gewölbter Viertelkreis, Größe `clamp(0,24·h, 7, 12)` px, 0,5 px Überlappung gegen Haarlinien, Füllung an den Hintergrund der Pille gebunden; skalieren mit allen Transformationen der Pille
+  - `straight`: glatte Seiten bis oben
+- Kreis daneben: im Notch-Modus zweite kleine Notch (Ecken unten 14 px, oben gerade, ohne Schatten)
+- **Maus drauf = aufklappen** (`NotchHoverOpen`, Standard an): 380 ms auf der Notch verweilen → Übersicht; nicht beim Drücken oder Ziehen; Wegfahren schließt wie sonst nach 1,6 s
+- `UpdatePillCorners()` bei jeder Größenänderung, `ApplyNotch()` beim Start, nach dem Laden des Fensters und nach jeder Einstellungsänderung
+- **Beispiel** (`PreviewNotch`): schaltet die Notch 6 s lang vorübergehend ein (`notchPreview`), zeigt einen Hinweis darin, danach zurück
+- **Ecken-Notch** (`NotchCorner`: `center` Standard · `left` · `right`):
+  - Fenster bündig am Bildschirmrand (`WantLeft`: `r.Left` bzw. `r.Right − Width`), Reihe links bzw. rechts ausgerichtet; rechts gespiegelt (`FlowDirection.RightToLeft` auf der Reihe, Pille, Kreis, Punkte und Katzen wieder links nach rechts) → Kreis und Katzen stehen innen neben der Notch
+  - nur die innere untere Ecke rund (Radius `clamp(0,5·h, 14, 34)`, höchstens 0,75·h), Zuschnitt ragt oben und außen über die sichtbare Fläche hinaus; bei `curve` oben nur das innere Ohr, dafür unten an der Außenseite ein Ohr (`notchEarB`, gleiche Größe), mit dem die Unterkante weich in den seitlichen Bildschirmrand übergeht
+  - Animationen wachsen von der Ecke: `RenderTransformOrigin` der Pille und aller Ebenen darüber (Schatten, Licht-Effekte, Haken) = (0, 0) bzw. (1, 0) → Hüpfen, Tropfen und Lichtumlauf kleben am Rand; Größenänderungen wachsen nach innen; Platzhalter (`catsSpacer`, `bubbleSpacer`) und Randschub (`UpdateNudge`) aus
+  - Mauszone (`CursorInZone`) beginnt am Rand; Ziehen mit der rechten Maustaste wechselt nur die Ecke (linke/rechte Bildschirmhälfte)
+  - Beispiel `PreviewNotchCorner(side)`: 6 s in der Ecke (auch ohne Notch-Modus)
+- **Animationen im Notch-Design** (Mitte und Ecke; die normale Island bleibt unverändert):
+  - Lichtumlauf (`GlowOrbitNotch`, auch „Standard“ mit Umlauf): ein Licht kommt am oberen Bildschirmrand heran und blendet dabei ein, geht über das Ohr und die sichtbaren Kanten der Notch (`NotchEdges`) und läuft danach am Bildschirmrand weiter, wird langsamer und blendet langsam aus (Randstrecke je 60–140 px, Canvas, damit nichts abgeschnitten wird) – Mitte: von links am oberen Rand heran, herunter, unten entlang, rechts hoch und am oberen Rand weiter nach rechts; Ecke: am oberen Rand von innen heran, an der Innenkante herunter, um die runde Ecke, unten entlang, bei `curve` durch die Rundung des unteren Ohrs und am seitlichen Bildschirmrand weiter nach unten. Ende „schließen“: das Licht hält am Rand an, die Kante der Notch leuchtet kurz auf
+  - Rahmen (`ring`) nur an den sichtbaren Kanten (`NotchEdgeThickness`), Schein (`halo`) und Rahmen wachsen nur nach unten bzw. von der Ecke weg, Glanz (`shine`) im Umriss der Notch (`PillClipAt`), in der rechten Ecke von der Ecke nach innen
+  - Hüpfen: wie ein Tropfen nach unten ziehen, zurückfedern und ausschwingen (Höhe 1,2-fach, Breite 1,04 bzw. in der Ecke 1,08) statt in alle Richtungen aufzupumpen
+  - Ausblenden: Notch fährt sichtbar in den Bildschirmrand hinein (Durchsichtigkeit erst ganz am Ende); im Leerlauf ohne Leerlauf-Pille verschwindet sie nach 0,6 s ganz im Rand (auch wenn „Automatisch ausblenden“ aus ist), Maus an den Rand holt sie wieder heraus
+  - zweiter Kreis: kleine Notch mit denselben gewölbten Übergängen (`UpdateBubbleNotch`), kommt beim Erscheinen in voller Breite oben aus dem Rand und federt herunter, fährt beim Verschwinden wieder hinein (`DropBubble`)
+  - Seiten: oben 8 px Luft unter dem Bildschirmrand (`NotchPagePad`, Seite unten angelegt), untere Rundung bei Seiten bis 34 px (`NotchRadius`), gemerkte Seiten werden beim Umschalten neu gebaut
+  - Größe (`AnimateSize`): beim Wachsen erst breiter, Höhe 70 ms später (kommt aus dem Rand heraus); beim Schrumpfen erst die Höhe, Breite 90 ms später (fährt zurück in den Rand)
+  - Auftauchen „Tropfen“ (`Morph`): statt schmal-hoch erst flach am Rand (Höhe 0,35-fach, in der Ecke Breite 0,72), dann herausfedern und ausschwingen; „Schieben“: Inhalt kommt in der Mitte von oben aus dem Rand (18 px), in der Ecke von der Ecke her; Texte im großen Hinweis ebenfalls von oben (`Ui.NotchDrop`)
+  - Drüberfahren: schaut weiter aus dem Rand heraus (Höhe 1,08, Breite 1,025) statt rundum 1,04 zu wachsen
+  - Aufklappen: Seiten wachsen aus der Ecke (`GrowOrigin`); Wischen in der Ecke dehnt die Notch nach innen (`pillStretch`), statt sie vom Rand wegzuschieben
+  - Test: `/test?event=glow&style=orbit|halo|shine|ring|none&hop=1&alert=claude&snap=Datei&at=ms` (alert löst einen Hinweis dazu aus) (ein Bild zum Zeitpunkt, ein Bild dauert ~1 s)
+
 ---
 
 ## 5. Bedienung
@@ -162,6 +193,14 @@ flowchart LR
 - `Strg + Alt + G` – KI-Chat
 - `Strg + Alt + T` – Text vom Bildschirm erkennen (OCR)
 - `Strg + Alt + N` – neue Aufgabe (To Do)
+- ohne Standard (frei belegbar): Timer mit letzter Dauer, Einstellungen öffnen, Notch-Modus an/aus, Akkustand zeigen
+- **Eigene Kürzel** (`Hotkeys`: Funktion → „Ctrl+Alt+Space“, leer = aus, fehlt = Standard; `IslandWindow.HotkeyActions` mit fester Id je Funktion):
+  - Einstellungen › Tastenkürzel: Feld anklicken, Kürzel drücken; ↺ = Standard, ✕ = aus, „Alle auf Standard“
+  - gültig: mindestens Strg, Alt oder Win – allein nur F1–F24; Esc bricht ab, Entf/Rücktaste schaltet aus
+  - doppelt belegt → abgelehnt mit Hinweis; von einem anderen Programm belegt (`RegisterHotKey` schlägt fehl) → Liste in Orange
+  - während der Aufnahme sind alle Kürzel abgemeldet (sonst fängt Windows den Tastendruck ab); Seitenwechsel oder Schließen meldet sie wieder an
+  - Abmelden betrifft jetzt alle Ids (früher nur 1–6, 7–9 blieben beim Beenden registriert)
+  - Text ↔ Windows: `HotkeyText` (Parsen, deutsche Anzeige „Strg + Alt + Leertaste“)
 
 ---
 
@@ -203,6 +242,8 @@ flowchart LR
   - `note` – Notiz: ein Zettel zum schnellen Aufschreiben, speichert beim Tippen (`notiz.txt` im Datenordner), Kopieren und Leeren im Kopf
   - `shelf` – Ablage: geparkte Dateien, Bilder und Texte zum Herausziehen (siehe 8.17)
   - `worldclock` – Weltuhr: bis zu 6 Städte mit Uhrzeit, Zeitunterschied und kleinem Ziffernblatt (hell am Tag, dunkel in der Nacht); öffnet sich auch beim Antippen der Uhr in der Übersicht
+  - `battery` – Akku: Stand mit Rest- bzw. Ladezeit und Leistung (W), Kachel „Zustand“ (Kapazität jetzt/neu, Ladezyklen, Wh), Verlauf der letzten 12 h als 24 Balken (je 30 min; grün = am Netz, rot = unter 20 %), Energiemodus als drei Kapseln, Hinweis „Energiesparen an“; Akku-Widget antippen öffnet sie
+  - `office` – Büro: alle laufenden Claude-Code-Sitzungen als Figuren an Schreibtischen, Sprechleiste unten (siehe 8.4a)
   - `ai` – KI-Chat, Rechner, Text-Drop-Zone
   - `player` – Spotify- oder Medien-Player
   - `bluetooth` – Kopfhörer- oder Bluetooth-Seite (AirPods-Seite nur mit eingeschalteten AirPods-Funktionen)
@@ -325,6 +366,23 @@ flowchart LR
   - Stille: 6 min, 12 min bei laufendem Werkzeug, 30 min beim Warten
 - Einrichtung per Knopf in den Einstellungen; Seite „Claude“ nur, wenn Claude installiert ist
 
+### 8.4a Büro (Claude-Agenten)
+
+- Seite `office` (`OfficeActivity`), Kachel „Büro“, Einstellungen › Claude › „Büro“; Agenten = `ClaudeTracker.Sessions` (laufende `ClaudeActivity`, älteste zuerst)
+- **Szene** (412 × 150, gezeichnet): Wand mit Fenster (Tag hell mit Wolke, Nacht mit Mond), Uhr mit aktueller Zeit, Pflanze, Dielenboden; je Agent Stuhl, Figur (Hemd-, Haut- und Haarfarbe aus dem Projektnamen), Schreibtisch, Laptop mit Licht, Namensschild
+  - Schreibtische nebeneinander (Abstand bis 78, ab 6 Agenten kleiner), federn beim Kommen und Gehen an den neuen Platz, neue Agenten blenden ein, fertige Sitzungen blenden aus
+  - **arbeitet:** Hände tippen abwechselnd, Kopf wippt, Laptop-Licht flackert in der Claude-Farbe
+  - **braucht Erlaubnis** (Notification-Hook): steht auf (260 ms), geht seitlich neben den Tisch (380 ms), tritt davor und kommt nach vorne (820 ms, wird 1,12-mal größer – kommt näher), wippt beim Gehen; gelbe Sprechblase „! Erlaubnis“ federt auf; mehrere stehen vorne nebeneinander; danach zurück an den Platz und weiter tippen
+  - **fertig:** lehnt sich zurück (−9°), grüner Haken federt auf, Laptop-Licht grün
+  - Antippen wählt den Agenten (Schein am Boden); wer wartet, dessen Fenster kommt nach vorn; Tooltip mit Projekt, Tätigkeit und Nachricht
+  - „Bewegungen reduzieren“: ohne Laufen, direkt an der Endstelle
+- **Sprechen:** Mikro antippen → `VoiceInput` (Windows.Media.SpeechRecognition, Diktat, Deutsch falls installiert, 4 s Stille beendet), Text erscheint schon beim Sprechen im Feld (auch tippbar); Senden (Enter) → `SendToAgent`: Fenster nach vorn, Zwischenablage einfügen, Enter (`OfficeAutoSend`, Standard an), alte Zwischenablage zurück
+  - Ziel: angetippter Agent, sonst der wartende, sonst der zuletzt gestartete („An Projekt:“ vor dem Feld)
+  - ohne Online-Spracherkennung (0x80045509): Windows-Spracheingabe (Win+H) tippt ins Feld, Hinweis mit Link zu Datenschutz › Spracherkennung
+- **Fenster finden** (`FocusAgent`): Fenstertitel mit dem Projektnamen, sonst ein Titel mit ✳/✻ oder „Claude…“, sonst die Claude-App – Windows verrät nicht, welches Terminal zu welcher Sitzung gehört
+- `OfficeOnPermission` (Standard aus): Büro öffnet sich bei einer Erlaubnis-Anfrage
+- Beispiel `OfficeDemo` (40 s): vier Agenten, nach 2,5 s und 8 s brauchen zwei eine Erlaubnis, einer wird fertig, danach zurück an die Arbeit; Test `/test?event=office`; `/test?event=snap&path=…` speichert nur die Island als PNG
+
 ### 8.5 Claude: Limits und Spracheingabe
 
 - **Nutzungs-Limits** (Pro/Max) nur von Claude Code im Terminal (die Claude-App sendet keine)
@@ -412,6 +470,23 @@ flowchart LR
   - schlafendes Gerät: letzter Wert bis 24 h mit „Ruhezustand“
   - Warnung nur unter `LogitechWarnAt` (10/15/20/30 %, Standard 15 %) und bei 5 %, je einmal bis geladen wird
   - Anzeige: Bluetooth-Seite (zuerst), Kachel „Maus & Tastatur“, API `/logitech`
+- **Ladegerät** (`PollPower`, `ShowChargingAlert`): Hinweis „Lädt“ / „Akkubetrieb“ beim Ein- und Ausstecken (3,5 s), siehe 8.14 Lade-Animation
+  - `ChargePlace`: `island` (Standard, Pille in der Island) · `left` / `right` (eigenes Fenster `SideToast` oben am Bildschirmrand der Island: schwarze 36-px-Pille, federt vom Rand herein, gleitet nach 3,5 s hinaus, Werkzeugfenster ohne Fokus, klickdurchlässig; ein neuer Hinweis ersetzt den alten)
+  - Farbe `ChargeColor` (leer = Grün) gilt für Symbol, Füllung und Prozent
+  - **Akku voll** (`BatteryFullAlert`, Standard an; `BatteryFullAt` 80/90/100, Standard 100): beim Laden einmal, wenn der Stand die Grenze überschreitet – Banner „Akku voll“ / „Akku bei 80 %“ mit vollem Akku (Füllung + Blitz), 5 s, dazu Licht in der Ladefarbe
+  - **Akku schwach** (20 % / 10 % ohne Netz): Füllung pulsiert rot (`BatteryIcon.Pulse`, 650 ms hin und zurück)
+  - **Restzeit** (`ShowBatteryTime`, Standard an): `PowerInfo` – im Akkubetrieb aus `BatteryLifeTime` bzw. dem Entladestrom (`AggregateBattery.GetReport`), beim Laden aus Ladestrom und fehlender Kapazität; Text im Lade-Hinweis („Akku · noch 3:20 h“, „Lädt · voll in 45 min“), im Akku-Widget und auf der Akku-Seite
+  - **Akku-Zustand:** `powercfg /batteryreport /xml` im Hintergrund (höchstens alle 6 h): Design- und Vollladekapazität, Ladezyklen; Zustand = voll / neu
+  - **Verlauf:** eine Messung pro Minute (Stand, am Netz), 12 h, gespeichert alle 10 min und beim Beenden in `akku-verlauf.json`
+  - **Akku kritisch** (`BatteryCritical`, Standard an): beim Fallen auf 5 % ohne Netz Banner „Akku fast leer“ mit Countdown aus der Restzeit, pulsierendem Akku und rotem Licht (120 s); verschwindet beim Einstecken
+- **Energiemodus** (`ShowPowerMode`, Standard an): Abfrage alle 2 s über `PowerGetEffectiveOverlayScheme` (Effizienz / Ausbalanciert / Beste Leistung), Hinweis beim Wechsel; Umschalten auf der Akku-Seite und in den Einstellungen über `PowerSetActiveOverlayScheme`; Energiesparmodus (`PowerManager.EnergySaverStatus`) an/aus als eigener Hinweis
+- **Bildschirme** (`ShowMonitors`, Standard an; `FollowNewMonitor`, Standard aus): nach `DisplaySettingsChanged` 2,5 s Ruhe abwarten, dann Liste vergleichen; Hinweis „Bildschirm verbunden/getrennt“ mit Nummer, Auflösung und Anzahl; nicht in den ersten 20 s; mit `FollowNewMonitor` setzt ein neuer externer Bildschirm `MonitorName`, beim Trennen kommt die vorherige Wahl zurück
+- **Flugmodus und Bluetooth** (`ShowRadios`, Standard an): `Windows.Devices.Radios`, `StateChanged` mit 0,7 s Ruhe; gehen mehrere Funkarten gleichzeitig aus (bzw. aus „alles aus“ wieder an) = „Flugmodus an/aus“, sonst „Bluetooth an/aus“ (1,6 s, wie Feststelltaste)
+- **WLAN** (`ShowWifiName`, Standard an):
+  - `NetworkAvailabilityChanged` online → WLAN abfragen; mit WLAN Hinweis „Name · Verbunden“ (Symbol E701, blau, 3 s, Breite 250–340 je nach Name), sonst wie bisher „Online“
+  - `NetworkAddressChanged` (z. B. Wechsel von einem WLAN ins andere) → nach 1,5 s Ruhe abfragen, Hinweis nur bei neuem Namen
+  - Abfrage `Native.CurrentWifiName()` im Hintergrund über `netsh wlan show interfaces` (UTF-8), liest „Status/State“ und „SSID“ (nicht „BSSID“); beim Start nur merken, ohne Hinweis
+  - Windows gibt den Namen nur mit Standortfreigabe für Desktop-Apps heraus; ohne sie bleibt es bei „Online“ (Hinweis + Knopf „Standort-Einstellungen öffnen“ in den Einstellungen)
 
 ### 8.9 Downloads
 
@@ -463,6 +538,25 @@ flowchart LR
 
 ### 8.14 Animationen
 
+- **Stil: Standard oder Clean** (Einstellungen › Animationen › Stil, `CleanAnim`, zur Laufzeit `Ui.Clean`): zwei Kacheln mit kleiner Vorschau; antippen wählt den Stil und spielt das Beispiel ab
+  - Clean macht alle Animationen ruhig und schlicht:
+    - Größe (`AnimateSize`): immer weich abbremsend (Quint, 460 ms) statt Feder
+    - Tropfen (`Morph`) aus
+    - Hüpfen (`Bounce`): sanfter Puls ohne Wackeln (1,03-fach, im Notch-Modus 1,07-fach nach unten, 520 ms)
+    - alle Federn (`SpringEase`) kritisch gedämpft, also ohne Über- und Nachschwingen: Kreis, Haken, Wischen
+    - Licht: Umlauf immer als dünner Streifen ohne Kometenkopf, schwächeres Leuchten, Schein blasser, Rahmen leuchtet nur einmal, bei mehreren gewählten Effekten nur der erste
+    - Hinweise mit großem Symbol: Symbol blendet ruhig ein, das Leuchten pulsiert nicht
+    - Katzen hüpfen bei Hinweisen nicht mit
+    - Laptop-Symbole ohne Zittern, Aufspringen und Aufblitzen (sofern danach noch ein Teil übrig ist), 20 % langsamer; Lade-Animation 25 % langsamer
+  - **Testen** (`TestAnimStyle(clean)`, je Kachel, `/test?event=style&clean=1|0`): zeigt ein Beispiel im Stil, ohne die Einstellung zu ändern – Hinweis mit Lichtumlauf, Hüpfer und danach „Bildschirm verbunden“; nach gut 7 s gilt wieder die Einstellung (`cleanDemo`)
+- **Aufbau der Seite:** Stil · Licht (Effekt, Umlauf-Look, Umlauf-Ende) · Ereignisse · Laden & Laptop · Farben · Alle abspielen
+  - Ereignisse, Laden & Laptop und Farben sind aufklappbare Zeilen (`Disclosure`): Symbol bzw. Farbpunkt, Name, Zusammenfassung rechts (z. B. „App + Licht“, „Bewegt · rechts oben“), ▶ spielt das Beispiel ohne Aufklappen; offen bleibt offen, solange das Fenster offen ist (`openSections`)
+- **Alle abspielen** (Einstellungen › Animationen und › Beispiele, Demo-Menü der Island, `/test?event=tour`): `PlayAllAnimations` zeigt 23 Schritte nacheinander – vier Licht-Effekte, Hüpfen, Licht + Hüpfen, Claude fertig, Gerät, Nachricht, Timer, Download, Kopiert, Aufladen, Akku voll, Akkubetrieb, Licht nach Akkustand, WLAN, Akku kritisch, Energiemodus, Energiesparen, Bildschirm, Flugmodus, Bluetooth – je mit Mindestzeit (Schrittdauer − 1,5 s, mindestens 1,2 s), danach wartet die Vorführung, bis nichts mehr läuft (`AnimBusy`: kein sichtbarer oder wartender Hinweis, kein Licht in `activeGlows`, kein Hüpfer/Tropfen) plus 0,45 s Pause, höchstens 12 s länger (rund 100 s); in der aktuellen Form (Island, Notch, Ecke) und mit den aktuellen Einstellungen; erneut drücken stoppt; Fortschritt „Schritt von Anzahl: Name“ unter dem Knopf (`AnimTourProgress`) und in `/state` als `tour`
+- **Gleichzeitige Animationen** (dürfen sich nicht gegenseitig abbrechen):
+  - Zoom beim Drüberfahren (`pillScale`) und Hüpfen/Tropfen (`pillFx`) sind zwei getrennte Ebenen im `TransformGroup` der Pille (auch für Schatten, Licht und Rahmen) → sie multiplizieren sich, statt sich per `BeginAnimation` zu ersetzen
+  - Hüpfen während eines Tropfens oder Hüpfers wartet, bis er fertig ist (`fxUntil`, `fxWait`); ein neuer Tropfen bricht ein wartendes Hüpfen ab und startet weich vom aktuellen Wert (40 ms) statt zu springen
+  - neues Licht blendet ein noch laufendes Licht in 180 ms aus (`activeGlows`) statt darüber zu laufen
+  - Lichtumlauf im Notch-Modus baut seinen Weg bei jeder Größenänderung neu (`SizeChanged`), folgt also der wachsenden Notch bzw. einem nächsten Hinweis
 - **Pro Ereignis frei kombinierbar:** App · Licht · Hüpfen (`AnimModes[evt]` = z. B. `app,glow,bounce`, `off` = aus)
   - alte Werte werden gelesen: `appglow` = App + Licht, `both` = Licht + Hüpfen
   - App + Licht/Hüpfen: erst wird die Island länger, nach 320 ms Licht bzw. Hüpfer
@@ -487,13 +581,34 @@ flowchart LR
   - Kopieren: Symbol · Textanfang
   - Nachricht/Gerät: Banner + Hüpfer
 - Katzen hüpfen mit; „Bewegungen reduzieren“ (Windows) schaltet Animationen ab
+- **Lade-Animation** (`BatteryIcon.Set(pct, charging, anim, speed, color)`, nur beim Laden):
+  - `ChargeAnim` (Standard an) schaltet sie ab; `ChargeAnimParts` frei kombinierbar, mindestens ein Teil (Standard `fill,bolt,shine`):
+    - `fill`: Füllung von leer auf den aktuellen Stand, 850 ms, kubisch auslaufend
+    - `bolt`: Blitz springt federnd auf (Feder ζ 0,5, 520 ms, nach 180 ms)
+    - `shine`: weißer Verlaufsstreifen (9 px) läuft endlos durch die Füllung (900 ms, ab 700 ms)
+  - `ChargeAnimSpeed`: `slow` (×1,6) · `normal` · `fast` (×0,6) – Faktor auf alle Zeiten
+  - endlose Animation wird beim Entladen des Symbols (`Unloaded`) gestoppt; „Bewegungen reduzieren“ → ruhiges Symbol
+  - Einstellungen › Animationen › „Aufladen“: Schalter, Kapseln „Ablauf“, Tempo, Ort, Farbe (Grün, Gelb, Orange, Türkis, Blau, Lila, Weiß); jede Änderung spielt die Animation ab; Beispiele 78 % / 12 % / 100 % / Akkubetrieb und je Ort
+- **Laptop-Animationen** (`LaptopAnims.cs`, `LaptopAlert`): eigene Ereignisse in „Pro Ereignis“ – `batcrit` (Akku fast leer, Standard Licht + Hüpfen), `powermode` (Energiemodus / Energiesparen, Standard Licht), `monitor` (Bildschirm, Standard Hüpfen), `radio` (Flugmodus / Bluetooth, Standard aus); Farbe, Licht-Effekt und App/Licht/Hüpfen wie bei den anderen Ereignissen, „App“ zeigt den Hinweis groß (außer der Warnung mit Countdown)
+  - Einstellungen › Animationen › „Laptop“: je Hinweis eine Karte wie „Aufladen“ – Schalter „Animation“ (`IconMotion[evt]` = `off`), Kapseln „Ablauf“ (`LaptopAnimParts[evt]`, fehlt = alle Teile, mindestens einer bleibt an), Tempo (`IconMotion[evt]`: `slow` ×0,6 · `normal` · `fast` ×1,6), Ort (`LaptopPlace[evt]`: `island` · `left` · `right` = Pille am Bildschirmrand über `SideToast`; nicht für `batcrit`), Farbe (`AnimColors[evt]`), Beispiel-Knöpfe; App/Licht/Hüpfen weiter unter „Pro Ereignis“
+  - Ablauf-Teile: `batcrit` pulse · shake · count (Countdown, sonst nur Prozent) · `powermode` needle · arc · leaf · `monitor` slide · flash · shake · `radio` fly · tilt · waves · pop
+  - die Symbole:
+    - Energiemodus: gezeichneter Tacho mit drei Abschnitten, Nadel schwingt federnd (ζ 0,42) vom alten zum neuen Modus
+    - Energiesparen: gezeichnetes Blatt wächst federnd und wippt (an) bzw. kippt und verblasst (aus)
+    - Bildschirm: rutscht federnd von rechts herein, Fläche leuchtet kurz auf (verbunden) bzw. zittert und fällt hinaus (getrennt)
+    - Flugmodus: Flugzeug steigt schräg von links unten auf (an) bzw. sinkt und setzt mit Hüpfer auf (aus)
+    - Bluetooth: Symbol springt auf, zwei Funkwellen breiten sich zweimal aus (an) bzw. schrumpft und verblasst (aus)
+    - Akku 5 %: Akku pulsiert in der Ereignisfarbe und zittert alle 2,2 s
+  - ▶ in der Karte spielt das passende Beispiel ab; „Bewegungen reduzieren“ → ruhige Symbole
+  - Test: `/test?event=laptop&kind=crit|mode|saver|saveroff|monitor|monoff|plane|planeoff|bt|btoff|page`
 
 ### 8.15 Hinweise
 
 - **Design** (`AlertSize`): Klein (Standard) · Groß · Mitteilung (iPhone-Stil) · Minimal · Leuchtend
 - **Erscheinen** (`AlertMotion`): Schieben (Standard) · Tropfen · Ohne
 - Vorschau-Knöpfe für Claude, Gerät, Nachricht
-- **Kurz anzeigen:** Lautstärke, Kopieren, Feststelltaste, Geräte, Kamera-/Mikro-Punkte, Downloads, Bildschirmfoto-Vorschau
+- **Kurz anzeigen:** Lautstärke, Kopieren, Feststelltaste, Geräte, WLAN-Name, Kamera-/Mikro-Punkte, Downloads, Bildschirmfoto-Vorschau
+- **Beispiele:** Abschnitt mit allen Demos als Knöpfe (Navigation, Flug, Fahrdienst, Essen, Sport, Anruf, Bildschirmaufnahme, Hotspot, AirDrop, Face ID, Apple Pay, AirPods, Laden, Laden am Rand, WLAN, Stummmodus, Notch); dieselben neuen Einträge auch im Demo-Menü der Island
 - **Kamera-/Mikro-Punkte antippen:** Hinweis mit den Apps, die gerade Kamera bzw. Mikrofon benutzen
 - **Reihenfolge** (`AlertPriority`): oben zuerst, wichtigere unterbrechen
 
@@ -502,6 +617,7 @@ flowchart LR
 - DPI aus dem Fenster statt aus der Hauptbildschirm-Breite
 - nach `DisplaySettingsChanged` mehrfach neu platzieren (0,4 / 1,5 / 4 / 9 s), Wächter alle 2 s
 - gespeicherte Position bleibt unverändert
+- Bildschirm angeschlossen/getrennt: Hinweis und auf Wunsch Mitziehen, siehe 8.8
 
 ---
 
@@ -541,7 +657,7 @@ flowchart LR
   - Antippen meldet immer das Ereignis `tap`
   - Beispiel: `/show?id=spiel&title=FCB%202:1%20BVB&right=67'&icon=E7FC`
 - **`/hide`** (GET) – Aktivität `id` entfernen
-- **`/state`** (GET) – JSON: `version`, `expanded`, `page`, `media` (Titel, Interpret, läuft, App; `null` im Demo-Modus), `activities` (eigene `id`s), `shelf` (Anzahl)
+- **`/state`** (GET) – JSON: `version`, `expanded`, `page`, `media` (Titel, Interpret, läuft, App; `null` im Demo-Modus), `activities` (eigene `id`s), `shelf` (Anzahl), `tour` (`step`, `count`, `busy` während „Alle Animationen abspielen“, sonst `null`)
 - **`/events`** (GET) – Server-Sent Events: `tap`, `button` (`id`, `index`), `media` (Songwechsel, Play/Pause; nicht im Demo-Modus)
 - **`/shelf`** (GET) – Ablage: `add=Pfad` (mehrfach), `text=…`, `clear=1`, `open=0` (Seite nicht öffnen)
 - Aufrufe aus Webseiten (Kopf `Sec-Fetch-Site` ≠ `none`) werden mit 403 abgelehnt; Skripte, curl und PowerShell senden ihn nicht
@@ -583,13 +699,16 @@ flowchart LR
   - durchsucht Seitennamen und alle Texte, Umlaute egal
   - bis zu 3 Fundstellen je Seite, Antippen hebt die Stelle hervor
 - **Schlüssel (Auswahl):**
-  - Größe & Position: `PageScale`, `PageWide`, `Scale`, `PosX`, `PosY`, `MonitorName`, `IslandFixedCenter`
+  - Größe & Position: `PageScale`, `PageWide`, `Scale`, `PosX`, `PosY`, `MonitorName`, `IslandFixedCenter`, `NotchMode`, `NotchShape`, `NotchCorner`, `NotchHoverOpen`
   - Seiten: `Pages`, `WidgetPages`, `DashboardTiles`, `PageFont`, `PageStyle`, `PageLooks`, `NavIconsColor`
   - Aussehen: `AccentColor`, `IdlePill`, `Material`, `GlassTint`, `SpotifyColor`
   - Uhr: `ClockDate`, `ClockBattery`, `ClockSeconds`, `ClockStyle`, `ClockSize`
   - Ausblenden: `AutoHide`, `HideWithActivities`, `HideDelay`, `HideInFullscreen`
-  - Animationen: `AnimModes`, `AnimColors`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
-  - Hinweise: `AlertSize`, `AlertMotion`, `AlertPriority`, `ShowVolume`, `ShowClipboard`, `ShowCapsLock`, `ShowBluetooth`, `ShowPrivacy`, `ShowScreenshots`, `MirrorNotifications`, `ReplyAutoSend`, `ReplyBackground`, `ReplyReturn`, `ShowDownloads`, `MessageHistory`, `ReplyApps`
+  - Animationen: `CleanAnim`, `AnimModes`, `AnimColors`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
+  - Laden: `ChargeAnim`, `ChargeAnimParts`, `ChargeAnimSpeed`, `ChargeColor`, `ChargePlace`, `BatteryFullAlert`, `BatteryFullAt`
+  - Laptop: `ShowBatteryTime`, `BatteryCritical`, `ShowPowerMode`, `ShowMonitors`, `FollowNewMonitor`, `ShowRadios`, `IconMotion`, `LaptopAnimParts`, `LaptopPlace`
+  - Tastenkürzel: `Hotkeys`
+  - Hinweise: `AlertSize`, `AlertMotion`, `AlertPriority`, `ShowVolume`, `ShowClipboard`, `ShowCapsLock`, `ShowBluetooth`, `ShowWifiName`, `ShowPrivacy`, `ShowScreenshots`, `MirrorNotifications`, `ReplyAutoSend`, `ReplyBackground`, `ReplyReturn`, `ShowDownloads`, `MessageHistory`, `ReplyApps`
   - Geräte-Licht: `BatteryGlow`, `BatteryLow`, `BatteryHigh`
   - Kopfhörer/AirPods: `AirPodsEnabled`, `AirPodsAap`, `AirPodsAutoPause`, `AirPodsAutoResume`, `AirPodsAutoSwitch`, `AirPodsNameFilter`
   - Wetter: `WeatherEnabled` (kleine Ansicht), `WeatherCity`, `WeatherUseLocation`
@@ -600,9 +719,19 @@ flowchart LR
   - Geräte: `LogitechEnabled`, `LogitechWarnAt`
   - Obsidian: `ObsidianEnabled`, `ObsidianVault`, `ObsidianTarget`, `ObsidianFolder`, `ObsidianNote`, `ObsidianTime`
   - Ablage und Erweiterungen: `ShelfDrop`, `Extensions`, `ExtensionsSeen`
-  - Claude: `ClaudeEnabled`, `ClaudeLimitWarn`
+  - Claude: `ClaudeEnabled`, `ClaudeLimitWarn`, `OfficeAutoSend`, `OfficeOnPermission`
   - Timer: `LastTimerSeconds`
-- **Seitenleiste:** jede Seite mit farbigem Quadrat und Symbol (`PageIcon`); Discord, Claude, Teams mit echtem Logo; Spotify fest grün
+- **Seitenleiste:** jede Seite mit farbigem Quadrat und Symbol (`PageIcon`, leichter Verlauf von hell nach dunkel); Discord, Claude, Teams mit echtem Logo; Spotify fest grün; Gruppen in normaler Schreibweise
+- **Aussehen der Seiten:**
+  - Kopf mit großem Seitensymbol (46 px), Titel und einer Zeile Beschreibung; Fenster 940 × 720
+  - Abschnittsüberschriften halbfett in normaler Schreibweise; Karten mit 12 px Rundung und hauchdünnem hellem Rand
+  - lange Erklärtexte (über 170 Zeichen) zeigen erst den ersten Satz und „Mehr“, aufgeklappt „Weniger“; die Suche findet trotzdem den ganzen Text (`Tag`)
+  - schmale dunkle Bildlaufleisten (nur ein runder Griff, beim Drüberfahren heller)
+  - Allgemein: Notch als eigener Abschnitt, Form, Platz und „Maus drauf“ nur sichtbar, wenn der Notch-Modus an ist
+- **Test:** `/test?event=setsnap&page=…&snap=Datei` speichert Seitenleiste und ganze Seite als Bild, `&open=anim-charge,anim-ev-claude,…` klappt Zeilen vorher auf
+- **Beispiel-GIFs:** Seiten mit passendem GIF aus `docs/` (Übersicht, Seiten & Widgets, Hinweise, Animationen, Teams, Wetter, Claude) zeigen unter dem Kopf eine Karte „Beispiel“; mehrere GIFs sind über kleine Knöpfe rechts wählbar (Auswahl bleibt bis zum Beenden). Die GIFs sind als Ressource eingebaut; `GifView` setzt die Einzelbilder selbst zusammen (Versatz, Transparenz, Entsorgungsart), entpackt sie erst beim Zeigen und läuft nur, solange es sichtbar ist
+- **Apple Design Test** (Animationen, ganz unten; Demo-Menü der Island; `/test?event=appledesign`): prüft die Regeln für flüssige Oberflächen. Gemessen bzw. abgeleitet: Folgen 1:1 (Seiten ja, kleine Island 35 %), Schwung-Vorausberechnung (`SwipeDecel` 0,99 → 0,1 s, Apple 0,3 s), Schwellen (22 % / 70 px / 8 px), langer Druck (0,42 s, Apple ~0,33 s), Gummiband hyperbolisch (rechnerisch mit `Rubberband`), Federn live: die Island wächst um 140 px, wird nach 180 ms zurückgelenkt, und je Bild wird die Breite gemessen – kein Sprung = Position übernommen, Tempo direkt danach in gleicher Richtung = Schwung übernommen. Haptik, Tastatur, Zeiger-Beschleunigung und Wackeln gelten als „trifft auf einen PC nicht zu“. Ergebnis: Liste nach Bereichen mit ✓ / ≈ / ✗ / –, dazu `apple-design-test.txt` im Datenordner
+- **Alle Test-Animationen stoppen** (Knopf neben „Alle abspielen“ auf Animationen und Hinweise › Beispiele, Demo-Menü der Island, `/test?event=stopall`): `StopAllTestAnimations` beendet Vorführung und Stil-Test, leert die Hinweis-Warteschlange, beendet alle sichtbaren Hinweise und Demos, blendet laufendes Licht in 160 ms aus, setzt Hüpfen/Tropfen in 200 ms zurück, zieht die Pille am Rand ein und beendet die Notch-Vorschau. Dauerhafte Aktivitäten (Musik, Timer, Downloads) bleiben
 - **Migrationen** beim Laden: neue Seiten einfügen, Wetter/Kalender trennen (v8), Ablage hinter der Notiz (v10), alte Schalter übernehmen, `FeatureVersion` 1 (Gerät mit Licht, AirPods-Funktionen aus)
 
 ---
@@ -649,6 +778,7 @@ flowchart LR
   - v1.4.0 – Microsoft Teams, neues Design, größere Vorschau-Animationen
   - v1.5.0 – kombinierbare Animationen, neuer Lichtring, Nachrichten-Verlauf, Wetter-Tagesansicht, Musikdienste
   - v2.0.0 – Notiz, Weltuhr, Player-Animationen, Antworten unsichtbar senden, Licht nach Akkustand; ab hier gleiche Nummer wie Linux (Details: [CHANGELOG.md](CHANGELOG.md))
+  - v2.1.0 – Lade-Animation, Notch-Modus (auch in der Ecke), WLAN-Name, Akku-Seite, Laptop-Animationen, Clean-Modus, überarbeitete Einstellungen mit Beispiel-GIFs, Apple Design Test, eigene Tastenkürzel
 
 ---
 
@@ -659,7 +789,8 @@ DynamicIsland/
 ├─ Program.cs              Einstieg, Einzelinstanz, Fehlerprotokoll
 ├─ IslandWindow.cs         Fenster, Layout, Gesten, Takt, Menüs, Ereignisse, API-Routen
 ├─ SetupWindow.cs          Einstellungsfenster
-├─ Ui.cs                   Design-Bausteine, Farben, Federanimation, TextBoost
+├─ Ui.cs                   Design-Bausteine, Farben, Federanimation, TextBoost, BatteryIcon (Lade-Animation)
+├─ SideToast.cs            kleine Pille am Bildschirmrand (Laden links/rechts oben)
 ├─ Activities/
 │  ├─ Activity.cs          Basisklasse + GenericActivity
 │  ├─ Activities.cs        Medien-Player, Timer, Stoppuhr, Sprachmemo, Uhr, Übersicht
@@ -676,15 +807,20 @@ DynamicIsland/
 │  ├─ AirPodsActivity.cs, HeadphonesActivity.cs, BluetoothActivity.cs
 │  ├─ Cats.cs              Katzen, Kratzbaum
 │  ├─ ShelfActivity.cs     Seite „Ablage“
+│  ├─ BatteryActivity.cs   Seite „Akku“ (Zustand, Verlauf, Energiemodus)
+│  ├─ LaptopAnims.cs       bewegte Symbole der Laptop-Hinweise
+│  ├─ OfficeActivity.cs    Seite „Büro“ (Claude-Agenten als Figuren, Sprechleiste)
 │  ├─ Logos.cs             gezeichnete Claude-/Discord-/Teams-Logos
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs
 │  ├─ Discord.cs, DiscordUi.cs, Teams.cs, Notifications.cs, CallUi.cs
-│  ├─ ClaudeTracker.cs, LocalApi.cs, Extensions.cs
+│  ├─ ClaudeTracker.cs, LocalApi.cs, Extensions.cs, HotkeyText.cs
 │  ├─ Shelf.cs             Ablage (Liste, Bilder, Drag-Daten)
 │  ├─ Weather.cs, CalendarService.cs, TodoService.cs, Gemini.cs, Obsidian.cs
 │  ├─ AirPods.cs, AirPodsAap.cs, Logitech.cs, SystemInfo.cs
+│  ├─ PowerInfo.cs        Restzeit, Akku-Zustand, Verlauf, Energiemodus
+│  ├─ VoiceInput.cs       Diktieren über die Windows-Spracherkennung
 │  ├─ Downloads.cs, GameDownloads.cs
 │  ├─ ScreenOcr.cs, SystemTools.cs, Native.cs, LiquidGlass.cs
 │  └─ Settings.cs
@@ -709,7 +845,10 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 - Eine Island pro Bildschirm nicht umgesetzt (eine Island, frei verschiebbar)
 - Spotify-/Discord-Tokens sollten mit DPAPI verschlüsselt werden
 - WhatsApp-Antworten öffnen den Chat über die Suche – bei ähnlichen Namen evtl. falscher Treffer (Direkt-Senden abschaltbar)
-- Hotkeys: beim Neu-Registrieren werden nur IDs 1–6 abgemeldet, registriert werden 1–9
+- Flugmodus wird nur geschätzt (WLAN und Bluetooth gehen gleichzeitig aus); Windows meldet ihn Desktop-Apps nicht direkt
+- Büro: welches Fenster zu welcher Claude-Sitzung gehört, wird über den Fenstertitel geschätzt; Erlaubnisse lassen sich nicht aus der Island erteilen (nur das Fenster nach vorn holen)
+- Akku-/Energie-Mitteilungen von Windows werden über Absender (Windows, Einstellungen, System, Windows.SystemToast…) plus Wörter wie Akku/Energie/Battery erkannt (`IsPowerToast`) – ungewöhnlich benannte Meldungen können noch als Nachricht durchrutschen
+- Energiemodus umschalten geht nur mit den Standard-Energiesparplänen; Akku-Zustand nur, wenn `powercfg` einen Akkubericht liefert
 - Epic-Downloads ohne Prozent; Steam-Fortschritt teils sprunghaft
 - WPF zeichnet Emojis einfarbig – Wetter nutzt deshalb eigene Vektor-Symbole
 - Discord „Stream beenden“ hängt von der Beschriftung im Discord-Fenster ab (deutsch/englisch)
@@ -720,4 +859,6 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 - Browser-Tabs als Musikdienst nur erkennbar, wenn der Songtitel im Fenstertitel steht (aktiver Tab)
 - Wetter-Tagesansicht für andere Tage nur in 2-Stunden-Schritten
 - Nachrichten-Verlauf geht beim Beenden verloren (gewollt)
+- WLAN-Name braucht die Standortfreigabe für Desktop-Apps (Windows 11); ohne sie nur „Online“
+- Lade-Animation, Pille am Rand, WLAN-Name und Notch-Modus bisher nur unter Windows (Linux und macOS noch nicht übertragen)
 - Noch keine Lizenzdatei im Repository

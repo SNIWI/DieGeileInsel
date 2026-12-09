@@ -25,7 +25,7 @@ namespace DynamicIsland
     /// in dem die schwarze Pille (und der kleine Kreis) leben. Durchsichtige Bereiche
     /// lassen Klicks durch, man merkt das Fenster also nicht.
     /// </summary>
-    public sealed class IslandWindow : Window
+    public sealed partial class IslandWindow : Window
     {
         public readonly Settings Settings = Settings.Load();
         public readonly AudioService Audio = new AudioService();
@@ -43,6 +43,8 @@ namespace DynamicIsland
         public bool HasBattery;
         public int BatteryPct = -1;
         public bool OnAc;
+        /// <summary>Restzeit, Akku-Zustand, Verlauf, Energiemodus.</summary>
+        public readonly PowerInfo Power = new PowerInfo();
 
         public static string MemoFolder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Sprachmemos");
@@ -62,10 +64,206 @@ namespace DynamicIsland
         Border pill, bubble;
         FrameworkElement camDot, micDot, currentContent;
         readonly ScaleTransform pillScale = new ScaleTransform(1, 1);
+        // eigene Ebene für Hüpfen und Tropfen: so überschreiben sie den Hover-Zoom (pillScale) nicht, sondern wirken zusätzlich
+        readonly ScaleTransform pillFx = new ScaleTransform(1, 1);
+        DateTime fxUntil = DateTime.MinValue;   // bis wann ein Tropfen/Hüpfen läuft (ein weiteres Hüpfen wartet darauf)
+        System.Windows.Threading.DispatcherTimer fxWait;
         readonly TranslateTransform pillShift = new TranslateTransform();
         // verschiebt die ganze Reihe: X hält sie am Bildschirmrand sichtbar, Y fährt sie nach oben weg
         readonly TranslateTransform rowMove = new TranslateTransform();
         StackPanel rowPanel;
+        Grid pillInner;
+        System.Windows.Shapes.Path notchEarL, notchEarR;
+        // Ecken-Notch: Ohr unten an der Außenseite – die Unterkante geht weich in den seitlichen Bildschirmrand über
+        System.Windows.Shapes.Path notchEarB;
+        double notchEarSize = -1;
+        string notchEarBSide;
+
+        /// <summary>Ecken der Island: rundum rund – im Notch-Modus oben eckig (klebt am Bildschirmrand), nur unten rund,
+        /// bei „Geschwungen“ mit nach innen gewölbten Übergängen oben links und rechts.</summary>
+        void UpdatePillCorners()
+        {
+            if (pill == null || pillInner == null) return;
+            double w = pill.ActualWidth, h = pill.ActualHeight;
+            if (w <= 0 || h <= 0) return;
+            bool notch = NotchOn;
+            // Notch: straffere Rundung unten als bei der Island (MacBook-Notch ist eher eckig als pillenförmig),
+            // groß aufgeklappt etwas weicher; Island: halbe Höhe, groß wie die iPhone-Island
+            double r = notch ? NotchRadius(h) : Math.Min(h / 2, 44);
+            string corner = NotchCornerSide;
+            if (corner == "left" || corner == "right")
+            {
+                // Ecken-Notch: klebt oben UND seitlich am Rand – nur die innere untere Ecke ist rund, größer als mittig
+                double rc = Math.Min(h * 0.75, Math.Max(14, Math.Min(h * 0.5, 34)));
+                bool left = corner == "left";
+                pill.CornerRadius = left ? new CornerRadius(0, 0, rc, 0) : new CornerRadius(0, 0, 0, rc);
+                // Rundungen oben und an der Außenseite liegen außerhalb der sichtbaren Fläche
+                pillInner.Clip = new RectangleGeometry(left ? new Rect(-rc, -rc, w + rc, h + rc) : new Rect(0, -rc, w + rc, h + rc), rc, rc);
+                UpdateNotchEars(Settings.NotchShape != "straight", h, left ? "right" : "left");
+                return;
+            }
+            pill.CornerRadius = notch ? new CornerRadius(0, 0, r, r) : new CornerRadius(r);
+            // Notch: obere Rundung liegt oberhalb der sichtbaren Fläche → oben gerade Kante
+            pillInner.Clip = notch
+                ? new RectangleGeometry(new Rect(0, -r, w, h + r), r, r)
+                : new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+            UpdateNotchEars(notch && Settings.NotchShape != "straight", h);
+        }
+
+        /// <summary>Untere Rundung der Notch: straffer als bei der Island (MacBook-Notch), Seiten (groß aufgeklappt) etwas weicher.</summary>
+        static double NotchRadius(double h) => Math.Min(h / 2, Math.Max(10, Math.Min(h * 0.38, h > 100 ? 34 : 26)));
+
+        /// <summary>Platz oben auf Seiten im Notch-Modus: die Seitensymbole kleben nicht am Bildschirmrand.</summary>
+        double NotchPagePad => NotchOn ? 8 : 0;
+
+        /// <summary>Wo sitzt die Notch: center (Standard), left oder right (Ecke oben links/rechts). Nur im Notch-Modus.</summary>
+        string NotchCornerSide => NotchOn ? (notchCornerPreview ?? Settings.NotchCorner ?? "center") : "center";
+        /// <summary>Notch in einer Ecke (oben links oder rechts).</summary>
+        bool CornerOn => NotchCornerSide != "center";
+        string notchCornerPreview;
+
+        /// <summary>Gewölbte Übergänge oben an der Notch: wachsen mit der Höhe mit (klein 7 px, groß bis 12 px).</summary>
+        void UpdateNotchEars(bool on, double h, string only = null)
+        {
+            if (notchEarL == null) return;
+            // Ecken-Notch: oben nur das innere Ohr (an der Außenseite liegt der Bildschirmrand),
+            // dafür unten an der Außenseite eins, das in den seitlichen Rand übergeht
+            notchEarL.Visibility = on && only != "right" ? Visibility.Visible : Visibility.Collapsed;
+            notchEarR.Visibility = on && only != "left" ? Visibility.Visible : Visibility.Collapsed;
+            string bside = on && only != null ? (only == "right" ? "left" : "right") : null;   // Außenseite der Ecke
+            notchEarB.Visibility = bside != null ? Visibility.Visible : Visibility.Collapsed;
+            if (!on) return;
+            double e = Math.Round(Math.Max(7, Math.Min(12, h * 0.24)), 1);
+            if (Math.Abs(e - notchEarSize) < 0.05 && bside == notchEarBSide) return;
+            notchEarSize = e;
+            notchEarBSide = bside;
+            var ci = CultureInfo.InvariantCulture;
+            string s = e.ToString(ci);
+            // links: oben gerade Kante, rechts an der Notch entlang nach unten, dann Viertelkreis zurück nach oben links
+            var dl = Geometry.Parse($"M0,0 L{s},0 L{s},{s} A{s},{s} 0 0 0 0,0 Z");
+            // rechts gespiegelt
+            var dr = Geometry.Parse($"M0,0 L{s},0 A{s},{s} 0 0 0 0,{s} Z");
+            notchEarL.Data = dl;
+            notchEarR.Data = dr;
+            notchEarL.Width = notchEarL.Height = notchEarR.Width = notchEarR.Height = e;
+            // knapp überlappen (0,5 px), damit keine helle Haarlinie zwischen Ohr und Notch bleibt
+            notchEarL.Margin = new Thickness(-e + 0.5, 0, 0, 0);
+            notchEarR.Margin = new Thickness(0, 0, -e + 0.5, 0);
+            // unten an der Außenseite: gleiche Form, unter der Notch am Bildschirmrand (links: gefüllt oben links, wie das rechte obere Ohr)
+            if (bside != null)
+            {
+                bool l = bside == "left";
+                notchEarB.Data = l ? dr.Clone() : dl.Clone();
+                notchEarB.Width = notchEarB.Height = e;
+                notchEarB.HorizontalAlignment = l ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                notchEarB.Margin = new Thickness(0, 0, 0, -e + 0.5);
+            }
+        }
+
+        bool notchPreview;
+        DispatcherTimer notchPreviewTimer, notchHoverTimer;
+        System.Windows.Media.Effects.Effect bubbleShadow;
+
+        /// <summary>Notch-Modus: Maus kurz auf der Notch lassen → klappt auf (wie bei Notch-Apps am MacBook). Wegfahren schließt wie gewohnt.</summary>
+        void NotchHoverStart()
+        {
+            if (!NotchOn || !Settings.NotchHoverOpen || expandedAct != null || dragging || rightDown) return;
+            notchHoverTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(380) };
+            notchHoverTimer.Stop();
+            notchHoverTimer.Tick -= NotchHoverTick;
+            notchHoverTimer.Tick += NotchHoverTick;
+            notchHoverTimer.Start();
+        }
+
+        void NotchHoverTick(object sender, EventArgs e)
+        {
+            notchHoverTimer.Stop();
+            // nur wenn die Maus noch drauf ist und nicht gerade gedrückt/gezogen wird
+            if (hovering && NotchOn && expandedAct == null && !mouseDown && !dragging && !rightDown) Expand(dashboard);
+        }
+
+        /// <summary>Notch-Modus an – dauerhaft (Einstellung) oder gerade als Beispiel.</summary>
+        bool NotchOn => Settings.NotchMode || notchPreview;
+
+        /// <summary>Beispiel aus den Einstellungen: zeigt die Island ein paar Sekunden als Notch (mit einem Hinweis darin).</summary>
+        public void PreviewNotch()
+        {
+            notchPreviewTimer?.Stop();
+            if (!Settings.NotchMode)
+            {
+                notchPreview = true;
+                ApplyNotch();
+                notchPreviewTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+                notchPreviewTimer.Tick += (s, e) => { notchPreviewTimer.Stop(); notchPreview = false; ApplyNotch(); };
+                notchPreviewTimer.Start();
+            }
+            lastActive = DateTime.Now;
+            SetTucked(false);
+            Alert("demo-notch", 5, g =>
+            {
+                g.Glyph = ""; g.Accent = Ui.Accent;
+                g.LeftText = "Notch-Modus"; g.RightText = "Beispiel";
+                g.RightColor = Color.FromArgb(170, 255, 255, 255);
+                g.CompactW = 260;
+            });
+        }
+
+        /// <summary>
+        /// Ecken-Notch: Reihe an den linken bzw. rechten Rand des Fensters (das Fenster selbst sitzt bündig am Bildschirmrand).
+        /// Rechts wird die Reihe gespiegelt (Kreis und Katzen links neben der Notch), der Inhalt bleibt lesbar.
+        /// Alle Animationen der Pille (Hüpfen, Tropfen, Licht) wachsen von der Ecke aus statt von der Mitte.
+        /// </summary>
+        void ApplyCornerLayout()
+        {
+            if (rowPanel == null || pill == null) return;
+            string side = NotchCornerSide;
+            rowPanel.HorizontalAlignment = side == "left" ? HorizontalAlignment.Left : side == "right" ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+            rowPanel.FlowDirection = side == "right" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            // Inhalte immer links nach rechts (sonst stünden Texte und Symbole gespiegelt)
+            foreach (var el in new FrameworkElement[] { pillStackRef, bubble, dotsPanel, catsPanel })
+                if (el != null) el.FlowDirection = FlowDirection.LeftToRight;
+            var origin = side == "left" ? new Point(0, 0) : side == "right" ? new Point(1, 0) : new Point(0.5, 0);
+            pill.RenderTransformOrigin = origin;
+            if (pillStackRef != null)
+                foreach (var child in pillStackRef.Children.OfType<FrameworkElement>()) child.RenderTransformOrigin = origin;
+            if (side != "center") { catsSpacer.Width = 0; bubbleSpacer.Width = 0; }
+            else { UpdateBubbleSpacer(); UpdateCatsSpacer(); }
+            UpdateNudge(false);
+        }
+
+        /// <summary>Linke Kante des Fensters für eine Stelle (cx = Abstand zur Mitte). Ecken-Notch: bündig am Rand.</summary>
+        double WantLeft(Rect r, double cx) =>
+            NotchCornerSide == "left" ? r.Left : NotchCornerSide == "right" ? r.Right - Width : r.Left + (r.Width - Width) / 2 + cx;
+
+        /// <summary>Beispiel aus den Einstellungen: Notch ein paar Sekunden in einer Ecke zeigen.</summary>
+        public void PreviewNotchCorner(string side)
+        {
+            notchCornerPreview = side;
+            PreviewNotch();
+            ApplyNotch();
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            t.Tick += (s, e) => { t.Stop(); notchCornerPreview = null; ApplyNotch(); };
+            t.Start();
+        }
+
+        /// <summary>Notch-Modus an/aus: Abstand oben, Ecken und Position anpassen.</summary>
+        void ApplyNotch()
+        {
+            if (rowPanel != null) rowPanel.Margin = new Thickness(0, NotchOn ? 0 : 6, 0, 0);
+            ApplyCornerLayout();
+            UpdatePillCorners();
+            pageCache?.Clear();   // gemerkte Seiten haben noch die Höhe des anderen Modus
+            Ui.NotchDrop = NotchOn && NotchCornerSide == "center";
+            // kleiner Kreis daneben: im Notch-Modus eine zweite kleine Notch (oben gerade, unten rund, ohne Schatten nach oben)
+            if (bubble != null)
+            {
+                bubbleShadow ??= bubble.Effect;
+                bubble.CornerRadius = NotchOn ? new CornerRadius(0, 0, 14, 14) : new CornerRadius(18);
+                bubble.Effect = NotchOn ? null : bubbleShadow;
+                UpdateBubbleNotch();
+            }
+            if (IsLoaded && !dragging) MoveTo(Settings.PosX, Settings.PosY, false, true);
+        }
         Activity currentAct, bubbleAct, expandedAct;
         DateTime expandedSince;
         string currentKey = "";
@@ -179,6 +377,8 @@ namespace DynamicIsland
             CatView.Walk = Settings.CatsWalk;     // Katzen: neben der Island herumlaufen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
+            if (cleanDemo == null) Ui.Clean = Settings.CleanAnim;
+            ApplyNotch();
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
             BuildVisuals();
 
@@ -213,7 +413,7 @@ namespace DynamicIsland
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 6, 0, 0),
+                Margin = new Thickness(0, Settings.NotchMode ? 0 : 6, 0, 0),   // Notch-Modus: direkt am oberen Rand
                 RenderTransform = rowMove
             };
             rowPanel = row;
@@ -228,7 +428,9 @@ namespace DynamicIsland
                 RenderTransformOrigin = new Point(0.5, 0)
             };
             var tg = new TransformGroup();
+            tg.Children.Add(pillStretch);
             tg.Children.Add(pillScale);
+            tg.Children.Add(pillFx);
             tg.Children.Add(pillShift);
             pill.RenderTransform = tg;
 
@@ -251,14 +453,21 @@ namespace DynamicIsland
             var inner = new Grid();
             contentHost = new Grid();
             inner.Children.Add(contentHost);
-            pill.Child = inner;
-            pill.SizeChanged += (s, e) =>
-            {
-                double w = pill.ActualWidth, h = pill.ActualHeight;
-                double r = Math.Min(h / 2, 44); // groß: runde Ecken wie die iPhone-Island
-                pill.CornerRadius = new CornerRadius(r);
-                inner.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
-            };
+            // Notch-Ohren: kleine, nach innen gewölbte Ecken links und rechts oben – so geht die Notch weich in den
+            // Bildschirmrand über (wie beim MacBook). Liegen außerhalb der Pille und werden nicht mit beschnitten.
+            notchEarL = new System.Windows.Shapes.Path { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            notchEarR = new System.Windows.Shapes.Path { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            notchEarB = new System.Windows.Shapes.Path { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            foreach (var ear in new[] { notchEarL, notchEarR, notchEarB })
+                ear.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding("Background") { Source = pill });
+            var frame = new Grid();
+            frame.Children.Add(inner);
+            frame.Children.Add(notchEarL);
+            frame.Children.Add(notchEarR);
+            frame.Children.Add(notchEarB);
+            pill.Child = frame;
+            pillInner = inner;
+            pill.SizeChanged += (s, e) => UpdatePillCorners();
             targetW = 124;
             targetH = 30;
 
@@ -274,7 +483,15 @@ namespace DynamicIsland
                 Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Direction = 270, Opacity = 0.5, Color = Colors.Black }
             };
             bubbleContent = new Grid { ClipToBounds = true };
-            bubble.Child = bubbleContent;
+            // Notch-Modus: der Kreis wird zur zweiten kleinen Notch – mit denselben gewölbten Übergängen oben wie die große
+            bubbleEarL = new System.Windows.Shapes.Path { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed, Fill = Brushes.Black };
+            bubbleEarR = new System.Windows.Shapes.Path { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed, Fill = Brushes.Black };
+            var bubbleFrame = new Grid();
+            bubbleFrame.Children.Add(bubbleContent);
+            bubbleFrame.Children.Add(bubbleEarL);
+            bubbleFrame.Children.Add(bubbleEarR);
+            bubble.Child = bubbleFrame;
+            bubble.RenderTransform = bubbleDrop;
             bubble.MouseLeftButtonDown += (s, e) => e.Handled = true;
             bubble.MouseEnter += (s, e) => { lastInteraction = DateTime.Now; SetBubbleWide(true); };
             bubble.MouseLeave += (s, e) => SetBubbleWide(false);
@@ -414,10 +631,12 @@ namespace DynamicIsland
                 collapseTimer.Stop();
                 UpdateHoverScale();
                 Relayout();
+                NotchHoverStart();
             };
             pill.MouseLeave += (s, e) =>
             {
                 hovering = false;
+                notchHoverTimer?.Stop();
                 UpdateHoverScale();
                 if (expandedAct != null) collapseTimer.Start();
                 Relayout();
@@ -485,6 +704,7 @@ namespace DynamicIsland
 
         async void OnLoaded(object sender, RoutedEventArgs e)
         {
+            ApplyNotch();   // Notch-Form auch für Pille und Kreis, die erst nach den Einstellungen gebaut wurden
             _ = Calendar.RefreshAsync();
             _ = Todo.RefreshAsync();
             Stats.Sample();
@@ -492,10 +712,14 @@ namespace DynamicIsland
             PollUsb();
             PollPrivacy();
             lastCaps = Native.CapsLock;
+            RememberMonitors();
+            _ = WatchRadiosAsync();
             Media.KeepPlayer = Settings.KeepPlayer;
             RefreshCats();
             HookServices();
             NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
+            NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
+            _ = CheckWifi(false, true);   // aktuelles WLAN merken, ohne Hinweis
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, e) => OnDisplaysChanged();
             api.Query = OnApiQuery;
             api.Start(OnApi);
@@ -527,9 +751,11 @@ namespace DynamicIsland
             }
             try { Native.RemoveClipboardFormatListener(hwnd); } catch { }
             NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
+            NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
             Extensions.StopAll();
             api.Stop();
-            for (int i = 1; i <= 6; i++) { try { Native.UnregisterHotKey(hwnd, i); } catch { } }
+            UnregisterHotkeys();   // alle Kürzel (früher nur 1–6, 7–9 blieben hängen)
+            try { Power.SaveHistory(); } catch { }
             try { Discord.Stop(); } catch { }
             try { Teams.Stop(); } catch { }
             try { AirPods?.Dispose(); } catch { }
@@ -751,7 +977,7 @@ namespace DynamicIsland
                 show = expandedAct;
                 expanded = true;
                 w = (PageWEff + (CatStrip ? CatColW : 0)) * PageScale; // Platz für Katzen + Kratzbaum
-                h = PageH * PageScale;
+                h = (PageH + NotchPagePad) * PageScale;   // Notch: oben etwas Luft unter dem Bildschirmrand
                 secondary = null;
             }
             else if (primary != null) { show = primary; w = primary.CompactWidth; h = primary.CompactHeight; }
@@ -879,10 +1105,11 @@ namespace DynamicIsland
                 var wrap = new Grid
                 {
                     Width = w / ps,
-                    Height = h / ps,
+                    Height = h / ps - (expanded ? NotchPagePad : 0),
                     LayoutTransform = expanded && ps < 0.999 ? new ScaleTransform(ps, ps) : null,
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
+                    // Notch: Seite unten anlegen, der Platz oben bleibt unter dem Bildschirmrand frei
+                    VerticalAlignment = expanded && NotchPagePad > 0 ? VerticalAlignment.Bottom : VerticalAlignment.Center,
                     Opacity = 0
                 };
                 if (expanded && a != null)
@@ -950,7 +1177,7 @@ namespace DynamicIsland
                 {
                     // Apple-Stil: Inhalt wächst beim Aufklappen leicht aus der Island heraus
                     var sc = new ScaleTransform(0.94, 0.94);
-                    wrap.RenderTransformOrigin = new Point(0.5, 0);
+                    wrap.RenderTransformOrigin = GrowOrigin;   // Ecken-Notch: aus der Ecke heraus
                     wrap.RenderTransform = sc;
                     var ga = new DoubleAnimation(1, TimeSpan.FromMilliseconds(420))
                     {
@@ -963,9 +1190,13 @@ namespace DynamicIsland
                 // Hinweis „schieben“: Inhalt gleitet sanft von links herein (statt zu hüpfen)
                 if (!expanded && a != null && a.IsAlert && Ui.AlertMotion == "slide" && !Ui.ReduceMotion && !sameView)
                 {
-                    var st = new TranslateTransform(-26, 0);
+                    // Notch Mitte: Inhalt kommt von oben aus dem Bildschirmrand; Ecke: von der Ecke her; Island: von links
+                    string nside = NotchCornerSide;
+                    bool down = NotchOn && nside == "center";
+                    double from = down ? -18 : nside == "right" ? 26 : -26;
+                    var st = new TranslateTransform(down ? 0 : from, down ? from : 0);
                     wrap.RenderTransform = st;
-                    st.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-26, 0, TimeSpan.FromMilliseconds(440))
+                    st.BeginAnimation(down ? TranslateTransform.YProperty : TranslateTransform.XProperty, new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(440))
                     {
                         BeginTime = TimeSpan.FromMilliseconds(60),
                         EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
@@ -1022,7 +1253,7 @@ namespace DynamicIsland
                     if (growIn)
                     {
                         var sc = new ScaleTransform(0.94, 0.94);
-                        catOverlay.RenderTransformOrigin = new Point(0.5, 0);
+                        catOverlay.RenderTransformOrigin = GrowOrigin;
                         catOverlay.RenderTransform = sc;
                         var ga = new DoubleAnimation(1, TimeSpan.FromMilliseconds(420)) { BeginTime = TimeSpan.FromMilliseconds(40), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
                         sc.BeginAnimation(ScaleTransform.ScaleXProperty, ga);
@@ -1058,10 +1289,21 @@ namespace DynamicIsland
             if (Math.Abs(w - targetW) < 0.5 && Math.Abs(h - targetH) < 0.5) return;
             targetW = w;
             targetH = h;
-            var d = TimeSpan.FromMilliseconds(smooth ? 420 : 580);
-            IEasingFunction sm = new CubicEase { EasingMode = EasingMode.EaseOut };
-            pill.BeginAnimation(WidthProperty, new DoubleAnimation(w, d) { EasingFunction = smooth ? sm : EaseFor(pill.ActualWidth, w) });
-            pill.BeginAnimation(HeightProperty, new DoubleAnimation(h, d) { EasingFunction = smooth ? sm : EaseFor(pill.ActualHeight, h) });
+            // Clean: nie federn – weich abbremsen (Quint), etwas ruhiger als „Schieben“
+            if (Ui.Clean) smooth = true;
+            var d = TimeSpan.FromMilliseconds(Ui.Clean ? 460 : smooth ? 420 : 580);
+            IEasingFunction sm = Ui.Clean ? new QuinticEase { EasingMode = EasingMode.EaseOut } : new CubicEase { EasingMode = EasingMode.EaseOut };
+            // Notch: wie eine echte Notch erst breiter, dann nach unten aus dem Rand heraus – beim Schrumpfen
+            // umgekehrt erst nach oben in den Rand zurück, dann schmaler (Island: beides gleichzeitig)
+            TimeSpan wDelay = TimeSpan.Zero, hDelay = TimeSpan.Zero;
+            if (NotchOn && !Ui.ReduceMotion)
+            {
+                bool taller = h > pill.ActualHeight + 0.5, shorter = h < pill.ActualHeight - 0.5;
+                if (taller) hDelay = TimeSpan.FromMilliseconds(70);
+                else if (shorter) wDelay = TimeSpan.FromMilliseconds(90);
+            }
+            pill.BeginAnimation(WidthProperty, new DoubleAnimation(w, d) { BeginTime = wDelay, EasingFunction = smooth ? sm : EaseFor(pill.ActualWidth, w) });
+            pill.BeginAnimation(HeightProperty, new DoubleAnimation(h, d) { BeginTime = hDelay, EasingFunction = smooth ? sm : EaseFor(pill.ActualHeight, h) });
         }
 
         // Feder-Animation, außer sie würde beim Schrumpfen unter 0 schwingen
@@ -1124,6 +1366,52 @@ namespace DynamicIsland
         }
 
         bool bubbleMerged;   // Kreis steckt gerade in der Island (nach „Claude ist fertig“)
+        System.Windows.Shapes.Path bubbleEarL, bubbleEarR;
+        readonly TranslateTransform bubbleDrop = new TranslateTransform();   // Notch: Kreis fährt aus dem Bildschirmrand heraus bzw. hinein
+
+        /// <summary>Kleine Notch neben der großen: unten rund, oben gerade, bei „Geschwungen“ mit Ohren links und rechts.</summary>
+        void UpdateBubbleNotch()
+        {
+            if (bubble == null || bubbleEarL == null) return;
+            bool ears = NotchOn && Settings.NotchShape != "straight";
+            bubbleEarL.Visibility = bubbleEarR.Visibility = ears ? Visibility.Visible : Visibility.Collapsed;
+            if (!ears) return;
+            const double e = 7;
+            bubbleEarL.Data = Geometry.Parse("M0,0 L7,0 L7,7 A7,7 0 0 0 0,0 Z");
+            bubbleEarR.Data = Geometry.Parse("M0,0 L7,0 A7,7 0 0 0 0,7 Z");
+            bubbleEarL.Width = bubbleEarL.Height = bubbleEarR.Width = bubbleEarR.Height = e;
+            bubbleEarL.Margin = new Thickness(-e + 0.5, 0, 0, 0);
+            bubbleEarR.Margin = new Thickness(0, 0, -e + 0.5, 0);
+        }
+
+        /// <summary>Notch: Kreis kommt oben aus dem Bildschirmrand heraus (gleich in voller Breite) bzw. fährt wieder hinein.</summary>
+        void DropBubble(bool show)
+        {
+            var d = TimeSpan.FromMilliseconds(show ? 460 : 300);
+            bubbleContent.BeginAnimation(OpacityProperty, null);
+            bubbleContent.Opacity = 1;
+            if (show)
+            {
+                bubble.BeginAnimation(WidthProperty, new DoubleAnimation(36, 36, TimeSpan.Zero));
+                bubble.BeginAnimation(MarginProperty, new ThicknessAnimation(new Thickness(8, 0, 0, 0), new Thickness(8, 0, 0, 0), TimeSpan.Zero));
+                bubble.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 1, TimeSpan.Zero));
+                bubbleDrop.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-44, 0, d) { EasingFunction = new SpringEase { Damping = 0.7 } });
+                return;
+            }
+            // erst hineinfahren, dann Platz freigeben
+            var up = new DoubleAnimation(0, -44, d) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            up.Completed += (s, e) =>
+            {
+                if (bubbleShown) return;   // inzwischen wieder gezeigt
+                var z = TimeSpan.FromMilliseconds(220);
+                bubble.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.Zero));
+                bubble.BeginAnimation(WidthProperty, new DoubleAnimation(0, z) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                bubble.BeginAnimation(MarginProperty, new ThicknessAnimation(new Thickness(0), z) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                bubbleDrop.BeginAnimation(TranslateTransform.YProperty, null);
+                bubbleDrop.Y = 0;
+            };
+            bubbleDrop.BeginAnimation(TranslateTransform.YProperty, up);
+        }
 
         void ShowBubble(bool show, bool merge = false)
         {
@@ -1134,6 +1422,9 @@ namespace DynamicIsland
             if (!show && merge && !Ui.ReduceMotion) { MergeBubble(); return; }
             if (show && bubbleMerged && !Ui.ReduceMotion) { EmergeBubble(); return; }
             bubbleMerged = false;
+            if (NotchOn && !Ui.ReduceMotion) { DropBubble(show); return; }
+            bubbleDrop.BeginAnimation(TranslateTransform.YProperty, null);
+            bubbleDrop.Y = 0;
             bubbleContent.BeginAnimation(OpacityProperty, null);
             bubbleContent.Opacity = 1;
             var d = TimeSpan.FromMilliseconds(400);
@@ -1315,15 +1606,29 @@ namespace DynamicIsland
 
         void UpdateHoverScale()
         {
-            double s = hovering && expandedAct == null ? 1.04 : 1.0;
+            bool on = hovering && expandedAct == null;
+            double s = on ? 1.04 : 1.0;
             var a = new DoubleAnimation(s, TimeSpan.FromMilliseconds(250)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-            pillScale.BeginAnimation(ScaleTransform.ScaleXProperty, a);
-            pillScale.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+            // Notch: schaut ein Stück weiter aus dem Rand heraus (mehr nach unten als in die Breite)
+            var ay = NotchOn ? new DoubleAnimation(on ? 1.08 : 1.0, TimeSpan.FromMilliseconds(250)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } } : a;
+            var ax = NotchOn ? new DoubleAnimation(on ? 1.025 : 1.0, TimeSpan.FromMilliseconds(250)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } } : a;
+            pillScale.BeginAnimation(ScaleTransform.ScaleXProperty, ax);
+            pillScale.BeginAnimation(ScaleTransform.ScaleYProperty, ay);
         }
 
-        void SpringBack() =>
+        /// <summary>Woher Inhalte beim Aufklappen wachsen: oben Mitte, in der Ecken-Notch aus der Ecke.</summary>
+        Point GrowOrigin => NotchCornerSide == "left" ? new Point(0, 0) : NotchCornerSide == "right" ? new Point(1, 0) : new Point(0.5, 0);
+
+        /// <summary>Ecken-Notch: beim Wischen dehnt sich die Notch nach innen (Verschieben würde sie vom Bildschirmrand lösen).</summary>
+        readonly ScaleTransform pillStretch = new ScaleTransform(1, 1);
+
+        void SpringBack()
+        {
             pillShift.BeginAnimation(TranslateTransform.XProperty,
                 new DoubleAnimation(0, TimeSpan.FromMilliseconds(450)) { EasingFunction = new SpringEase() });
+            pillStretch.BeginAnimation(ScaleTransform.ScaleXProperty,
+                new DoubleAnimation(1, TimeSpan.FromMilliseconds(450)) { EasingFunction = new SpringEase() });
+        }
 
         // =================================================================
         //  Gesten: Tippen · Gedrückt halten · Wischen
@@ -1358,7 +1663,14 @@ namespace DynamicIsland
             double dx = e.GetPosition(this).X - downPos.X;
             if (Math.Abs(dx) > 6) holdTimer.Stop();
             pillShift.BeginAnimation(TranslateTransform.XProperty, null);
-            pillShift.X = Math.Max(-40, Math.Min(40, dx * 0.35));
+            if (CornerOn)
+            {
+                // Ecke: gummiartig nach innen dehnen statt verschieben – bleibt bündig am Rand
+                pillStretch.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                pillStretch.ScaleX = 1 + Math.Min(0.1, Math.Abs(dx) * 0.0014);
+                pillShift.X = 0;
+            }
+            else pillShift.X = Math.Max(-40, Math.Min(40, dx * 0.35));
             if (Math.Abs(dx) > 70)
             {
                 swiped = true;
@@ -1444,7 +1756,7 @@ namespace DynamicIsland
         /// <summary>Panels (Kurzbefehle, Downloads, Ton, Hilfe) verschwinden, sobald man sie verlässt.</summary>
         static bool IsPanel(Activity a) => a is ShortcutsActivity || a is DownloadsActivity || a is SoundActivity
                                             || a is ClipboardActivity || a is AppSwitcherActivity || a is BrightnessActivity
-                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is WidgetPageActivity || a is TimerPickerActivity || a?.Id == "help";
+                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is BatteryActivity || a is OfficeActivity || a is WidgetPageActivity || a is TimerPickerActivity || a?.Id == "help";
 
         void Expand(Activity a)
         {
@@ -1546,7 +1858,81 @@ namespace DynamicIsland
                     t.Tick += (s, e) => { t.Stop(); RePlace(); };
                     t.Start();
                 }
+                // Hinweis erst, wenn sich die Bildschirme beruhigt haben (beim Aufwachen kommen sie einzeln)
+                monitorCheck ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
+                monitorCheck.Tick -= MonitorCheckTick;
+                monitorCheck.Tick += MonitorCheckTick;
+                monitorCheck.Stop(); monitorCheck.Start();
             }));
+        }
+
+        // ---- Bildschirm angeschlossen / getrennt ----
+        DispatcherTimer monitorCheck;
+        Dictionary<string, Native.Monitor> knownMonitors;
+        string monitorBeforeFollow;   // Bildschirmwahl vor dem Mitziehen – kommt zurück, wenn der externe weg ist
+
+        void RememberMonitors() => knownMonitors = Native.Monitors().GroupBy(m => m.Name).ToDictionary(g => g.Key, g => g.First());
+
+        void MonitorCheckTick(object s, EventArgs e)
+        {
+            monitorCheck.Stop();
+            if (knownMonitors == null) { RememberMonitors(); return; }
+            var now = Native.Monitors().GroupBy(m => m.Name).ToDictionary(g => g.Key, g => g.First());
+            var added = now.Values.Where(m => !knownMonitors.ContainsKey(m.Name)).ToList();
+            var removed = knownMonitors.Values.Where(m => !now.ContainsKey(m.Name)).ToList();
+            knownMonitors = now;
+            if (added.Count == 0 && removed.Count == 0) return;
+            if (DateTime.Now - startedAt < TimeSpan.FromSeconds(20)) return;   // nicht beim Start melden
+
+            bool moved = false;
+            if (Settings.FollowNewMonitor && added.FirstOrDefault(m => !m.Primary) is Native.Monitor ext)
+            {
+                monitorBeforeFollow ??= Settings.MonitorName ?? "";
+                Settings.MonitorName = ext.Name;
+                Settings.Save();
+                RePlace();
+                moved = true;
+            }
+            else if (monitorBeforeFollow != null && removed.Any(m => m.Name == Settings.MonitorName))
+            {
+                Settings.MonitorName = now.ContainsKey(monitorBeforeFollow) ? monitorBeforeFollow : "";
+                monitorBeforeFollow = null;
+                Settings.Save();
+                RePlace();
+            }
+
+            if (Settings.ShowMonitors)
+            {
+                if (added.Count > 0) ShowMonitorAlert(true, added[0], now.Count, moved);
+                else ShowMonitorAlert(false, removed[0], now.Count, false);
+            }
+        }
+
+        static string MonitorLabel(Native.Monitor m)
+        {
+            var digits = new string((m.Name ?? "").Where(char.IsDigit).ToArray());
+            string name = digits.Length > 0 ? "Bildschirm " + digits : "Bildschirm";
+            int w = m.Bounds.Right - m.Bounds.Left, h = m.Bounds.Bottom - m.Bounds.Top;
+            return w > 0 && h > 0 ? $"{name} · {w}×{h}" : name;
+        }
+
+        public void ShowMonitorAlert(bool connected, Native.Monitor m = null, int count = 2, bool moved = false)
+        {
+            string label = m != null ? MonitorLabel(m) : "Bildschirm 2 · 2560×1440";
+            var c = connected ? EventColor("monitor", Ui.Blue) : Ui.Gray;
+            double sp = IconSpeed("monitor"); var pp = LaptopParts("monitor");
+            string title = connected ? "Bildschirm verbunden" : "Bildschirm getrennt";
+            string sub = label + (moved ? " · Island ist mitgezogen" : "");
+            LaptopAlert("monitor", "monitor", 3.5, c, s => LaptopAnims.Monitor(s, connected, c, sp, pp), title, sub, g =>
+            {
+                g.Glyph = "";
+                g.LeftText = connected ? "Verbunden" : "Getrennt";
+                g.RightText = count + (count == 1 ? " Bildschirm" : " Bildschirme");
+                g.Banner = true;
+                g.Title = title;
+                g.Subtitle = sub;
+                g.CompactW = 270;
+            }, tap: () => { Open("ms-settings:display"); return true; });
         }
 
         void RePlace()
@@ -1567,7 +1953,8 @@ namespace DynamicIsland
             { RePlace(); return; }
             var r = MonRect;
             var (cx, cy) = Clamp(r, Settings.PosX, Settings.PosY);
-            double wantLeft = r.Left + (r.Width - Width) / 2 + cx, wantTop = r.Top + cy;
+            if (NotchOn) cy = 0;   // Notch klebt immer oben am Rand
+            double wantLeft = WantLeft(r, cx), wantTop = r.Top + cy;
             if (Math.Abs(Left - wantLeft) > 1.5 || Math.Abs(Top - wantTop) > 1.5) RePlace();
         }
 
@@ -1585,10 +1972,11 @@ namespace DynamicIsland
             var r = MonRect;
             var (cx, cy) = Clamp(r, x, y);
             if (snap && Math.Abs(cx) < 18) cx = 0; // rastet nur in der Mitte ein – sonst frei verschiebbar
+            if (NotchOn) cy = 0;        // Notch klebt immer oben am Rand – nur seitlich verschiebbar
             // keep: nur neu hinsetzen (Monitor-Wechsel) – die gespeicherte Stelle bleibt, auch wenn der Bildschirm
             // gerade kurz kleiner ist (sonst wanderte die Island nach dem Aufwachen dauerhaft zur Seite)
             if (!keep) { Settings.PosX = cx; Settings.PosY = cy; }
-            Left = r.Left + (r.Width - Width) / 2 + cx;
+            Left = WantLeft(r, cx);
             Top = r.Top + cy;
             UpdateNudge(false);
         }
@@ -1616,6 +2004,13 @@ namespace DynamicIsland
             }
             var c = CursorDip();
             var r = MonRect;
+            if (CornerOn && notchCornerPreview == null)
+            {
+                // Ecken-Notch: ziehen wechselt nur die Ecke (linke oder rechte Bildschirmhälfte)
+                string side = c.X < r.Left + r.Width / 2 ? "left" : "right";
+                if (side != Settings.NotchCorner) { Settings.NotchCorner = side; ApplyNotch(); }
+                return;
+            }
             MoveTo(c.X - grabDx - (r.Left + r.Width / 2), c.Y - grabDy - r.Top, true);
         }
 
@@ -1642,8 +2037,8 @@ namespace DynamicIsland
         {
             double sw = MonRect.Width;
             double sc = Scale;
-            double lim = Math.Max(0, sw / 2 - rowWidth * sc / 2 - 8);
-            double x = Settings.PosX;
+            double lim = CornerOn ? double.MaxValue : Math.Max(0, sw / 2 - rowWidth * sc / 2 - 8);   // Ecke: Reihe sitzt schon am Rand
+            double x = CornerOn ? 0 : Settings.PosX;
             double n = Math.Max(-lim, Math.Min(lim, x)) - x; // in Bildschirm-Pixeln
             if (Math.Abs(n - nudgeTarget) < 0.5 && animated) return;
             nudgeTarget = n;
@@ -1663,7 +2058,10 @@ namespace DynamicIsland
             var c = CursorDip();
             var r = MonRect;
             double cx = r.Left + r.Width / 2 + Settings.PosX + nudgeTarget;
-            if (Math.Abs(c.X - cx) > Math.Max(targetW, 130) * Scale / 2 + 16) return false;
+            double half = Math.Max(targetW, 130) * Scale / 2;
+            if (NotchCornerSide == "left") cx = r.Left + half;          // Ecken-Notch: Zone beginnt am Rand
+            else if (NotchCornerSide == "right") cx = r.Right - half;
+            if (Math.Abs(c.X - cx) > half + 16) return false;
             double cy = c.Y - r.Top;
             if (Settings.PosY < 1) return cy >= 0 && cy <= 4; // oben: Maus an den Bildschirmrand
             return cy >= Settings.PosY && cy <= Settings.PosY + targetH * Scale + 14;
@@ -1749,12 +2147,14 @@ namespace DynamicIsland
             }
             else expandedIdleSince = DateTime.MinValue;
 
-            bool busy = !Settings.AutoHide || hovering || mouseDown || rightDown || menuOpen || expandedAct != null
+            // Notch ohne Inhalt (Leerlauf, keine Leerlauf-Pille): fährt ganz in den Bildschirmrand, statt als Strich stehen zu bleiben
+            bool idleNotch = NotchOn && currentKey == "idle";
+            bool busy = (!Settings.AutoHide && !idleNotch) || hovering || mouseDown || rightDown || menuOpen || expandedAct != null
                         || catsHover || (setupWin != null && setupWin.IsActive)   // nur solange du in den Einstellungen bist
                         || activities.Any(a => !hidden.Contains(a.Id) && KeepsVisible(a))
                         || CursorInZone();
             if (busy) lastActive = DateTime.Now;
-            SetTucked(!busy && (DateTime.Now - lastActive).TotalSeconds >= HideAfterSeconds);
+            SetTucked(!busy && (DateTime.Now - lastActive).TotalSeconds >= (idleNotch ? 0.6 : HideAfterSeconds));
         }
 
         void SetTucked(bool t)
@@ -1776,8 +2176,11 @@ namespace DynamicIsland
             var d = TimeSpan.FromMilliseconds(Ui.ReduceMotion ? 1 : TuckMs);
             tr.BeginAnimation(TranslateTransform.YProperty,
                 new DoubleAnimation(hide ? -(targetH + 40) : 0, d) { EasingFunction = TuckEase(hide) });
-            el.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(hide ? 0 : 1, d) { EasingFunction = TuckEase(hide) });
+            // Notch: fährt sichtbar in den Bildschirmrand hinein (erst ganz am Ende ausgeblendet) statt zu verblassen
+            var op = NotchOn && !Ui.ReduceMotion
+                ? new DoubleAnimationUsingKeyFrames { Duration = d, KeyFrames = { new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.Zero)), new DiscreteDoubleKeyFrame(hide ? 0 : 1, KeyTime.FromTimeSpan(hide ? d : TimeSpan.Zero)) } }
+                : (AnimationTimeline)new DoubleAnimation(hide ? 0 : 1, d) { EasingFunction = TuckEase(hide) };
+            el.BeginAnimation(OpacityProperty, op);
         }
 
         // =================================================================
@@ -2105,7 +2508,7 @@ namespace DynamicIsland
         // =================================================================
         //  Seiten der großen Island: seitlich wischen statt Buttons
         // =================================================================
-        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "shelf", "weather", "worldclock" };
+        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "shelf", "weather", "worldclock", "battery", "office" };
         int slideDir;
         Point swipeStart;
         bool swipeTracking, pageDrag;
@@ -2244,7 +2647,7 @@ namespace DynamicIsland
             if (expandedAct == null) { SnapPageBack(0); return; }   // Island hat sich inzwischen geschlossen
             double v = SwipeVelocity();
             // Apple: Schwung projizieren (wo würde die Bewegung auslaufen?) und danach entscheiden
-            const double d = 0.99;
+            const double d = SwipeDecel;
             double projected = dx + v / 1000 * d / (1 - d);
             int dir = projected < 0 ? 1 : -1;
             if (Math.Abs(projected) > PageW * 0.22 && HasNeighbor(dir))
@@ -2519,6 +2922,135 @@ namespace DynamicIsland
         }
 
         ShelfActivity ShelfAct() => activities.OfType<ShelfActivity>().FirstOrDefault() ?? new ShelfActivity(this) { Host = this };
+
+
+        /// <summary>Test: zeichnet nur die Island (ohne Bildschirm dahinter) in eine PNG-Datei – auch wenn sie gerade ausgeblendet ist.</summary>
+        void SnapIsland(string path)
+        {
+            try
+            {
+                if (rootGrid == null || rootGrid.ActualWidth < 1) return;
+                double dpi = 96 / DipPerPx;
+                var bmp = new RenderTargetBitmap((int)(rootGrid.ActualWidth * dpi / 96), (int)(rootGrid.ActualHeight * dpi / 96), dpi, dpi, PixelFormats.Pbgra32);
+                var dv = new DrawingVisual();
+                using (var dc = dv.RenderOpen())
+                {
+                    dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x58)), null, new Rect(0, 0, rootGrid.ActualWidth, rootGrid.ActualHeight));
+                    dc.DrawRectangle(new VisualBrush(rootGrid), null, new Rect(0, 0, rootGrid.ActualWidth, rootGrid.ActualHeight));
+                }
+                bmp.Render(dv);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(bmp));
+                using var fs = System.IO.File.Create(path);
+                enc.Save(fs);
+            }
+            catch (Exception ex) { Program.Log(ex); }
+        }
+        // ---- Büro: alle Claude-Agenten ----
+        public void ShowOffice()
+        {
+            var a = activities.OfType<OfficeActivity>().FirstOrDefault() ?? new OfficeActivity(this) { Host = this };
+            a.ExpiresAt = DateTime.Now.AddSeconds(90);
+            if (activities.Contains(a)) Rebuild(a);
+            else Add(a);
+            Expand(a);
+        }
+
+        List<OfficeAgent> officeDemo;
+        DateTime officeDemoUntil;
+
+        /// <summary>Agenten fürs Büro: laufende Claude-Sitzungen, beim Beispiel ein paar ausgedachte.</summary>
+        public List<OfficeAgent> OfficeAgents()
+        {
+            if (officeDemo != null && DateTime.Now < officeDemoUntil) return officeDemo;
+            officeDemo = null;
+            return Claude.Sessions.Select(s => new OfficeAgent
+            {
+                Key = s.Id, Project = s.Project, Action = s.Action, Prompt = s.Prompt ?? "", State = s.State, Since = s.TaskStart, Session = s
+            }).ToList();
+        }
+
+        /// <summary>Beispiel: vier Agenten arbeiten, nach 2 s braucht einer eine Erlaubnis, später ein zweiter; einer wird fertig.</summary>
+        public void OfficeDemo()
+        {
+            officeDemo = new List<OfficeAgent>
+            {
+                new OfficeAgent { Key = "demo-1", Project = "DieGeileInsel", Action = "Bearbeitet OfficeActivity.cs", State = ClaudeState.Working },
+                new OfficeAgent { Key = "demo-2", Project = "website", Action = "Führt Tests aus", State = ClaudeState.Working },
+                new OfficeAgent { Key = "demo-3", Project = "api-server", Action = "Sucht „TODO“", State = ClaudeState.Working },
+                new OfficeAgent { Key = "demo-4", Project = "notizen", Action = "Liest README.md", State = ClaudeState.Working },
+            };
+            officeDemoUntil = DateTime.Now.AddSeconds(40);
+            ShowOffice();
+            void At(double s, Action act) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(s) }; t.Tick += (o, e) => { t.Stop(); if (officeDemo != null) act(); }; t.Start(); }
+            At(2.5, () => { officeDemo[1].State = ClaudeState.Waiting; officeDemo[1].Action = "Braucht deine Erlaubnis"; });
+            At(5.5, () => { officeDemo[3].State = ClaudeState.Done; officeDemo[3].Action = "Fertig"; });
+            At(8, () => { officeDemo[2].State = ClaudeState.Waiting; officeDemo[2].Action = "Braucht deine Erlaubnis"; });
+            At(13, () => { officeDemo[1].State = ClaudeState.Working; officeDemo[1].Action = "Führt Tests aus"; });
+            At(17, () => { officeDemo[2].State = ClaudeState.Working; officeDemo[2].Action = "Bearbeitet routes.ts"; });
+        }
+
+        /// <summary>Fenster eines Agenten nach vorn holen: Fenstertitel mit dem Projektnamen, sonst ein Claude-Fenster,
+        /// sonst die Claude-App. (Windows verrät nicht, welches Terminal zu welcher Sitzung gehört – darum geschätzt.)</summary>
+        public bool FocusAgent(OfficeAgent a)
+        {
+            if (a?.Session == null) return false;
+            var wins = WindowList.Open(hwnd, 40);
+            string p = a.Project ?? "";
+            var w = (p.Length > 1 ? wins.FirstOrDefault(x => x.Title.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0) : null)
+                    ?? wins.FirstOrDefault(x => x.Title.Contains("✳") || x.Title.Contains("✻") || x.Title.StartsWith("Claude", StringComparison.OrdinalIgnoreCase));
+            Collapse();
+            if (w != null) { WindowList.Activate(w.Handle); return true; }
+            return AppActivator.Activate("Claude", null);
+        }
+
+        /// <summary>Gesprochenen oder getippten Text an einen Agenten schicken: Fenster nach vorn, einfügen, Enter.</summary>
+        public async void SendToAgent(OfficeAgent a, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            if (a?.Session == null)
+            {
+                Alert("office-send", 2.5, g => { g.Glyph = OfficeActivity.Glyph; g.Accent = ClaudeTracker.Orange; g.LeftText = a == null ? "Kein Agent aktiv" : "Beispiel – nichts gesendet"; g.CompactW = 260; });
+                return;
+            }
+            string before = null;
+            try { if (Clipboard.ContainsText()) before = Clipboard.GetText(); } catch { }
+            if (!FocusAgent(a)) return;
+            await Task.Delay(450);
+            try { Clipboard.SetText(text); } catch { return; }
+            WindowList.SendPaste();
+            await Task.Delay(140);
+            if (Settings.OfficeAutoSend) WindowList.Key(0x0D);   // Enter
+            await Task.Delay(700);
+            try { if (before != null) Clipboard.SetText(before); } catch { }
+        }
+
+        /// <summary>Spracherkennung ging nicht: Windows-Spracheingabe (Win+H) ins Feld der Island und Hinweis, warum.</summary>
+        public async void VoiceFallback(string why)
+        {
+            await Task.Delay(150);
+            WindowList.WinKey(0x48);   // Win+H
+            if (why == "privacy")
+                Alert("office-voice", 6, g =>
+                {
+                    g.Banner = true; g.Glyph = ""; g.Accent = Ui.Orange;
+                    g.Title = "Online-Spracherkennung ist aus";
+                    g.Subtitle = "Windows-Spracheingabe springt ein · Antippen: Einstellungen";
+                    g.TapAction = () => { Open("ms-settings:privacy-speech"); return true; };
+                });
+            else if (why == "mic")
+                Alert("office-voice", 4, g => { g.Glyph = ""; g.Accent = Ui.Red; g.LeftText = "Kein Mikrofon gefunden"; g.CompactW = 250; });
+        }
+
+        // ---- Akku ----
+        public void ShowBattery()
+        {
+            var a = activities.OfType<BatteryActivity>().FirstOrDefault() ?? new BatteryActivity(this) { Host = this };
+            a.ExpiresAt = DateTime.Now.AddSeconds(60);
+            if (activities.Contains(a)) Rebuild(a);
+            else Add(a);
+            Expand(a);
+        }
 
         // ---- Weltuhr ----
         public void ShowWorldClock()
@@ -2956,6 +3488,8 @@ namespace DynamicIsland
             if (a is NoteActivity) return "note";
             if (a is ShelfActivity) return "shelf";
             if (a is WorldClockActivity) return "worldclock";
+            if (a is BatteryActivity) return "battery";
+            if (a is OfficeActivity) return "office";
             if (a is WeatherActivity) return "weather";
             return "live:" + a.Id;
         }
@@ -2997,6 +3531,8 @@ namespace DynamicIsland
                 case "note": ShowNote(); break;
                 case "shelf": ShowShelf(); break;
                 case "worldclock": ShowWorldClock(); break;
+                case "battery": ShowBattery(); break;
+                case "office": ShowOffice(); break;
                 case "weather": ShowWeather(); break;
                 case "airpods":
                 case "bluetooth": ShowBluetooth(); break;
@@ -3099,6 +3635,8 @@ namespace DynamicIsland
                 case "note": return Ui.Yellow;
                 case "shelf": return ShelfActivity.Tint;
                 case "worldclock": return Ui.Orange;
+                case "battery": return Ui.Green;
+                case "office": return ClaudeTracker.Orange;
                 case "weather": return Ui.Teal;
             }
             if (key.StartsWith("w:")) return Ui.Teal;
@@ -3124,6 +3662,10 @@ namespace DynamicIsland
             ("copy",     "Kopieren",                Ui.Teal),
             ("message",  "Neue Nachricht",          Ui.Blue),
             ("device",   "Gerät verbunden",         Ui.Purple),
+            ("batcrit",  "Akku fast leer (5 %)",    Ui.Red),
+            ("powermode", "Energiemodus / Energiesparen", Ui.Blue),
+            ("monitor",  "Bildschirm verbunden",    Ui.Blue),
+            ("radio",    "Flugmodus / Bluetooth",   Ui.Orange),
         };
 
         /// <summary>Animationsart „App im Vordergrund“ für dieses Ereignis an?</summary>
@@ -3189,7 +3731,7 @@ namespace DynamicIsland
             s.Id = "spotlight-" + (category ?? "other");   // eigene Kennung pro Art → stellen sich an statt sich zu ersetzen
             if (category == "claude") s.ReserveRight = 26;  // rechte Ecke für das ✓ aus dem Kreis (mit Luft zum Rand)
             Add(s);
-            foreach (var cat in catViews.Concat(stripCats)) cat.Hop();
+            if (!Ui.Clean) foreach (var cat in catViews.Concat(stripCats)) cat.Hop();   // Clean: Katzen bleiben ruhig
         }
 
         /// <summary>Claude-Logo in der eingestellten Farbe (das ✓ sitzt rechts in der Ecke, siehe UpdateDoneCheck).</summary>
@@ -3240,9 +3782,199 @@ namespace DynamicIsland
         public void PreviewBatteryGlow(int pct) =>
             ShowDeviceAlert("bt-preview", "", "Kopfhörer", $"Verbunden · Akku {pct} %", pct / 100.0, BatteryColor(pct));
 
+        // ---------------------------------------------------------------
+        //  Alle Animationen nacheinander (Einstellungen › Animationen › „Alle abspielen“)
+        // ---------------------------------------------------------------
+        DispatcherTimer animTour;
+        int animTourStep;
+
+        /// <summary>Läuft gerade die Vorführung aller Animationen?</summary>
+        public bool AnimTourRunning => animTour != null;
+        public int AnimTourCount => AnimTourSteps().Count;
+        /// <summary>Fortschritt für die Einstellungen: Schritt (ab 1), Anzahl, Name – (0, n, null) = fertig/abgebrochen.</summary>
+        public event Action<int, int, string> AnimTourProgress;
+
+        /// <summary>Die Schritte der Vorführung: Name, Dauer bis zum nächsten Schritt (s), was gezeigt wird.
+        /// Läuft in der aktuellen Form (Island, Notch, Ecken-Notch) und mit den aktuellen Einstellungen.</summary>
+        List<(string Name, double Secs, Action Run)> AnimTourSteps() => new List<(string, double, Action)>
+        {
+            ("Licht: Umlauf", 3.4, () => Glow(Ui.Accent, "orbit")),
+            ("Licht: Schein", 2.0, () => Glow(Ui.Accent, "halo")),
+            ("Licht: Glanz", 1.6, () => Glow(Ui.Accent, "shine")),
+            ("Licht: Rahmen", 2.0, () => Glow(Ui.Accent, "ring")),
+            ("Hüpfen", 1.4, Bounce),
+            ("Licht + Hüpfen", 3.4, () => Celebrate(Ui.Accent, null, true, "glow,bounce")),
+            ("Claude ist fertig", 5.5, () => PreviewAlert("claude")),
+            ("Gerät verbunden", 4.5, () => PreviewAlert("device")),
+            ("Nachricht", 4.5, () => PreviewAlert("message")),
+            ("Timer abgelaufen", 4.5, () => TestEvent("timer", EventColor("timer", Ui.Orange))),
+            ("Download fertig", 4.5, () => TestEvent("download", EventColor("download", Ui.Green))),
+            ("Kopiert", 3.5, () => TestEvent("copy", EventColor("copy", Ui.Teal))),
+            ("Aufladen", 5.0, () => ShowChargingAlert(true, 78)),
+            ("Akku voll", 4.5, () => ShowBatteryFullAlert(Settings.BatteryFullAt)),
+            ("Akkubetrieb", 4.0, () => ShowChargingAlert(false, 78)),
+            ("Licht nach Akkustand", 4.5, () => PreviewBatteryGlow(20)),
+            ("WLAN verbunden", 4.0, () => ShowWifiAlert("Mein WLAN")),
+            ("Akku kritisch", 8.5, () => ShowBatteryCritical(true)),
+            ("Energiemodus", 4.5, () => ShowPowerModeAlert("performance", "balanced")),
+            ("Energiesparen", 4.5, () => ShowEnergySaverAlert(true)),
+            ("Bildschirm verbunden", 4.5, () => ShowMonitorAlert(true)),
+            ("Flugmodus", 4.5, () => ShowAirplaneAlert(true)),
+            ("Bluetooth aus", 4.5, () => ShowBluetoothRadioAlert(false)),
+        };
+
+        // ---- Test für den Clean-Modus (Einstellungen › Animationen › Stil) ----
+        DispatcherTimer cleanDemo;
+
+        /// <summary>Beispiel in einem Stil vorführen, ohne die Einstellung zu ändern: clean = Clean-Modus, sonst Standard.
+        /// Hinweis mit Licht und Hüpfer, danach eine Laptop-Animation; nach gut 7 s gilt wieder die Einstellung.</summary>
+        public void TestAnimStyle(bool clean)
+        {
+            cleanDemo?.Stop();
+            Ui.Clean = clean;
+            lastActive = DateTime.Now;
+            if (tucked) SetTucked(false);
+            int step = 0;
+            cleanDemo = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+            cleanDemo.Tick += (s, e) =>
+            {
+                var t = cleanDemo;
+                if (t == null) return;
+                try
+                {
+                    switch (step++)
+                    {
+                        case 0:   // großer Hinweis mit Licht und Hüpfer
+                            SpotlightE("download", () => Ui.Glyph("", 18, Ui.Br(Ui.Green)), Ui.Green, clean ? "Clean" : "Standard", "So sehen Hinweise in diesem Stil aus", 3.2);
+                            Glow(Ui.Accent, "orbit");
+                            t.Interval = TimeSpan.FromMilliseconds(380); break;
+                        case 1: Bounce(); t.Interval = TimeSpan.FromMilliseconds(3700); break;
+                        case 2:   // bewegtes Symbol + Rahmen
+                            ShowMonitorAlert(true);
+                            t.Interval = TimeSpan.FromMilliseconds(3600); break;
+                        default:
+                            t.Stop(); cleanDemo = null;
+                            Ui.Clean = Settings.CleanAnim;
+                            return;
+                    }
+                }
+                catch (Exception ex) { Program.Log(ex); }
+            };
+            cleanDemo.Start();
+        }
+
+        /// <summary>Alle Animationen nacheinander abspielen – erneut aufrufen bricht ab.</summary>
+        public void PlayAllAnimations()
+        {
+            if (animTour != null) { StopAnimationTour(); return; }
+            var steps = AnimTourSteps();
+            animTourStep = 0;
+            lastActive = DateTime.Now;
+            animTour = new DispatcherTimer();
+            DateTime minUntil = DateTime.MinValue, idleSince = DateTime.MinValue;
+            void Next()
+            {
+                if (animTour == null) return;
+                if (animTourStep >= steps.Count) { StopAnimationTour(); return; }
+                var (name, secs, run) = steps[animTourStep++];
+                lastActive = DateTime.Now;
+                if (tucked) SetTucked(false);
+                try { run(); } catch (Exception ex) { Program.Log(ex); }
+                AnimTourProgress?.Invoke(animTourStep, steps.Count, name);
+                // Mindestzeit, danach warten, bis Hinweis, Licht und Hüpfer wirklich fertig sind (höchstens 12 s länger) –
+                // sonst schieben sich die Schritte ineinander und brechen sich gegenseitig ab
+                minUntil = DateTime.Now.AddSeconds(Math.Max(1.2, secs - 1.5));
+                idleSince = DateTime.MinValue;
+                animTour.Interval = TimeSpan.FromMilliseconds(200);
+                animTour.Start();
+            }
+            animTour.Tick += (s, e) =>
+            {
+                var now = DateTime.Now;
+                if (now < minUntil) return;
+                bool busy = AnimBusy() && now < minUntil.AddSeconds(12);
+                if (busy) { idleSince = DateTime.MinValue; return; }
+                if (idleSince == DateTime.MinValue) idleSince = now;
+                if ((now - idleSince).TotalMilliseconds < 450) return;   // kurze Pause zwischen zwei Schritten
+                animTour.Stop();
+                Next();
+            };
+            Next();
+        }
+
+        /// <summary>Läuft gerade noch etwas Sichtbares? (Hinweis, wartender Hinweis, Licht, Hüpfer, Größenänderung)</summary>
+        bool AnimBusy()
+        {
+            var now = DateTime.Now;
+            if (alertQueue.Count > 0) return true;
+            if (activities.Any(x => x.IsAlert && !Transient(x) && !x.Finished && (!x.ExpiresAt.HasValue || x.ExpiresAt > now))) return true;
+            if (GlowRunning || fxUntil > now || fxWait != null) return true;
+            return false;
+        }
+
+        public void StopAnimationTour()
+        {
+            if (animTour == null) return;
+            animTour.Stop();
+            animTour = null;
+            AnimTourProgress?.Invoke(0, AnimTourSteps().Count, null);
+        }
+
+        /// <summary>
+        /// „Alle Test-Animationen stoppen“ (Einstellungen › Animationen und Hinweise, Demo-Menü, <c>/test?event=stopall</c>):
+        /// beendet die Vorführung, den Stil-Test, wartende und sichtbare Hinweise, Demos, Licht, Hüpfer,
+        /// die Pille am Rand und die Notch-Vorschau – Musik, Timer und andere dauerhafte Aktivitäten bleiben.
+        /// </summary>
+        public void StopAllTestAnimations()
+        {
+            StopAnimationTour();
+            if (cleanDemo != null) { cleanDemo.Stop(); cleanDemo = null; }
+            Ui.Clean = Settings.CleanAnim;
+            // Hinweise: Warteschlange leeren, sichtbare und Demos beenden
+            alertQueue.Clear();
+            foreach (var a in activities.Where(x => x.IsAlert || (x.Id ?? "").StartsWith("demo")).ToList()) a.Finished = true;
+            // Licht kurz ausblenden
+            if (pillStackRef != null)
+                foreach (var g in activeGlows.ToList())
+                {
+                    var gone = g;
+                    var f = new DoubleAnimation(0, TimeSpan.FromMilliseconds(160));
+                    f.Completed += (s, e) => pillStackRef.Children.Remove(gone);
+                    gone.BeginAnimation(OpacityProperty, f);
+                }
+            activeGlows.Clear();
+            // Hüpfen / Tropfen sanft zurück auf normale Größe
+            fxWait?.Stop(); fxWait = null;
+            fxUntil = DateTime.MinValue;
+            var back = new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            pillFx.BeginAnimation(ScaleTransform.ScaleXProperty, back);
+            pillFx.BeginAnimation(ScaleTransform.ScaleYProperty, back);
+            SideToast.DismissCurrent();
+            // Notch-Vorschau beenden
+            if (notchPreview || notchCornerPreview != null)
+            {
+                notchPreviewTimer?.Stop();
+                notchPreview = false;
+                notchCornerPreview = null;
+                ApplyNotch();
+            }
+            Relayout();
+            TestAnimationsStopped?.Invoke();
+        }
+
+        /// <summary>Alles gestoppt (die Einstellungen setzen dann Fortschrittsanzeigen zurück).</summary>
+        public event Action TestAnimationsStopped;
+
         /// <summary>Vorschau eines Ereignisses aus den Einstellungen (Animations-Tester).</summary>
         public void TestEvent(string key, Color c)
         {
+            switch (key)   // Laptop-Hinweise zeigen sich selbst samt bewegtem Symbol
+            {
+                case "batcrit": ShowBatteryCritical(true); return;
+                case "powermode": { string m = PowerInfo.PowerMode() == "performance" ? "efficiency" : "performance"; ShowPowerModeAlert(m, m == "performance" ? "balanced" : "performance"); return; }
+                case "monitor": ShowMonitorAlert(true); return;
+                case "radio": ShowAirplaneAlert(true); return;
+            }
             var parts = AnimParts(key);
             if (parts.Count == 0) { Celebrate(c, key, true, "glow,bounce"); return; }   // „Aus“ testen: trotzdem etwas zeigen
             if (!parts.Contains("app")) { Celebrate(c, key, true, string.Join(",", parts)); return; }
@@ -3277,7 +4009,7 @@ namespace DynamicIsland
                 t.Stop();
                 if (glow) Glow(c, GlowStyleFor(evt));
                 if (hop) Bounce();
-                foreach (var cat in catViews.Concat(stripCats)) cat.Hop();
+                if (!Ui.Clean) foreach (var cat in catViews.Concat(stripCats)) cat.Hop();   // Clean: Katzen bleiben ruhig
             };
             t.Start();
         }
@@ -3290,6 +4022,19 @@ namespace DynamicIsland
             // mehrere Effekte gleichzeitig möglich, z. B. "orbit,halo"
             var list = (style ?? Settings.GlowStyle ?? "orbit").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
             if (list.Count == 0) list.Add("orbit");
+            if (Ui.Clean && list.Count > 1) list = list.Take(1).ToList();   // Clean: nur ein Effekt auf einmal
+            if (pillStackRef == null) return;
+            // Läuft noch ein Licht von vorher, nicht darüber legen (zwei Lichter, die sich kreuzen), sondern das alte kurz ausblenden
+            activeGlows.RemoveAll(g => !pillStackRef.Children.Contains(g));
+            foreach (var old in activeGlows)
+            {
+                var gone = old;
+                var f = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180));
+                f.Completed += (s, e) => pillStackRef.Children.Remove(gone);
+                gone.BeginAnimation(OpacityProperty, f);
+            }
+            activeGlows.Clear();
+            var before = new HashSet<UIElement>(pillStackRef.Children.Cast<UIElement>());
             foreach (var st in list)
                 switch (st)
                 {
@@ -3298,7 +4043,13 @@ namespace DynamicIsland
                     case "shine": GlowShine(c); break;
                     default: GlowRing(c); break;
                 }
+            foreach (UIElement el in pillStackRef.Children)
+                if (!before.Contains(el)) activeGlows.Add(el);
         }
+
+        /// <summary>Lichter, die gerade laufen (ein neues blendet sie aus; die Vorführung wartet, bis sie fertig sind).</summary>
+        readonly List<UIElement> activeGlows = new List<UIElement>();
+        bool GlowRunning => pillStackRef != null && activeGlows.Any(g => pillStackRef.Children.Contains(g));
 
         /// <summary>Ein Licht läuft einmal um die Island herum.
         /// Look (Einstellungen → Animationen): Komet mit weichem Schweif oder gleichmäßiger Streifen.
@@ -3307,10 +4058,11 @@ namespace DynamicIsland
         void GlowOrbit(Color c)
         {
             if (pillStackRef == null) return;
+            if (NotchOn) { try { GlowOrbitNotch(c); } catch (Exception ex) { Program.Log(ex); } return; }
             double w = Math.Max(30, targetW > 0 ? targetW : pill.ActualWidth), h = Math.Max(20, targetH > 0 ? targetH : pill.ActualHeight);
             double r = Math.Min(h / 2, 44);
             double perim = 2 * (w + h) - (8 - 2 * Math.PI) * r;
-            bool comet = (Settings.OrbitLook ?? "comet") != "line";
+            bool comet = !Ui.Clean && (Settings.OrbitLook ?? "comet") != "line";   // Clean: immer schlichter Streifen
             bool close = Settings.OrbitEnd == "close";
             var light = CatStyle.Mix(c, Colors.White, 0.18);
             var core = CatStyle.Mix(c, Colors.White, 0.55);
@@ -3318,8 +4070,8 @@ namespace DynamicIsland
             var host = new Grid
             {
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
-                IsHitTestVisible = false, RenderTransform = pill.RenderTransform, RenderTransformOrigin = new Point(0.5, 0),
-                Effect = new DropShadowEffect { Color = c, BlurRadius = 18, ShadowDepth = 0, Opacity = 0.95 }
+                IsHitTestVisible = false, RenderTransform = pill.RenderTransform, RenderTransformOrigin = pill.RenderTransformOrigin,
+                Effect = new DropShadowEffect { Color = c, BlurRadius = Ui.Clean ? 10 : 18, ShadowDepth = 0, Opacity = Ui.Clean ? 0.6 : 0.95 }
             };
             host.SetBinding(WidthProperty, new System.Windows.Data.Binding("Width") { Source = pill });
             host.SetBinding(HeightProperty, new System.Windows.Data.Binding("Height") { Source = pill });
@@ -3355,7 +4107,7 @@ namespace DynamicIsland
                 for (int i = n; i >= 1; i--) Seg(tail * i / n, 2.6, 0.15, light, PenLineCap.Flat);
                 Seg(tail * 0.07, 3.2, 1, core, PenLineCap.Round);   // heller Kopf
             }
-            else Seg(tail, 2.6, 1, light, PenLineCap.Round);
+            else Seg(tail, Ui.Clean ? 1.8 : 2.6, Ui.Clean ? 0.9 : 1, light, PenLineCap.Round);
 
             // Licht: kurz einblenden, beim Auslaufen weich verglühen (läuft dabei weiter, darum kein harter Schluss)
             var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(ms + 150) };
@@ -3385,6 +4137,187 @@ namespace DynamicIsland
             done.Start();
         }
 
+        /// <summary>Sichtbare Kanten der Notch als offener Weg (oben und an der Außenseite liegt der Bildschirmrand).
+        /// Mitte: am oberen Bildschirmrand von links heran, über das Ohr herunter, unten entlang, rechts hoch und am Rand weiter nach rechts.
+        /// Ecke: am oberen Rand heran, an der Innenkante herunter, um die runde Ecke, unten entlang und am seitlichen Rand weiter nach unten.
+        /// i = Einzug (halbe Strichstärke), run = Strecke am Bildschirmrand davor/danach (0 = nur die Notch),
+        /// lead = Länge der Strecke davor, len = Länge an der Notch, trail = Länge der Strecke danach.</summary>
+        PathGeometry NotchEdges(double w, double h, double i, double run, out double lead, out double len, out double trail)
+        {
+            string side = NotchCornerSide;
+            // gewölbte Übergänge oben („Geschwungen“): das Licht geht direkt am Bildschirmrand über das Ohr
+            bool ears = Settings.NotchShape != "straight";
+            double e = Math.Round(Math.Max(7, Math.Min(12, h * 0.24)), 1);
+            double ea = e + i, eb = Math.Max(1, e - i);   // Viertel-Ellipse vom Rand (y = i) bis an die Notch-Kante (x = i)
+            double earLen = ears ? Math.PI / 2 * Math.Sqrt((ea * ea + eb * eb) / 2) - e : 0;
+            double top = ears ? e : i;
+            double off = ears ? e : 0;   // wo das Ohr am Bildschirmrand beginnt (seitlich der Notch)
+            lead = run;
+            var fig = new PathFigure { IsClosed = false, IsFilled = false };
+            void L(double x, double y) => fig.Segments.Add(new LineSegment(new Point(x, y), true));
+            void A(double x, double y, double rad, SweepDirection dir) => fig.Segments.Add(new ArcSegment(new Point(x, y), new Size(rad, rad), 0, false, dir, true));
+            void Ear(double x, double y, SweepDirection dir) => fig.Segments.Add(new ArcSegment(new Point(x, y), new Size(ea, eb), 0, false, dir, true));
+            if (side == "left" || side == "right")
+            {
+                double rc = Math.Min(h * 0.75, Math.Max(14, Math.Min(h * 0.5, 34)));
+                rc = Math.Min(rc, Math.Min(w, h) - 1);
+                double ri = Math.Max(1, rc - i);
+                trail = run * 0.6;
+                // unteres Ohr an der Außenseite: Unterkante geht in einem nach innen gewölbten Bogen in den seitlichen Rand über
+                double ba = eb, bb = ea;   // Viertel-Ellipse von der Unterkante (y = h − i) bis an den Bildschirmrand (x = i)
+                double bLen = ears ? Math.PI / 2 * Math.Sqrt((ba * ba + bb * bb) / 2) - e : 0;
+                double bottomEnd = ears ? e : i;   // wo die gerade Unterkante aufhört (Abstand vom Bildschirmrand)
+                len = (h - rc) + Math.PI * ri / 2 + (w - rc) + earLen + bLen;
+                void BEar(double x, double y, SweepDirection dir) => fig.Segments.Add(new ArcSegment(new Point(x, y), new Size(ba, bb), 0, false, dir, true));
+                if (side == "left")
+                {
+                    // innen = rechts: am oberen Rand von rechts heran, an der Innenkante herunter, um die Ecke,
+                    // unten entlang, über das untere Ohr an den linken Bildschirmrand und dort weiter nach unten
+                    fig.StartPoint = new Point(w + off + run, i);
+                    L(w + off, i);
+                    if (ears) Ear(w - i, top, SweepDirection.Counterclockwise); else L(w - i, i);
+                    L(w - i, h - rc); A(w - rc, h - i, ri, SweepDirection.Clockwise); L(bottomEnd, h - i);
+                    if (ears) BEar(i, h + e, SweepDirection.Counterclockwise);
+                    if (trail > 0) L(i, h + (ears ? e : 0) + trail);
+                }
+                else
+                {
+                    fig.StartPoint = new Point(-off - run, i);
+                    L(-off, i);
+                    if (ears) Ear(i, top, SweepDirection.Clockwise); else L(i, i);
+                    L(i, h - rc); A(rc, h - i, ri, SweepDirection.Counterclockwise); L(w - bottomEnd, h - i);
+                    if (ears) BEar(w - i, h + e, SweepDirection.Clockwise);
+                    if (trail > 0) L(w - i, h + (ears ? e : 0) + trail);
+                }
+            }
+            else
+            {
+                double r = NotchRadius(h);
+                r = Math.Min(r, w / 2 - 1);
+                double rr = Math.Max(1, r - i);
+                trail = run;
+                len = 2 * (h - r) + Math.PI * rr + (w - 2 * r) + 2 * earLen;
+                fig.StartPoint = new Point(-off - run, i);
+                L(-off, i);
+                if (ears) Ear(i, top, SweepDirection.Clockwise); else L(i, i);
+                L(i, h - r); A(r, h - i, rr, SweepDirection.Counterclockwise);
+                L(w - r, h - i); A(w - i, h - r, rr, SweepDirection.Counterclockwise);
+                L(w - i, top);
+                if (ears) Ear(w + off, i, SweepDirection.Clockwise); else L(w - i, i);
+                L(w + off + run, i);
+            }
+            var pg = new PathGeometry();
+            pg.Figures.Add(fig);
+            pg.Freeze();
+            return pg;
+        }
+
+        /// <summary>Lichtumlauf im Notch-Modus: Das Licht kommt am oberen Bildschirmrand heran (blendet dabei ein), geht über die
+        /// sichtbaren Kanten der Notch – Mitte: links herunter, unten entlang, rechts hoch; Ecke: an der Innenkante herunter, um die
+        /// runde Ecke, unten entlang – und läuft danach am Bildschirmrand weiter, wird langsamer und blendet langsam aus.
+        /// Ende „schließen“: das Licht hält am Rand an und die Kante der Notch leuchtet kurz auf.</summary>
+        void GlowOrbitNotch(Color c)
+        {
+            double w = Math.Max(30, targetW > 0 ? targetW : pill.ActualWidth), h = Math.Max(20, targetH > 0 ? targetH : pill.ActualHeight);
+            bool comet = !Ui.Clean && (Settings.OrbitLook ?? "comet") != "line";   // Clean: immer schlichter Streifen
+            bool close = Settings.OrbitEnd == "close";
+            bool corner = CornerOn;
+            var light = CatStyle.Mix(c, Colors.White, 0.18);
+            var core = CatStyle.Mix(c, Colors.White, 0.55);
+            const double inset = 1.4;
+            double run = Math.Min(140, Math.Max(60, w * 0.4));   // Strecke am Bildschirmrand vor und nach der Notch
+            var way = NotchEdges(w, h, inset, run, out double lead, out double len, out double trail);
+
+            var host = new Grid
+            {
+                VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
+                IsHitTestVisible = false, RenderTransform = pill.RenderTransform, RenderTransformOrigin = pill.RenderTransformOrigin,
+                Effect = new DropShadowEffect { Color = c, BlurRadius = Ui.Clean ? 10 : 18, ShadowDepth = 0, Opacity = Ui.Clean ? 0.6 : 0.95 }
+            };
+            host.SetBinding(WidthProperty, new System.Windows.Data.Binding("Width") { Source = pill });
+            host.SetBinding(HeightProperty, new System.Windows.Data.Binding("Height") { Source = pill });
+            pillStackRef.Children.Add(host);
+
+            // Kopf läuft vom Anfang der Randstrecke bis ans Ende der Randstrecke danach (bei „schließen“ nur bis an den Rand)
+            double tail = len * (comet ? 0.4 : 0.3);
+            double end = close ? lead + len : lead + len + trail;
+            int ms = corner ? (close ? 1800 : 2500) : (close ? 2100 : 2800);
+            IEasingFunction ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+            // wann der Kopf an einer Stelle des Wegs ist (SineEase umgekehrt)
+            double At(double p) => ms * Math.Acos(1 - 2 * Math.Max(0, Math.Min(1, p / end))) / Math.PI;
+            double inAt = At(lead * 0.85), outAt = At(lead + len);
+
+            var lights = new Canvas();   // Canvas schneidet nichts ab – das Licht läuft über die Notch hinaus am Bildschirmrand weiter
+            var paths = new List<System.Windows.Shapes.Path>();
+            void Seg(double segLen, double th, double op, Color col, PenLineCap cap)
+            {
+                double period = (end + tail) * 2 / th, dash = segLen / th;
+                var s = new System.Windows.Shapes.Path
+                {
+                    Data = way, Stroke = Ui.Br(col), StrokeThickness = th, Opacity = op,
+                    StrokeDashArray = new DoubleCollection { dash, period - dash }, StrokeDashCap = cap,
+                    StrokeStartLineCap = PenLineCap.Flat, StrokeEndLineCap = PenLineCap.Flat
+                };
+                s.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty,
+                    new DoubleAnimation(segLen / th, (segLen - end) / th, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease });
+                lights.Children.Add(s);
+                paths.Add(s);
+            }
+            if (comet)
+            {
+                const int n = 12;
+                for (int k = n; k >= 1; k--) Seg(tail * k / n, 2.6, 0.15, light, PenLineCap.Flat);
+                Seg(tail * 0.07, 3.2, 1, core, PenLineCap.Round);
+            }
+            else Seg(tail, Ui.Clean ? 1.8 : 2.6, Ui.Clean ? 0.9 : 1, light, PenLineCap.Round);
+
+            // am Rand heran einblenden, an der Notch voll, danach am Rand weiterlaufen und langsam verglühen
+            int fadeEnd = close ? (int)outAt + 450 : ms + 250;
+            var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(fadeEnd) };
+            fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Math.Max(120, inAt))), new SineEase { EasingMode = EasingMode.EaseOut }));
+            fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Math.Max(140, outAt - 80)))));
+            fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(fadeEnd)), new SineEase { EasingMode = EasingMode.EaseOut }));
+            lights.Opacity = 0;
+            lights.BeginAnimation(OpacityProperty, fade);
+            host.Children.Add(lights);
+
+            int total = fadeEnd;
+            System.Windows.Shapes.Path frames = null;
+            // Weg folgt der echten Größe der Notch: Beim Hinweis wächst sie gerade erst (oder ein nächster Hinweis ändert
+            // die Größe mitten im Umlauf) – sonst liefe das Licht neben der Kante. Die Randstrecke (run) bleibt gleich.
+            double gw = w, gh = h;
+            host.SizeChanged += (s, e) =>
+            {
+                double nw = host.ActualWidth, nh = host.ActualHeight;
+                if (nw < 20 || nh < 10 || (Math.Abs(nw - gw) < 0.5 && Math.Abs(nh - gh) < 0.5)) return;
+                gw = nw; gh = nh;
+                try
+                {
+                    var g = NotchEdges(nw, nh, inset, run, out _, out _, out _);
+                    foreach (var pth in paths) pth.Data = g;
+                    if (frames != null) frames.Data = NotchEdges(nw, nh, inset, 0, out _, out _, out _);
+                }
+                catch (Exception ex) { Program.Log(ex); }
+            };
+            if (close)
+            {
+                // Kante der Notch füllt sich, wenn das Licht am Rand ankommt, leuchtet kurz und verblasst
+                frames = new System.Windows.Shapes.Path { Data = NotchEdges(w, h, inset, 0, out _, out _, out _), Stroke = Ui.Br(light), StrokeThickness = 2.2, Opacity = 0 };
+                var frameHost = new Canvas(); frameHost.Children.Add(frames); host.Children.Insert(0, frameHost);   // Canvas: Ohren ragen über die Notch hinaus
+                double reach = outAt;
+                total = Math.Max(total, (int)reach + 1500);
+                var ff = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(reach + 1500) };
+                ff.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Math.Max(0, reach - 250)))));
+                ff.KeyFrames.Add(new EasingDoubleKeyFrame(0.9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(reach + 300)), new CubicEase { EasingMode = EasingMode.EaseOut }));
+                ff.KeyFrames.Add(new LinearDoubleKeyFrame(0.9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(reach + 450))));
+                ff.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(reach + 1500)), new SineEase { EasingMode = EasingMode.EaseInOut }));
+                frames.BeginAnimation(OpacityProperty, ff);
+            }
+            var done = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(total + 50) };
+            done.Tick += (s, e) => { done.Stop(); pillStackRef.Children.Remove(host); };
+            done.Start();
+        }
+
         /// <summary>Weicher farbiger Schein hinter der Island, der einmal aufblüht.</summary>
         void GlowHalo(Color c)
         {
@@ -3392,9 +4325,9 @@ namespace DynamicIsland
             var sc = new ScaleTransform(0.9, 0.9);
             var halo = new Border
             {
-                Background = Ui.Br(c, 200), IsHitTestVisible = false,
+                Background = Ui.Br(c, (byte)(Ui.Clean ? 120 : 200)), IsHitTestVisible = false,
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
-                RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = sc,
+                RenderTransformOrigin = NotchOn ? pill.RenderTransformOrigin : new Point(0.5, 0.5), RenderTransform = sc,
                 Effect = new BlurEffect { Radius = 26 }, Opacity = 0
             };
             halo.SetBinding(WidthProperty, new System.Windows.Data.Binding("Width") { Source = pill });
@@ -3433,12 +4366,14 @@ namespace DynamicIsland
             {
                 Width = w, Height = h, IsHitTestVisible = false,
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
-                Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r),
-                RenderTransform = pill.RenderTransform, RenderTransformOrigin = new Point(0.5, 0)
+                Clip = PillClipAt(w, h),
+                RenderTransform = pill.RenderTransform, RenderTransformOrigin = pill.RenderTransformOrigin
             };
             host.Children.Add(streak);
             pillStackRef.Children.Add(host);
-            var run = new DoubleAnimation(-w * 0.6, w * 1.2, TimeSpan.FromMilliseconds(900)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+            bool rtl = NotchCornerSide == "right";   // Ecke rechts: Glanz zieht von der Ecke nach innen
+            if (rtl) streak.RenderTransform = new TransformGroup { Children = { new SkewTransform(25, 0), tr } };
+            var run = new DoubleAnimation(rtl ? w * 1.2 : -w * 0.6, rtl ? -w * 0.6 : w * 1.2, TimeSpan.FromMilliseconds(900)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
             run.Completed += (s, e) => pillStackRef.Children.Remove(host);
             tr.BeginAnimation(TranslateTransform.XProperty, run);
         }
@@ -3450,15 +4385,16 @@ namespace DynamicIsland
             var tg = new TransformGroup();
             tg.Children.Add(sc);
             tg.Children.Add(pillScale);
+            tg.Children.Add(pillFx);
             tg.Children.Add(pillShift);
             var ring = new Border
             {
                 BorderBrush = Ui.Br(c),
-                BorderThickness = new Thickness(2.5),
+                BorderThickness = NotchEdgeThickness(2.5),
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 IsHitTestVisible = false,
-                RenderTransformOrigin = new Point(0.5, 0.5),
+                RenderTransformOrigin = NotchOn ? pill.RenderTransformOrigin : new Point(0.5, 0.5),
                 RenderTransform = tg,
                 Opacity = 0,
                 Effect = new DropShadowEffect { Color = c, BlurRadius = 26, ShadowDepth = 0, Opacity = 1 }
@@ -3470,10 +4406,19 @@ namespace DynamicIsland
             pillStackRef.Children.Add(ring);
             // zweimal aufleuchten und dabei leicht nach außen wachsen
             var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1500) };
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180))));
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(0.25, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(600))));
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(820))));
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1500)), new CubicEase { EasingMode = EasingMode.EaseOut }));
+            if (Ui.Clean)
+            {
+                // Clean: nur einmal ruhig aufleuchten und ausblenden
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(0.8, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320)), new SineEase { EasingMode = EasingMode.EaseOut }));
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1500)), new SineEase { EasingMode = EasingMode.EaseInOut }));
+            }
+            else
+            {
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180))));
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(0.25, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(600))));
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(820))));
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1500)), new CubicEase { EasingMode = EasingMode.EaseOut }));
+            }
             fade.Completed += (s, e) => pillStackRef.Children.Remove(ring);
             ring.BeginAnimation(OpacityProperty, fade);
             var grow = new DoubleAnimation(1, 1.06, TimeSpan.FromMilliseconds(1500)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
@@ -3487,7 +4432,7 @@ namespace DynamicIsland
         /// </summary>
         void Morph()
         {
-            if (Ui.ReduceMotion || pill == null || Ui.AlertMotion != "morph") return;   // nur bei „Tropfen (Apple)“
+            if (Ui.ReduceMotion || Ui.Clean || pill == null || Ui.AlertMotion != "morph") return;   // nur bei „Tropfen (Apple)“, nicht im Clean-Modus
             DoubleAnimationUsingKeyFrames K(params (double ms, double v)[] k)
             {
                 var a = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(k[k.Length - 1].ms) };
@@ -3495,9 +4440,22 @@ namespace DynamicIsland
                     a.KeyFrames.Add(new EasingDoubleKeyFrame(v, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms)), new SineEase { EasingMode = EasingMode.EaseInOut }));
                 return a;
             }
-            double b = hovering && expandedAct == null ? 1.04 : 1.0;
-            pillScale.BeginAnimation(ScaleTransform.ScaleXProperty, K((0, b * 0.84), (200, b * 1.05), (380, b * 0.985), (560, b * 1.006), (720, b)));
-            pillScale.BeginAnimation(ScaleTransform.ScaleYProperty, K((0, b * 1.14), (200, b * 0.94), (380, b * 1.02), (560, b * 0.997), (720, b)));
+            // Hover-Zoom liegt auf eigener Ebene (pillScale) und wirkt zusätzlich – hier nur der Effekt selbst
+            fxWait?.Stop(); fxWait = null;          // ein wartendes Hüpfen würde den Tropfen sonst abschneiden
+            fxUntil = DateTime.Now.AddMilliseconds(720);
+            // Start nicht hart springen lassen: vom aktuellen Wert in 40 ms zum Anfang des Tropfens
+            double cx = pillFx.ScaleX, cy = pillFx.ScaleY;
+            if (NotchOn)
+            {
+                // Notch: kein schmal-hoher Tropfen (der hinge in der Luft), sondern aus dem Rand herausfallen –
+                // erst flach am Rand, dann nach unten (bzw. aus der Ecke) herausfedern und ausschwingen
+                double x0 = CornerOn ? 0.72 : 0.9;
+                pillFx.BeginAnimation(ScaleTransform.ScaleXProperty, K((0, cx), (40, x0), (240, 1.03), (420, 0.995), (580, 1.003), (720, 1)));
+                pillFx.BeginAnimation(ScaleTransform.ScaleYProperty, K((0, cy), (40, 0.35), (260, 1.08), (440, 0.975), (600, 1.008), (720, 1)));
+                return;
+            }
+            pillFx.BeginAnimation(ScaleTransform.ScaleXProperty, K((0, cx), (40, 0.84), (220, 1.05), (400, 0.985), (570, 1.006), (720, 1)));
+            pillFx.BeginAnimation(ScaleTransform.ScaleYProperty, K((0, cy), (40, 1.14), (220, 0.94), (400, 1.02), (570, 0.997), (720, 1)));
         }
 
         /// <summary>Eigene Farbe für ein Ereignis (Einstellungen → Animationen), sonst die Standardfarbe.</summary>
@@ -3535,16 +4493,83 @@ namespace DynamicIsland
 
         bool HasEventColor(string evt) => evt != null && Settings.AnimColors != null && Settings.AnimColors.TryGetValue(evt, out var h) && !string.IsNullOrEmpty(h);
 
+        /// <summary>Rahmen im Notch-Modus nur an den sichtbaren Kanten (oben und außen liegt der Bildschirmrand).</summary>
+        Thickness NotchEdgeThickness(double t)
+        {
+            if (!NotchOn) return new Thickness(t);
+            string side = NotchCornerSide;
+            return side == "left" ? new Thickness(0, 0, t, t) : side == "right" ? new Thickness(t, 0, 0, t) : new Thickness(t, 0, t, t);
+        }
+
+        /// <summary>Umriss der Pille in einer bestimmten Größe (z. B. Zielgröße eines Hinweises) – wie UpdatePillCorners.</summary>
+        Geometry PillClipAt(double w, double h)
+        {
+            if (!NotchOn) { double r0 = Math.Min(h / 2, 44); return new RectangleGeometry(new Rect(0, 0, w, h), r0, r0); }
+            string side = NotchCornerSide;
+            if (side == "left" || side == "right")
+            {
+                double rc = Math.Min(h * 0.75, Math.Max(14, Math.Min(h * 0.5, 34)));
+                return new RectangleGeometry(side == "left" ? new Rect(-rc, -rc, w + rc, h + rc) : new Rect(0, -rc, w + rc, h + rc), rc, rc);
+            }
+            double r = NotchRadius(h);
+            return new RectangleGeometry(new Rect(0, -r, w, h + r), r, r);
+        }
+
         void Bounce()
         {
+            if (pill == null) return;
+            // läuft gerade ein Tropfen oder Hüpfer, erst danach hüpfen – sonst bräche er mitten drin ab und die Pille spränge
+            var left = fxUntil - DateTime.Now;
+            if (left > TimeSpan.FromMilliseconds(30))
+            {
+                fxWait?.Stop();
+                var t = new System.Windows.Threading.DispatcherTimer { Interval = left };
+                t.Tick += (s, e) => { t.Stop(); if (fxWait == t) { fxWait = null; Bounce(); } };
+                fxWait = t;
+                t.Start();
+                return;
+            }
+            if (Ui.Clean)
+            {
+                // Clean: kein Federn, nur ein ruhiger Puls – kurz etwas größer und weich zurück (Notch: nach unten)
+                fxUntil = DateTime.Now.AddMilliseconds(520);
+                var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+                DoubleAnimationUsingKeyFrames P(double peak)
+                {
+                    var a = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(520) };
+                    a.KeyFrames.Add(new EasingDoubleKeyFrame(peak, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(200)), ease));
+                    a.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(520)), ease));
+                    return a;
+                }
+                pillFx.BeginAnimation(ScaleTransform.ScaleXProperty, P(NotchOn ? 1.015 : 1.03));
+                pillFx.BeginAnimation(ScaleTransform.ScaleYProperty, P(NotchOn ? 1.07 : 1.03));
+                return;
+            }
+            fxUntil = DateTime.Now.AddMilliseconds(NotchOn ? 760 : 700);
             var k = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(700) };
-            double baseS = hovering && expandedAct == null ? 1.04 : 1.0;
+            const double baseS = 1.0;   // Hover-Zoom wirkt zusätzlich über pillScale
+            if (NotchOn)
+            {
+                // Notch hängt am Bildschirmrand: kein Aufpumpen in alle Richtungen, sondern wie ein Tropfen nach unten
+                // ziehen, zurückfedern und ausschwingen (in der Ecke zusätzlich etwas nach innen)
+                DoubleAnimationUsingKeyFrames K(params (double ms, double v)[] f)
+                {
+                    var a = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(f[f.Length - 1].ms) };
+                    foreach (var (ms, v) in f)
+                        a.KeyFrames.Add(new EasingDoubleKeyFrame(baseS * v, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms)), new SineEase { EasingMode = EasingMode.EaseInOut }));
+                    return a;
+                }
+                double sx = CornerOn ? 1.08 : 1.04;
+                pillFx.BeginAnimation(ScaleTransform.ScaleXProperty, K((150, sx), (330, 0.985), (500, 1.012), (720, 1)));
+                pillFx.BeginAnimation(ScaleTransform.ScaleYProperty, K((150, 1.2), (330, 0.93), (500, 1.04), (620, 0.99), (760, 1)));
+                return;
+            }
             k.KeyFrames.Add(new EasingDoubleKeyFrame(baseS * 1.12, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(140)), new CubicEase { EasingMode = EasingMode.EaseOut }));
             k.KeyFrames.Add(new EasingDoubleKeyFrame(baseS * 0.95, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320)), new SineEase()));
             k.KeyFrames.Add(new EasingDoubleKeyFrame(baseS * 1.04, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(480)), new SineEase()));
             k.KeyFrames.Add(new EasingDoubleKeyFrame(baseS, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(700)), new SineEase()));
-            pillScale.BeginAnimation(ScaleTransform.ScaleXProperty, k);
-            pillScale.BeginAnimation(ScaleTransform.ScaleYProperty, k);
+            pillFx.BeginAnimation(ScaleTransform.ScaleXProperty, k);
+            pillFx.BeginAnimation(ScaleTransform.ScaleYProperty, k);
         }
 
         static string PageGlyph(string key)
@@ -3567,6 +4592,8 @@ namespace DynamicIsland
                 case "note": return NoteActivity.Glyph;
                 case "shelf": return ShelfActivity.Glyph;
                 case "worldclock": return WorldClockActivity.Glyph;
+                case "battery": return BatteryActivity.Glyph;
+                case "office": return OfficeActivity.Glyph;
                 case "weather": return WeatherActivity.Glyph;
             }
             if (key.StartsWith("w:")) return "\uF0E2"; // Widget-Seite
@@ -3593,6 +4620,8 @@ namespace DynamicIsland
                 case "note": return "Notiz";
                 case "shelf": return "Ablage";
                 case "worldclock": return "Weltuhr";
+                case "battery": return "Akku";
+                case "office": return "Büro";
                 case "weather": return "Wetter";
             }
             if (key.StartsWith("w:")) return Settings.WidgetPages.FirstOrDefault(p => "w:" + p.Id == key)?.Name ?? "Widgets";
@@ -3648,7 +4677,7 @@ namespace DynamicIsland
         {
             if (bubbleSpacer == null || bubble == null || dotsPanel == null) return;
             double w = 0;
-            if (Settings.IslandFixedCenter)
+            if (Settings.IslandFixedCenter && !CornerOn)   // Ecken-Notch: nichts mittig halten
             {
                 double bw = double.IsNaN(bubble.Width) ? bubble.ActualWidth : bubble.Width;
                 w = Math.Max(0, bw + bubble.Margin.Left) + dotsPanel.ActualWidth + dotsPanel.Margin.Left;
@@ -3658,7 +4687,7 @@ namespace DynamicIsland
 
         void UpdateCatsSpacer()
         {
-            double w = catViews.Count > 0 ? catsPanel.ActualWidth + catsPanel.Margin.Left : 0;
+            double w = catViews.Count > 0 && !CornerOn ? catsPanel.ActualWidth + catsPanel.Margin.Left : 0;   // Ecken-Notch: kein Platzhalter
             if (Math.Abs(catsSpacer.Width - w) < 0.5) return;
             catsSpacer.Width = w;
             Relayout();
@@ -3693,7 +4722,7 @@ namespace DynamicIsland
             lastInteraction = DateTime.Now;
             if (catViews.Count == 0 || a.Id == "pet") return;
             foreach (var c in catViews) c.Wake();
-            if (a.IsAlert && a.Id != "volume") catViews[Rnd.Next(catViews.Count)].Hop();
+            if (a.IsAlert && a.Id != "volume" && !Ui.Clean) catViews[Rnd.Next(catViews.Count)].Hop();
         }
 
         // =================================================================
@@ -4098,7 +5127,30 @@ namespace DynamicIsland
             if (app.IndexOf("Dynamic Island", StringComparison.OrdinalIgnoreCase) >= 0) return;
             if (app.IndexOf("discord", StringComparison.OrdinalIgnoreCase) >= 0 && Discord.Connected) return; // kommt direkt von Discord
             if (IsClaudeApp(app, aumid)) { OnClaudeToast(title, body, aumid); return; }
+            // Akku und Energie (Energiesparmodus, Akku schwach, Laden …) zeigt die Island mit ihren eigenen Laptop-Animationen –
+            // die Windows-Mitteilung dazu nicht noch einmal als Nachricht
+            if (IsPowerToast(app, title, body, aumid)) return;
             ShowMessage(app, title, body, null, null, aumid);
+        }
+
+        /// <summary>Windows-Mitteilung zu Akku/Energie? (System-Absender + passende Wörter oder eine Akku-/Energie-AppId)</summary>
+        static bool IsPowerToast(string app, string title, string body, string aumid)
+        {
+            string id = aumid ?? "";
+            foreach (var k in new[] { "Battery", "EnergySaver", "PowerSettings", "PowerManagement" })   // nicht nur „Power“: PowerToys, PowerShell … sind keine Energie-Meldungen
+                if (id.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            // nur Absender von Windows selbst – eine Chat-Nachricht mit „Akku“ im Text bleibt eine Nachricht
+            string a = (app ?? "").Trim();
+            bool system = id.StartsWith("Windows.SystemToast", StringComparison.OrdinalIgnoreCase)
+                || id.StartsWith("windows.immersivecontrolpanel", StringComparison.OrdinalIgnoreCase)
+                || a.Length == 0 || a.Equals("Windows", StringComparison.OrdinalIgnoreCase) || a.Equals("System", StringComparison.OrdinalIgnoreCase)
+                || a.Equals("Einstellungen", StringComparison.OrdinalIgnoreCase) || a.Equals("Settings", StringComparison.OrdinalIgnoreCase)
+                || a.StartsWith("Microsoft Windows", StringComparison.OrdinalIgnoreCase);
+            if (!system) return false;
+            string t = (title ?? "") + " " + (body ?? "");
+            foreach (var k in new[] { "Akku", "Batterie", "Energie", "Strom", "Netzteil", "Ladegerät", "aufladen", "Battery", "Energy", "Power", "charg", "plugged" })
+                if (t.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
         }
 
         static bool IsClaudeApp(string app, string aumid) =>
@@ -4730,22 +5782,59 @@ namespace DynamicIsland
         }
 
         // ---- Tastenkürzel ----
-        void RegisterHotkeys()
+        /// <summary>Alle Funktionen mit Tastenkürzel: feste Id (für WM_HOTKEY), Schlüssel in den Einstellungen, Name, Standard ("" = aus).</summary>
+        public static readonly (int Id, string Key, string Name, string Default)[] HotkeyActions =
         {
-            const uint Alt = 0x1, Ctrl = 0x2, NoRepeat = 0x4000;
+            (1,  "overview",  "Übersicht öffnen",                     "Ctrl+Alt+Space"),
+            (2,  "shortcuts", "Kurzbefehle",                          "Ctrl+Alt+K"),
+            (3,  "downloads", "Downloads",                            "Ctrl+Alt+D"),
+            (5,  "clipboard", "Zwischenablage-Verlauf",               "Ctrl+Alt+V"),
+            (6,  "apps",      "Offene Apps",                          "Ctrl+Alt+A"),
+            (4,  "mic",       "Mikro an / aus (Teams oder Discord)",  "Ctrl+Alt+M"),
+            (7,  "ai",        "Gemini fragen",                        "Ctrl+Alt+G"),
+            (8,  "ocr",       "Text vom Bildschirm lesen",            "Ctrl+Alt+T"),
+            (9,  "todo",      "Neue Aufgabe (To Do)",                 "Ctrl+Alt+N"),
+            (10, "timer",     "Timer starten (letzte Dauer)",         ""),
+            (11, "settings",  "Einstellungen öffnen",                 ""),
+            (12, "notch",     "Notch-Modus an / aus",                 ""),
+            (13, "battery",   "Akkustand zeigen",                     ""),
+        };
+
+        /// <summary>Kürzel einer Funktion: eigenes aus den Einstellungen, sonst der Standard.</summary>
+        public string HotkeyFor(string key)
+        {
+            if (Settings.Hotkeys != null && Settings.Hotkeys.TryGetValue(key, out var v)) return v ?? "";
+            foreach (var a in HotkeyActions) if (a.Key == key) return a.Default;
+            return "";
+        }
+
+        /// <summary>Funktionen, deren Kürzel beim letzten Registrieren nicht geklappt hat (schon von einem anderen Programm belegt).</summary>
+        public List<string> HotkeyFailures { get; private set; } = new List<string>();
+
+        /// <summary>Meldet alle Kürzel ab und mit den aktuellen Einstellungen neu an. Liefert die Namen der Funktionen, deren Kürzel belegt war.</summary>
+        public List<string> RegisterHotkeys()
+        {
+            const uint NoRepeat = 0x4000;
+            UnregisterHotkeys();
+            var failed = new List<string>();
             try
             {
-                Native.RegisterHotKey(hwnd, 1, Ctrl | Alt | NoRepeat, 0x20); // Leertaste → Übersicht
-                Native.RegisterHotKey(hwnd, 2, Ctrl | Alt | NoRepeat, 0x4B); // K → Kurzbefehle
-                Native.RegisterHotKey(hwnd, 3, Ctrl | Alt | NoRepeat, 0x44); // D → Downloads
-                Native.RegisterHotKey(hwnd, 4, Ctrl | Alt | NoRepeat, 0x4D); // M → Discord-Mikro
-                Native.RegisterHotKey(hwnd, 5, Ctrl | Alt | NoRepeat, 0x56); // V → Zwischenablage
-                Native.RegisterHotKey(hwnd, 6, Ctrl | Alt | NoRepeat, 0x41); // A → Apps
-                Native.RegisterHotKey(hwnd, 7, Ctrl | Alt | NoRepeat, 0x47); // G → Gemini-Chat
-                Native.RegisterHotKey(hwnd, 8, Ctrl | Alt | NoRepeat, 0x54); // T → Text vom Bildschirm
-                Native.RegisterHotKey(hwnd, 9, Ctrl | Alt | NoRepeat, 0x4E); // N → neue Aufgabe
+                foreach (var a in HotkeyActions)
+                {
+                    if (!HotkeyText.TryParse(HotkeyFor(a.Key), out uint mods, out uint vk)) continue;
+                    if (!Native.RegisterHotKey(hwnd, a.Id, mods | NoRepeat, vk)) failed.Add(a.Name);
+                }
             }
             catch (Exception ex) { Program.Log(ex); }
+            HotkeyFailures = failed;
+            return failed;
+        }
+
+        /// <summary>Alle Kürzel abmelden – auch beim Aufnehmen eines neuen Kürzels in den Einstellungen, damit der Tastendruck dort ankommt.</summary>
+        public void UnregisterHotkeys()
+        {
+            if (hwnd == IntPtr.Zero) return;
+            foreach (var a in HotkeyActions) { try { Native.UnregisterHotKey(hwnd, a.Id); } catch { } }
         }
 
         void OnHotkey(int id)
@@ -4768,6 +5857,23 @@ namespace DynamicIsland
                     break;
                 case 8: if (Settings.AiEnabled) StartOcr(); break;
                 case 9: ShowTodo(true); break;
+                case 10: StartTimer(TimeSpan.FromSeconds(Math.Max(10, Settings.LastTimerSeconds))); break;
+                case 11: OpenSetup(); break;
+                case 12:
+                    Settings.NotchMode = !Settings.NotchMode;
+                    ApplySettings();
+                    Alert("notch-toggle", 1.8, g =>
+                    {
+                        g.Glyph = ""; g.Accent = Ui.Accent;
+                        g.LeftText = "Notch-Modus"; g.RightText = Settings.NotchMode ? "An" : "Aus";
+                        g.RightColor = Color.FromArgb(170, 255, 255, 255);
+                        g.CompactW = 240;
+                    });
+                    break;
+                case 13:
+                    if (HasBattery) ShowChargingAlert(OnAc, BatteryPct);
+                    else Alert("nobat", 2, g => { g.Glyph = ""; g.Accent = Ui.Gray; g.LeftText = "Kein Akku"; g.RightText = "Netzbetrieb"; g.RightColor = Ui.Gray; g.CompactW = 230; });
+                    break;
                 case 4:
                     // in einer Teams-Besprechung (und keinem Discord-Kanal): Teams-Mikro
                     if (Teams.Active && Discord.Channel == null)
@@ -5064,6 +6170,78 @@ namespace DynamicIsland
                 });
             }
             lastCaps = caps;
+        }
+
+        // ---- Flugmodus und Bluetooth ----
+        // Windows meldet Flugmodus nicht direkt: gehen WLAN und Bluetooth (und Mobilfunk) gemeinsam aus, ist es der Flugmodus.
+        readonly List<Windows.Devices.Radios.Radio> radios = new();
+        Dictionary<Windows.Devices.Radios.Radio, bool> radioOn = new();
+        DispatcherTimer radioDebounce;
+        bool? lastAirplane;
+
+        async Task WatchRadiosAsync()
+        {
+            try
+            {
+                foreach (var r in await Windows.Devices.Radios.Radio.GetRadiosAsync())
+                {
+                    if (r.Kind == Windows.Devices.Radios.RadioKind.FM || r.Kind == Windows.Devices.Radios.RadioKind.Other) continue;
+                    radios.Add(r);
+                    radioOn[r] = r.State == Windows.Devices.Radios.RadioState.On;
+                    r.StateChanged += (s, e) => Dispatcher.BeginInvoke(new Action(() => { radioDebounce?.Stop(); radioDebounce?.Start(); }));
+                }
+                radioDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+                radioDebounce.Tick += (s, e) => { radioDebounce.Stop(); RadiosChanged(); };
+                lastAirplane = radios.Count > 0 && radios.All(r => !radioOn[r]);
+            }
+            catch { }
+        }
+
+        void RadiosChanged()
+        {
+            var before = new Dictionary<Windows.Devices.Radios.Radio, bool>(radioOn);
+            foreach (var r in radios) radioOn[r] = r.State == Windows.Devices.Radios.RadioState.On;
+            var changed = radios.Where(r => before[r] != radioOn[r]).ToList();
+            if (changed.Count == 0 || !Settings.ShowRadios) { lastAirplane = radios.All(r => !radioOn[r]); return; }
+
+            bool allOff = radios.All(r => !radioOn[r]);
+            // Flugmodus: mehrere Funkarten auf einmal aus bzw. aus „alles aus“ wieder an
+            if (changed.Count >= 2 && (allOff || lastAirplane == true))
+            {
+                ShowAirplaneAlert(allOff);
+                lastAirplane = allOff;
+                return;
+            }
+            lastAirplane = allOff;
+            var bt = changed.FirstOrDefault(r => r.Kind == Windows.Devices.Radios.RadioKind.Bluetooth);
+            if (bt != null) ShowBluetoothRadioAlert(radioOn[bt]);
+        }
+
+        public void ShowAirplaneAlert(bool on)
+        {
+            var c = on ? EventColor("radio", Ui.Orange) : Ui.Gray;
+            double sp = IconSpeed("radio"); var pp = LaptopParts("radio");
+            LaptopAlert("radio", "radio", 2.0, c, s => LaptopAnims.Plane(s, on, c, sp, pp), on ? "Flugmodus an" : "Flugmodus aus",
+                on ? "WLAN und Bluetooth sind aus" : "Funk wieder an", g =>
+                {
+                    g.Glyph = "";
+                    g.LeftText = on ? "Flugmodus an" : "Flugmodus aus";
+                    g.RightText = null;
+                    g.CompactW = 220;
+                }, tap: () => { Open("ms-settings:network-airplanemode"); return true; });
+        }
+
+        public void ShowBluetoothRadioAlert(bool on)
+        {
+            var c = on ? EventColor("radio", Ui.Blue) : Ui.Gray;
+            double sp = IconSpeed("radio"); var pp = LaptopParts("radio");
+            LaptopAlert("radio", "radio", 1.8, c, s => LaptopAnims.Bluetooth(s, on, c, sp, pp), on ? "Bluetooth an" : "Bluetooth aus", null, g =>
+            {
+                g.Glyph = "";
+                g.LeftText = on ? "Bluetooth an" : "Bluetooth aus";
+                g.RightText = null;
+                g.CompactW = 220;
+            }, tap: () => { Open("ms-settings:bluetooth"); return true; });
         }
 
         // ---- Bildschirmfoto-Vorschau ----
@@ -5406,9 +6584,19 @@ namespace DynamicIsland
             HasBattery = ps.BatteryFlag != 128 && ps.BatteryFlag != 255 && ps.BatteryLifePercent != 255;
             BatteryPct = ps.BatteryLifePercent == 255 ? -1 : ps.BatteryLifePercent;
             OnAc = ps.ACLineStatus == 1;
-            if (!powerInit) { powerInit = true; lastAc = OnAc; lastPct = BatteryPct; return; }
+            Power.Update(HasBattery, BatteryPct, OnAc, ps.BatteryLifeTime);
+            PollPowerMode();
+            if (!powerInit)
+            {
+                powerInit = true; lastAc = OnAc; lastPct = BatteryPct;
+                if (HasBattery) _ = Power.RefreshReportAsync();   // Akku-Zustand und Ladezyklen im Hintergrund
+                return;
+            }
 
             if (HasBattery && OnAc != lastAc) ShowChargingAlert(OnAc, BatteryPct);
+            // Kritisch: ohne Netz auf 5 % – große Warnung mit Countdown; Einstecken nimmt sie weg
+            if (HasBattery && !OnAc && Settings.BatteryCritical && BatteryPct >= 0 && lastPct > 5 && BatteryPct <= 5) ShowBatteryCritical();
+            if (OnAc && activities.FirstOrDefault(a => a.Id == "batcrit") is Activity crit) { crit.Finished = true; Relayout(); }
             if (HasBattery && !OnAc && BatteryPct >= 0 &&
                 ((lastPct > 20 && BatteryPct <= 20) || (lastPct > 10 && BatteryPct <= 10)))
             {
@@ -5420,30 +6608,247 @@ namespace DynamicIsland
                     g.Accent = Ui.Red;
                     g.Title = "Akku schwach";
                     g.Subtitle = $"Noch {pct} % – Ladegerät anschließen";
-                    g.RightFactory = () => { var b = new BatteryIcon(); b.Set(pct, false); return b; };
+                    g.RightFactory = () => { var b = new BatteryIcon(); b.Set(pct, false); b.Pulse(Ui.Red); return b; };
                 });
             }
+            // Akku voll: beim Laden die eingestellte Grenze erreicht (einmal pro Ladevorgang)
+            int fullAt = Math.Max(50, Math.Min(100, Settings.BatteryFullAt));
+            if (HasBattery && OnAc && Settings.BatteryFullAlert && BatteryPct >= fullAt && lastPct >= 0 && lastPct < fullAt)
+                ShowBatteryFullAlert(BatteryPct);
             lastAc = OnAc;
             lastPct = BatteryPct;
         }
 
-        public void ShowChargingAlert(bool charging, int pct)
+        /// <summary>„Akku voll“ (bzw. „Akku bei 80 %“): Banner mit vollem Akku, dazu kurzes Aufleuchten in der Ladefarbe.</summary>
+        public void ShowBatteryFullAlert(int pct)
         {
+            var color = ChargeColor();
+            bool full = pct >= 100;
+            Alert("batfull", 5, g =>
+            {
+                g.Banner = true;
+                g.Glyph = "";
+                g.Accent = color;
+                g.Title = full ? "Akku voll" : $"Akku bei {pct} %";
+                g.Subtitle = full ? "Ladegerät kann ab" : "Für einen schonenden Akku jetzt abstecken";
+                g.RightFactory = () => { var b = new BatteryIcon(); b.Set(pct, true, Settings.ChargeAnim ? "fill,bolt" : null, ChargeAnimSpeedFactor(Settings.ChargeAnimSpeed), color); return b; };
+            });
+            Glow(color);
+        }
+
+        /// <param name="place">Ort für ein Beispiel (island / left / right) – null = aus den Einstellungen.</param>
+        public void ShowChargingAlert(bool charging, int pct, string place = null)
+        {
+            place ??= Settings.ChargePlace;
             pct = Math.Max(0, pct);
+            var color = ChargeColor();
+            string anim = Settings.ChargeAnim ? Settings.ChargeAnimParts : null;
+            double speed = ChargeAnimSpeedFactor(Settings.ChargeAnimSpeed);
+            // Am Bildschirmrand statt in der Island: eigene kleine Pille links oder rechts oben
+            if (place == "left" || place == "right")
+            {
+                var accent = charging ? color : Ui.Gray;
+                var b = new BatteryIcon();
+                b.Set(pct, charging, anim, speed, color);
+                var content = Ui.HStack(7,
+                    Ui.Glyph("", 15, Ui.Br(accent)),
+                    Ui.Text(ChargeLabel(charging, pct), 13, Ui.White, true, true),
+                    new Border { Width = 10 },
+                    Ui.Text($"{pct} %", 13.5, charging ? Ui.Br(color) : Ui.White, true, true),
+                    b);
+                content.VerticalAlignment = VerticalAlignment.Center;
+                SideToast.Show(content, place == "right", MonRect);
+                return;
+            }
             Alert("power", 3.5, g =>
             {
                 g.Glyph = "";
-                g.Accent = charging ? Ui.Green : Ui.Gray;
-                g.LeftText = charging ? "Lädt" : "Akkubetrieb";
+                g.Accent = charging ? color : Ui.Gray;
+                g.LeftText = ChargeLabel(charging, pct);
+                // Lade- bzw. Restzeit kommt von Windows oft erst ein paar Sekunden nach dem Einstecken – live nachtragen
+                g.Ticker = a => a.LeftText = ChargeLabel(charging, pct);
+                g.TapAction = () => { ShowBattery(); return true; };
                 g.CompactW = 280;
                 g.RightFactory = () =>
                 {
                     var b = new BatteryIcon();
-                    b.Set(pct, charging);
-                    return Ui.HStack(7, Ui.Text($"{pct} %", 13.5, charging ? Ui.Br(Ui.Green) : Ui.White, true, true), b);
+                    b.Set(pct, charging, anim, speed, color);
+                    return Ui.HStack(7, Ui.Text($"{pct} %", 13.5, charging ? Ui.Br(color) : Ui.White, true, true), b);
                 };
             });
         }
+
+        /// <summary>„Lädt · voll in 45 min“ / „Akku · noch 3:20 h“ – ohne bekannte Zeit nur „Lädt“ bzw. „Akkubetrieb“.</summary>
+        public string ChargeLabel(bool charging, int pct)
+        {
+            if (!Settings.ShowBatteryTime) return charging ? "Lädt" : "Akkubetrieb";
+            if (charging)
+            {
+                if (pct >= 100) return "Voll geladen";
+                return Power.TimeToFull is TimeSpan f ? "Lädt · voll in " + PowerInfo.Duration(f) : "Lädt";
+            }
+            return Power.TimeLeft is TimeSpan l ? "Akku · noch " + PowerInfo.Duration(l) : "Akkubetrieb";
+        }
+
+        // ---- Energiemodus und Energiesparmodus ----
+        string lastPowerMode;
+        bool? lastSaver;
+
+        void PollPowerMode()
+        {
+            string mode = PowerInfo.PowerMode();
+            bool saver = PowerInfo.EnergySaverOn();
+            bool first = lastSaver == null;
+            if (!first && Settings.ShowPowerMode)
+            {
+                if (saver != lastSaver) ShowEnergySaverAlert(saver);
+                else if (mode != null && lastPowerMode != null && mode != lastPowerMode) ShowPowerModeAlert(mode);
+            }
+            lastPowerMode = mode ?? lastPowerMode;
+            lastSaver = saver;
+        }
+
+        public void ShowPowerModeAlert(string mode, string fromMode = null)
+        {
+            var c = EventColor("powermode", mode == "efficiency" ? Ui.Green : mode == "performance" ? Ui.Orange : Ui.Blue);
+            double sp = IconSpeed("powermode"); var pp = LaptopParts("powermode");
+            LaptopAlert("powermode", "powermode", 2.8, c, s => LaptopAnims.PowerGauge(s, mode, fromMode, c, sp, pp),
+                "Energiemodus", PowerInfo.ModeName(mode), g =>
+                {
+                    g.Glyph = PowerInfo.ModeGlyph(mode);
+                    g.LeftText = "Energiemodus";
+                    g.RightText = PowerInfo.ModeName(mode);
+                    g.RightColor = Color.FromArgb(200, 255, 255, 255);
+                    g.CompactW = 290;
+                });
+        }
+
+        public void ShowEnergySaverAlert(bool on)
+        {
+            var c = EventColor("powermode", on ? Ui.Yellow : Ui.Gray);
+            double sp = IconSpeed("powermode"); var pp = LaptopParts("powermode");
+            LaptopAlert("powermode", "powermode", 2.8, c, s => LaptopAnims.Leaf(s, on, c, sp, pp),
+                "Energiesparmodus", on ? "An – Windows spart Akku" : "Aus", g =>
+                {
+                    g.Glyph = BatteryActivity.Glyph;
+                    g.LeftText = "Energiesparmodus";
+                    g.RightText = on ? "An" : "Aus";
+                    g.RightColor = on ? c : Ui.Gray;
+                    g.CompactW = 270;
+                });
+        }
+
+        /// <summary>Energiemodus aus der Island umschalten (Akku-Seite).</summary>
+        public void SetPowerMode(string mode)
+        {
+            string before = lastPowerMode ?? PowerInfo.PowerMode();
+            if (!PowerInfo.SetPowerMode(mode)) return;
+            lastPowerMode = mode;   // kein zweiter Hinweis durch die nächste Abfrage
+            ShowPowerModeAlert(mode, before);
+        }
+
+        // ---- Animationen der Laptop-Hinweise (Einstellungen › Animationen › Pro Ereignis) ----
+        /// <summary>Gewählte Teile der Laptop-Animation (Einstellungen › Animationen › Laptop › Ablauf); fehlt = alle.</summary>
+        public HashSet<string> LaptopParts(string evt)
+        {
+            string v = Settings.LaptopAnimParts != null && Settings.LaptopAnimParts.TryGetValue(evt, out var p) && p != null ? p : LaptopAnims.DefaultParts(evt);
+            var set = new HashSet<string>(v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            if (Ui.Clean)   // Clean: kein Zittern, Aufspringen oder Blitzen – sofern dann noch etwas übrig bleibt
+            {
+                var calm = new HashSet<string>(set.Where(x => x != "shake" && x != "pop" && x != "flash"));
+                if (calm.Count > 0) set = calm;
+            }
+            return set;
+        }
+
+        /// <summary>Ort des Laptop-Hinweises: island, left, right (die Warnung mit Countdown bleibt immer in der Island).</summary>
+        public string LaptopPlace(string evt) =>
+            evt != "batcrit" && Settings.LaptopPlace != null && Settings.LaptopPlace.TryGetValue(evt, out var p) && (p == "left" || p == "right") ? p : "island";
+
+        /// <summary>Tempo des bewegten Symbols: 0 = ruhig, sonst Faktor (Langsam 0,6 · Normal 1 · Schnell 1,6).</summary>
+        public double IconSpeed(string evt)
+        {
+            string v = Settings.IconMotion != null && Settings.IconMotion.TryGetValue(evt, out var m) ? m : "normal";
+            double f = v switch { "off" => 0, "slow" => 0.6, "fast" => 1.6, _ => 1 };
+            return Ui.Clean ? f * 0.8 : f;   // Clean: etwas ruhiger
+        }
+
+        /// <summary>Laptop-Hinweis mit bewegtem Symbol. „App“ an → große Ansicht (Island wird länger), sonst kleiner Hinweis;
+        /// Licht und Hüpfen nach der Wahl für dieses Ereignis. noSpotlight: immer als Hinweis (z. B. Warnung mit Countdown).
+        /// tap: Antippen (Standard: Akku-Seite).</summary>
+        GenericActivity LaptopAlert(string evt, string id, double seconds, Color c, Func<double, FrameworkElement> icon,
+                                    string title, string sub, Action<GenericActivity> setup, bool banner = false, Func<bool> tap = null, string place = null)
+        {
+            tap ??= () => { ShowBattery(); return true; };
+            // am Bildschirmrand statt in der Island: eigene kleine Pille links oder rechts oben (wie beim Laden)
+            place ??= LaptopPlace(evt);
+            if (!banner && (place == "left" || place == "right"))
+            {
+                var texts = Ui.VStack(0, Ui.Text(title, 13, Ui.White, true, true));
+                if (!string.IsNullOrEmpty(sub)) texts.Children.Add(Ui.Text(sub, 11, Ui.Dim, false));
+                texts.VerticalAlignment = VerticalAlignment.Center;
+                var content = Ui.HStack(9, icon(20), texts);
+                content.VerticalAlignment = VerticalAlignment.Center;
+                SideToast.Show(content, place == "right", MonRect, seconds);
+                return null;
+            }
+            if (!banner && SpotlightOn(evt))
+            {
+                SpotlightE(evt, () => icon(26), c, title, sub, seconds, tap);
+                return null;
+            }
+            var g = Alert(id, seconds, a =>
+            {
+                setup(a);
+                a.Accent = c;
+                a.IconFactory = icon;
+                a.TapAction = tap;
+            });
+            Celebrate(c, evt);
+            return g;
+        }
+
+        // ---- Akku kritisch ----
+        /// <summary>Große rote Warnung mit Countdown bis zum Ruhezustand. Bleibt, bis du einsteckst (höchstens 2 min).</summary>
+        public void ShowBatteryCritical(bool demo = false)
+        {
+            var until = Power.TimeLeft is TimeSpan t && t.TotalMinutes < 60 ? DateTime.Now + t : (DateTime?)null;
+            if (demo) until = DateTime.Now.AddMinutes(4);
+            int pct = demo ? 5 : Math.Max(0, BatteryPct);
+            var c = EventColor("batcrit", Ui.Red);
+            double sp = IconSpeed("batcrit"); var pp = LaptopParts("batcrit");
+            string Sub()
+            {
+                if (pp.Contains("count") && until is DateTime u)   // Countdown abschaltbar (Ablauf)
+                {
+                    var left = u - DateTime.Now;
+                    if (left.TotalSeconds > 0) return $"Noch {(int)left.TotalMinutes}:{left.Seconds:00} min – jetzt einstecken";
+                }
+                return pp.Contains("count") ? $"{pct} % – Windows geht gleich in den Ruhezustand" : $"{pct} % – jetzt einstecken";
+            }
+            LaptopAlert("batcrit", "batcrit", demo ? 8 : 120, c, s => Ui.Glyph("", s, Ui.Br(c)), "Akku kritisch", Sub(), g =>
+            {
+                g.Banner = true;
+                g.Glyph = "";
+                g.Title = "Akku kritisch";
+                g.TitleColor = c;
+                g.Subtitle = Sub();
+                g.Ticker = a => a.Subtitle = Sub();
+                g.RightFactory = () => LaptopAnims.CriticalBattery(pct, c, sp, pp);
+            }, banner: true);
+        }
+
+        /// <summary>Farbe beim Laden aus den Einstellungen (Standard: Grün).</summary>
+        public Color ChargeColor() =>
+            !string.IsNullOrEmpty(Settings.ChargeColor) && CatStyle.TryColor(Settings.ChargeColor, out var c) ? c : Ui.Green;
+
+        /// <summary>Zeitfaktor der Lade-Animation: langsam / normal / schnell.</summary>
+        public static double ChargeAnimSpeedFactor(string speed) => (speed switch
+        {
+            "slow" => 1.6,
+            "fast" => 0.6,
+            _ => 1.0
+        }) * (Ui.Clean ? 1.25 : 1.0);   // Clean: etwas ruhiger
 
         // ---- Kamera / Mikrofon ----
         List<string> lastCam = new List<string>(), lastMic = new List<string>();
@@ -5708,10 +7113,61 @@ namespace DynamicIsland
         });
 
         // ---- Netzwerk ----
+        string lastWifi;
+        int wifiCheckId;
+        DispatcherTimer wifiDebounce;
+
         void OnNetworkChanged(object sender, NetworkAvailabilityEventArgs e)
         {
             bool on = e.IsAvailable;
-            Dispatcher.BeginInvoke(new Action(() => Alert("net", 2.5, g =>
+            if (!on) lastWifi = null;
+            // online und WLAN-Name an: der WLAN-Hinweis (mit Namen) ersetzt „Online“, falls es ein WLAN ist
+            if (on && Settings.ShowWifiName) { _ = CheckWifi(true, false); return; }
+            Dispatcher.BeginInvoke(new Action(() => ShowNetAlert(on)));
+        }
+
+        /// <summary>Adressen ändern sich auch beim Wechsel von einem WLAN ins andere – dann den neuen Namen zeigen.</summary>
+        void OnNetworkAddressChanged(object sender, EventArgs e) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!Settings.ShowWifiName) return;
+            // Windows meldet beim Verbinden mehrere Änderungen kurz hintereinander → kurz abwarten
+            wifiDebounce ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+            wifiDebounce.Stop();
+            wifiDebounce.Tick -= WifiDebounceTick;
+            wifiDebounce.Tick += WifiDebounceTick;
+            wifiDebounce.Start();
+        }));
+
+        void WifiDebounceTick(object sender, EventArgs e)
+        {
+            wifiDebounce.Stop();
+            _ = CheckWifi(false, false);
+        }
+
+        /// <summary>Fragt das aktuelle WLAN ab. onlineAlert: auf jeden Fall etwas zeigen (sonst „Online“), silent: nur merken.</summary>
+        async System.Threading.Tasks.Task CheckWifi(bool onlineAlert, bool silent)
+        {
+            int id = ++wifiCheckId;
+            string ssid = await System.Threading.Tasks.Task.Run(Native.CurrentWifiName);
+            if (id != wifiCheckId) return;   // eine neuere Abfrage läuft schon
+            bool changed = ssid != null && ssid != lastWifi;
+            lastWifi = ssid;
+            if (silent) return;
+            if (ssid != null && (changed || onlineAlert)) ShowWifiAlert(ssid);
+            else if (onlineAlert) ShowNetAlert(true);
+        }
+
+        public void ShowWifiAlert(string ssid) => Alert("net", 3, g =>
+        {
+            g.Glyph = "";
+            g.Accent = Ui.Blue;
+            g.LeftText = ssid;
+            g.RightText = "Verbunden";
+            g.RightColor = Color.FromArgb(170, 255, 255, 255);
+            g.CompactW = Math.Min(340, Math.Max(250, 150 + ssid.Length * 7.5));
+        });
+
+        void ShowNetAlert(bool on) => Alert("net", 2.5, g =>
             {
                 g.Glyph = "";
                 g.Accent = on ? Ui.Green : Ui.Red;
@@ -5719,8 +7175,7 @@ namespace DynamicIsland
                 g.RightText = on ? "Verbunden" : "Kein Netzwerk";
                 g.RightColor = Color.FromArgb(170, 255, 255, 255);
                 g.CompactW = 250;
-            })));
-        }
+            });
 
         // ---- Vollbild ----
         void PollFullscreen()
@@ -5918,7 +7373,8 @@ namespace DynamicIsland
                     shelf = Shelf.Items.Count,
                     claude = ClaudeStateJson(),
                     weather = Weather.HasData ? new { temp = Math.Round(Weather.Temp), code = Weather.Code, day = Weather.IsDay, text = WeatherService.Text(Weather.Code), place = Weather.Place } : null,
-                    next = NextEventJson()
+                    next = NextEventJson(),
+                    tour = AnimTourRunning ? new { step = animTourStep, count = AnimTourCount, busy = AnimBusy() } : null   // „Alle Animationen abspielen“
                 });
             });
         }
@@ -5954,7 +7410,35 @@ namespace DynamicIsland
         {
             if (path.StartsWith("/claude-limits")) { Claude.HandleLimits(body); return; }   // Statuszeile: Nutzungs-Limits
             if (path.StartsWith("/logitech")) { ShowLogitech(); return; }                       // Akku von Maus & Tastatur zeigen
+            if (path.StartsWith("/test") && q["event"] == "snap" && q["path"] is string snapPath) { SnapIsland(snapPath); return; }   // nur die Island als Bild speichern (Tests, ohne Bildschirmfoto)
+            if (path.StartsWith("/test") && q["event"] == "office") { OfficeDemo(); return; }   // Büro mit Beispiel-Agenten vorführen
+            if (path.StartsWith("/test") && q["event"] == "laptop")   // Laptop-Hinweise vorführen: kind=crit|mode|saver|saveroff|monitor|monoff|plane|planeoff|bt|btoff|page
+            {
+                switch (q["kind"]) { case "crit": ShowBatteryCritical(true); break; case "mode": ShowPowerModeAlert("performance", "efficiency"); break; case "saver": ShowEnergySaverAlert(true); break; case "saveroff": ShowEnergySaverAlert(false); break; case "monitor": ShowMonitorAlert(true); break; case "monoff": ShowMonitorAlert(false, null, 1); break; case "plane": ShowAirplaneAlert(true); break; case "planeoff": ShowAirplaneAlert(false); break; case "bt": ShowBluetoothRadioAlert(true); break; case "btoff": ShowBluetoothRadioAlert(false); break; default: ShowBattery(); break; }
+                return;
+            }
             if (path.StartsWith("/test") && q["event"] == "battery") { PreviewBatteryGlow(int.TryParse(q["pct"], out var bp) ? Math.Max(0, Math.Min(100, bp)) : 50); return; }   // Licht nach Akkustand vorführen
+            if (path.StartsWith("/test") && q["event"] == "tour") { PlayAllAnimations(); return; }   // alle Animationen nacheinander (erneut = stoppen)
+            if (path.StartsWith("/test") && q["event"] == "stopall") { StopAllTestAnimations(); return; }   // alle Test-Animationen stoppen
+            if (path.StartsWith("/test") && q["event"] == "appledesign") { RunAppleDesignTest(null); return; }   // Apple Design Test (Ergebnis in apple-design-test.txt im Datenordner)
+            if (path.StartsWith("/test") && q["event"] == "style") { TestAnimStyle(q["clean"] != "0"); return; }   // Beispiel im Clean- (?clean=1) bzw. Standard-Stil (?clean=0)
+            if (path.StartsWith("/test") && q["event"] == "setsnap" && q["snap"] != null)   // Einstellungsseite öffnen und als Bild speichern (?page=…&snap=Datei)
+            {
+                OpenSetup(q["page"]);
+                if (q["open"] != null) setupWin?.OpenSections(q["open"]);   // ?open=anim-charge,… klappt Zeilen auf
+                var st = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+                st.Tick += (s, e) => { st.Stop(); setupWin?.Snap(q["snap"]); };
+                st.Start();
+                return;
+            }
+            if (path.StartsWith("/test") && q["event"] == "glow")   // Licht-Effekt direkt vorführen (?style=orbit|halo|shine|ring, ?hop=1 hüpft dazu, ?snap=Datei&at=ms speichert ein Bild zu diesem Zeitpunkt)
+            {
+                if (q["alert"] != null) TestEvent(q["alert"], EventColor(q["alert"], Ui.Blue));   // ?alert=claude|message …: Hinweis dazu auslösen
+                if (q["style"] != "none") Glow(Ui.Blue, q["style"] ?? "orbit");
+                if (q["hop"] == "1") Bounce();
+                if (q["snap"] != null) { var st = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(int.TryParse(q["at"], out var at) ? at : 300) }; st.Tick += (s, e) => { st.Stop(); SnapIsland(q["snap"]); }; st.Start(); }   // ein Bild nach ?at= ms (Bild dauert ~1 s, darum nur eins)
+                return;
+            }
             if (path.StartsWith("/test") && q["event"] == "msg") { ShowMessage(q["app"] ?? "WhatsApp", q["title"] ?? "Luca", q["body"] ?? "Kommst du heute noch?", null, null); return; }   // echte Nachricht vorführen (Verlauf, App-Farbe)
             if (path.StartsWith("/test") && q["event"] == "song") { PlayerUi.TestChange = q["dir"] == "-1" ? -1 : 1; return; }   // Songwechsel-Animation im Player vorführen
             if (path.StartsWith("/test") && q["event"] == "pause") { PlayerUi.TestToggle = true; return; }   // Play/Pause-Animation im offenen Player vorführen (2,5 s)
@@ -6145,13 +7629,15 @@ namespace DynamicIsland
             items.Add(MItem("Apple Pay", () => Demos.Pay(this)));
             items.Add(MItem("AirPods verbunden", () => Demos.AirPods(this)));
             items.Add(MItem("Laden", () => Demos.Charging(this)));
+            items.Add(MItem("Laden am Rand (rechts oben)", () => ShowChargingAlert(true, 78, "right")));
+            items.Add(MItem("WLAN verbunden", () => ShowWifiAlert("Mein WLAN")));
+            items.Add(MItem("Notch-Modus", PreviewNotch));
             items.Add(MItem("Stummmodus", () => Demos.Silent(this)));
             items.Add(new Separator());
-            items.Add(MItem("Alle Demos beenden", () =>
-            {
-                foreach (var a in activities.Where(x => x.Id.StartsWith("demo")).ToList()) a.Finished = true;
-                Relayout();
-            }));
+            items.Add(MItem(AnimTourRunning ? "Animationen-Vorführung stoppen" : "Alle Animationen abspielen", PlayAllAnimations));
+            items.Add(MItem("Apple Design Test", OpenAppleDesignTest));
+            items.Add(new Separator());
+            items.Add(MItem("Alle Test-Animationen stoppen", StopAllTestAnimations));
         }
 
         void AddSettingsItems(ItemCollection items)
@@ -6224,6 +7710,8 @@ namespace DynamicIsland
             CatView.Walk = Settings.CatsWalk;     // Katzen: neben der Island herumlaufen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
+            if (cleanDemo == null) Ui.Clean = Settings.CleanAnim;
+            ApplyNotch();
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
             RefreshCatsIfChanged();   // nicht bei jeder Einstellung neu aufbauen (weckte die Katzen und ließ eine hüpfen)
             if (!Settings.ClaudeEnabled) Claude.Clear();   // Claude aus: laufende Kreise sofort weg statt einzufrieren
