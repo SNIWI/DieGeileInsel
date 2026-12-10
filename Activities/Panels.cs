@@ -108,7 +108,7 @@ namespace DynamicIsland
         int Rows => Math.Max(1, (Math.Min(Items.Count, Shortcuts.MaxShown) + 4) / 5);
 
         public override double CompactWidth => 200;
-        public override Size ExpandedSize => new Size(440, 74 + Rows * 78);
+        public override Size ExpandedSize => new Size(440, Items.Count == 0 ? 200 : 74 + Rows * 78);   // leer: Platz für Symbol, Text, Knopf
 
         public override FrameworkElement BuildCompact() =>
             Ui.Row3(Ui.HStack(7, Ui.Glyph("", 14, Ui.AccentBrush), Ui.Text("Kurzbefehle", 13, Ui.White)), null, null, new Thickness(13, 0, 15, 0));
@@ -122,9 +122,7 @@ namespace DynamicIsland
 
             if (Items.Count == 0)
             {
-                var empty = Ui.Text("Noch keine Kurzbefehle. Tippe auf „Bearbeiten“.", 12.5, Ui.Dim, false);
-                empty.Margin = new Thickness(0, 14, 0, 0);
-                root.Children.Add(empty);
+                root.Children.Add(Ui.EmptyState(DashTiles.Get("shortcuts")?.Glyph, "Noch keine Kurzbefehle", "Kurzbefehle anlegen", () => host.OpenSetup()));
                 return root;
             }
 
@@ -170,7 +168,7 @@ namespace DynamicIsland
         public void Reload() => files = host.Downloads.Recent(5);
 
         public override double CompactWidth => 200;
-        public override Size ExpandedSize => new Size(430, 70 + Math.Max(1, files.Count) * 46);
+        public override Size ExpandedSize => new Size(430, files.Count == 0 ? 170 : 70 + files.Count * 46);
 
         public override FrameworkElement BuildCompact() =>
             Ui.Row3(Ui.HStack(7, Ui.Glyph("", 14, Ui.AccentBrush), Ui.Text("Downloads", 13, Ui.White)), null, null, new Thickness(13, 0, 15, 0));
@@ -185,9 +183,7 @@ namespace DynamicIsland
             var list = new StackPanel();
             if (files.Count == 0)
             {
-                var empty = Ui.Text("Noch keine Dateien im Downloads-Ordner", 12.5, Ui.Dim, false);
-                empty.Margin = new Thickness(0, 8, 0, 0);
-                list.Children.Add(empty);
+                list.Children.Add(Ui.EmptyState("", "Noch keine Dateien im Downloads-Ordner"));
             }
             foreach (var f in files)
             {
@@ -336,6 +332,8 @@ namespace DynamicIsland
     public sealed class DashTile
     {
         public string Key, Label, Glyph;
+        /// <summary>Kurzer Name für die runde Kachel der Startseite (sonst <see cref="Label"/>).</summary>
+        public string Short;
         public Color Tint = Colors.White;
         public bool Emoji;
         public Action<IslandWindow> Run;
@@ -361,7 +359,7 @@ namespace DynamicIsland
             new DashTile { Key = "screenshot", Label = "Screenshot",    Glyph = "", Tint = Ui.Teal,   Run = h => IslandWindow.Open("ms-screenclip:") },
             new DashTile { Key = "player",     Label = "Player",        Glyph = "\uE8D6", Tint = Ui.Pink,   Run = h => h.ShowPlayer() },
             new DashTile { Key = "apps",       Label = "Apps",          Glyph = "\uE7C4", Tint = Ui.Blue,   Run = h => h.ShowApps() },
-            new DashTile { Key = "clipboard",  Label = "Zwischenablage", Glyph = "\uE77F", Tint = Ui.Teal,  Run = h => h.ShowClipboardHistory() },
+            new DashTile { Key = "clipboard",  Label = "Zwischenablage", Short = "Kopiert", Glyph = "\uE77F", Tint = Ui.Teal,  Run = h => h.ShowClipboardHistory() },
             new DashTile { Key = "messages",   Label = "Nachrichten",   Glyph = "\uE8BD", Tint = Ui.Blue,  Run = h => h.ShowMessageHistory() },
             new DashTile { Key = "brightness", Label = "Helligkeit",    Glyph = "\uE706", Tint = Ui.Yellow, Run = h => h.ShowBrightness() },
             new DashTile { Key = "airpods",    Label = "Bluetooth",     Glyph = "\uE702", Tint = Ui.Blue,   Run = h => h.ShowBluetooth() },
@@ -373,9 +371,9 @@ namespace DynamicIsland
             new DashTile { Key = "office",     Label = "Büro",          Glyph = OfficeActivity.Glyph, Tint = ClaudeTracker.Orange, Run = h => h.ShowOffice() },
             new DashTile { Key = "calendar",  Label = "Kalender",      Glyph = "\uE787", Tint = Ui.Red,    Run = h => h.ShowCalendar() },
             new DashTile { Key = "ai",         Label = "KI-Chat",        Glyph = "\uE8BD", Tint = Ui.Purple, Run = h => h.ShowAi(true) },
-            new DashTile { Key = "logitech", Label = "Maus & Tastatur", Glyph = "", Tint = Ui.Teal, Run = h => h.ShowLogitech() },
-            new DashTile { Key = "claudevoice", Label = "Claude diktieren", Glyph = "", Tint = ClaudeTracker.Orange, Run = h => h.ClaudeVoice() },
-            new DashTile { Key = "claudelimits", Label = "Claude-Limits", Glyph = "", Tint = ClaudeTracker.Orange, Run = h => h.ShowClaudeLimits() },
+            new DashTile { Key = "logitech", Label = "Maus & Tastatur", Short = "Maus", Glyph = "", Tint = Ui.Teal, Run = h => h.ShowLogitech() },
+            new DashTile { Key = "claudevoice", Label = "Claude diktieren", Short = "Diktieren", Glyph = "", Tint = ClaudeTracker.Orange, Run = h => h.ClaudeVoice() },
+            new DashTile { Key = "claudelimits", Label = "Claude-Limits", Short = "Limits", Glyph = "", Tint = ClaudeTracker.Orange, Run = h => h.ShowClaudeLimits() },
             new DashTile { Key = "ocr",        Label = "Text lesen",    Glyph = "\uE722", Tint = Ui.Purple, Run = h => h.StartOcr() },
             new DashTile { Key = "lock",       Label = "Sperren",       Glyph = "", Tint = Ui.WhiteC, Run = h => h.LockPc() },
             new DashTile { Key = "cats",       Label = "Katzen",        Glyph = "\U0001F431", Emoji = true, Run = h => h.OpenSetup("cats") },
@@ -430,7 +428,7 @@ namespace DynamicIsland
 
         int Rows => Math.Max(1, Math.Min(MaxRows, host.ClipHistory.Count));
         public override double CompactWidth => 220;
-        public override Size ExpandedSize => new Size(430, 74 + Rows * 44);
+        public override Size ExpandedSize => new Size(430, host.ClipHistory.Count == 0 ? 170 : 92 + Rows * 44);
 
         public override FrameworkElement BuildCompact() =>
             Ui.Row3(Ui.HStack(7, Ui.Glyph("", 14, Ui.Br(Ui.Teal)), Ui.Text("Zwischenablage", 13, Ui.White)), null, null, new Thickness(13, 0, 15, 0));
@@ -440,14 +438,12 @@ namespace DynamicIsland
         public override FrameworkElement BuildExpanded()
         {
             var root = new StackPanel { Margin = Ui.PageMargin };
-            root.Children.Add(Ui.PageHead("Zwischenablage", host.ClipHistory.Count > 0 ? host.ClipHistory.Count + " Einträge" : null, ("\uE74D", "Leeren", host.ClipHistory.Count > 0 ? host.ClearClipHistory : (Action)null)));
+            root.Children.Add(Ui.PageHead("Zwischenablage", host.ClipHistory.Count > 0 ? host.ClipHistory.Count + (host.ClipHistory.Count == 1 ? " Eintrag" : " Einträge") : null, ("\uE74D", "Leeren", host.ClipHistory.Count > 0 ? host.ClearClipHistory : (Action)null)));
 
             var list = new StackPanel();
             if (host.ClipHistory.Count == 0)
             {
-                var empty = Ui.Text("Noch nichts kopiert", 12.5, Ui.Dim, false);
-                empty.Margin = new Thickness(0, 12, 0, 12);
-                list.Children.Add(empty);
+                list.Children.Add(Ui.EmptyState("", "Noch nichts kopiert"));
             }
             foreach (var c in host.ClipHistory.Take(MaxRows))
             {
@@ -503,7 +499,7 @@ namespace DynamicIsland
 
         int Rows => Math.Max(1, Math.Min(5, host.MsgHistory.Count));
         public override double CompactWidth => 220;
-        public override Size ExpandedSize => new Size(460, 74 + Rows * 44);
+        public override Size ExpandedSize => new Size(460, host.MsgHistory.Count == 0 ? 170 : 92 + Rows * 44);
 
         public override FrameworkElement BuildCompact() =>
             Ui.Row3(Ui.HStack(7, Ui.Glyph("", 14, Ui.Br(Ui.Blue)), Ui.Text("Nachrichten", 13, Ui.White)), null, null, new Thickness(13, 0, 15, 0));
@@ -534,9 +530,7 @@ namespace DynamicIsland
             var list = new StackPanel();
             if (n == 0)
             {
-                var empty = Ui.Text("Noch keine Nachrichten", 12.5, Ui.Dim, false);
-                empty.Margin = new Thickness(0, 12, 0, 12);
-                list.Children.Add(empty);
+                list.Children.Add(Ui.EmptyState("", "Noch keine Nachrichten"));
             }
             foreach (var m in host.MsgHistory.Take(MaxRows))
             {

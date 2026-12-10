@@ -320,8 +320,8 @@ namespace DynamicIsland
         // Katzen in der großen Island (seitlich, mit Kratzbaum)
         const double CatColW = 84;
         // Alle Seiten der großen Island haben dieselbe Größe
-        const double PageW = 420, PageH = 232; // alle Seiten gleich groß – mit Luft wie bei iOS
-        const double NavTop = 8;  // oben: kleine Seitensymbole (statt Punkten unten); der Inhalt beginnt etwas tiefer
+        const double PageW = 420, PageH = 248; // alle Seiten gleich groß – mit Luft wie bei iOS (inkl. Platz unter den Seitensymbolen)
+        const double NavTop = 24; // oben: kleine Seitensymbole mit feiner Linie darunter; der Inhalt beginnt darunter
         const double PageNat = 240; // Entwurfsgröße der Seiten (ExpandedSize)
         /// <summary>Verkleinerung der großen Island (Einstellungen → Allgemein → Große Island).</summary>
         double PageScale => Math.Max(0.6, Math.Min(1.0, Settings.PageScale <= 0 ? 1 : Settings.PageScale));
@@ -564,7 +564,7 @@ namespace DynamicIsland
             // beim Loslassen entscheidet die Wurfrichtung (Schwung) – nicht nur die Strecke.
             pill.PreviewMouseLeftButtonDown += (s, e) =>
             {
-                swipeTracking = expandedAct != null && !IsInside<DragBar>(e.OriginalSource as DependencyObject)
+                swipeTracking = expandedAct != null && !TileEditor.Active && !IsInside<DragBar>(e.OriginalSource as DependencyObject)
                                 && !IsInside<TextBox>(e.OriginalSource as DependencyObject);
                 swipeStart = e.GetPosition(contentHost);
                 swiped = false;
@@ -622,6 +622,7 @@ namespace DynamicIsland
             pill.LostMouseCapture += (s, e) =>
             {
                 if (pageDrag) { pageDrag = false; swipeTracking = false; SnapPageBack(0); }
+                if (pulling) { pulling = false; sizeW?.SetTarget(pullBaseW); sizeH?.SetTarget(pullBaseH); }
                 if (mouseDown) { mouseDown = false; holdTimer.Stop(); SpringBack(); }
                 if (rightDown) { rightDown = false; EndDrag(); }
             };
@@ -1088,9 +1089,23 @@ namespace DynamicIsland
                 {
                     var otr = old.RenderTransform as TranslateTransform;
                     if (otr == null || otr.IsFrozen) { otr = new TranslateTransform(otr?.X ?? 0, 0); old.RenderTransform = otr; }
-                    var oa = new DoubleAnimation(otr.X, -slideDir * pageWLocal, TimeSpan.FromMilliseconds(420)) { EasingFunction = new SpringEase { Damping = 1.0 } };
-                    oa.Completed += (s, e) => { contentHost.Children.Remove(gone); CachePage(gone); };
-                    otr.BeginAnimation(TranslateTransform.XProperty, oa);
+                    if (FluidSlide)
+                    {
+                        // alte Seite fliegt mit dem Schwung der Hand hinaus
+                        var ot = otr;
+                        double from = ot.X;
+                        ot.BeginAnimation(TranslateTransform.XProperty, null);
+                        ot.X = from;
+                        var os = new FluidSpring(from, v => ot.X = v) { Response = 0.45, Damping = 1.0 };
+                        os.Settled += () => { contentHost.Children.Remove(gone); CachePage(gone); };
+                        os.SetTarget(-slideDir * pageWLocal, SlideV);
+                    }
+                    else
+                    {
+                        var oa = new DoubleAnimation(otr.X, -slideDir * pageWLocal, TimeSpan.FromMilliseconds(420)) { EasingFunction = new SpringEase { Damping = 1.0 } };
+                        oa.Completed += (s, e) => { contentHost.Children.Remove(gone); CachePage(gone); };
+                        otr.BeginAnimation(TranslateTransform.XProperty, oa);
+                    }
                 }
                 else
                 {
@@ -1170,10 +1185,18 @@ namespace DynamicIsland
                 {
                     var tr = new TranslateTransform(slideStart, 0);
                     wrap.RenderTransform = tr;
-                    tr.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(slideStart, 0, TimeSpan.FromMilliseconds(420))
+                    if (FluidSlide)
                     {
-                        EasingFunction = new SpringEase { Damping = 1.0 }
-                    });
+                        // Apple: die Feder übernimmt das Tempo der Hand – ein Schnipser gleitet schnell, langsames Ziehen sanft
+                        slideIn?.Stop();
+                        var ns = slideIn = new FluidSpring(slideStart, v => tr.X = v) { Response = 0.45, Damping = 0.92 };
+                        ns.SetTarget(0, SlideV);
+                    }
+                    else
+                        tr.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(slideStart, 0, TimeSpan.FromMilliseconds(420))
+                        {
+                            EasingFunction = new SpringEase { Damping = 1.0 }
+                        });
                 }
                 else if (expanded && !contentWasExpanded && !Ui.ReduceMotion)
                 {
@@ -1291,6 +1314,14 @@ namespace DynamicIsland
             if (Math.Abs(w - targetW) < 0.5 && Math.Abs(h - targetH) < 0.5) return;
             targetW = w;
             targetH = h;
+            // Normaler Modus (Island, Standard-Design): echte Feder – lässt sich mitten in der Bewegung
+            // umlenken und nimmt den Schwung mit (schnell drüber und weg ruckelt nicht mehr)
+            if (FluidSize)
+            {
+                SpringSize(w, h, smooth);
+                return;
+            }
+            sizeW?.Stop(); sizeH?.Stop();
             // Clean: nie federn – weich abbremsen (Quint), etwas ruhiger als „Schieben“
             if (Ui.Clean) smooth = true;
             var d = TimeSpan.FromMilliseconds(Ui.Clean ? 460 : smooth ? 420 : 580);
@@ -1306,6 +1337,37 @@ namespace DynamicIsland
             }
             pill.BeginAnimation(WidthProperty, new DoubleAnimation(w, d) { BeginTime = wDelay, EasingFunction = smooth ? sm : EaseFor(pill.ActualWidth, w) });
             pill.BeginAnimation(HeightProperty, new DoubleAnimation(h, d) { BeginTime = hDelay, EasingFunction = smooth ? sm : EaseFor(pill.ActualHeight, h) });
+        }
+
+        FluidSpring sizeW, sizeH;
+        /// <summary>Island-Größe per echter Feder? Nur im normalen Modus und nicht als Notch (die hat ihre eigene Abfolge).</summary>
+        bool FluidSize => FluidSpring.On && !NotchOn;
+
+        /// <summary>Größe per Feder: übernimmt die aktuelle Größe samt Tempo, auch mitten aus einer alten Animation.</summary>
+        void SpringSize(double w, double h, bool smooth)
+        {
+            if (sizeW == null)
+            {
+                sizeW = new FluidSpring(pill.ActualWidth, v => pill.Width = Math.Max(1, v));
+                sizeH = new FluidSpring(pill.ActualHeight, v => pill.Height = Math.Max(1, v));
+            }
+            foreach (var (s, prop, cur) in new[] { (sizeW, WidthProperty, pill.ActualWidth), (sizeH, HeightProperty, pill.ActualHeight) })
+            {
+                if (!s.Running)
+                {
+                    // lief noch eine alte Animation (z. B. aus Clean): genau dort weitermachen
+                    s.Value = cur > 0 ? cur : s.Target;
+                    s.Velocity = 0;
+                    pill.SetValue(prop, s.Value);
+                    pill.BeginAnimation(prop, null);
+                }
+            }
+            // wie bisher: beim starken Schrumpfen nicht unter null schwingen, „smooth“ ohne Nachfedern
+            sizeW.Damping = smooth || (sizeW.Value - w) * 0.08 >= w - 1 ? 1.0 : 0.78;
+            sizeH.Damping = smooth || (sizeH.Value - h) * 0.08 >= h - 1 ? 1.0 : 0.78;
+            sizeW.Response = sizeH.Response = smooth ? 0.38 : 0.42;
+            sizeW.SetTarget(w);
+            sizeH.SetTarget(h);
         }
 
         // Feder-Animation, außer sie würde beim Schrumpfen unter 0 schwingen
@@ -1662,7 +1724,9 @@ namespace DynamicIsland
                 return;
             }
             if (!mouseDown || swiped) return;
-            double dx = e.GetPosition(this).X - downPos.X;
+            var mp = e.GetPosition(this);
+            double dx = mp.X - downPos.X;
+            if (PullMove(mp, dx)) return;
             if (Math.Abs(dx) > 6) holdTimer.Stop();
             pillShift.BeginAnimation(TranslateTransform.XProperty, null);
             if (CornerOn)
@@ -1686,12 +1750,75 @@ namespace DynamicIsland
             if (!mouseDown) return;
             mouseDown = false;
             holdTimer.Stop();
-            pill.ReleaseMouseCapture();
             var p = e.GetPosition(this);
+            // erst entscheiden, dann loslassen (sonst federt LostMouseCapture die Dehnung schon zurück)
+            if (pulling) { PullEnd(p); pill.ReleaseMouseCapture(); e.Handled = true; return; }
+            pill.ReleaseMouseCapture();
             bool moved = Math.Abs(p.X - downPos.X) > 8 || Math.Abs(p.Y - downPos.Y) > 8;
             SpringBack();
             if (!longPressed && !swiped && !moved) OnTap();
             e.Handled = true;
+        }
+
+        // ---------- Herunterziehen zum Öffnen (Apple: Gummiband, vorausschauende Schwelle) ----------
+        bool pulling;
+        double pullBaseW, pullBaseH;
+        readonly List<(long t, double y)> pullSamples = new List<(long, double)>();
+        const double PullMax = 110;       // höchstens so weit gibt die Island nach (DIP)
+        const double PullOpenAt = 0.85;   // ab 85 % der vorausberechneten Strecke geht sie auf
+
+        /// <summary>Kleine Island nach unten ziehen: sie dehnt sich zäh mit (hyperbolisch), statt sich zu verschieben.</summary>
+        bool PullMove(Point mp, double dx)
+        {
+            if (!FluidSize || expandedAct != null || CornerOn) return false;
+            double dy = mp.Y - downPos.Y;
+            if (!pulling)
+            {
+                if (dy < 10 || dy < Math.Abs(dx) * 1.3) return false;
+                pulling = true;
+                holdTimer.Stop();
+                pillShift.BeginAnimation(TranslateTransform.XProperty, null);
+                pillShift.X = 0;
+                pullBaseW = targetW > 0 ? targetW : pill.ActualWidth;
+                pullBaseH = targetH > 0 ? targetH : pill.ActualHeight;
+                pullSamples.Clear();
+                if (sizeW == null) SpringSize(pullBaseW, pullBaseH, true);
+            }
+            pullSamples.Add((Environment.TickCount64, dy));
+            if (pullSamples.Count > 8) pullSamples.RemoveAt(0);
+            double y = FluidSpring.Rubber(Math.Max(0, dy), PullMax);
+            sizeW.Jump(pullBaseW + y * 0.55);
+            sizeH.Jump(pullBaseH + y * 0.2);
+            return true;
+        }
+
+        /// <summary>Loslassen: wohin wollte die Hand? (Position 0,3 s voraus) – weit genug: öffnen, sonst zurückfedern.</summary>
+        void PullEnd(Point p)
+        {
+            pulling = false;
+            double dy = Math.Max(0, p.Y - downPos.Y);
+            double v = 0;
+            if (pullSamples.Count >= 2)
+            {
+                var last = pullSamples[^1];
+                var first = pullSamples.FirstOrDefault(x => last.t - x.t <= 90);
+                if (first.t == 0) first = pullSamples[0];
+                v = (last.y - first.y) / Math.Max(8, last.t - first.t) * 1000;
+            }
+            double projected = dy + Math.Max(0, v) * 0.3;
+            if (projected >= PullMax * PullOpenAt)
+            {
+                // Größe läuft aus der Dehnung weiter zur großen Island (Feder behält den Schwung)
+                sizeH.Velocity = Math.Max(0, v) * 0.2;
+                targetW = targetH = 0;   // AnimateSize nicht wegen „gleiches Ziel“ überspringen
+                OnTap();
+            }
+            else
+            {
+                double back = v < 0 ? v * 0.2 : 0;
+                sizeW.SetTarget(pullBaseW, back * 2.7);
+                sizeH.SetTarget(pullBaseH, back);
+            }
         }
 
         /// <summary>
@@ -2516,6 +2643,12 @@ namespace DynamicIsland
         bool swipeTracking, pageDrag;
         readonly List<(long t, double x)> swipeSamples = new List<(long, double)>();
         double slideFrom;   // Startversatz der neuen Seite (nach einem Wisch näher an der Hand)
+        double slideVelocity;   // Tempo der Hand beim Loslassen (DIP/s) – die Feder übernimmt es
+        /// <summary>Seitenwechsel per Feder mit Schwung (nur nach einem echten Wisch im normalen Modus).</summary>
+        bool FluidSlide => FluidSpring.On && slideVelocity != 0;
+        FluidSpring slideIn;   // neue Seite gleitet herein – greift man sie erneut, hält die Feder an
+        /// <summary>Tempo für die Feder: Richtung zur Mitte, gedeckelt (sonst schießt ein wilder Schnipser durch).</summary>
+        double SlideV => Math.Max(-5000, Math.Min(5000, slideVelocity));
 
         // Seiten liegen im Kreis: nach der letzten kommt wieder die erste (keine Kante, kein Gummiband).
         bool HasNeighbor(int dir) => PageKeys().Count > 1;
@@ -2627,6 +2760,7 @@ namespace DynamicIsland
             if (currentContent == null) return;
             if (!(currentContent.RenderTransform is TranslateTransform tr) || tr.IsFrozen)
                 currentContent.RenderTransform = tr = new TranslateTransform();
+            slideIn?.Stop();   // Seite gleitet noch herein → genau dort greifen
             tr.BeginAnimation(TranslateTransform.XProperty, null);
             int dir = dx < 0 ? 1 : -1;                         // nach links ziehen = nächste Seite
             tr.X = HasNeighbor(dir) ? dx : Rubberband(dx, PageW);
@@ -2656,8 +2790,10 @@ namespace DynamicIsland
             {
                 double cur = (currentContent?.RenderTransform as TranslateTransform)?.X ?? 0;
                 slideFrom = dir * Math.Max(40, Math.Min(140, 120 - Math.Abs(cur) * 0.3));
+                slideVelocity = v;   // neue Seite gleitet mit dem Tempo der Hand weiter
                 SwipePage(dir);
                 slideFrom = 0;
+                slideVelocity = 0;
                 // Seite hat sich doch nicht gewechselt (z. B. öffnet nur eine App) → zurückfedern
                 if (peekNext != null || peekPrev != null) SnapPageBack(v);
             }
@@ -2667,6 +2803,7 @@ namespace DynamicIsland
         /// <summary>Zurückfedern von der aktuellen Position – kritisch gedämpft, ohne Nachschwingen.</summary>
         void SnapPageBack(double velocity)
         {
+            slideIn?.Stop();
             if (currentContent == null) return;
             var tr = currentContent.RenderTransform as TranslateTransform;
             if (tr == null) return;
@@ -3629,6 +3766,18 @@ namespace DynamicIsland
             }
             Grid.SetRowSpan(nav, 2);
             if (columns > 1) Grid.SetColumnSpan(nav, columns);
+            // feine Linie unter den Symbolen: trennt die Leiste ruhig vom Inhalt
+            var line = new Border
+            {
+                Height = 1,
+                Background = Ui.Br(Colors.White, 20),
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(26, 30, 26, 0),
+                IsHitTestVisible = false
+            };
+            Grid.SetRowSpan(line, 2);
+            if (columns > 1) Grid.SetColumnSpan(line, columns);
+            wrap.Children.Add(line);
             wrap.Children.Add(nav);
         }
 
@@ -7440,6 +7589,7 @@ namespace DynamicIsland
             if (path.StartsWith("/test") && q["event"] == "tour") { PlayAllAnimations(); return; }   // alle Animationen nacheinander (erneut = stoppen)
             if (path.StartsWith("/test") && q["event"] == "pro") { if (q["on"] == "1") { Settings.DesignPro = true; ApplySettings(); } else if (q["on"] == "0") { Settings.DesignPro = false; ApplySettings(); } else TestDesignPro(); return; }   // Design „Pro“ testen bzw. an/aus
             if (path.StartsWith("/test") && q["event"] == "stopall") { StopAllTestAnimations(); return; }   // alle Test-Animationen stoppen
+            if (path.StartsWith("/test") && q["event"] == "fluid") { FluidDemo(q["what"]); return; }   // Apple-Gesten vorführen: pull, pullsoft, swipe, swipeslow, interrupt, wiggle
             if (path.StartsWith("/test") && q["event"] == "appledesign") { RunAppleDesignTest(null); return; }   // Apple Design Test (Ergebnis in apple-design-test.txt im Datenordner)
             if (path.StartsWith("/test") && q["event"] == "style") { TestAnimStyle(q["clean"] != "0"); return; }   // Beispiel im Clean- (?clean=1) bzw. Standard-Stil (?clean=0)
             if (path.StartsWith("/test") && q["event"] == "play")   // einzelne Animation für Aufnahmen: what=bounce|claude|message|device|charge|full|wifi

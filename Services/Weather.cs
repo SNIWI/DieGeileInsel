@@ -146,7 +146,7 @@ namespace DynamicIsland
             lastCity = null;
             if (!settings.WeatherUseLocation)
             {
-                Error = "Trage unter Einstellungen → Wetter deine Stadt ein.";
+                Error = "Noch kein Ort eingestellt";
                 return false;
             }
             if (havePos && Place == "Dein Standort") return true;
@@ -155,7 +155,7 @@ namespace DynamicIsland
             var geo = await LinuxLocation.GetAsync();
             if (geo == null)
             {
-                Error = "Standort nicht verfügbar – trage unter Einstellungen → Wetter deine Stadt ein.";
+                Error = "Standort nicht verfügbar";
                 return false;
             }
             (lat, lon) = geo.Value;
@@ -174,7 +174,7 @@ namespace DynamicIsland
                 });
                 if (await Task.WhenAny(job, Task.Delay(15000)) != job || job.Result == null)
                 {
-                    Error = "Standort nicht verfügbar – trage unter Einstellungen → Wetter deine Stadt ein.";
+                    Error = "Standort nicht verfügbar";
                     return false;
                 }
                 (lat, lon) = job.Result.Value;
@@ -185,7 +185,7 @@ namespace DynamicIsland
             catch (Exception ex)
             {
                 Program.Log(ex);
-                Error = "Trage unter Einstellungen → Wetter deine Stadt ein.";
+                Error = "Noch kein Ort eingestellt";
                 return false;
             }
 #endif

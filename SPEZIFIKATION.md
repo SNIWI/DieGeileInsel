@@ -182,7 +182,9 @@ flowchart LR
 ### 5.1 Gesten
 
 - **Antippen:** Aktivität aufklappen · erneut: Übersicht · erneut: zu
-- **Gedrückt halten:** direkt zur Übersicht
+- **Gedrückt halten:** direkt zur Übersicht (0,42 s)
+- **Nach unten ziehen (klein, normaler Modus):** die Island dehnt sich zäh mit (Gummiband, höchstens 110 px); erreicht die um 0,3 s vorausberechnete Strecke 85 %, geht sie auf, sonst federt sie mit dem Tempo der Hand zurück (`PullMove`/`PullEnd`)
+- **Kachel der Startseite 1/3 s halten (normaler Modus):** Kacheln wackeln, per Ziehen umsortieren, Klick daneben beendet (siehe 8.14)
 - **Seitlich wischen (groß):** Seite wechseln, im Kreis (nach der letzten die erste); Nachbarseite schaut beim Ziehen herein
 - **Seitlich wischen (klein):** links = Aktivität ausblenden · rechts = zurückholen
 - **Mausrad (groß):** Seite wechseln; Listen scrollen zuerst, Regler behalten das Rad
@@ -248,6 +250,8 @@ flowchart LR
 - Laufende Aktivitäten (Timer, Claude, Discord …) automatisch hinter Übersicht/Player
 - Schlüssel:
   - `dashboard` – Übersicht im Sperrbildschirm-Stil: Datum über großer Uhr, rechts Player (wenn Musik läuft) oder Wetter, unten runde Knöpfe gleichmäßig über die Breite
+    - neben dem Datum der Akku als dieselbe Batterie wie bei der Lade-Animation (`BatteryIcon`) mit Prozent: beim Laden Blitz in der Ladefarbe, bis 20 % rot; beim Öffnen und Einstecken spielt die gewählte Lade-Animation; nur mit `ClockBattery` und Akku
+    - Knöpfe mit Kurznamen (`DashTile.Short`: „Kopiert“, „Maus“, „Diktieren“, „Limits“), voller Name als Tooltip; 1/3 s halten → bearbeiten (8.14)
   - `weather` – Wetter: jetzt und die Wochentage; Tag antippen = Stunden dieses Tages (siehe 8.2)
   - `calendar` – Kalender: nächste Termine, optional Wetter links
   - `todo` – Microsoft To Do
@@ -282,6 +286,7 @@ flowchart LR
 - Alle Seiten im Stil der Übersicht: gleicher Rand (`Ui.PageMargin`), gedämpfte Schrift (`Ui.Soft`)
 - Kopf (`Ui.PageHead`): optionale kleine Zeile über dem Titel (19 pt), rechts runde Knöpfe (`Ui.CircleButton`) statt Text-Links
 - Listen (Downloads, Zwischenablage) als gruppierte Karte (`Ui.Group`)
+- **Leere Seiten** (`Ui.EmptyState`): graues Symbol (22 px), kurzer Text mittig, darunter optional ein kleiner runder Knopf in der Akzentfarbe – Kalender, Wetter, Zwischenablage, Nachrichten, Downloads, Kurzbefehle
 
 ### 7.4 Navigation
 
@@ -290,6 +295,8 @@ flowchart LR
 - **Claude-Logo** (`Logos.Claude`): gefüllte, spitz zulaufende Strahlen (11, unregelmäßig) um einen Kern, in der Claude-Farbe
 - **Wisch-Vorschau:** letzte Fassung jeder Seite zwischengespeichert, beim Ziehen daneben gezeigt; unbekannte Seiten als Symbol + Name
 - Beim Loslassen gleitet die neue Seite nahtlos weiter (Federanimation, kein Ausblenden)
+- **Schwung:** wohin der Wisch wollte, wird 0,3 s vorausgerechnet (`SwipeDecel` 0,99667 je ms, wie Apple); im normalen Modus übernehmen alte und neue Seite das Tempo der Hand (`FluidSpring`), ein Schnipser gleitet schnell, langsames Ziehen sanft
+- **Unter den Symbolen** eine feine Linie (1 px, Weiß 8 %), der Inhalt beginnt darunter (`NavTop` 24, Seitenhöhe `PageH` 248)
 
 ---
 
@@ -550,6 +557,14 @@ flowchart LR
 
 ### 8.14 Animationen
 
+- **Fluide Bewegungen (normaler Modus)** nach Apples „Fluid Interfaces“ – gelten nur im Standard-Design ohne Clean, nicht im Pro-Design, nicht bei „Animationen aus“ in Windows (`FluidSpring.On`):
+  - **Echte Feder** (`Fluid.cs`, `FluidSpring`): gedämpfte harmonische Schwingung mit Wert und Tempo, im Bildtakt gerechnet (Teilschritte 4 ms), meldet sich im Ruhezustand ab; Antwortzeit 0,42 s, Dämpfung 0,78 (beim starken Schrumpfen und bei `smooth` 1,0)
+  - **Island-Größe** (`AnimateSize` → `SpringSize`): Breite und Höhe per Feder; ein neues Ziel mitten in der Bewegung übernimmt Position und Tempo (schnell drüber und weg, Auf- und gleich wieder Zuklappen ruckelt nicht). Die Notch behält ihre Abfolge (erst breiter, dann tiefer) mit `DoubleAnimation`
+  - **Wischen:** siehe 7.4 (Tempo der Hand geht in die Feder der neuen und der alten Seite, höchstens 5000 DIP/s; erneutes Greifen hält die Feder an)
+  - **Herunterziehen:** siehe 5.1; Dehnung: Breite + 0,55 × Zug, Höhe + 0,2 × Zug, Zug hyperbolisch begrenzt (`FluidSpring.Rubber`, max · (1 − 1/(x/max · 0,9 + 1)))
+  - **Kacheln bearbeiten** (`Activities/TileEditor.cs`): 1/3 s gedrückt halten auf einer Kachel der Startseite → alle wackeln; drei unabhängige Sinus-Bewegungen je Kachel (seitlich und hoch/runter ±1,1 DIP, Kippen ±2,2°, nach Größe kleiner), Takt je Achse 0,25 s ± 3 %, zufälliger Startpunkt – nie im Gleichtakt, etwa 4 Wackler pro Sekunde. Gezogene Kachel folgt der Maus (senkrecht höchstens ±30 DIP), die anderen weichen per Feder aus; Reihenfolge wird beim Loslassen in `DashboardTiles` gespeichert. „Mehr“ und automatisch eingefügte Kacheln (verbundene Kopfhörer) bleiben stehen. Klick neben die Kacheln oder Seitenwechsel beendet; Seitenwischen ist dabei aus (`TileEditor.Active`)
+  - Haptik (kein Motor im PC), Tipp-Vorhersage (keine Tastatur) und Vorschläge mit Zerfall gibt es nicht
+  - Vorführung ohne Maus: `/test?event=fluid&what=pull|pullsoft|swipe|swipeslow|interrupt|wiggle` (`FluidDemo.cs`)
 - **Stil: Standard oder Clean** (Einstellungen › Animationen › Stil, `CleanAnim`, zur Laufzeit `Ui.Clean`): zwei Kacheln mit kleiner Vorschau; antippen wählt den Stil und spielt das Beispiel ab
   - Clean macht alle Animationen ruhig und schlicht:
     - Größe (`AnimateSize`): immer weich abbremsend (Quint, 460 ms) statt Feder
@@ -693,6 +708,7 @@ flowchart LR
   - `?event=fg&title=…`: Fenster nach vorn holen (Zurückspringen testen)
   - `?event=play&what=bounce|claude|message|device|charge|full|wifi`: einzelne Animation vorführen
   - `?event=laptop&kind=…`, `?event=style&clean=1|0`, `?event=pro` (Design „Pro“ testen, `&on=1|0` schaltet um), `?event=tour`, `?event=stopall`, `?event=appledesign`: siehe 8.14 und 10
+  - `?event=fluid&what=pull|pullsoft|swipe|swipeslow|interrupt|wiggle`: Apple-Gesten ohne Maus vorführen (Herunterziehen, Wischen mit Schwung, Umlenken, Kacheln wackeln)
   - `?event=set&notch=0|1&corner=center|left|right&clean=0|1&pro=0|1`: Modi für Aufnahmen umschalten (speichert die Einstellungen)
   - `?event=record&file=…&secs=5&scale=1.1&h=300&fps=20`: Island als GIF aufnehmen (siehe 13.1), fertig, wenn `Datei.txt` daneben liegt
   - `?event=islandsnap&snap=…&expand=1&timer=1&at=ms`, `?event=setsnap&page=…&snap=…`: Island bzw. Einstellungsseite als PNG
@@ -829,6 +845,8 @@ DynamicIsland/
 ├─ AppleDesignTest.cs      Apple Design Test (Regeln prüfen, Federn live messen)
 ├─ GifView.cs              GIF-Player für die Beispiel-Karten der Einstellungen
 ├─ GifRecorder.cs          GIF-Aufnahme der Island (Test-Route record)
+├─ Fluid.cs                echte Feder mit Tempo (FluidSpring), Gummiband
+├─ FluidDemo.cs            Apple-Gesten vorführen (Test-Route fluid)
 ├─ Activities/
 │  ├─ Activity.cs          Basisklasse + GenericActivity
 │  ├─ Activities.cs        Medien-Player, Timer, Stoppuhr, Sprachmemo, Uhr, Übersicht
@@ -849,6 +867,7 @@ DynamicIsland/
 │  ├─ LaptopAnims.cs       bewegte Symbole der Laptop-Hinweise
 │  ├─ OfficeActivity.cs    Seite „Büro“ (Claude-Agenten als Figuren, Sprechleiste)
 │  ├─ Logos.cs             gezeichnete Claude-/Discord-/Teams-Logos
+│  ├─ TileEditor.cs        Kacheln der Startseite: Wackeln und Umsortieren
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs

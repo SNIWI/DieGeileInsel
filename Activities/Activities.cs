@@ -758,6 +758,12 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
     {
         readonly IslandWindow host;
         TextBlock time, date;
+        // Akku neben dem Datum
+        BatteryIcon bat;
+        TextBlock batPct;
+        StackPanel batBox, dateRow;
+        int shownPct = -2;
+        bool shownAc;
         // Mini-Player
         Image miniArt;
         TextBlock miniTitle, miniArtist, miniPlay;
@@ -825,11 +831,21 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             date = Ui.Text("", 13, Ui.Br(Colors.White, 165), false);
             date.TextTrimming = TextTrimming.CharacterEllipsis;
-            if (cs.ClockDate == "off" && !(cs.ClockBattery && host.HasBattery)) date.Visibility = Visibility.Collapsed;
+            if (cs.ClockDate == "off") date.Visibility = Visibility.Collapsed;
+            // Akku neben dem Datum: dieselbe Batterie wie bei der Lade-Animation (Füllung, Blitz, Ladefarbe)
+            bat = new BatteryIcon();
+            batPct = Ui.Text("", 13, Ui.Br(Colors.White, 165), false);
+            batPct.Margin = new Thickness(5, 0, 0, 0);
+            batBox = Ui.HStack(0, bat, batPct);
+            batBox.Margin = new Thickness(date.Visibility == Visibility.Visible ? 12 : 0, 0, 0, 0);
+            batBox.Visibility = Visibility.Collapsed;
+            shownPct = -2; shownAc = false;
+            dateRow = Ui.HStack(0, date, batBox);
+            dateRow.HorizontalAlignment = HorizontalAlignment.Left;
             time = Ui.Text("", ClockFormat.Size(cs, 46), Ui.White, true, true);
             time.FontWeight = ClockFormat.Weight(cs);
             time.Margin = new Thickness(-2, -3, 0, 0);
-            var left = Ui.VStack(0, date, time);
+            var left = Ui.VStack(0, dateRow, time);
             left.VerticalAlignment = VerticalAlignment.Center;
             left.HorizontalAlignment = HorizontalAlignment.Left;
             // Uhr antippen → Weltuhr
@@ -850,7 +866,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             {
                 // nichts daneben: Uhr mittig
                 left.HorizontalAlignment = HorizontalAlignment.Center;
-                time.HorizontalAlignment = date.HorizontalAlignment = HorizontalAlignment.Center;
+                time.HorizontalAlignment = dateRow.HorizontalAlignment = HorizontalAlignment.Center;
                 Grid.SetColumnSpan(left, 2);
             }
             root.Children.Add(top);
@@ -860,8 +876,18 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             row.Add(DashTiles.More);
             var grid = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = row.Count, Margin = new Thickness(-8, 12, -8, 0) };
             Grid.SetRow(grid, 1);
-            foreach (var t in row) grid.Children.Add(TileCell(t));
+            // gedrückt halten → Kacheln wackeln und lassen sich umsortieren (Reihenfolge wird gespeichert)
+            editor = new TileEditor(grid, SaveTileOrder);
+            var saved = host.Settings.DashboardTiles ?? DashTiles.DefaultKeys();
+            foreach (var t in row)
+            {
+                var cell = TileCell(t);
+                grid.Children.Add(cell);
+                editor.Attach(cell, t, t != DashTiles.More && saved.Contains(t.Key));
+            }
             root.Children.Add(grid);
+            // Klick neben die Kacheln beendet das Bearbeiten (und löst dort nichts aus)
+            root.PreviewMouseLeftButtonDown += (s, e) => { if (editor.ClickOutside(e.OriginalSource as DependencyObject)) e.Handled = true; };
             Update();
             return root;
         }
@@ -885,7 +911,9 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             var scale = new ScaleTransform(1, 1);
             icon.RenderTransformOrigin = new Point(0.5, 0.5);
             icon.RenderTransform = scale;
-            var lbl = Ui.Text(live ? (AirPodsLive ? AirPodsLabel() : PhonesLabel()) : tile.Label, 11, live ? Ui.White : Ui.Br(Colors.White, 150), false);
+            var lbl = Ui.Text(live ? (AirPodsLive ? AirPodsLabel() : PhonesLabel()) : tile.Short ?? tile.Label, 11, live ? Ui.White : Ui.Br(Colors.White, 150), false);
+            if (!live && tile.Short != null) cell.ToolTip = tile.Label;
+            lbl.TextTrimming = TextTrimming.CharacterEllipsis;
             lbl.HorizontalAlignment = HorizontalAlignment.Center;
             lbl.TextAlignment = TextAlignment.Center;
             lbl.MaxWidth = 78;
@@ -901,15 +929,32 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             cell.MouseLeftButtonDown += (s, e) =>
             {
                 e.Handled = true;
+                if (editor != null && editor.Down(cell, e)) return;
                 Ui.Press(scale, 0.9, 130, new CubicEase { EasingMode = EasingMode.EaseOut });
             };
             cell.MouseLeftButtonUp += (s, e) =>
             {
                 e.Handled = true;
                 Ui.Press(scale, 1, 380, new SpringEase());
+                if (editor != null && editor.Up(cell)) return;
                 try { tile.Run(host); } catch (Exception ex) { Program.Log(ex); }
             };
             return cell;
+        }
+
+        TileEditor editor;
+
+        /// <summary>Test-Route: Kacheln wackeln lassen und eine verschieben.</summary>
+        public void DemoEdit() => editor?.Demo();
+
+        /// <summary>Neue Reihenfolge nach dem Umsortieren speichern (Kacheln, die gerade nicht zu sehen sind, bleiben dahinter).</summary>
+        void SaveTileOrder(List<string> order)
+        {
+            var s = host.Settings;
+            var all = s.DashboardTiles ?? DashTiles.DefaultKeys();
+            var rest = all.Where(k => !order.Contains(k));
+            s.DashboardTiles = order.Concat(rest).ToList();
+            s.Save();
         }
 
         /// <summary>Wetter rechts neben der Uhr: farbiges Symbol, Temperatur, Beschreibung (antippen: Wetter-Seite).</summary>
@@ -992,11 +1037,29 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             var cs = host.Settings;
             time.Text = ClockFormat.Time(cs, now);
             date.Text = ClockFormat.Date(cs, now);
-            if (cs.ClockBattery && host.HasBattery && host.BatteryPct >= 0)
-                date.Text += (date.Text.Length > 0 ? "  ·  " : "") + $"{host.BatteryPct} %{(host.OnAc ? " ⚡" : "")}";
+            UpdateBattery();
             UpdateMini();
             // neues Wetter: Widget neben der Uhr auffrischen
             if (!HasPlayer && host.Weather != null && host.Weather.HasData && host.Weather.LastUpdate != shownWeather) host.Rebuild(this);
+        }
+
+        /// <summary>Batterie neben dem Datum auffrischen – nur wenn sich Stand oder Laden ändert.
+        /// Beim Öffnen und beim Einstecken spielt sie die Lade-Animation (wie in den Einstellungen gewählt).</summary>
+        void UpdateBattery()
+        {
+            if (batBox == null) return;
+            var cs = host.Settings;
+            bool show = cs.ClockBattery && host.HasBattery && host.BatteryPct >= 0;
+            batBox.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (!show) return;
+            int pct = host.BatteryPct;
+            bool ac = host.OnAc;
+            if (pct == shownPct && ac == shownAc) return;
+            bool plugged = ac && (!shownAc || shownPct == -2);
+            bat.Set(pct, ac, plugged && cs.ChargeAnim ? cs.ChargeAnimParts : null,
+                IslandWindow.ChargeAnimSpeedFactor(cs.ChargeAnimSpeed), host.ChargeColor());
+            batPct.Text = pct + " %";
+            shownPct = pct; shownAc = ac;
         }
     }
 

@@ -47,15 +47,9 @@ namespace DynamicIsland
             var root = new StackPanel { Margin = new Thickness(22, 10, 22, 6) };
             if (!W.HasData)
             {
-                var msg = Ui.Text(string.IsNullOrEmpty(W.Error) ? "Wetter wird geladen …" : W.Error, 13.5, Ui.Dim, false);
-                msg.TextWrapping = TextWrapping.Wrap;
-                msg.HorizontalAlignment = HorizontalAlignment.Center;
-                msg.TextAlignment = TextAlignment.Center;
-                msg.Margin = new Thickness(0, 46, 0, 8);
-                root.Children.Add(msg);
-                var l = Ui.Link("Ort einstellen", () => host.OpenSetup("weather"), 13);
-                l.HorizontalAlignment = HorizontalAlignment.Center;
-                root.Children.Add(l);
+                var empty = Ui.EmptyState("", string.IsNullOrEmpty(W.Error) ? "Wetter wird geladen …" : W.Error, "Ort einstellen", () => host.OpenSetup("weather"));
+                empty.Margin = new Thickness(0, 40, 0, 8);
+                root.Children.Add(empty);
                 return root;
             }
 

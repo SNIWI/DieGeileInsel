@@ -411,6 +411,49 @@ namespace DynamicIsland
             return t;
         }
 
+        /// <summary>Leere Seite, überall gleich: graues Symbol, kurzer Text, darunter ein kleiner runder Knopf (optional).</summary>
+        public static StackPanel EmptyState(string glyph, string text, string action = null, Action onClick = null)
+        {
+            var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 8) };
+            if (!string.IsNullOrEmpty(glyph))
+            {
+                var g = Glyph(glyph, 22, Br(Colors.White, 75));
+                g.HorizontalAlignment = HorizontalAlignment.Center;
+                g.Margin = new Thickness(0, 0, 0, 7);
+                sp.Children.Add(g);
+            }
+            var t = Text(text, 12.5, Dim, false);
+            t.TextWrapping = TextWrapping.Wrap;
+            t.TextAlignment = TextAlignment.Center;
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            t.MaxWidth = 320;
+            sp.Children.Add(t);
+            if (!string.IsNullOrEmpty(action) && onClick != null)
+            {
+                var lbl = Text(action, 12, Br(Accent), false);
+                var b = new Border
+                {
+                    Background = Br(Colors.White, 26),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(13, 4, 13, 5),
+                    Margin = new Thickness(0, 9, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Cursor = Cursors.Hand,
+                    Child = lbl
+                };
+                b.MouseEnter += (s, e) => b.Background = Br(Colors.White, 44);
+                b.MouseLeave += (s, e) => b.Background = Br(Colors.White, 26);
+                b.MouseLeftButtonDown += (s, e) => e.Handled = true;
+                b.MouseLeftButtonUp += (s, e) =>
+                {
+                    e.Handled = true;
+                    try { onClick(); } catch (Exception ex) { Program.Log(ex); }
+                };
+                sp.Children.Add(b);
+            }
+            return sp;
+        }
+
         public static StackPanel HStack(double gap, params UIElement[] items)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
