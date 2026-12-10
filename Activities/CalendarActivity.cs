@@ -136,10 +136,9 @@ namespace DynamicIsland
             var list = new StackPanel { Margin = new Thickness(0, clean ? 8 : 10, 0, 0) };
             if (!cal.HasCalendars)
             {
-                list.Children.Add(Hint("Noch kein Kalender verknüpft."));
-                var l = Ui.Link("Kalender verknüpfen", () => host.OpenSetup("calendar"), 13);
-                l.Margin = new Thickness(2, 4, 0, 0);
-                list.Children.Add(l);
+                var empty = Ui.EmptyState("", "Noch kein Kalender verknüpft", "Kalender verknüpfen", () => host.OpenSetup("calendar"));
+                empty.Margin = new Thickness(0, 4, 0, 0);
+                list.Children.Add(empty);
             }
             else
             {

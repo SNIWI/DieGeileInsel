@@ -9,10 +9,20 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 - Design „Pro“ (Allgemein › Aussehen › Design, mit Knopf „Pro testen“ und im Demo-Menü): schlichte graue Seitensymbole mit Punkt unter der aktiven Seite, aufgeklappte Island mit großen runden Ecken (Radius 26), Musik-Pille mit Verlauf aus der Cover-Farbe, Künstler und Play/Weiter, Timer-Pille mit Fortschrittsbalken von Dunkelrot nach Gold
 - Neue Beispiel-Animationen (GIFs) für Notch, Notch in der Ecke, Laden, Laptop-Hinweise, Clean-Modus und Design „Pro“ – in der README (neuer Abschnitt „Notch und Stile“) und als Beispiel-Karten in den Einstellungen (Allgemein, Animationen, Laptop)
 - GIF-Aufnahme der Island eingebaut (Test-Route `/test?event=record`, ohne Fremdprogramm) samt Routen zum Umschalten der Modi (`/test?event=set`) und für einzelne Animationen (`/test?event=play`)
+- Fluide Bewegungen nach Apples „Fluid Interfaces“ (nur im normalen Modus, nicht Clean/Pro, nicht bei „Animationen aus“):
+  - die Island federt mit echtem Schwung – umlenken mitten in der Bewegung ruckelt nicht mehr
+  - Wischen: die neue Seite gleitet mit dem Tempo der Hand weiter, der Schwung wird 0,3 s vorausgerechnet
+  - kleine Island nach unten ziehen öffnet sie (zäh wie ein Gummiband, ab 85 % der Strecke)
+  - Kacheln der Startseite 1/3 s gedrückt halten: sie wackeln wie auf dem iPhone und lassen sich per Ziehen umsortieren
+- Startseite: Akku neben dem Datum als dieselbe Batterie wie bei der Lade-Animation
+- Leere Seiten (Kalender, Wetter, Zwischenablage, Nachrichten, Downloads, Kurzbefehle) einheitlich mit Symbol, Text und Knopf
 
 ### Geändert
 
 - Spezifikation überarbeitet: neuer Abschnitt 4.5 „Design-Stil“, 13.1 „Beispiel-GIFs aufnehmen“, alle Test-Routen in 9.1, neue Dateien in der Projektstruktur
+- Seiten: feine Linie unter der Icon-Leiste mit etwas mehr Abstand; Kacheln mit kurzen Namen („Kopiert“ statt „Zwischenab…“)
+- Wetter ohne Ort: „Noch kein Ort eingestellt“ statt langem Satz; Zwischenablage zählt „1 Eintrag“
+- Apple Design Test misst die Feder genauer (wiederholt nach Hängern) und kennt Wackeln und Herunterziehen
 
 ## [2.1.0] – 09.12.2026
 
