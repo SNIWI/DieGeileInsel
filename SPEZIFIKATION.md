@@ -1,8 +1,8 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.1.0 (Linux und macOS noch 2.0.0)
-- **Stand:** 09.12.2026
+- **Version:** 2.2.0 (Linux und macOS noch 2.0.0)
+- **Stand:** 12.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
@@ -234,7 +234,13 @@ flowchart LR
 
 ### 6.2 Mehrere Hinweise
 
-- Laufender Hinweis: neuer Hinweis wartet in einer Schlange, danach volle Anzeigezeit
+- **Gleichzeitig** (`AlertStack`, Standard an; `AlertStack.cs`): der wichtigste Hinweis steht in der Island, bis zu zwei weitere erscheinen sofort als kleine Pillen darunter (86 % Größe, 8 DIP unter der Island, 7 DIP Abstand, Schatten); Reihenfolge nach Prioritätsliste
+  - **Anordnung** (`AlertStackSide`, Hinweise › „Anordnung“: Darunter · Seitlich): seitlich stehen die Pillen auf Höhe der Island daneben, die erste rechts (hinter einem Kreis), die zweite links, je 10 DIP Abstand; mit der Notch in der Ecke beide zur freien Seite. Ändert die Island ihre Größe, rücken sie per Feder mit; sie gleiten aus der Island heraus
+  - jede Pille hat ihre eigene Anzeigezeit, die nur läuft, solange sie zu sehen ist (aufgeklappt/versteckt = Pause); Maus drauf hält sie
+  - Pille antippen → kommt in die Island, der bisherige wartet als Pille weiter
+  - wird die Island frei, rückt die oberste Pille mit ihrer Restzeit (mindestens 2 s) hinein, die anderen federn nach
+  - erscheint von oben aus der Island (Feder), verschwindet mit kurzem Ausblenden; „Animationen aus“ ohne Bewegung
+- Aus: neuer Hinweis wartet unsichtbar in einer Schlange, danach volle Anzeigezeit
 - Wichtigerer Hinweis unterbricht weniger wichtigen; der unterbrochene kehrt mit Restzeit (min. 2 s) zurück
 - Gleicher Typ ersetzt sich (z. B. zweimal „Kopiert“); Einträge älter als 90 s verfallen
 - Kurze Systemanzeigen (Lautstärke, Feststelltaste, Discord-Mikro) laufen außerhalb der Schlange
@@ -554,6 +560,13 @@ flowchart LR
 - **Herumlaufen** (`CatsWalk`): trippeln ab und zu zur Seite und zurück
 - **Laune** (`CatsMoodAuto`): Charakter + Tageszeit + Wetter (Sonne verspielt; Regen, Schnee, Gewitter, Hitze, Kälte müde)
 - Vorlage wählen setzt eigene Farben/Muster zurück
+- **Wüsten-Kostüme** (Zubehör): Wüstenmantel (sandfarbener Kapuzenmantel mit Spange, Ohren schauen heraus), Wüstenanzug (dunkler Anzug mit Rippen, Kapuze, Gesichtstuch), Wüstenbrille (bernsteinfarbene Gläser mit Band); feste Farben, unabhängig von der Zubehör-Farbe
+- **Eigene Begleiter** statt Katzen (`CompanionPack`, Einstellungen › Katzen › Begleiter; `Activities/Companions.cs`): Pakete im Ordner `Erweiterungen\Begleiter\<Paket>` – nur Bilder (jedes ein Begleiter) oder `begleiter.json` mit Namen, `fps`, `groesse`, `pixel` und Bildern je Zustand (sitzen, schlafen, laufen, freuen); bis zu 4
+  - erscheinen überall, wo Katzen sitzen (neben der Island, Kratzbaum, Katzen-Widget) und verhalten sich gleich (hüpfen, laufen, schlafen, Herz); nicht zusammenrollen, kein Blinzeln (außer im Bild)
+  - Bild je Zustand: freuen (nach Anklicken, 1,4 s) › schlafen › laufen (mind. 6 Bilder/s) › sitzen; jeder Begleiter mit eigenem Takt
+  - Katzen bleiben gespeichert und Standard; Paket fehlt → Katzen; Änderungen im Ordner werden nach höchstens 2 s erkannt
+  - Beispiel „Wüste“ (Knopf „Beispiel anlegen“, überschreibt nur die eigenen Bilder): Sandwurm (24×24: rundes Maul mit Zahnkranz und glühendem Schlund, Glühen pulsiert; schläft als Buckel im Sand; kriecht schwankend mit Sandspritzern; freut sich mit hellem Glühen), Wüstenkrieger (24×24: Kapuzenmantel, dunkler Rippen-Anzug, Gesichtstuch; blinzelt, Schritte beim Laufen), Springmaus (16×16); große Figuren als gespiegelte linke Hälfte gezeichnet, Varianten werden aus dem Raster erzeugt, gespeichert etwa 64–72 px
+  - Anleitung: docs/ERWEITERUNGEN.md, „Eigene Begleiter“
 
 ### 8.14 Animationen
 
@@ -673,6 +686,7 @@ flowchart LR
 - Umgebung: `INSEL_API`, `INSEL_PORT`, `INSEL_ERWEITERUNG`; Ausgaben in `<Name>.log` (ab 256 KB neu)
 - Beim Beenden der Island werden alle Erweiterungen samt Unterprozessen beendet
 - Steuern die Island über die lokale API (9.1)
+- **Begleiter-Pakete** im Unterordner `Begleiter` (keine Programme, nur Bilder + `begleiter.json`) ersetzen die Katzen (siehe 8.13)
 
 
 ## 9. Schnittstellen
@@ -708,9 +722,11 @@ flowchart LR
   - `?event=fg&title=…`: Fenster nach vorn holen (Zurückspringen testen)
   - `?event=play&what=bounce|claude|message|device|charge|full|wifi`: einzelne Animation vorführen
   - `?event=laptop&kind=…`, `?event=style&clean=1|0`, `?event=pro` (Design „Pro“ testen, `&on=1|0` schaltet um), `?event=tour`, `?event=stopall`, `?event=appledesign`: siehe 8.14 und 10
+  - `?event=companion&example=1&pack=Wueste&mode=always|expanded&cats=3&costume=desertcloak,desertsuit,goggles`: Begleiter-Beispiel anlegen und wählen (`pack=` leer = Katzen), Beispiel-Katzen anlegen, Kostüme reihum anziehen
+  - `?event=stack`: drei Hinweise fast gleichzeitig (Nachricht, Download, Timer) – mehrere gleichzeitig vorführen (`&side=1` seitlich, `&side=0` darunter)
   - `?event=fluid&what=pull|pullsoft|swipe|swipeslow|interrupt|wiggle`: Apple-Gesten ohne Maus vorführen (Herunterziehen, Wischen mit Schwung, Umlenken, Kacheln wackeln)
   - `?event=set&notch=0|1&corner=center|left|right&clean=0|1&pro=0|1`: Modi für Aufnahmen umschalten (speichert die Einstellungen)
-  - `?event=record&file=…&secs=5&scale=1.1&h=300&fps=20`: Island als GIF aufnehmen (siehe 13.1), fertig, wenn `Datei.txt` daneben liegt
+  - `?event=record&file=…&secs=5&scale=1.1&h=300&fps=20&w=860`: Island als GIF aufnehmen (siehe 13.1), fertig, wenn `Datei.txt` daneben liegt
   - `?event=islandsnap&snap=…&expand=1&timer=1&at=ms`, `?event=setsnap&page=…&snap=…`: Island bzw. Einstellungsseite als PNG
 - **`/player`** (GET) – `?app=…`: Player wechseln (Teil von App-Name, App-ID oder Titel)
 
@@ -813,10 +829,11 @@ flowchart LR
   - v1.5.0 – kombinierbare Animationen, neuer Lichtring, Nachrichten-Verlauf, Wetter-Tagesansicht, Musikdienste
   - v2.0.0 – Notiz, Weltuhr, Player-Animationen, Antworten unsichtbar senden, Licht nach Akkustand; ab hier gleiche Nummer wie Linux (Details: [CHANGELOG.md](CHANGELOG.md))
   - v2.1.0 – Lade-Animation, Notch-Modus (auch in der Ecke), WLAN-Name, Akku-Seite, Laptop-Animationen, Clean-Modus, überarbeitete Einstellungen mit Beispiel-GIFs, Apple Design Test, eigene Tastenkürzel
+  - v2.2.0 – Design „Pro“, fluide Apple-Animationen (Feder mit Schwung, Wischen, Herunterziehen, wackelnde Kacheln), mehrere Hinweise gleichzeitig (darunter oder seitlich), eigene Begleiter statt Katzen (Beispiel „Wüste“), Wüsten-Kostüme, Akku auf der Startseite, einheitliche leere Seiten
 
 ### 13.1 Beispiel-GIFs aufnehmen
 
-- **Recorder** (`GifRecorder.cs`, nur über `/test?event=record`): nimmt einen 860 px breiten Ausschnitt um die Island auf (am Bildschirmrand bündig, z. B. Ecken-Notch links), Höhe `h` in DIP, Skalierung `scale`
+- **Recorder** (`GifRecorder.cs`, nur über `/test?event=record`): nimmt einen 860 px (`&w=`) breiten Ausschnitt um die Island auf (am Bildschirmrand bündig, z. B. Ecken-Notch links), Höhe `h` in DIP, Skalierung `scale`
   - Hintergrund #39395A wie die älteren GIFs; Aufnahme im Bildtakt (`CompositionTarget.Rendering`), Ziel 20 Bilder/s, real etwa 17 (eine Aufnahme kostet ~30 ms)
   - am Ende: Ausschnitt auf den Inhalt plus 16 px Rand zuschneiden, eine Palette mit 254 Farben + Hintergrund per Median-Cut über alle Bilder, pro Bild nur der geänderte Bereich mit durchsichtigen Pixeln für Unverändertes, Dauer pro Bild aus der echten Zeit, endlos wiederholend
   - kein Fremdprogramm nötig (kein ffmpeg)
@@ -845,6 +862,7 @@ DynamicIsland/
 ├─ AppleDesignTest.cs      Apple Design Test (Regeln prüfen, Federn live messen)
 ├─ GifView.cs              GIF-Player für die Beispiel-Karten der Einstellungen
 ├─ GifRecorder.cs          GIF-Aufnahme der Island (Test-Route record)
+├─ AlertStack.cs          mehrere Hinweise gleichzeitig (Pillen unter der Island)
 ├─ Fluid.cs                echte Feder mit Tempo (FluidSpring), Gummiband
 ├─ FluidDemo.cs            Apple-Gesten vorführen (Test-Route fluid)
 ├─ Activities/
@@ -868,6 +886,7 @@ DynamicIsland/
 │  ├─ OfficeActivity.cs    Seite „Büro“ (Claude-Agenten als Figuren, Sprechleiste)
 │  ├─ Logos.cs             gezeichnete Claude-/Discord-/Teams-Logos
 │  ├─ TileEditor.cs        Kacheln der Startseite: Wackeln und Umsortieren
+│  ├─ Companions.cs        eigene Begleiter statt Katzen (Pakete, Beispiel „Wüste“)
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs

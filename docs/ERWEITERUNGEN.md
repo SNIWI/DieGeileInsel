@@ -162,3 +162,58 @@ with urllib.request.urlopen(f"{api}/events") as stream:
 curl -s "http://localhost:7843/shelf?add=$(printf %s "$HOME/Bilder/foto.png" | jq -sRr @uri)"
 ```
 
+
+## Eigene Begleiter
+
+Statt der Katzen können eigene kleine Wegbegleiter neben der Island und auf dem Kratzbaum sitzen. Die Katzen bleiben Standard. Umschalten geht unter Einstellungen › Katzen › Begleiter.
+
+Ein Begleiter-Paket ist ein Ordner unter `Erweiterungen\Begleiter\`:
+
+```
+Erweiterungen\Begleiter\Wueste\
+  begleiter.json
+  sandwurm-sitzen-1.png
+  sandwurm-sitzen-2.png
+  sandwurm-schlafen.png
+  …
+```
+
+**Am einfachsten:** Lege nur Bilder in den Ordner, ohne `begleiter.json`. Jedes Bild wird ein Begleiter, höchstens 4. Der Dateiname wird zum Namen.
+
+**Mit `begleiter.json`** bekommen sie Namen und eigene Bilder für jeden Zustand:
+
+```json
+{
+  "name": "Wüste",
+  "beschreibung": "Sandwurm, Springmaus und Wüstenkrieger",
+  "pixel": true,
+  "begleiter": [
+    {
+      "name": "Sandwurm",
+      "fps": 3,
+      "groesse": 1.0,
+      "bilder": {
+        "sitzen":   ["sandwurm-sitzen-1.png", "sandwurm-sitzen-1.png", "sandwurm-sitzen-2.png"],
+        "schlafen": ["sandwurm-schlafen.png"],
+        "laufen":   ["sandwurm-laufen-1.png", "sandwurm-laufen-2.png"],
+        "freuen":   ["sandwurm-freuen.png"]
+      }
+    }
+  ]
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `name`, `beschreibung` | So heißt das Paket in den Einstellungen |
+| `pixel` | `true` vergrößert Pixelbilder scharf statt weich (für das ganze Paket oder je Begleiter) |
+| `begleiter` | bis zu 4 Einträge |
+| `fps` | Bilder pro Sekunde (0,5–24). Beim Laufen mindestens 6 |
+| `groesse` | 0,7–1,3 |
+| `bilder.sitzen` | Pflicht. Ein Bild oder mehrere als Schleife. Ein Bild doppelt eintragen = es bleibt länger stehen |
+| `bilder.schlafen`, `laufen`, `freuen` | freiwillig. Fehlt einer, wird „sitzen“ gezeigt. „Freuen“ kommt beim Anklicken |
+
+- **Bilder:** PNG, GIF (erstes Bild), JPG, BMP oder WebP, quadratisch, mit durchsichtigem Hintergrund. Die Figur steht unten und schaut nach links, beim Laufen nach rechts wird sie gespiegelt.
+- **Verhalten:** Begleiter verhalten sich wie die Katzen. Sie hüpfen, laufen herum, schlafen ein (mit „z“), bekommen beim Anklicken ein Herz und wechseln auf dem Kratzbaum die Plätze.
+- **Neu laden:** Änderungen an Bildern oder an der `begleiter.json` erkennt die Island nach ein paar Sekunden. Sonst in den Einstellungen auf „Neu laden“ klicken.
+- **Beispiel:** „Beispiel anlegen (Wüste)“ erzeugt das Paket oben mit Pixelbildern zum Abschauen und Austauschen.

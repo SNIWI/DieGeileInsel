@@ -32,6 +32,8 @@ namespace DynamicIsland
         public double Size { get; set; } = 1;
         /// <summary>playful = verspielt, calm = ruhig, sleepy = verschlafen</summary>
         public string Mood { get; set; } = "calm";
+        /// <summary>Eigener Begleiter aus einem Paket (statt gezeichneter Katze) – wird nicht gespeichert.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public Companion Companion { get; set; }
     }
 
     public enum CatPattern { Plain, Tabby, Points, Tuxedo, Calico }
@@ -67,6 +69,7 @@ namespace DynamicIsland
         {
             ("none", "Nichts"), ("collar", "Halsband"), ("bow", "Schleife"), ("scarf", "Schal"), ("hat", "Partyhut"),
             ("crown", "Krone"), ("glasses", "Brille"), ("flower", "Blume"), ("headphones", "Kopfhörer"),
+            ("desertcloak", "Wüstenmantel"), ("desertsuit", "Wüstenanzug"), ("goggles", "Wüstenbrille"),
         };
 
         public static readonly string[] FurColors = { "#1C1C1E", "#48484A", "#7C8794", "#A9A9AF", "#F2F2F7", "#EFE3CF", "#E9D3A8", "#E8893A", "#A0522D", "#5C3B28" };
@@ -280,11 +283,15 @@ namespace DynamicIsland
             Children.Add(vb);
             RenderTransform = walk;
 
-            var breed = CatStyle.Resolve(Config);
-            var photo = Config.UsePhoto ? CatStyle.LoadPhoto(Config.PhotoPath) : null;
-            if (photo != null) BuildPhoto(breed, photo);
-            else { BuildDrawn(breed); BuildCurled(breed); }
-            BuildAccessory();
+            if (Config.Companion != null && Config.Companion.Idle.Count > 0) BuildCompanion(Config.Companion);   // eigener Begleiter (Erweiterung)
+            else
+            {
+                var breed = CatStyle.Resolve(Config);
+                var photo = Config.UsePhoto ? CatStyle.LoadPhoto(Config.PhotoPath) : null;
+                if (photo != null) BuildPhoto(breed, photo);
+                else { BuildDrawn(breed); BuildCurled(breed); }
+                BuildAccessory();
+            }
 
             zzz = new TextBlock
             {
@@ -553,6 +560,51 @@ namespace DynamicIsland
                     }
                     Put(new Ellipse { Width = 1.8, Height = 1.8, Fill = gold }, 19.6, 3.5);
                     break;
+                // ---- Wüsten-Kostüme (Kapuzenmantel, Anzug mit Gesichtstuch, Schutzbrille) ----
+                case "desertcloak":
+                case "desertsuit":
+                {
+                    bool suit = key == "desertsuit";
+                    var fill = Ui.Br(suit ? Color.FromRgb(0x4A, 0x40, 0x38) : Color.FromRgb(0xB8, 0x94, 0x6A));
+                    var line = Ui.Br(suit ? Color.FromRgb(0x24, 0x1E, 0x19) : Color.FromRgb(0x6E, 0x52, 0x33));
+                    var rib = Ui.Br(suit ? Color.FromRgb(0x6B, 0x5D, 0x50) : Color.FromRgb(0xD8, 0xBC, 0x92));
+                    // Umhang über dem Körper (Pfoten schauen unten heraus)
+                    Put(new Path { Data = Geometry.Parse("M 8,16.4 Q 15,19 22,16.4 L 24.2,26.8 Q 15,28.2 5.8,26.8 Z"), Fill = fill, Stroke = line, StrokeThickness = 0.6 });
+                    if (suit)
+                    {
+                        Put(Stroke("M 8.6,20.2 Q 15,21.8 21.4,20.2 M 7.9,23.4 Q 15,25 22.1,23.4", rib, 0.6));
+                        Put(Stroke("M 8.2,16.8 Q 15,19.6 21.8,16.8", rib, 1.5));
+                    }
+                    else
+                    {
+                        Put(Stroke("M 15,18.6 L 15,27.4", line, 0.5)).Opacity = 0.8;
+                        Put(new Ellipse { Width = 2, Height = 2, Fill = Ui.Br(Color.FromRgb(0xC9, 0x9A, 0x3A)), Stroke = line, StrokeThickness = 0.3 }, 14, 17.4);
+                    }
+                    // Kapuze rund um den Kopf, die Ohren schauen oben heraus
+                    Put(Stroke("M 6.2,13.6 Q 5,3.2 15,3.6 Q 25,3.2 23.8,13.6", line, 3.3));
+                    Put(Stroke("M 6.2,13.6 Q 5,3.2 15,3.6 Q 25,3.2 23.8,13.6", fill, 2.5));
+                    Put(Stroke("M 7.4,12 Q 6.6,5 15,5.1 Q 23.4,5 22.6,12", rib, 0.45)).Opacity = 0.7;
+                    if (suit)
+                    {
+                        // Gesichtstuch über Nase und Mund
+                        Put(new Path { Data = Geometry.Parse("M 9.3,13.5 Q 15,12.5 20.7,13.5 L 19.9,17.3 Q 15,18.6 10.1,17.3 Z"), Fill = Ui.Br(Color.FromRgb(0x5A, 0x4D, 0x42)), Stroke = line, StrokeThickness = 0.5 });
+                        Put(Stroke("M 10.6,15 Q 15,15.9 19.4,15 M 11.2,16.5 Q 15,17.3 18.8,16.5", rib, 0.4)).Opacity = 0.8;
+                    }
+                    break;
+                }
+                case "goggles":
+                {
+                    var strap = Ui.Br(Color.FromRgb(0x5C, 0x46, 0x32));
+                    var rim = Ui.Br(Color.FromRgb(0x3A, 0x2A, 0x1C));
+                    var lens = new SolidColorBrush(Color.FromArgb(200, 0xE0, 0xA0, 0x40));
+                    Put(Stroke("M 5.4,10.8 L 24.6,10.8", strap, 1.3));
+                    Put(new Ellipse { Width = 5.6, Height = 4.8, Fill = lens, Stroke = rim, StrokeThickness = 0.9 }, 8.4, 8.9);
+                    Put(new Ellipse { Width = 5.6, Height = 4.8, Fill = lens, Stroke = rim, StrokeThickness = 0.9 }, 16, 8.9);
+                    Put(Stroke("M 14,11 L 16,11", rim, 0.8));
+                    Put(new Ellipse { Width = 1.4, Height = 1, Fill = Ui.Br(Colors.White, 200) }, 9.6, 9.7);
+                    Put(new Ellipse { Width = 1.4, Height = 1, Fill = Ui.Br(Colors.White, 200) }, 17.2, 9.7);
+                    break;
+                }
                 case "headphones":
                     Put(Stroke("M 6.4,11 Q 6,1.6 15,1.8 Q 24,1.6 23.6,11", edge, 1.8));
                     Put(Stroke("M 6.4,11 Q 6,1.6 15,1.8 Q 24,1.6 23.6,11", cb, 1.1));
@@ -763,9 +815,38 @@ namespace DynamicIsland
             nextIdle = DateTime.Now.AddSeconds(0.6);
         }
 
+        // ---- eigener Begleiter: Bilder je Zustand ----
+        Companion comp;
+        Image compImg;
+        double compPhase;
+
+        void BuildCompanion(Companion c)
+        {
+            comp = c;
+            compPhase = Rnd.NextDouble() * 10;   // mehrere Begleiter nicht im Gleichtakt
+            compImg = new Image { Width = 30, Height = 30, Stretch = Stretch.Uniform, Source = c.Idle[0] };
+            RenderOptions.SetBitmapScalingMode(compImg, c.Pixel ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+            Put(compImg);
+        }
+
+        /// <summary>Passendes Bild: freuen (Streicheln) › schlafen › laufen › sitzen; fehlt eins, wird „sitzen“ genommen.</summary>
+        void UpdateCompanionFrame(DateTime now)
+        {
+            var set = happyTimer != null && happyTimer.IsEnabled && comp.Happy.Count > 0 ? comp.Happy
+                    : sleeping && comp.Sleep.Count > 0 ? comp.Sleep
+                    : walking && comp.Walk.Count > 0 ? comp.Walk
+                    : comp.Idle;
+            double fps = Math.Max(0.5, Math.Min(24, walking ? Math.Max(comp.Fps, 6) : comp.Fps));
+            // Bildnummer aus der Laufzeit (long – die Uhrzeit in Sekunden mal fps passt nicht in int)
+            long frame = Ui.ReduceMotion ? 0 : (long)((Environment.TickCount64 / 1000.0 + compPhase) * fps);
+            int i = (int)(Math.Abs(frame) % set.Count);
+            if (!ReferenceEquals(compImg.Source, set[i])) compImg.Source = set[i];
+        }
+
         /// <summary>Wird ca. 20× pro Sekunde aufgerufen und löst ab und zu eine kleine Bewegung aus.</summary>
         public void Tick(DateTime now)
         {
+            if (comp != null) { try { UpdateCompanionFrame(now); } catch (Exception ex) { Program.Log(ex); comp = null; } }   // fehlerhafter Begleiter darf die Island nicht beenden
             if (walking && (!Walk || !CanWalk)) GoHome();
             if (sleeping || walking || Ui.ReduceMotion || now < nextIdle) return;
             var md = Mood;

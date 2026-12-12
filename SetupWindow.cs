@@ -1093,6 +1093,15 @@ namespace DynamicIsland
                                      "Windows muss den Zugriff auf Mitteilungen erlauben."));
 
             // Prioritätsliste: kommen mehrere Hinweise gleichzeitig, erscheinen sie nacheinander in dieser Reihenfolge
+            root.Children.Add(Header("Mehrere Hinweise gleichzeitig"));
+            var stackCard = new StackPanel();
+            stackCard.Children.Add(ToggleRow("Gleichzeitig zeigen", s.AlertStack, v => { s.AlertStack = v; Apply(); }, out _));
+            stackCard.Children.Add(Divider());
+            stackCard.Children.Add(SegmentRow("Anordnung", new[] { "Darunter", "Seitlich" }, s.AlertStackSide ? 1 : 0, i => { s.AlertStackSide = i == 1; Apply(); }));
+            root.Children.Add(Card(stackCard));
+            root.Children.Add(Footer("An: Der wichtigste Hinweis steht in der Island, bis zu zwei weitere erscheinen sofort als kleine Pillen – darunter oder seitlich daneben (rechts, dann links). " +
+                                     "jede mit eigener Anzeigezeit. Antippen holt eine Pille in die Island. Aus: Hinweise erscheinen nacheinander."));
+
             root.Children.Add(Header("Reihenfolge bei mehreren Hinweisen"));
             var prioList = new StackPanel();
             s.AlertPriority ??= new List<string>();
@@ -1123,7 +1132,7 @@ namespace DynamicIsland
                 prioList.Children.Add(row);
             }
             root.Children.Add(Card(prioList));
-            root.Children.Add(Footer("Kommen mehrere Hinweise gleichzeitig, zeigt die Island sie nacheinander – oben zuerst. " +
+            root.Children.Add(Footer("Kommen mehrere Hinweise gleichzeitig, steht der oberste in der Island (die anderen darunter oder danach). " +
                                      "Ein wichtigerer Hinweis unterbricht einen weniger wichtigen; der kommt danach mit seiner Restzeit wieder."));
         }
 
@@ -2246,11 +2255,52 @@ namespace DynamicIsland
         // =================================================================
         void BuildCats(StackPanel root)
         {
+            // Eigene Begleiter (Erweiterung) statt der Katzen – Katzen bleiben Standard
+            root.Children.Add(Header("Begleiter"));
+            var packs = Companions.Scan();
+            var who = new StackPanel();
+            void Choice(string key, string name, string desc)
+            {
+                if (who.Children.Count > 0) who.Children.Add(Divider());
+                bool sel = (s.CompanionPack ?? "") == key;
+                var row = new Grid { MinHeight = 46, Margin = new Thickness(16, 4, 12, 4), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                texts.Children.Add(Ui.Text(name, 14.5, Ui.White, false));
+                if (!string.IsNullOrEmpty(desc)) { var d = Ui.Text(desc, 12, Secondary, false); d.TextWrapping = TextWrapping.Wrap; texts.Children.Add(d); }
+                var check = Ui.Glyph("", 14, BlueBrush);
+                check.VerticalAlignment = VerticalAlignment.Center;
+                check.Visibility = sel ? Visibility.Visible : Visibility.Collapsed;
+                Grid.SetColumn(check, 1);
+                row.Children.Add(texts);
+                row.Children.Add(check);
+                row.MouseEnter += (o, e) => row.Opacity = 0.75;
+                row.MouseLeave += (o, e) => row.Opacity = 1;
+                row.MouseLeftButtonUp += (o, e) => { s.CompanionPack = key; Changed(); Later(() => ShowPage("cats")); };
+                who.Children.Add(row);
+            }
+            Choice("", "Katzen (Standard)", "Deine eigenen Katzen von unten");
+            foreach (var p in packs)
+                Choice(p.Key, p.Name, (p.Description ?? "") + (p.Description != null ? " · " : "") + string.Join(", ", p.Members.Take(4).Select(m => m.Name)));
+            if (!string.IsNullOrEmpty(s.CompanionPack) && !packs.Any(p => p.Key == s.CompanionPack))
+                Choice(s.CompanionPack, s.CompanionPack + " (nicht gefunden – es werden die Katzen gezeigt)", null);
+            who.Children.Add(Divider());
+            who.Children.Add(ButtonRow(
+                SmallButton("Ordner öffnen", () => { System.IO.Directory.CreateDirectory(Companions.Folder); IslandWindow.Open(Companions.Folder); }),
+                SmallButton("Beispiel anlegen (Wüste)", () => { Companions.WriteExample(); Later(() => ShowPage("cats")); }),
+                SmallButton("Neu laden", () => ShowPage("cats")),
+                SmallButton("Anleitung", () => IslandWindow.Open("https://github.com/SNIWI/DieGeileInsel/blob/main/docs/ERWEITERUNGEN.md#eigene-begleiter"))));
+            root.Children.Add(Card(who));
+            root.Children.Add(Footer("Eigene Wegbegleiter ersetzen die Katzen: Lege im Ordner „Erweiterungen\\Begleiter“ einen Unterordner mit Bildern an – " +
+                                     "jedes Bild wird ein Begleiter. Mit einer „begleiter.json“ bekommen sie Namen und eigene Bilder fürs Sitzen, Schlafen, Laufen und Freuen " +
+                                     "(siehe Beispiel). Sie hüpfen, laufen herum, schlafen ein und sitzen auf dem Kratzbaum wie die Katzen. Bilder schauen nach links."));
+
             root.Children.Add(Header("Anzeigen"));
             var show = new StackPanel();
             var modes = new[] { "expanded", "always", "off" };
             int mode = Math.Max(0, Array.IndexOf(modes, s.CatsMode));
-            show.Children.Add(SegmentRow("Katzen zeigen", new[] { "In der Island", "Daneben", "Aus" }, mode, i => { s.CatsMode = modes[i]; Changed(); }));
+            show.Children.Add(SegmentRow(string.IsNullOrEmpty(s.CompanionPack) ? "Katzen zeigen" : "Begleiter zeigen", new[] { "In der Island", "Daneben", "Aus" }, mode, i => { s.CatsMode = modes[i]; Changed(); }));
             show.Children.Add(Divider());
             show.Children.Add(ToggleRow("Bei „Daneben“: sichtbar bleiben, wenn die Island wegfährt", s.CatsStayVisible, v => { s.CatsStayVisible = v; Changed(); }, out _));
             root.Children.Add(Card(show));
@@ -2282,6 +2332,8 @@ namespace DynamicIsland
                                      "Beim Herumlaufen trippeln sie ab und zu hin und her (neben der Island oder unten am Kratzbaum) und wechseln am Kratzbaum die Plätze – verspielte öfter, verschlafene seltener. " +
                                      "Mit Laune nach Tageszeit und Wetter sind sie nachts und mittags verschlafen, nachmittags und bei Sonne verspielt, bei Regen, Gewitter oder Hitze eher müde."));
 
+            if (!string.IsNullOrEmpty(s.CompanionPack) && packs.Any(p => p.Key == s.CompanionPack))
+                root.Children.Add(Footer("Gerade zeigt die Island deine Begleiter. Die Katzen hier bleiben gespeichert – wähle oben „Katzen (Standard)“, um sie zurückzuholen."));
             root.Children.Add(Header("Deine Katzen"));
             catList = new StackPanel();
             root.Children.Add(Card(catList));

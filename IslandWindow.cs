@@ -329,7 +329,9 @@ namespace DynamicIsland
         double PageWide => Math.Max(1.0, Math.Min(1.5, Settings.PageWide));
         double PageWEff => PageW * PageWide;
         readonly List<CatView> stripCats = new List<CatView>();
-        bool CatStrip => Settings.CatsMode == "expanded" && Settings.Cats != null && Settings.Cats.Count > 0;
+        bool CatStrip => Settings.CatsMode == "expanded" && ShownCats.Count > 0;
+        /// <summary>Wer neben bzw. in der Island sitzt: eigene Begleiter (Erweiterung) oder die Katzen.</summary>
+        List<CatConfig> ShownCats => Companions.Shown(Settings);
 
         // Controller + Player
         readonly bool[] padConnected = new bool[4];
@@ -527,6 +529,7 @@ namespace DynamicIsland
             pillStack.Children.Add(pill);
             islandPart.Children.Add(pillStack);
             pillStackRef = pillStack;
+            InitAlertStack(pillStack);
             islandPart.Children.Add(bubble);
             Panel.SetZIndex(bubble, -1);   // hinter der Pille – so kann der Kreis in sie hineingleiten
             islandPart.Children.Add(dots);
@@ -808,6 +811,7 @@ namespace DynamicIsland
 
         void Enqueue(Activity a, TimeSpan dur)
         {
+            foreach (var k in stackShownAt.Keys.Where(k => k.Id == a.Id).ToList()) stackShownAt.Remove(k);   // neue Zeit zählt neu
             alertQueue.RemoveAll(q => q.a.Id == a.Id);   // gleicher Hinweis nur einmal in der Schlange
             alertQueue.Add((a, dur < TimeSpan.FromSeconds(2) ? TimeSpan.FromSeconds(2) : dur, DateTime.Now));
         }
@@ -821,10 +825,12 @@ namespace DynamicIsland
             bool busy = activities.Any(x => x.IsAlert && !Transient(x) && !x.Finished && (!x.ExpiresAt.HasValue || x.ExpiresAt > now));
             if (busy || alertQueue.Count == 0) return;
             var next = alertQueue.OrderBy(q => RankOf(q.a)).ThenBy(q => q.queued).First();
+            var left = StackRemaining(next);   // war schon als Pille zu sehen → nur noch die Restzeit
             alertQueue.Remove(next);
+            stackShownAt.Remove(next.a);
             var a = next.a;
             a.Finished = false;
-            a.ExpiresAt = now + next.dur;
+            a.ExpiresAt = now + (left < TimeSpan.FromSeconds(2) ? TimeSpan.FromSeconds(2) : left);
             a.CreatedAt = now;
             if (!activities.Contains(a)) activities.Add(a);
             lastActive = now;
@@ -854,6 +860,7 @@ namespace DynamicIsland
                     else
                     {
                         Enqueue(a, dur);
+                        UpdateAlertStack();   // erscheint sofort als Pille unter der Island
                         return;
                     }
                 }
@@ -2321,7 +2328,7 @@ namespace DynamicIsland
         /// <summary>Kennung der Katzen-Einstellungen – ändert sie sich nicht, bleiben die Katzen, wie sie sind (Schlaf, Platz).</summary>
         string CatsSignature()
         {
-            try { return Settings.CatsMode + "|" + Settings.CatsStayVisible + "|" + System.Text.Json.JsonSerializer.Serialize(Settings.Cats); }
+            try { return Settings.CatsMode + "|" + Settings.CatsStayVisible + "|" + System.Text.Json.JsonSerializer.Serialize(Settings.Cats) + "|" + Companions.Signature(Settings); }
             catch { return Guid.NewGuid().ToString(); }
         }
 
@@ -2335,9 +2342,9 @@ namespace DynamicIsland
             catsSig = CatsSignature();
             catViews.Clear();
             catsPanel.Children.Clear();
-            if (Settings.CatsMode == "always" && Settings.Cats != null)
+            if (Settings.CatsMode == "always")
             {
-                foreach (var cfg in Settings.Cats.Take(4))
+                foreach (var cfg in ShownCats.Take(4))
                 {
                     var v = new CatView(cfg, 30) { CanWalk = true };
                     if (catViews.Count > 0) v.Margin = new Thickness(5, 0, 0, 0);
@@ -2447,7 +2454,7 @@ namespace DynamicIsland
                 Margin = new Thickness(0, 0, 0, 16)
             };
             c.Children.Add(new CatTower());
-            var cats = Settings.Cats.Take(4).ToList();
+            var cats = ShownCats.Take(4).ToList();
             int n = cats.Count;
             var now = DateTime.Now;
             bool fresh = towerSpot == null || towerSpot.Length != n;
@@ -4100,6 +4107,7 @@ namespace DynamicIsland
             Ui.Clean = Settings.CleanAnim;
             // Hinweise: Warteschlange leeren, sichtbare und Demos beenden
             alertQueue.Clear();
+            ClearAlertStack();
             foreach (var a in activities.Where(x => x.IsAlert || (x.Id ?? "").StartsWith("demo")).ToList()) a.Finished = true;
             // Licht kurz ausblenden
             if (pillStackRef != null)
@@ -6099,6 +6107,7 @@ namespace DynamicIsland
             }
             UpdateAutoHide();
             if (alertQueue.Count > 0 && tickCount % 4 == 0) Relayout();   // nächsten Hinweis aus der Warteschlange holen
+            if (tickCount % 4 == 0) UpdateAlertStack();   // Hinweise unter der Island (mehrere gleichzeitig)
             if (catViews.Count > 0)
             {
                 var now = DateTime.Now;
@@ -7589,6 +7598,26 @@ namespace DynamicIsland
             if (path.StartsWith("/test") && q["event"] == "tour") { PlayAllAnimations(); return; }   // alle Animationen nacheinander (erneut = stoppen)
             if (path.StartsWith("/test") && q["event"] == "pro") { if (q["on"] == "1") { Settings.DesignPro = true; ApplySettings(); } else if (q["on"] == "0") { Settings.DesignPro = false; ApplySettings(); } else TestDesignPro(); return; }   // Design „Pro“ testen bzw. an/aus
             if (path.StartsWith("/test") && q["event"] == "stopall") { StopAllTestAnimations(); return; }   // alle Test-Animationen stoppen
+            if (path.StartsWith("/test") && q["event"] == "companion")   // Begleiter vorführen: ?example=1 legt „Wüste“ an, ?costume=… zieht den Katzen Kostüme an, ?pack=Wueste|& (leer = Katzen), ?mode=always|expanded
+            {
+                if (q["example"] == "1") Companions.WriteExample();
+                if (q["pack"] != null) Settings.CompanionPack = q["pack"];
+                if (q["mode"] != null) Settings.CatsMode = q["mode"];
+                if (int.TryParse(q["cats"], out var wantCats))   // ?cats=3 legt Beispiel-Katzen an (Test-Instanz ohne Katzen)
+                    while (Settings.Cats.Count < Math.Min(4, wantCats))
+                    {
+                        var br = CatStyle.Breeds[Settings.Cats.Count % CatStyle.Breeds.Length];
+                        Settings.Cats.Add(new CatConfig { Name = CatStyle.Names[Settings.Cats.Count], Breed = br.Key });
+                    }
+                if (q["costume"] != null)   // ?costume=desertcloak,desertsuit,goggles – reihum an die Katzen
+                {
+                    var cs = q["costume"].Split(',');
+                    for (int ci = 0; ci < Settings.Cats.Count; ci++) Settings.Cats[ci].Accessory = cs[ci % cs.Length];
+                }
+                ApplySettings();
+                return;
+            }
+            if (path.StartsWith("/test") && q["event"] == "stack") { if (q["side"] == "1") Settings.AlertStackSide = true; else if (q["side"] == "0") Settings.AlertStackSide = false; StackDemo(); return; }   // mehrere Hinweise gleichzeitig vorführen
             if (path.StartsWith("/test") && q["event"] == "fluid") { FluidDemo(q["what"]); return; }   // Apple-Gesten vorführen: pull, pullsoft, swipe, swipeslow, interrupt, wiggle
             if (path.StartsWith("/test") && q["event"] == "appledesign") { RunAppleDesignTest(null); return; }   // Apple Design Test (Ergebnis in apple-design-test.txt im Datenordner)
             if (path.StartsWith("/test") && q["event"] == "style") { TestAnimStyle(q["clean"] != "0"); return; }   // Beispiel im Clean- (?clean=1) bzw. Standard-Stil (?clean=0)
@@ -7597,18 +7626,19 @@ namespace DynamicIsland
                 switch (q["what"]) { case "bounce": Bounce(); break; case "claude": PreviewAlert("claude"); break; case "message": PreviewAlert("message"); break; case "device": PreviewAlert("device"); break; case "charge": ShowChargingAlert(true, 78); break; case "full": ShowBatteryFullAlert(Settings.BatteryFullAt); break; case "wifi": ShowWifiAlert("Mein WLAN"); break; }
                 return;
             }
-            if (path.StartsWith("/test") && q["event"] == "record" && q["file"] != null)   // Island als GIF aufnehmen (?file=…&secs=5&scale=1.25&fps=20) – fertig, wenn Datei.txt daneben liegt
+            if (path.StartsWith("/test") && q["event"] == "record" && q["file"] != null)   // Island als GIF aufnehmen (?file=…&secs=5&scale=1.25&fps=20&w=860) – fertig, wenn Datei.txt daneben liegt
             {
                 double secs = double.TryParse(q["secs"], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rs) ? rs : 5;
                 double sc = double.TryParse(q["scale"], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rsc) ? rsc : 1.25;
                 int fps = int.TryParse(q["fps"], out var rf) ? rf : 20;
                 string file = q["file"];
                 // Ausschnitt: 860 px breit um die Island (am Bildschirmrand bündig), Höhe ?h= DIP
-                double rw = 860 / sc, rh = double.TryParse(q["h"], out var qh) ? qh : 300;
+                int pxw = int.TryParse(q["w"], out var qw) ? Math.Max(200, Math.Min(1600, qw)) : 860;   // ?w= Breite in Pixeln (seitliche Hinweise)
+                double rw = pxw / sc, rh = double.TryParse(q["h"], out var qh) ? qh : 300;
                 double pcx = pill.TranslatePoint(new Point(pill.ActualWidth / 2, 0), rootGrid).X;
                 double rx = Math.Max(0, Math.Min(rootGrid.ActualWidth - rw, pcx - rw / 2));
                 var rec = new GifRecorder(rootGrid, sc, new Rect(rx, 0, Math.Min(rw, rootGrid.ActualWidth), rh));
-                rec.Start(secs, file, fps, 860, msg => { try { System.IO.File.WriteAllText(file + ".txt", msg); } catch { } });
+                rec.Start(secs, file, fps, pxw, msg => { try { System.IO.File.WriteAllText(file + ".txt", msg); } catch { } });
                 return;
             }
             if (path.StartsWith("/test") && q["event"] == "set")   // Modi für Aufnahmen umschalten (?notch=0|1&corner=center|left|right&clean=0|1&pro=0|1)
