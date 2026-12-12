@@ -467,7 +467,7 @@ namespace DynamicIsland
         public override Action Tap => () => view?.Purr();
         public override FrameworkElement Build()
         {
-            var cfg = H.Settings.Cats?.FirstOrDefault();
+            var cfg = Companions.Shown(H.Settings).FirstOrDefault();
             if (cfg == null) return Ui.VStack(3, Title("Katze"), Ui.Link("Katze aussuchen", () => H.OpenSetup("cats"), 12.5));
             view = new CatView(cfg, 48) { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
             var texts = Ui.VStack(2, Ui.Text(cfg.Name, 14, Ui.White), Title("antippen zum Streicheln"));

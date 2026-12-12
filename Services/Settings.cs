@@ -83,6 +83,10 @@ namespace DynamicIsland
         public bool DesignPro { get; set; }
         /// <summary>Reihenfolge, wenn mehrere Hinweise gleichzeitig kommen (oben = zuerst; höhere Priorität unterbricht).</summary>
         public List<string> AlertPriority { get; set; } = new List<string> { "call", "message", "claude", "reminder", "timer", "download", "device", "copy", "other" };
+        /// <summary>Mehrere Hinweise gleichzeitig: weitere erscheinen als kleine Pillen unter der Island (sonst nacheinander).</summary>
+        public bool AlertStack { get; set; } = true;
+        /// <summary>Weitere Hinweise seitlich neben der Island statt darunter.</summary>
+        public bool AlertStackSide { get; set; }
         /// <summary>Zuletzt gewählte Timer-Dauer in Sekunden.</summary>
         public int LastTimerSeconds { get; set; } = 300;
         /// <summary>Eigene Farbe pro Ereignis (Hex, leer = Standardfarbe).</summary>
@@ -258,6 +262,8 @@ namespace DynamicIsland
         /// <summary>Laune der Katzen hängt von Tageszeit und Wetter ab.</summary>
         public bool CatsMoodAuto { get; set; } = true;
         public List<CatConfig> Cats { get; set; } = new List<CatConfig>();
+        /// <summary>Eigene Begleiter statt Katzen: Ordnername unter Erweiterungen\Begleiter (leer = Katzen).</summary>
+        public string CompanionPack { get; set; } = "";
 
         // Claude Code: zeigt in der Island, was Claude gerade macht (über Hooks)
         public bool ClaudeEnabled { get; set; } = true;

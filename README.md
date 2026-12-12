@@ -59,6 +59,10 @@
 <td width="50%" align="center"><img src="docs/kopieren.gif" alt="Kopieren" width="100%"><br><sub><b>Zwischenablage</b> · zeigt kurz den kopierten Inhalt</sub></td>
 <td width="50%" align="center"><img src="docs/animationen.png" alt="Hinweis-Stile" width="100%"><br><sub><b>Hinweise</b> · Farbe und Logo passend zur App</sub></td>
 </tr>
+<tr>
+<td width="50%" align="center"><img src="docs/hinweise-gleichzeitig.gif" alt="Mehrere Hinweise gleichzeitig" width="100%"><br><sub><b>Mehrere gleichzeitig</b> · weitere Hinweise als kleine Pillen darunter</sub></td>
+<td width="50%" align="center"><img src="docs/hinweise-seitlich.gif" alt="Hinweise seitlich" width="100%"><br><sub><b>Oder seitlich</b> · rechts und links neben der Island</sub></td>
+</tr>
 </table>
 
 ### Licht-Effekte
@@ -110,6 +114,10 @@
 
 <p align="center"><img src="docs/katzen.png" alt="Katzen" width="85%"><br><sub><b>Bis zu vier eigene Katzen</b> · auf dem Kratzbaum in der großen Island</sub></p>
 
+<p align="center"><img src="docs/katzen-kostueme.gif" alt="Katzen in Wüsten-Kostümen" width="85%"><br><sub><b>Wüsten-Kostüme</b> · Wüstenmantel, Wüstenanzug, Wüstenbrille</sub></p>
+
+<p align="center"><img src="docs/begleiter-wueste.png" alt="Begleiter Wüste" width="70%"><br><sub><b>Eigene Begleiter</b> statt Katzen · Beispiel „Wüste“ mit Sandwurm, Wüstenkrieger und Springmaus (<a href="docs/ERWEITERUNGEN.md#eigene-begleiter">Anleitung</a>)</sub></p>
+
 ## Funktionen
 
 - **Medien:** Spotify mit Playlists und Geräten, jeder Windows-Player, erkennt YouTube Music, Deezer, TIDAL u. a.
@@ -121,7 +129,7 @@
 - **Geräte:** Kopfhörer, AirPods (auf Wunsch), Logitech-Akku, USB-Sticks, Laden, WLAN
 - **Laptop:** Restzeit, Akku-Zustand und Verlauf, Energiemodus, externe Bildschirme, Flugmodus
 - **Werkzeuge:** Downloads, Zwischenablage-Verlauf, Timer und Pomodoro, KI-Chat, Texterkennung, Obsidian
-- **Erweiterungen:** eigene Skripte über die lokale Schnittstelle ([Anleitung](docs/ERWEITERUNGEN.md))
+- **Erweiterungen:** eigene Skripte über die lokale Schnittstelle ([Anleitung](docs/ERWEITERUNGEN.md)) und eigene Begleiter statt der Katzen
 
 ## Bedienung
 

@@ -2,7 +2,7 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.2.0] – 12.12.2026
 
 ### Neu
 
@@ -16,6 +16,9 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
   - Kacheln der Startseite 1/3 s gedrückt halten: sie wackeln wie auf dem iPhone und lassen sich per Ziehen umsortieren
 - Startseite: Akku neben dem Datum als dieselbe Batterie wie bei der Lade-Animation
 - Leere Seiten (Kalender, Wetter, Zwischenablage, Nachrichten, Downloads, Kurzbefehle) einheitlich mit Symbol, Text und Knopf
+- Mehrere Hinweise gleichzeitig: der wichtigste steht in der Island, bis zu zwei weitere erscheinen sofort als kleine Pillen darunter oder seitlich daneben – antippen holt sie in die Island (Hinweise › „Gleichzeitig zeigen“ und „Anordnung“)
+- Eigene Begleiter statt der Katzen als Erweiterung: Bilder in „Erweiterungen\Begleiter\<Paket>“, optional mit begleiter.json (Bilder fürs Sitzen, Schlafen, Laufen, Freuen); Beispiel-Paket „Wüste“ mit Sandwurm, Springmaus und Wüstenkrieger; Katzen bleiben Standard
+- Wüsten-Kostüme für die Katzen: Wüstenmantel, Wüstenanzug mit Gesichtstuch und Wüstenbrille
 
 ### Geändert
 
