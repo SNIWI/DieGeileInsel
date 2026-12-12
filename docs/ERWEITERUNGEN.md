@@ -217,3 +217,16 @@ Erweiterungen\Begleiter\Wueste\
 - **Verhalten:** Begleiter verhalten sich wie die Katzen. Sie hüpfen, laufen herum, schlafen ein (mit „z“), bekommen beim Anklicken ein Herz und wechseln auf dem Kratzbaum die Plätze.
 - **Neu laden:** Änderungen an Bildern oder an der `begleiter.json` erkennt die Island nach ein paar Sekunden. Sonst in den Einstellungen auf „Neu laden“ klicken.
 - **Beispiel:** „Beispiel anlegen (Wüste)“ erzeugt das Paket oben mit Pixelbildern zum Abschauen und Austauschen.
+
+## Der Geile Player
+
+[Der Geile Player](https://github.com/SNIWI/der-geile-player) ist eine große Spotify-App, die sich in den Spotify-Player der Insel einklinkt. Sie braucht keine eigene Pille:
+
+| Aufruf / Ereignis | Zweck |
+|---|---|
+| `/player?hello=1` | Lebenszeichen, alle paar Sekunden |
+| `/player?track=ID&lyric=…&next=…` | aktuelle und nächste Lyrics-Zeile zum Song mit dieser Spotify-ID |
+| `/player?bye=1` | Player wurde beendet |
+| Ereignis `player-open` | Cover im Spotify-Player der Insel angeklickt: Player in den Vordergrund holen |
+
+Solange der Player verbunden ist (Lebenszeichen der letzten 25 Sekunden und offener Ereignis-Strom), zeigt der Spotify-Player der Insel die aktuelle Zeile anstelle der Gerätezeile. Ein Klick aufs Cover öffnet dann den Geilen Player statt der Spotify-App.

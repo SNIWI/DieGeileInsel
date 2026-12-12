@@ -27,7 +27,8 @@ namespace DynamicIsland
         Visualizer cViz, eViz, mViz;
         TextBlock cTitle;
         string cKey;
-        TextBlock eTitle, eArtist, eDevice, ePos, eDur, ePlay, eHeart, eShuffleG, eRepeatG, eVolT;
+        TextBlock eTitle, eArtist, eDevice, eLyric, ePos, eDur, ePlay, eHeart, eShuffleG, eRepeatG, eVolT;
+        string shownLyric;
         DragBar eSeek, eVol;
         string shownArt;
         Color accent = Green;
@@ -83,14 +84,22 @@ namespace DynamicIsland
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            player = new PlayerUi(() => IslandWindow.Open(sp.Track?.Uri ?? "spotify:"), "In Spotify öffnen");
+            // Läuft „Der Geile Player“, öffnet das Cover ihn statt der Spotify-App
+            player = GeilerPlayer.Connected
+                ? new PlayerUi(() => { if (GeilerPlayer.Connected) GeilerPlayer.Open(); else IslandWindow.Open(sp.Track?.Uri ?? "spotify:"); }, "Im Geilen Player öffnen")
+                : new PlayerUi(() => IslandWindow.Open(sp.Track?.Uri ?? "spotify:"), "In Spotify öffnen");
             eArt = player.Art;
             eTitle = Ui.Text("", 17, Ui.White);
             eArtist = Ui.Text("", 13, Ui.Dim, false);
             eDevice = Ui.Link("", host.ShowSpotifyDevices, 11.5);
             eDevice.Foreground = GreenBrush;
             eDevice.Margin = new Thickness(0, 3, 0, 0);
-            var texts = Ui.VStack(1, eTitle, eArtist, eDevice);
+            // Lyrics-Zeile vom Geilen Player: ersetzt die Gerätezeile, solange es Text zum Song gibt
+            eLyric = Ui.Text("", 12.5, Ui.White, true);
+            eLyric.Margin = new Thickness(0, 4, 0, 0);
+            eLyric.Visibility = Visibility.Collapsed;
+            shownLyric = null;
+            var texts = Ui.VStack(1, eTitle, eArtist, eDevice, eLyric);
             texts.Margin = new Thickness(0, 0, 10, 0);
             var heart = Ui.RoundButton("", 17, sp.ToggleLike, 38, Brushes.Transparent);
             heart.ToolTip = "Gefällt mir";
@@ -195,6 +204,24 @@ namespace DynamicIsland
             eTitle.Text = t?.Title ?? "Nichts läuft";
             eArtist.Text = t?.Artist ?? "";
             eDevice.Text = sp.Device != null ? "▸ " + sp.Device.Name : "Gerät wählen";
+            var lyric = GeilerPlayer.LyricFor(t?.Id);
+            if (lyric != shownLyric)
+            {
+                shownLyric = lyric;
+                eLyric.Text = lyric ?? "";
+                eLyric.Visibility = lyric != null ? Visibility.Visible : Visibility.Collapsed;
+                eDevice.Visibility = lyric != null ? Visibility.Collapsed : Visibility.Visible;
+                if (lyric != null)
+                {
+                    // neue Zeile gleitet sanft von unten herein
+                    var tt = new TranslateTransform(0, 6);
+                    eLyric.RenderTransform = tt;
+                    eLyric.Opacity = 0;
+                    var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+                    tt.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(0, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease });
+                    eLyric.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, TimeSpan.FromMilliseconds(260)));
+                }
+            }
             player?.Animate((t?.Id ?? t?.Title ?? "") + "|" + (t?.Artist ?? ""), playing, accent, ePlay);
             eHeart.Text = sp.Liked ? "" : "";
             eHeart.Foreground = sp.Liked ? GreenBrush : Ui.White;
