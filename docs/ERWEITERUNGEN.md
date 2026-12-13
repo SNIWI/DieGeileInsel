@@ -230,3 +230,7 @@ Erweiterungen\Begleiter\Wueste\
 | Ereignis `player-open` | Cover im Spotify-Player der Insel angeklickt: Player in den Vordergrund holen |
 
 Solange der Player verbunden ist (Lebenszeichen der letzten 25 Sekunden und offener Ereignis-Strom), zeigt der Spotify-Player der Insel die aktuelle Zeile anstelle der Gerätezeile. Ein Klick aufs Cover öffnet dann den Geilen Player statt der Spotify-App.
+
+**Vorführen ohne Konto:** `/test?event=geilerplayer` zeigt einen Beispielsong mit Lyrics-Zeile im Spotify-Player (danach `/page?key=player`), `/test?event=geilerplayer&off=1` beendet die Vorführung.
+
+**Aus der Spotify-App:** Die gepatchte Spotify-App (Der Geile Player als Spotify-Design) ruft `/player` mit `src=spotify` direkt auf. Dafür ist genau dieser Pfad für die Herkunft `https://xpui.app.spotify.com` freigegeben (mit CORS- und Private-Network-Antwort); alle anderen Pfade und Webseiten bleiben gesperrt. Ein Klick aufs Cover holt dann die Spotify-App nach vorn.

@@ -52,7 +52,8 @@ namespace DynamicIsland
         public string Status { get; private set; } = "Nicht verbunden";
         public string UserName { get; private set; }
         public bool Premium { get; private set; } = true;
-        public bool Connected => !string.IsNullOrEmpty(settings.SpotifyRefreshToken);
+        public bool Connected => demo || !string.IsNullOrEmpty(settings.SpotifyRefreshToken);
+        bool demo;
 
         // aktueller Zustand
         public SpotifyTrack Track { get; private set; }
@@ -69,7 +70,24 @@ namespace DynamicIsland
         /// <summary>Fehlermeldung für einen kurzen Hinweis in der Island.</summary>
         public event Action<string> Problem;
 
-        public SpotifyService(Settings s) { settings = s; }
+        public SpotifyService(Settings s)
+        {
+            settings = s;
+            GeilerPlayer.DemoChanged += SetDemo;
+        }
+
+        /// <summary>Vorführmodus (Test-Route /test?event=geilerplayer): Beispielsong ohne Konto, ohne Abfragen bei Spotify.</summary>
+        void SetDemo(bool on)
+        {
+            demo = on;
+            Track = on ? new SpotifyTrack { Id = GeilerPlayer.DemoTrackId, Title = "Glas aus Licht", Artist = "Die Geile Band", Album = "Demo", DurationMs = 214000 } : null;
+            Device = on ? new SpotifyDevice { Name = "Der Geile Player", Type = "Computer", Active = true, Volume = 64 } : null;
+            Playing = on;
+            progressMs = on ? 74000 : 0;
+            progressAt = DateTime.Now;
+            if (on) LastPlaying = DateTime.Now;
+            StateChanged?.Invoke();
+        }
 
         public bool HasPlayback => Track != null;
         public TimeSpan Duration => TimeSpan.FromMilliseconds(Track?.DurationMs ?? 0);
@@ -312,7 +330,7 @@ namespace DynamicIsland
         /// <summary>Holt, was gerade läuft (alle paar Sekunden).</summary>
         public async Task RefreshAsync()
         {
-            if (!Connected || refreshing) return;
+            if (!Connected || refreshing || demo) return;
             refreshing = true;
             try
             {
