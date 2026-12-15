@@ -28,6 +28,8 @@ namespace DynamicIsland
         TextBlock cTitle;
         string cKey;
         TextBlock eTitle, eArtist, eDevice, ePos, eDur, ePlay, eHeart, eShuffleG, eRepeatG, eVolT;
+        LyricView eLyric;
+        string shownLyric;
         DragBar eSeek, eVol;
         string shownArt;
         Color accent = Green;
@@ -83,24 +85,32 @@ namespace DynamicIsland
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            player = new PlayerUi(() => IslandWindow.Open(sp.Track?.Uri ?? "spotify:"), "In Spotify öffnen");
+            // Läuft „Der Geile Player“, öffnet das Cover ihn statt der Spotify-App
+            player = GeilerPlayer.Connected
+                ? new PlayerUi(() => { if (GeilerPlayer.Connected) GeilerPlayer.Open(); else IslandWindow.Open(sp.Track?.Uri ?? "spotify:"); }, "Im Geilen Player öffnen")
+                : new PlayerUi(() => IslandWindow.Open(sp.Track?.Uri ?? "spotify:"), "In Spotify öffnen");
             eArt = player.Art;
             eTitle = Ui.Text("", 17, Ui.White);
             eArtist = Ui.Text("", 13, Ui.Dim, false);
             eDevice = Ui.Link("", host.ShowSpotifyDevices, 11.5);
             eDevice.Foreground = GreenBrush;
             eDevice.Margin = new Thickness(0, 3, 0, 0);
-            var texts = Ui.VStack(1, eTitle, eArtist, eDevice);
+            // Lyrics-Zeile vom Geilen Player: ersetzt die Gerätezeile, solange es Text zum Song gibt
+            eLyric = new LyricView(13) { Margin = new Thickness(0, 5, 0, 0), Visibility = Visibility.Collapsed };
+            shownLyric = null;
+            var texts = Ui.VStack(1, eTitle, eArtist, eDevice, eLyric);
             texts.Margin = new Thickness(0, 0, 10, 0);
             var heart = Ui.RoundButton("", 17, sp.ToggleLike, 38, Brushes.Transparent);
             heart.ToolTip = "Gefällt mir";
             heart.VerticalAlignment = VerticalAlignment.Center;
             eHeart = (TextBlock)heart.Child;
-            var lists = Ui.RoundButton("\uE8FD", 13, host.ShowSpotifyPlaylists, 32, Brushes.Transparent, Ui.Dim);
+            var lists = Ui.RoundButton("\uE93C", 13, host.ShowSpotifyPlaylists, 32, Brushes.Transparent, Ui.Dim);
             lists.ToolTip = "Playlists";
+            var upNext = Ui.RoundButton("\uE8FD", 13, host.ShowSpotifyQueue, 32, Brushes.Transparent, Ui.Dim);
+            upNext.ToolTip = "Als Nächstes";
             var switcher = Ui.RoundButton("", 13, host.ShowPlayerSources, 32, Brushes.Transparent, Ui.Dim);
             switcher.ToolTip = "Player wechseln (Spotify, Browser, …)";
-            var right = Ui.HStack(2, heart, lists, switcher);
+            var right = Ui.HStack(2, heart, upNext, lists, switcher);
             right.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(texts, 1); Grid.SetColumn(right, 2);
             top.Children.Add(texts); top.Children.Add(right);
@@ -187,7 +197,8 @@ namespace DynamicIsland
                 string ck = (sp.Track?.Id ?? sp.Track?.Title ?? "") + "|" + sp.Track?.Artist;
                 if (cKey != null && ck != cKey) PlayerUi.CompactChange(cArt, cTitle);
                 cKey = ck;
-                cTitle.Text = sp.Track?.Title ?? "";
+                var pill = host.Settings.LyricsPill && sp.Track != null ? host.LyricLine(sp.Track.Title, sp.Track.Artist, sp.Duration, sp.Position) : null;
+                cTitle.Text = string.IsNullOrEmpty(pill) ? sp.Track?.Title ?? "" : pill;
             }
 
             if (eTitle == null) return;
@@ -195,6 +206,16 @@ namespace DynamicIsland
             eTitle.Text = t?.Title ?? "Nichts läuft";
             eArtist.Text = t?.Artist ?? "";
             eDevice.Text = sp.Device != null ? "▸ " + sp.Device.Name : "Gerät wählen";
+            // Songtext: zuerst vom Geilen Player (falls er läuft), sonst aus LRCLIB mit der Spotify-Abspielzeit
+            var lyric = GeilerPlayer.LyricFor(t?.Id);
+            if (lyric == null && t != null) { lyric = host.LyricLine(t.Title, t.Artist, sp.Duration, sp.Position); if (lyric == "") lyric = "♪"; }
+            if (lyric != shownLyric)
+            {
+                shownLyric = lyric;
+                eLyric.Visibility = lyric != null ? Visibility.Visible : Visibility.Collapsed;
+                eDevice.Visibility = lyric != null ? Visibility.Collapsed : Visibility.Visible;
+                if (lyric != null) eLyric.Set(lyric);   // alte Zeile gleitet weg, neue kommt weich von unten
+            }
             player?.Animate((t?.Id ?? t?.Title ?? "") + "|" + (t?.Artist ?? ""), playing, accent, ePlay);
             eHeart.Text = sp.Liked ? "" : "";
             eHeart.Foreground = sp.Liked ? GreenBrush : Ui.White;
@@ -224,16 +245,21 @@ namespace DynamicIsland
         readonly IslandWindow host;
         readonly SpotifyService sp;
         public readonly bool Devices;
+        /// <summary>Warteschlange („Als Nächstes“) statt Playlists.</summary>
+        public readonly bool Queue;
         List<SpotifyDevice> devices;
         List<SpotifyPlaylist> playlists;
+        List<SpotifyTrack> queue;
+        string queueFor;
         const int MaxRows = 5;
 
-        public SpotifyListActivity(IslandWindow h, SpotifyService s, bool devicesMode)
+        public SpotifyListActivity(IslandWindow h, SpotifyService s, bool devicesMode, bool queueMode = false)
         {
             host = h;
             sp = s;
             Devices = devicesMode;
-            Id = devicesMode ? "spotify-devices" : "spotify-playlists";
+            Queue = queueMode && !devicesMode;
+            Id = devicesMode ? "spotify-devices" : Queue ? "spotify-queue" : "spotify-playlists";
             Priority = 1;
         }
 
@@ -242,20 +268,27 @@ namespace DynamicIsland
             try
             {
                 if (Devices) devices = await sp.DevicesAsync();
+                else if (Queue) { queueFor = sp.Track?.Id; queue = await sp.QueueAsync(MaxRows); }
                 else playlists = await sp.PlaylistsAsync();
             }
             catch (Exception ex) { Program.Log(ex); }
             host.Rebuild(this);
         }
 
-        int Count => Devices ? devices?.Count ?? 0 : playlists?.Count ?? 0;
+        int Count => Devices ? devices?.Count ?? 0 : Queue ? queue?.Count ?? 0 : playlists?.Count ?? 0;
+
+        /// <summary>Neuer Song → Warteschlange neu laden (nur dann, nicht dauernd).</summary>
+        public override void Update()
+        {
+            if (Queue && queue != null && sp.Track?.Id != queueFor) { queueFor = sp.Track?.Id; Reload(); }
+        }
         int Rows => Math.Max(1, Math.Min(MaxRows, Count));
         public override double CompactWidth => 210;
         public override Size ExpandedSize => new Size(440, 72 + Rows * 46);
 
         public override FrameworkElement BuildCompact() =>
             Ui.Row3(Ui.HStack(7, Ui.Glyph(Devices ? "" : "", 14, Ui.Br(SpotifyActivity.Green)),
-                Ui.Text(Devices ? "Spotify-Geräte" : "Playlists", 13, Ui.White)), null, null, new Thickness(13, 0, 15, 0));
+                Ui.Text(Devices ? "Spotify-Geräte" : Queue ? "Als Nächstes" : "Playlists", 13, Ui.White)), null, null, new Thickness(13, 0, 15, 0));
 
         static string DeviceGlyph(string type)
         {
@@ -272,14 +305,14 @@ namespace DynamicIsland
         public override FrameworkElement BuildExpanded()
         {
             var root = new StackPanel { Margin = new Thickness(20, 16, 20, 10) };
-            root.Children.Add(Ui.Row3(Ui.Text(Devices ? "Abspielen auf" : "Deine Playlists", 15.5, Ui.White), null,
+            root.Children.Add(Ui.Row3(Ui.Text(Devices ? "Abspielen auf" : Queue ? "Als Nächstes" : "Deine Playlists", 15.5, Ui.White), null,
                 Ui.Link("Zurück zum Player", host.ShowPlayer), new Thickness(0)));
             var list = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
 
-            bool loading = Devices ? devices == null : playlists == null;
+            bool loading = Devices ? devices == null : Queue ? queue == null : playlists == null;
             if (loading || Count == 0)
             {
-                var t = Ui.Text(loading ? "Wird geladen …" : Devices ? "Kein Gerät gefunden – öffne Spotify auf einem Gerät" : "Keine Playlists", 12.5, Ui.Dim, false);
+                var t = Ui.Text(loading ? "Wird geladen …" : Devices ? "Kein Gerät gefunden – öffne Spotify auf einem Gerät" : Queue ? "Danach kommt nichts mehr" : "Keine Playlists", 12.5, Ui.Dim, false);
                 t.Margin = new Thickness(0, 12, 0, 0);
                 list.Children.Add(t);
             }
@@ -295,6 +328,23 @@ namespace DynamicIsland
                     list.Children.Add(Row(Ui.Row3(icon, name, check, new Thickness(0)), dev.Active, async () =>
                     {
                         if (!dev.Active && dev.Id != null) await sp.TransferAsync(dev.Id);
+                        host.ShowPlayer();
+                    }));
+                }
+            }
+            else if (Queue)
+            {
+                int i = 0;
+                foreach (var q in queue.Take(MaxRows))
+                {
+                    var tr = q;
+                    int idx = i++;
+                    var texts = Ui.VStack(1, Ui.Text(tr.Title, 13, Ui.White, false), Ui.Text(tr.Artist, 11, Ui.Dim, false));
+                    texts.Margin = new Thickness(10, 0, 8, 0);
+                    var dur = Ui.Text(tr.DurationMs > 0 ? Ui.Fmt(TimeSpan.FromMilliseconds(tr.DurationMs)) : "", 11.5, Ui.Dim, false, true);
+                    list.Children.Add(Row(Ui.Row3(Cover(tr.ArtUrl, idx), texts, dur, new Thickness(0)), false, async () =>
+                    {
+                        await sp.SkipToAsync(idx);
                         host.ShowPlayer();
                     }));
                 }
@@ -322,8 +372,24 @@ namespace DynamicIsland
                     }));
                 }
             }
-            root.Children.Add(list);
+            // Warteschlange: bis zu 5 Titel, 3 sichtbar, Mausrad scrollt
+            if (Queue && Count > 3) root.Children.Add(new ScrollViewer { Content = list, MaxHeight = 3 * 46 + 8, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false });
+            else root.Children.Add(list);
             return root;
+        }
+
+        /// <summary>Cover 32 px, ohne Bild ein farbiges Feld (Demo, Podcasts ohne Bild).</summary>
+        static FrameworkElement Cover(string url, int i)
+        {
+            var img = WebAvatar.Load(url);
+            if (img != null)
+            {
+                var im = new Image { Source = img, Width = 32, Height = 32, Stretch = Stretch.UniformToFill };
+                im.Clip = new RectangleGeometry(new Rect(0, 0, 32, 32), 6, 6);
+                return im;
+            }
+            Color[] cs = { Ui.Blue, Ui.Green, Ui.Orange, Ui.Purple, Ui.Pink };
+            return new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(6), Background = Ui.Br(cs[i % cs.Length]), Child = Ui.Glyph("\uE8D6", 13, Ui.Br(Colors.White, 200)) };
         }
 
         static Border Row(UIElement content, bool selected, Action click)

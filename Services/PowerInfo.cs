@@ -99,7 +99,7 @@ namespace DynamicIsland
 
         public void SaveHistory()
         {
-            try { File.WriteAllText(HistoryFile, JsonSerializer.Serialize(history)); }
+            try { Directory.CreateDirectory(Path.GetDirectoryName(HistoryFile)); File.WriteAllText(HistoryFile, JsonSerializer.Serialize(history)); }
             catch (Exception ex) { Program.Log(ex); }
         }
 

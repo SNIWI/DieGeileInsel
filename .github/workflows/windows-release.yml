@@ -1,6 +1,6 @@
 # Baut die eigenständige Windows-EXE (win-x64, ohne .NET lauffähig) und hängt sie an das Release.
 # Startet bei einem Tag „v…“ (z. B. v2.0.0) oder von Hand (Actions → Windows-EXE → Run workflow).
-# Das Release selbst wird vorher angelegt; dieser Workflow lädt nur die Dateien hoch.
+# Das Release legt man normalerweise selbst an (Text aus dem Changelog); fehlt es, wartet der Workflow bis zu 15 min und legt es sonst selbst an.
 name: Windows-EXE
 
 on:
@@ -45,4 +45,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-        run: gh release upload "$env:TAG" out/DynamicIsland.exe out/SHA256SUMS.txt --clobber
+        run: |
+          # Das Release wird oft erst nach dem Tag angelegt: bis zu 15 Minuten darauf warten, sonst selbst anlegen
+          $found = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            gh release view "$env:TAG" *> $null
+            if ($LASTEXITCODE -eq 0) { $found = $true; break }
+            Write-Host "Release $env:TAG gibt es noch nicht – warte 30 s …"
+            Start-Sleep 30
+          }
+          if (-not $found) { gh release create "$env:TAG" --title "Version $($env:TAG.TrimStart('v'))" --generate-notes }
+          gh release upload "$env:TAG" out/DynamicIsland.exe out/SHA256SUMS.txt --clobber

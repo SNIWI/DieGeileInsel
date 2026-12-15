@@ -756,10 +756,85 @@ namespace DynamicIsland
             nextIdle = DateTime.Now.AddSeconds(0.6);
         }
 
+        // ---------------------------------------------------------------
+        //  Mitwippen zur Musik: Kopf nickt im Takt, Körper wiegt sich, Schwanz schwingt mit, ab und zu eine Note
+        // ---------------------------------------------------------------
+        /// <summary>Setzt die Island 20× pro Sekunde: Mitwippen an/aus, läuft Musik, Ausgangspegel (0…1).</summary>
+        public static bool Vibe = true, MusicOn;
+        public static double MusicLevel;
+        double vibeAvg;
+        DateTime lastBeat, nextNote;
+        int beatSide = 1;
+        bool vibing;
+
+        bool WantsVibe => Vibe && MusicOn && !sleeping && !walking && !Ui.ReduceMotion;
+
+        void VibeTick(DateTime now)
+        {
+            if (!vibing) { vibing = true; nextNote = now.AddSeconds(0.8 + Rnd.NextDouble() * 2); }
+            // Takt aus dem Pegel: deutlich lauter als der gleitende Schnitt = Schlag
+            double lvl = MusicLevel;
+            vibeAvg = vibeAvg * 0.85 + lvl * 0.15;
+            double since = (now - lastBeat).TotalSeconds;
+            var md = Mood;
+            double minGap = md == "playful" ? 0.28 : md == "sleepy" ? 0.5 : 0.34;
+            bool beat = since > minGap && lvl > 0.05 && lvl > vibeAvg * 1.25;
+            // leise Stelle oder kein Pegel (Musik läuft auf einem anderen Gerät): ruhiger Grundtakt
+            if (!beat && since > (md == "sleepy" ? 1.1 : 0.8)) beat = true;
+            if (beat) { lastBeat = now; Bob(md == "sleepy" ? 0.6 : md == "playful" ? 1.3 : 1); }
+            if (now >= nextNote) { nextNote = now.AddSeconds(3 + Rnd.NextDouble() * 5); Note(); }
+        }
+
+        /// <summary>Ein Nicken im Takt, abwechselnd nach links und rechts geneigt.</summary>
+        void Bob(double amount)
+        {
+            beatSide = -beatSide;
+            hop.BeginAnimation(TranslateTransform.YProperty, Keys((0.09, -1.8 * amount), (0.26, 0)));
+            wiggle.BeginAnimation(RotateTransform.AngleProperty, Keys((0.12, 4.5 * amount * beatSide), (0.32, 1.5 * amount * beatSide)));
+            tailRot.BeginAnimation(RotateTransform.AngleProperty, Keys((0.3, 12 * amount * beatSide)));
+        }
+
+        void StopVibe()
+        {
+            vibing = false;
+            hop.BeginAnimation(TranslateTransform.YProperty, Keys((0.2, 0)));
+            wiggle.BeginAnimation(RotateTransform.AngleProperty, Keys((0.3, 0)));
+            tailRot.BeginAnimation(RotateTransform.AngleProperty, Keys((0.4, sleeping ? 38 : 0)));
+        }
+
+        /// <summary>Kleine Note steigt über dem Kopf auf und verblasst.</summary>
+        void Note()
+        {
+            double w = double.IsNaN(Width) ? 30 : Width;
+            var note = new TextBlock
+            {
+                Text = Rnd.Next(2) == 0 ? "♪" : "♫",
+                FontFamily = Ui.SymbolFont,
+                FontSize = Math.Max(8, w * 0.34),
+                Foreground = Ui.Br(Color.FromRgb(0xBF, 0x9C, 0xFF)),
+                IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(face.ScaleX < 0 ? w * 0.62 : -3, -3, 0, 0),
+                Opacity = 0
+            };
+            var nt = new TranslateTransform();
+            note.RenderTransform = nt;
+            Children.Add(note);
+            var fade = Keys((0, 0), (0.2, 0.95), (1.1, 0.8), (1.6, 0));
+            fade.Completed += (s, e) => Children.Remove(note);
+            note.BeginAnimation(OpacityProperty, fade);
+            double dx = (face.ScaleX < 0 ? 1 : -1) * (2 + Rnd.NextDouble() * 3);
+            nt.BeginAnimation(TranslateTransform.YProperty, Keys((0, 2), (1.6, -7)));
+            nt.BeginAnimation(TranslateTransform.XProperty, Keys((0, 0), (0.8, dx * 0.6), (1.6, dx)));
+        }
+
         /// <summary>Wird ca. 20× pro Sekunde aufgerufen und löst ab und zu eine kleine Bewegung aus.</summary>
         public void Tick(DateTime now)
         {
             if (walking && (!Walk || !CanWalk)) GoHome();
+            if (WantsVibe) { VibeTick(now); return; }   // Musik läuft: mitwippen statt Leerlauf-Bewegungen
+            if (vibing) StopVibe();
             if (sleeping || walking || Ui.ReduceMotion || now < nextIdle) return;
             var md = Mood;
             bool playful = md == "playful", sleepy = md == "sleepy";

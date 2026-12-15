@@ -235,11 +235,12 @@ namespace DynamicIsland
             Priority = 1;
         }
 
-        public void Reload() => outs = audio.OutputDevices();
+        public void Reload() { outs = audio.OutputDevices(); apps.Clear(); RefreshApps(); appsAt = DateTime.Now; }
 
         int Rows => Math.Max(1, Math.Min(MaxDevices, outs.Count));
         public override double CompactWidth => 200;
-        public override Size ExpandedSize => new Size(420, 160); // nur Lautstärke + Mikrofon (Ausgabegerät entfernt)
+        // Lautstärke + Mikrofon, darunter pro App eine Zeile (30 px) mit Überschrift
+        public override Size ExpandedSize => new Size(420, 160 + (apps.Count > 0 ? 34 + apps.Count * 30 : 0));
 
         public override FrameworkElement BuildCompact() =>
             Ui.Row3(Ui.HStack(7, Ui.Glyph("", 14, Ui.AccentBrush), Ui.Text("Ton", 13, Ui.White)), null, null, new Thickness(13, 0, 15, 0));
@@ -258,29 +259,23 @@ namespace DynamicIsland
             var root = new StackPanel { Margin = Ui.PageMargin };
             root.Children.Add(Ui.PageHead("Ton", null, ("\uE9E9", "Lautstärkemixer", () => IslandWindow.Open("ms-settings:apps-volume")), ("\uE713", "Sound-Einstellungen", () => IslandWindow.Open("ms-settings:sound"))));
 
+            bool mixer = apps.Count > 0;   // mit Apps: alles als gleichartige, kompakte Zeilen (die Seite ist fest 248 hoch)
+            double btn = mixer ? 26 : 34;
+
             // Lautstärke
-            var vg = new Grid { Margin = new Thickness(0, 12, 0, 0) };
-            vg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            vg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            vg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-            var mute = Ui.RoundButton("", 15, audio.ToggleMute, 34);
+            var mute = Ui.RoundButton("\uE995", mixer ? 13 : 15, audio.ToggleMute, btn);
             mute.ToolTip = "Stumm";
             volIcon = (TextBlock)mute.Child;
-            vol = new DragBar(Ui.AccentBrush, 5) { Margin = new Thickness(10, 0, 10, 0), WheelStep = 0.04 };
+            vol = new DragBar(Ui.AccentBrush, mixer ? 3 : 5, slim: mixer) { Margin = new Thickness(10, 0, 10, 0), WheelStep = 0.04, VerticalAlignment = VerticalAlignment.Center };
             vol.Current = () => audio.Volume ?? 0;
             vol.Changed = f => { audio.SetVolume((float)f); volT.Text = Math.Round(f * 100).ToString(); };
             volT = Ui.Text("", 12.5, Ui.White, true, true);
             volT.HorizontalAlignment = HorizontalAlignment.Right;
-            Grid.SetColumn(mute, 0); Grid.SetColumn(vol, 1); Grid.SetColumn(volT, 2);
-            vg.Children.Add(mute); vg.Children.Add(vol); vg.Children.Add(volT);
-            root.Children.Add(vg);
+            volT.VerticalAlignment = VerticalAlignment.Center;
+            root.Children.Add(MixRow(mute, mixer ? "Gesamt" : null, vol, volT, mixer ? 8 : 12));
 
             // Mikrofon
-            var mg = new Grid { Margin = new Thickness(0, 10, 0, 0) };
-            mg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            mg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            mg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-            micBtn = Ui.RoundButton("", 15, audio.ToggleMicMute, 34);
+            micBtn = Ui.RoundButton("\uE720", mixer ? 13 : 15, audio.ToggleMicMute, btn);
             micBtn.ToolTip = "Mikrofon stumm";
             micIcon = (TextBlock)micBtn.Child;
             var micStack = new StackPanel { Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -292,14 +287,124 @@ namespace DynamicIsland
             micStack.Children.Add(micLevel);
             micT = Ui.Text("", 12.5, Ui.White, true, true);
             micT.HorizontalAlignment = HorizontalAlignment.Right;
-            Grid.SetColumn(micBtn, 0); Grid.SetColumn(micStack, 1); Grid.SetColumn(micT, 2);
-            mg.Children.Add(micBtn); mg.Children.Add(micStack); mg.Children.Add(micT);
-            root.Children.Add(mg);
+            micT.VerticalAlignment = VerticalAlignment.Center;
+            root.Children.Add(MixRow(micBtn, mixer ? "Mikrofon" : null, micStack, micT, mixer ? 2 : 10));
 
-
+            // Apps, die gerade Ton ausgeben (eigener Regler pro App); mehr als 4 → Liste scrollt
+            appRows.Clear();
+            if (mixer)
+            {
+                root.Children.Add(new Border { Height = 1, Background = Ui.Br(Colors.White, 20), Margin = new Thickness(0, 6, 0, 6) });
+                var list = new StackPanel();
+                foreach (var a in apps) list.Children.Add(AppRow(a));
+                root.Children.Add(new ScrollViewer { Content = list, MaxHeight = 4 * 28, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false });
+            }
 
             Update();
             return root;
+        }
+
+        // ---- Lautstärke pro App ----
+        public const int MaxApps = 6;
+        List<AppAudio> apps = new List<AppAudio>();
+        readonly List<(AppAudio app, DragBar bar, TextBlock val, FrameworkElement icon)> appRows = new List<(AppAudio, DragBar, TextBlock, FrameworkElement)>();
+        DateTime appsAt = DateTime.MinValue;
+
+        /// <summary>Apps neu einlesen: laufende plus die schon gezeigten (damit eine Zeile beim Pausieren nicht wegspringt).</summary>
+        bool RefreshApps()
+        {
+            var all = AppVolume.List();
+            var shown = new HashSet<string>(apps.Select(a => a.Key), StringComparer.OrdinalIgnoreCase);
+            var next = all.Where(a => a.Active || shown.Contains(a.Key)).Take(MaxApps).ToList();
+            bool changed = next.Count != apps.Count || next.Select(a => a.Key).Except(apps.Select(a => a.Key), StringComparer.OrdinalIgnoreCase).Any();
+            if (!changed)
+            {
+                // Werte übernehmen (z. B. im Windows-Mixer geändert), Zeilen bleiben
+                foreach (var (app, bar, val, icon) in appRows)
+                {
+                    var f = next.FirstOrDefault(x => string.Equals(x.Key, app.Key, StringComparison.OrdinalIgnoreCase));
+                    if (f == null) continue;
+                    app.Vols.Clear(); app.Vols.AddRange(f.Vols);
+                    if (!bar.Dragging) { app.Volume = f.Volume; app.Muted = f.Muted; }
+                }
+                return false;
+            }
+            apps = next;
+            return true;
+        }
+
+        /// <summary>Zeile: Knopf · (Name) · Regler · Wert. Ohne Namen wie bisher mit großem Knopf.</summary>
+        static Grid MixRow(FrameworkElement button, string name, FrameworkElement bar, TextBlock val, double top)
+        {
+            var g = new Grid { Margin = new Thickness(0, top, 0, 0) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = name != null ? new GridLength(34) : GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = name != null ? new GridLength(100) : new GridLength(0) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+            if (name != null)
+            {
+                button.HorizontalAlignment = HorizontalAlignment.Left;
+                var t = Ui.Text(name, 12.5, Ui.White);
+                t.VerticalAlignment = VerticalAlignment.Center;
+                t.Margin = new Thickness(2, 0, 6, 0);
+                Grid.SetColumn(t, 1);
+                g.Children.Add(t);
+            }
+            Grid.SetColumn(button, 0); Grid.SetColumn(bar, 2); Grid.SetColumn(val, 3);
+            g.Children.Add(button); g.Children.Add(bar); g.Children.Add(val);
+            return g;
+        }
+
+        FrameworkElement AppRow(AppAudio a)
+        {
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 4), Height = 24 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+
+            var img = a.Exe != null ? Native.FileIcon(a.Exe) : null;
+            FrameworkElement ic = img != null
+                ? new Image { Source = img, Width = 20, Height = 20 }
+                : Ui.Glyph("", 14, Ui.White);
+            var btn = new Border { Child = ic, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, Width = 26, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Stumm" };
+            btn.MouseLeftButtonUp += (s, e) => { AppVolume.ToggleMute(a); e.Handled = true; };
+
+            var name = Ui.Text(a.Name, 12.5, Ui.White);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            name.VerticalAlignment = VerticalAlignment.Center;
+            name.Margin = new Thickness(2, 0, 6, 0);
+
+            var bar = new DragBar(Ui.AccentBrush, 3, slim: true) { Margin = new Thickness(10, 0, 10, 0), WheelStep = 0.04, VerticalAlignment = VerticalAlignment.Center };
+            var val = Ui.Text("", 12.5, Ui.White, true, true);
+            val.HorizontalAlignment = HorizontalAlignment.Right;
+            val.VerticalAlignment = VerticalAlignment.Center;
+            bar.Current = () => a.Muted ? 0 : a.Volume;
+            bar.Changed = f => { AppVolume.SetVolume(a, (float)f); val.Text = Math.Round(f * 100).ToString(); };
+
+            Grid.SetColumn(btn, 0); Grid.SetColumn(name, 1); Grid.SetColumn(bar, 2); Grid.SetColumn(val, 3);
+            g.Children.Add(btn); g.Children.Add(name); g.Children.Add(bar); g.Children.Add(val);
+            appRows.Add((a, bar, val, ic));
+            return g;
+        }
+
+        void UpdateApps()
+        {
+            if ((DateTime.Now - appsAt).TotalSeconds >= 1)
+            {
+                appsAt = DateTime.Now;
+                if (RefreshApps()) { host.Rebuild(this); return; }
+            }
+            foreach (var (app, bar, val, icon) in appRows)
+            {
+                if (!bar.Dragging)
+                {
+                    bar.Bar.Value = app.Muted ? 0 : app.Volume;
+                    val.Text = app.Muted ? "aus" : Math.Round(app.Volume * 100).ToString();
+                }
+                val.Foreground = app.Muted ? Ui.Br(Ui.Red) : Ui.White;
+                icon.Opacity = app.Muted ? 0.35 : 1;
+            }
         }
 
         public override void Update()
@@ -325,6 +430,7 @@ namespace DynamicIsland
             micLevel.Value = micMuted ? 0 : Math.Min(1, Math.Sqrt(audio.MicPeak));
             micBtn.Background = micMuted ? Ui.Br(Ui.Red) : Ui.GlassFill;
             micIcon.Foreground = Ui.White;
+            UpdateApps();
         }
     }
 
@@ -356,6 +462,7 @@ namespace DynamicIsland
             new DashTile { Key = "stopwatch",  Label = "Stoppuhr",      Glyph = "", Tint = Ui.Orange, Run = h => h.ToggleStopwatch() },
             new DashTile { Key = "memo",       Label = "Memo",          Glyph = "", Tint = Ui.Red,    Run = h => h.ToggleMemo() },
             new DashTile { Key = "pomodoro",   Label = "Pomodoro",      Glyph = "\uE916", Tint = Ui.Red,    Run = h => h.StartPomodoro(true, 1) },
+            new DashTile { Key = "focus",      Label = "Fokus",         Glyph = FocusActivity.Glyph, Tint = FocusActivity.Tint, Run = h => h.ToggleFocus() },
             new DashTile { Key = "screenshot", Label = "Screenshot",    Glyph = "", Tint = Ui.Teal,   Run = h => IslandWindow.Open("ms-screenclip:") },
             new DashTile { Key = "player",     Label = "Player",        Glyph = "\uE8D6", Tint = Ui.Pink,   Run = h => h.ShowPlayer() },
             new DashTile { Key = "apps",       Label = "Apps",          Glyph = "\uE7C4", Tint = Ui.Blue,   Run = h => h.ShowApps() },
@@ -369,6 +476,11 @@ namespace DynamicIsland
             new DashTile { Key = "shelf",      Label = "Ablage",        Glyph = ShelfActivity.Glyph, Tint = ShelfActivity.Tint, Run = h => h.ShowShelf() },
             new DashTile { Key = "worldclock", Label = "Weltuhr",       Glyph = WorldClockActivity.Glyph, Tint = Ui.Orange, Run = h => h.ShowWorldClock() },
             new DashTile { Key = "office",     Label = "Büro",          Glyph = OfficeActivity.Glyph, Tint = ClaudeTracker.Orange, Run = h => h.ShowOffice() },
+            new DashTile { Key = "github",     Label = "GitHub",        Glyph = GitHubActivity.Glyph, Tint = Color.FromRgb(0x24, 0x29, 0x2F), Run = h => h.ShowGitHub() },
+            new DashTile { Key = "system",     Label = "System",        Glyph = SystemActivity.Glyph, Tint = SystemActivity.Tint, Run = h => h.ShowSystem() },
+            new DashTile { Key = "terminal",   Label = "Terminal",      Glyph = TerminalActivity.Glyph, Tint = TerminalActivity.Tint, Run = h => h.ShowTerminal(true) },
+            new DashTile { Key = "mirror",     Label = "Spiegel",       Glyph = MirrorActivity.Glyph,   Tint = MirrorActivity.Tint,   Run = h => h.ShowMirror() },
+            new DashTile { Key = "prompter",   Label = "Teleprompter",  Glyph = PrompterActivity.Glyph, Tint = PrompterActivity.Tint, Run = h => h.ShowPrompter() },
             new DashTile { Key = "calendar",  Label = "Kalender",      Glyph = "\uE787", Tint = Ui.Red,    Run = h => h.ShowCalendar() },
             new DashTile { Key = "ai",         Label = "KI-Chat",        Glyph = "\uE8BD", Tint = Ui.Purple, Run = h => h.ShowAi(true) },
             new DashTile { Key = "logitech", Label = "Maus & Tastatur", Short = "Maus", Glyph = "", Tint = Ui.Teal, Run = h => h.ShowLogitech() },

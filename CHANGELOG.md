@@ -2,6 +2,52 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [2.3.0] – 15.12.2026
+
+### Neu
+
+- **Einführung:** stellt die Island in fünf kurzen, animierten Schritten vor (Willkommen, Antippen, Gedrückt halten, Funktionen, Fertig). Kommt beim ersten Start von selbst, sonst über Allgemein › „Einführung abspielen“ oder das Halte-Menü; Antippen springt weiter, „Überspringen“ beendet
+- **GitHub:** eigene Seite mit den letzten Läufen, eigenen Pull Requests, Review-Anfragen und ungelesenen Benachrichtigungen; laufende CI-Läufe als Pille mit Ring; Hinweise für CI-Ergebnis, PR-Status, Reviews und Releases (einzeln wählbar, mit Flutbremse). Token der GitHub CLI oder ein eigener, verschlüsselt; nur lesend
+- **Fokus-Modus:** hält gewählte Hinweis-Arten zurück (25/50/90 min oder ohne Ende, auch automatisch mit Pomodoro) und zeigt am Ende, was verpasst wurde. Anrufe, Timer-Ende, Claude-Anfragen, Akku fast leer und CI-Ergebnisse kommen immer durch
+- **Systemmonitor:** Seite „System“ mit CPU, Arbeitsspeicher, GPU, Datenträger, Netzwerk und Laufzeit samt 90-Sekunden-Verlauf; Warnung bei über 90 % für eine Minute. Ohne Adminrechte und Treiber
+- **Songtexte:** die gerade gesungene Zeile im Player, auf der Startseite und auf Wunsch in der Pille (LRCLIB); bei Spotify hat „Der Geile Player“ Vorrang
+- **Der Geile Player:** Anbindung an die Spotify-Erweiterung (Endpunkt `/player`), Cover-Klick öffnet den Player
+- **Update-Hinweis:** einmal am Tag Suche nach einer neueren Windows-Version; auf Wunsch Selbst-Update mit Prüfung der neuen EXE (alte bleibt als `.alt`). Selbst gebaute Versionen fragen nie
+- **Katzen wippen im Takt** mit, solange Musik läuft
+- **Lautstärke pro App** auf der Seite „Ton“: bis zu 6 Apps mit eigenem Regler, Symbol antippen schaltet stumm
+- **Warteschlange:** Knopf „Als Nächstes“ im Spotify-Player zeigt die nächsten 5 Titel; antippen springt hin (Premium)
+- **Terminal:** eigene Seite mit PowerShell oder Eingabeaufforderung, Verlauf mit ↑/↓, Strg+C bricht ab; ohne Adminrechte
+- **Umwandeln und Teilen beim Ziehen:** Dateien auf die Island ziehen zeigt die Flächen Ablage · In der Nähe teilen · Umwandeln. Umwandeln in JPG, PNG, PDF (aus Bildern), ZIP oder „Kleiner“; das Ergebnis liegt neben dem Original und in der Ablage
+- **Schüttel-Ablage:** Datei ziehen und die Maus schütteln – eine kleine Ablagefläche erscheint am Mauszeiger
+- **Spiegel:** gespiegeltes Kamerabild als Seite; die Kamera läuft nur, solange die Seite offen ist
+- **Mauszeiger-Effekte:** Radar, Leuchten oder Partikel, wenn die Maus nahe an der Island ist (standardmäßig aus)
+- **Teleprompter:** Text läuft in der breiten Island unter der Kamera, Tempo +/−, Pause, „folgt der Stimme“; bleibt über Vollbild sichtbar. Start über Kachel oder Tastenkürzel
+- **App-Profile:** Ist eine App 3 s vorne, öffnet die Island mit ihrer Startseite und hält Hinweise zurück wie beim Fokus. Vorschläge „Coding“, „Browser“, „Spielen“ (vorbereitet, aus)
+- **Ruhe-Player:** läuft Musik und ist niemand am PC (1/3/5/10 min), zeigt ein ruhiger Vollbildschirm Cover und große Uhr in der Cover-Farbe; nie über Vollbild-Programmen (standardmäßig aus)
+- **Last.fm-Scrobbling** mit eigenem API-Schlüssel, Anmeldung im eigenen Browser, Geheimnis und Sitzung verschlüsselt (standardmäßig aus)
+- **App-Bubbles (Testfunktion, nur Demo):** offene Fenster als Kreise neben der kleinen Island mit Live-Vorschau; standardmäßig aus
+- Neue Einstellungsseite „Werkzeuge“ für alle neuen Werkzeuge, jeweils mit „Vorschau“-Knöpfen
+- Neue Kacheln Terminal, Spiegel, Teleprompter; neue frei belegbare Tastenkürzel „Terminal öffnen“ und „Teleprompter starten / anhalten“
+- Test-Routen für alle neuen Funktionen (siehe Spezifikation 9.1)
+
+### Behoben
+
+- Bildschirm abgesteckt: Die Island verschwand, wenn der Bildschirm abgesteckt wurde, auf dem sie saß. Sie prüft jetzt alle 2 s ihre echte Lage und kommt sofort auf einen angeschlossenen Bildschirm zurück (der gewählte, sonst der Hauptbildschirm, sonst der einzige)
+- Bildschirme werden an einer festen Kennung erkannt (Hersteller, Modell, Anschluss) statt an der Nummer, die Windows nach dem Wiedereinstecken neu vergibt – die Island kehrt auf den richtigen Bildschirm zurück
+- Erster Start einer ganz neuen Installation: Akku-Verlauf wird nicht mehr vor dem Datenordner gespeichert
+
+### Geändert
+
+- Spotify-, Discord- und Teams-Tokens werden verschlüsselt gespeichert (Windows: DPAPI, Linux/macOS: AES-GCM); alte Einstellungen werden automatisch übernommen
+- Release-Workflows warten bis zu 15 Minuten auf das Release und legen es sonst selbst an
+- Lizenz: MIT
+- Regeln für die Arbeit am Projekt in `REGELN.md` und `CLAUDE.md`
+
+### Linux und macOS
+
+- Songtexte und mitwippende Katzen übertragen
+- Die übrigen neuen Funktionen dieser Version gibt es vorerst nur unter Windows (siehe `Linux/TESTLISTE.md`, `Mac/TESTLISTE.md`)
+
 ## [2.2.0] – 12.12.2026
 
 ### Neu

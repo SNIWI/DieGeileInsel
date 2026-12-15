@@ -64,6 +64,9 @@ Mit Spotify, Firefox (YouTube) und einem lokalen Player (VLC oder mpv) prüfen.
 - [ ] Hinweis beim Songwechsel
 - [ ] Wechsel zwischen zwei gleichzeitig laufenden Playern
 - [ ] Spotify-Seite nach Anmeldung (Einstellungen → Spotify)
+- [ ] Songtext: `curl "http://localhost:7843/test?event=lyrics"` zeigt den Beispielsong mit mitlaufender Zeile im Player; `&open=home` auf der Startseite (kleiner Player, Zeile darunter), `&off=1` beendet
+- [ ] Songtext mit echtem Song: Zeile wechselt sauber im Takt; Schriftgröße Klein/Mittel/Groß in den Einstellungen
+- [ ] Katzen wippen zur Musik (nicken, Schwanz schwingt, Noten steigen auf) und schlafen dabei nicht ein
 
 ## 4. Mitteilungen
 
@@ -130,3 +133,20 @@ Testmitteilung: `notify-send "Test" "Hallo von der Insel"`
 | 7. Werkzeuge | | | |
 | 8. Weitere Seiten | | | |
 | 9. Wayland | | | |
+
+## Noch nicht übertragen (Version 2.3, nur Windows)
+
+Diese Funktionen gibt es bisher nur unter Windows. Hier nichts testen – sie fehlen im Port noch:
+
+- Lautstärke pro App (Seite „Ton“)
+- Warteschlange „Als Nächstes“ im Spotify-Player
+- Terminal-Seite
+- Umwandeln (JPG, PNG, PDF, ZIP, Kleiner) und „In der Nähe teilen“ beim Ziehen
+- Schüttel-Ablage
+- Spiegel (Kamera)
+- Mauszeiger-Effekte
+- Teleprompter
+- App-Profile
+- App-Bubbles (Testfunktion)
+- Ruhe-Player
+- Last.fm-Scrobbling

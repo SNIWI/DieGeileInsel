@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 #if !LINUX
 using Microsoft.Win32;
 #endif
@@ -21,6 +22,29 @@ namespace DynamicIsland
     {
         public double Font { get; set; }
         public string Style { get; set; }
+    }
+
+    /// <summary>
+    /// App-Profil: Ist eine der Apps 3 s im Vordergrund, gilt das Profil – andere erste Seite beim Aufklappen
+    /// und andere zurückgehaltene Hinweise (wie beim Fokus). Die übrige Seitenreihenfolge bleibt.
+    /// </summary>
+    public sealed class AppProfile
+    {
+        public string Name { get; set; } = "";
+        public bool On { get; set; }
+        /// <summary>Programmnamen ohne .exe, z. B. "code", "WindowsTerminal".</summary>
+        public List<string> Apps { get; set; } = new List<string>();
+        /// <summary>Seite beim Aufklappen ("" = wie sonst).</summary>
+        public string FirstPage { get; set; } = "";
+        /// <summary>Zurückgehaltene Hinweis-Arten (wie FocusHold).</summary>
+        public List<string> Hold { get; set; } = new List<string>();
+
+        public static List<AppProfile> Defaults() => new List<AppProfile>
+        {
+            new AppProfile { Name = "Coding", Apps = new List<string> { "code", "devenv", "rider64", "idea64", "WindowsTerminal", "pwsh", "powershell", "cmd" }, FirstPage = "github" },
+            new AppProfile { Name = "Browser", Apps = new List<string> { "chrome", "msedge", "firefox", "brave", "opera" }, FirstPage = "player" },
+            new AppProfile { Name = "Spielen", Apps = new List<string> { "steam", "EpicGamesLauncher" }, Hold = new List<string> { "message", "download", "github", "claude", "reminder", "device", "copy", "other" } },
+        };
     }
 
     public sealed partial class Settings
@@ -82,7 +106,7 @@ namespace DynamicIsland
         /// <summary>Design „Pro“ der Island (siehe Ui.Pro).</summary>
         public bool DesignPro { get; set; }
         /// <summary>Reihenfolge, wenn mehrere Hinweise gleichzeitig kommen (oben = zuerst; höhere Priorität unterbricht).</summary>
-        public List<string> AlertPriority { get; set; } = new List<string> { "call", "message", "claude", "reminder", "timer", "download", "device", "copy", "other" };
+        public List<string> AlertPriority { get; set; } = new List<string> { "call", "message", "claude", "reminder", "timer", "download", "device", "copy", "github", "other" };
         /// <summary>Mehrere Hinweise gleichzeitig: weitere erscheinen als kleine Pillen unter der Island (sonst nacheinander).</summary>
         public bool AlertStack { get; set; } = true;
         /// <summary>Weitere Hinweise seitlich neben der Island statt darunter.</summary>
@@ -216,6 +240,14 @@ namespace DynamicIsland
         public bool DashPlayer { get; set; } = true;
         /// <summary>Player auch pausiert dauerhaft erreichbar lassen.</summary>
         public bool KeepPlayer { get; set; } = true;
+        /// <summary>Songtexte (LRCLIB) im Player zeigen – Zeile läuft mit dem Song mit.</summary>
+        public bool Lyrics { get; set; } = true;
+        /// <summary>Songtext-Zeile auch im Player der Startseite (statt Interpret).</summary>
+        public bool LyricsHome { get; set; } = true;
+        /// <summary>Songtext-Zeile in der kleinen Pille (statt Titel).</summary>
+        public bool LyricsPill { get; set; }
+        /// <summary>Schriftgröße des Songtexts auf der Startseite: 0 klein · 1 mittel · 2 groß.</summary>
+        public int LyricsHomeSize { get; set; } = 1;
         /// <summary>Zwischenablage-Verlauf merken (nur im Arbeitsspeicher).</summary>
         public bool ClipHistory { get; set; } = true;
         /// <summary>Nachrichten-Verlauf merken (nur im Arbeitsspeicher, geht beim Beenden verloren).</summary>
@@ -225,6 +257,10 @@ namespace DynamicIsland
         public double PosY { get; set; } = 0;
         /// <summary>Bildschirm, auf dem die Island sitzt (z. B. „\\.\DISPLAY2“; leer = Hauptbildschirm).</summary>
         public string MonitorName { get; set; } = "";
+        /// <summary>Feste Kennung desselben Bildschirms (bleibt gleich, auch wenn Windows ihm nach dem Abstecken eine neue Nummer gibt).</summary>
+        public string MonitorId { get; set; } = "";
+        /// <summary>Einführung schon gesehen (bestehende Einstellungsdateien zählen als gesehen, siehe Load).</summary>
+        public bool IntroSeen { get; set; }
 
         // Katzen
         public bool ShowCats { get; set; } = true;
@@ -235,6 +271,8 @@ namespace DynamicIsland
         public bool CatsCurl { get; set; } = true;
         /// <summary>Katzen neben der Island laufen ab und zu herum.</summary>
         public bool CatsWalk { get; set; } = true;
+        /// <summary>Katzen wippen zur Musik mit (Takt aus dem Pegel), Musik weckt sie und hält sie wach.</summary>
+        public bool CatsVibe { get; set; } = true;
         /// <summary>Warnen, wenn das Claude-Limit (5 Std / Woche) bei 80 % bzw. 95 % ist.</summary>
         public bool ClaudeLimitWarn { get; set; } = true;
         /// <summary>Büro: Text nach dem Einfügen gleich mit Enter abschicken.</summary>
@@ -293,14 +331,28 @@ namespace DynamicIsland
         // Discord (eigene Anwendung aus dem Developer Portal; wird nur lokal gespeichert)
         public bool DiscordEnabled { get; set; }
         public string DiscordClientId { get; set; } = "";
-        public string DiscordClientSecret { get; set; } = "";
-        public string DiscordAccessToken { get; set; } = "";
-        public string DiscordRefreshToken { get; set; } = "";
+        // Geheimnisse liegen verschlüsselt in *Enc (Windows: DPAPI, Linux/macOS: AES mit eigenem Schlüssel);
+        // die alten Klartext-Felder werden beim Laden einmalig übernommen und danach nicht mehr geschrieben.
+        public string DiscordClientSecretEnc { get; set; }
+        [JsonIgnore] public string DiscordClientSecret { get => Dec(DiscordClientSecretEnc, 0); set => DiscordClientSecretEnc = Enc(value, 0); }
+        [JsonPropertyName("DiscordClientSecret"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string DiscordClientSecretOld { get => null; set { if (!string.IsNullOrEmpty(value)) DiscordClientSecret = value; } }
+        public string DiscordAccessTokenEnc { get; set; }
+        [JsonIgnore] public string DiscordAccessToken { get => Dec(DiscordAccessTokenEnc, 1); set => DiscordAccessTokenEnc = Enc(value, 1); }
+        [JsonPropertyName("DiscordAccessToken"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string DiscordAccessTokenOld { get => null; set { if (!string.IsNullOrEmpty(value)) DiscordAccessToken = value; } }
+        public string DiscordRefreshTokenEnc { get; set; }
+        [JsonIgnore] public string DiscordRefreshToken { get => Dec(DiscordRefreshTokenEnc, 2); set => DiscordRefreshTokenEnc = Enc(value, 2); }
+        [JsonPropertyName("DiscordRefreshToken"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string DiscordRefreshTokenOld { get => null; set { if (!string.IsNullOrEmpty(value)) DiscordRefreshToken = value; } }
         public DateTime DiscordTokenExpires { get; set; }
 
         // Microsoft Teams (lokale Drittanbieter-API, Token kommt von Teams nach der Kopplung)
         public bool TeamsEnabled { get; set; }
-        public string TeamsToken { get; set; } = "";
+        public string TeamsTokenEnc { get; set; }
+        [JsonIgnore] public string TeamsToken { get => Dec(TeamsTokenEnc, 3); set => TeamsTokenEnc = Enc(value, 3); }
+        [JsonPropertyName("TeamsToken"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string TeamsTokenOld { get => null; set { if (!string.IsNullOrEmpty(value)) TeamsToken = value; } }
 
         // AirPods (früher eigene App „AirPods Companion“, jetzt fest eingebaut)
         /// <summary>AirPods-Funktionen (Akku-Karte, Ohrerkennung, WPods). Aus = AirPods gelten als normale Kopfhörer.</summary>
@@ -322,9 +374,99 @@ namespace DynamicIsland
 
         // Spotify (eigene App aus dem Spotify Developer Dashboard; nur lokal gespeichert)
         public string SpotifyClientId { get; set; } = "";
-        public string SpotifyAccessToken { get; set; } = "";
-        public string SpotifyRefreshToken { get; set; } = "";
+        public string SpotifyAccessTokenEnc { get; set; }
+        [JsonIgnore] public string SpotifyAccessToken { get => Dec(SpotifyAccessTokenEnc, 4); set => SpotifyAccessTokenEnc = Enc(value, 4); }
+        [JsonPropertyName("SpotifyAccessToken"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string SpotifyAccessTokenOld { get => null; set { if (!string.IsNullOrEmpty(value)) SpotifyAccessToken = value; } }
+        public string SpotifyRefreshTokenEnc { get; set; }
+        [JsonIgnore] public string SpotifyRefreshToken { get => Dec(SpotifyRefreshTokenEnc, 5); set => SpotifyRefreshTokenEnc = Enc(value, 5); }
+        [JsonPropertyName("SpotifyRefreshToken"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string SpotifyRefreshTokenOld { get => null; set { if (!string.IsNullOrEmpty(value)) SpotifyRefreshToken = value; } }
         public DateTime SpotifyTokenExpires { get; set; }
+
+        // GitHub: Token der GitHub CLI (gh) oder ein eigener (verschlüsselt)
+        /// <summary>GitHub-Anbindung an (wirkt nur mit Token).</summary>
+        public bool GitHubEnabled { get; set; } = true;
+        public string GitHubTokenEnc { get; set; }
+        [JsonIgnore] public string GitHubToken { get => Dec(GitHubTokenEnc, 6); set => GitHubTokenEnc = Enc(value, 6); }
+        /// <summary>Welche GitHub-Ereignisse als Hinweis kommen (die übrigen nur auf der Seite): ci, pr, review, ownrelease, issue, comment, release.</summary>
+        public List<string> GitHubAlerts { get; set; } = new List<string> { "ci", "pr", "review", "ownrelease" };
+        /// <summary>Laufende CI-Läufe als Pille mit Ring.</summary>
+        public bool GitHubCiPill { get; set; } = true;
+
+        // Systemmonitor
+        /// <summary>Hinweis, wenn CPU oder Arbeitsspeicher länger als eine Minute über 90 % liegen.</summary>
+        public bool SysWarn { get; set; } = true;
+
+        // Fokus-Modus
+        /// <summary>Was während Fokus zurückgehalten wird (Hinweis-Arten): message, download, github, claude, reminder, device, copy, other.</summary>
+        public List<string> FocusHold { get; set; } = new List<string> { "message", "download", "github" };
+        /// <summary>Fokus automatisch während einer Pomodoro-Fokusrunde.</summary>
+        public bool FocusWithPomodoro { get; set; } = true;
+        /// <summary>Zuletzt gewählte Fokus-Dauer in Minuten (0 = ohne Ende).</summary>
+        public int FocusMinutes { get; set; } = 25;
+
+        // ---- Werkzeuge (2.3) ----
+        /// <summary>Terminal-Seite: "powershell" oder "cmd".</summary>
+        public string TerminalShell { get; set; } = "powershell";
+        /// <summary>Datei ziehen + Maus schütteln → Ablage erscheint unter dem Mauszeiger.</summary>
+        public bool ShakeShelf { get; set; } = true;
+        /// <summary>Beim Ziehen auf die Island: Flächen Ablage · Teilen · Umwandeln.</summary>
+        public bool DropTools { get; set; } = true;
+        /// <summary>Mauszeiger-Effekt nahe der Island: "" = aus, "radar", "glow", "particles".</summary>
+        public string PointerFx { get; set; } = "";
+        /// <summary>Teleprompter: Text, Tempo (Zeilen pro Sekunde-Faktor) und „folgt der Stimme“.</summary>
+        public string PrompterText { get; set; } = "";
+        public double PrompterSpeed { get; set; } = 1.0;
+        public bool PrompterVoice { get; set; }
+        public double PrompterSize { get; set; } = 17;
+        /// <summary>App-Profile: Startseite und Hinweis-Filter je nach App im Vordergrund.</summary>
+        public bool ProfilesOn { get; set; }
+        public List<AppProfile> Profiles { get; set; } = AppProfile.Defaults();
+        /// <summary>Minimierte Fenster als Blasen neben der Island.</summary>
+        public bool AppBubbles { get; set; }
+        /// <summary>Ruhe-Player: Vollbild mit Cover und Uhr, wenn Musik läuft und niemand am PC ist.</summary>
+        public bool IdlePlayer { get; set; }
+        public int IdlePlayerMinutes { get; set; } = 3;
+        /// <summary>Last.fm-Scrobbling (eigener API-Schlüssel; Secret und Sitzung verschlüsselt).</summary>
+        public bool LastFmOn { get; set; }
+        public string LastFmKey { get; set; } = "";
+        public string LastFmUser { get; set; } = "";
+        public string LastFmSecretEnc { get; set; }
+        [JsonIgnore] public string LastFmSecret { get => Dec(LastFmSecretEnc, 7); set => LastFmSecretEnc = Enc(value, 7); }
+        public string LastFmSessionEnc { get; set; }
+        [JsonIgnore] public string LastFmSession { get => Dec(LastFmSessionEnc, 8); set => LastFmSessionEnc = Enc(value, 8); }
+
+#if !LINUX
+        // Updates (nur die heruntergeladene EXE; Linux/macOS haben ihr eigenes UpdateCheck in Platform.cs)
+        public bool UpdateCheck { get; set; } = true;
+        /// <summary>self = selbst aktualisieren (mit Nachfrage), page = Release-Seite öffnen.</summary>
+        public string UpdateMode { get; set; } = "self";
+        public DateTime UpdateLastCheck { get; set; }
+        /// <summary>„Später“ gewählt: diese Version erst am nächsten Tag wieder melden.</summary>
+        public string UpdateSnoozed { get; set; } = "";
+#endif
+
+        // ---- Ver-/Entschlüsseln mit Zwischenspeicher (Secret.Unprotect wäre bei jedem Zugriff zu teuer) ----
+        readonly string[] encSeen = new string[10], decCache = new string[10];
+
+        string Dec(string enc, int slot)
+        {
+            if (string.IsNullOrEmpty(enc)) return "";
+            if (encSeen[slot] == enc) return decCache[slot] ?? "";
+            var plain = Secret.Unprotect(enc) ?? "";
+            encSeen[slot] = enc; decCache[slot] = plain;
+            return plain;
+        }
+
+        string Enc(string plain, int slot)
+        {
+            if (string.IsNullOrEmpty(plain)) { encSeen[slot] = null; decCache[slot] = null; return null; }
+            if (decCache[slot] == plain && encSeen[slot] != null) return encSeen[slot];
+            var enc = Secret.Protect(plain);
+            encSeen[slot] = enc; decCache[slot] = plain;
+            return enc;
+        }
 
         static string FilePath => Path.Combine(Program.DataDir, "einstellungen.json");
 
@@ -334,7 +476,12 @@ namespace DynamicIsland
             try
             {
                 if (File.Exists(FilePath))
-                    s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath));
+                {
+                    var json = File.ReadAllText(FilePath);
+                    s = JsonSerializer.Deserialize<Settings>(json);
+                    // wer die Island schon benutzt, bekommt die Einführung nicht ungefragt (nur über den Knopf)
+                    if (s != null && !json.Contains("\"IntroSeen\"")) s.IntroSeen = true;
+                }
             }
             catch (Exception ex)
             {
@@ -522,13 +669,28 @@ namespace DynamicIsland
             s.LaptopPlace ??= new Dictionary<string, string>();
             s.Shortcuts ??= DynamicIsland.Shortcuts.Defaults();
             s.DiscordClientId ??= "";
-            s.DiscordClientSecret ??= "";
-            s.DiscordAccessToken ??= "";
-            s.DiscordRefreshToken ??= "";
-            s.TeamsToken ??= "";
             s.SpotifyClientId ??= "";
-            s.SpotifyAccessToken ??= "";
-            s.SpotifyRefreshToken ??= "";
+            s.GitHubAlerts ??= new List<string> { "ci", "pr", "review", "ownrelease" };
+            s.FocusHold ??= new List<string> { "message", "download", "github" };
+            s.Profiles ??= AppProfile.Defaults();
+#if !LINUX
+            if (string.IsNullOrEmpty(s.UpdateMode)) s.UpdateMode = "self";
+#endif
+            if (s.AlertPriority != null && !s.AlertPriority.Contains("github"))
+            {
+                int oi = s.AlertPriority.IndexOf("other");
+                s.AlertPriority.Insert(oi >= 0 ? oi : s.AlertPriority.Count, "github");
+            }
+            if (s.PagesVersion < 11)
+            {
+                // neue Seite „GitHub“ hinter der Übersicht (erscheint nur mit Token)
+                if (!s.Pages.Contains("github"))
+                {
+                    int di = s.Pages.IndexOf("dashboard");
+                    s.Pages.Insert(di >= 0 ? di + 1 : 0, "github");
+                }
+                s.PagesVersion = 11;
+            }
             return s;
         }
 

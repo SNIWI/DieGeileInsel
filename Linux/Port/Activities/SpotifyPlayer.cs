@@ -34,6 +34,8 @@ namespace DynamicIsland
         TextBlock cTitle;
         string cKey;
         TextBlock eTitle, eArtist, eDevice, ePos, eDur, ePlay, eHeart, eShuffleG, eRepeatG, eVolT;
+        LyricView eLyric;
+        string shownLyric;
         DragBar eSeek, eVol;
         string shownArt;
         Color accent = Green;
@@ -96,7 +98,10 @@ namespace DynamicIsland
             eDevice = Ui.Link("", host.ShowSpotifyDevices, 11.5);
             eDevice.Foreground = GreenBrush;
             eDevice.Margin = new Thickness(0, 3, 0, 0);
-            var texts = Ui.VStack(1, eTitle, eArtist, eDevice);
+            // Songtext-Zeile (Geiler Player oder LRCLIB): ersetzt die Gerätezeile, solange es Text zum Song gibt
+            eLyric = new LyricView(13) { Margin = new Thickness(0, 5, 0, 0), IsVisible = false };
+            shownLyric = null;
+            var texts = Ui.VStack(1, eTitle, eArtist, eDevice, eLyric);
             texts.Margin = new Thickness(0, 0, 10, 0);
             var heart = Ui.RoundButton("", 17, sp.ToggleLike, 38, Brushes.Transparent);
             heart.SetValue(ToolTip.TipProperty, "Gefällt mir");
@@ -190,7 +195,8 @@ namespace DynamicIsland
                 string ck = (sp.Track?.Id ?? sp.Track?.Title ?? "") + "|" + sp.Track?.Artist;
                 if (cKey != null && ck != cKey) PlayerUi.CompactChange(cArt, cTitle);
                 cKey = ck;
-                cTitle.Text = sp.Track?.Title ?? "";
+                var pill = host.Settings.LyricsPill && sp.Track != null ? host.LyricLine(sp.Track.Title, sp.Track.Artist, sp.Duration, sp.Position) : null;
+                cTitle.Text = string.IsNullOrEmpty(pill) ? sp.Track?.Title ?? "" : pill;
             }
 
             if (eTitle == null) return;
@@ -198,6 +204,16 @@ namespace DynamicIsland
             eTitle.Text = t?.Title ?? "Nichts läuft";
             eArtist.Text = t?.Artist ?? "";
             eDevice.Text = sp.Device != null ? "▸ " + sp.Device.Name : "Gerät wählen";
+            // Songtext: zuerst vom Geilen Player (falls er läuft), sonst aus LRCLIB mit der Spotify-Abspielzeit
+            var lyric = GeilerPlayer.LyricFor(t?.Id);
+            if (lyric == null && t != null) { lyric = host.LyricLine(t.Title, t.Artist, sp.Duration, sp.Position); if (lyric == "") lyric = "♪"; }
+            if (lyric != shownLyric)
+            {
+                shownLyric = lyric;
+                eLyric.IsVisible = lyric != null;
+                eDevice.IsVisible = lyric == null;
+                if (lyric != null) eLyric.Set(lyric);   // alte Zeile gleitet weg, neue kommt weich von unten
+            }
             player?.Animate((t?.Id ?? t?.Title ?? "") + "|" + (t?.Artist ?? ""), playing, accent, ePlay);
             eHeart.Text = sp.Liked ? "" : "";
             eHeart.Foreground = sp.Liked ? GreenBrush : Ui.White;

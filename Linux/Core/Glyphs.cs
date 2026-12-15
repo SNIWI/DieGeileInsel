@@ -135,6 +135,11 @@ namespace DynamicIsland
             [0xE9E9] = new("M6 4v16 M12 4v16 M18 4v16 M4 9h4 M10 15h4 M16 8h4"),                                                    // Mixer
             [0xEA8F] = new("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5a2.2 2.2 0 0 0 4 0"),                                      // Glocke
             [0xEB9F] = new("M4 5h16v14H4z M4 16l5-5 4 4 2.5-2.5L20 17 M15.5 9h.01"),                                               // Bild
+            [0xE943] = new("M8.5 7l-5 5 5 5 M15.5 7l5 5-5 5 M13.5 5l-3 14"),                                            // Code (GitHub)
+            [0xE91F] = new("M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15z"),                                          // Kreis (wartet)
+            [0xE8F4] = new("M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6z M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z"),  // Auge (Review)
+            [0xE9F5] = new("M5 19V10 M10 19V5 M15 19v-7 M20 19V8"),                                                   // Prozesse
+            [0xE99A] = new("M12 3.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2z"),                                      // Funke (Claude)
         };
 
         public static bool TryGet(string text, out Def def, out Geometry geo)

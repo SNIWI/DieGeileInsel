@@ -14,6 +14,13 @@ namespace DynamicIsland
         public static void Main()
         {
             using var mutex = new Mutex(true, "DynamicIsland-Einzelinstanz" + Environment.GetEnvironmentVariable("INSEL_INSTANZ"), out bool created);
+            // nach einem Selbst-Update startet die neue Version, während die alte sich noch beendet: kurz warten
+            if (!created && Array.IndexOf(Environment.GetCommandLineArgs(), "--nach-update") > 0)
+            {
+                try { created = mutex.WaitOne(TimeSpan.FromSeconds(20)); }
+                catch (AbandonedMutexException) { created = true; }
+            }
+            AppUpdate.CleanupOld();
             if (!created)
             {
                 MessageBox.Show("Dynamic Island läuft schon (oben in der Bildschirmmitte).", "Dynamic Island");
