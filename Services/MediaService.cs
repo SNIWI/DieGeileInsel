@@ -33,7 +33,32 @@ namespace DynamicIsland
         public TimeSpan Position, Duration;
         public DateTime LastPlayingAt = DateTime.MinValue;
 
-        public bool HasSession => session != null;
+        public bool HasSession => session != null || Fake;
+
+        // ---- Vorführen ohne echte Wiedergabe (Test-Route „lyrics“): fester Beispielsong, Zeit läuft ----
+        public bool Fake { get; private set; }
+        TimeSpan fakeAt;
+        DateTime fakeSince;
+
+        public void StartFake(string title, string artist, TimeSpan duration)
+        {
+            Fake = true;
+            Title = title; Artist = artist; AppId = "Die Geile Insel";
+            Art = null; Accent = Color.FromRgb(0xBF, 0x5A, 0xF2);
+            Duration = duration; Position = TimeSpan.Zero;
+            fakeAt = TimeSpan.Zero; fakeSince = DateTime.Now;
+            Playing = true; LastPlayingAt = DateTime.Now;
+            CanShuffle = CanRepeat = false;
+        }
+
+        public void StopFake()
+        {
+            if (!Fake) return;
+            Fake = false;
+            Title = Artist = ""; Playing = false;
+            var s = session; session = null;
+            if (s != null) Attach(s); else PickSession();
+        }
 
         /// <summary>Player dauerhaft anzeigen (auch pausiert), sonst nur bis 60 s nach dem Pausieren.</summary>
         public bool KeepPlayer = true;
@@ -147,6 +172,7 @@ namespace DynamicIsland
 
         void Attach(GlobalSystemMediaTransportControlsSession next)
         {
+            if (Fake) { session = next; return; }   // Vorführung läuft: Sitzung nur merken
             try
             {
                 if (session != null) session.MediaPropertiesChanged -= OnProps;
@@ -169,6 +195,7 @@ namespace DynamicIsland
             refreshing = true;
             try
             {
+                if (Fake) return;
                 var s = session;
                 if (s == null) { Title = Artist = ""; Art = null; artKey = ""; return; }
                 var p = await s.TryGetMediaPropertiesAsync();
@@ -209,6 +236,12 @@ namespace DynamicIsland
 
         public void Poll()
         {
+            if (Fake)
+            {
+                if (Playing) { Position = fakeAt + (DateTime.Now - fakeSince); LastPlayingAt = DateTime.Now; }
+                if (Position >= Duration) { fakeAt = TimeSpan.Zero; fakeSince = DateTime.Now; Position = TimeSpan.Zero; }
+                return;
+            }
             var s = session;
             if (s == null) { Playing = false; return; }
             try
@@ -244,7 +277,7 @@ namespace DynamicIsland
             catch { }
         }
 
-        public async void PlayPause() { try { if (session != null) await session.TryTogglePlayPauseAsync(); } catch { } }
+        public async void PlayPause() { if (Fake) { if (Playing) fakeAt = Position; else fakeSince = DateTime.Now; Playing = !Playing; return; } try { if (session != null) await session.TryTogglePlayPauseAsync(); } catch { } }
         public async void Next() { try { if (session != null) await session.TrySkipNextAsync(); } catch { } }
         public async void Previous() { try { if (session != null) await session.TrySkipPreviousAsync(); } catch { } }
 

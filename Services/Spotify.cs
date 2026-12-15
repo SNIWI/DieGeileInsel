@@ -515,6 +515,50 @@ namespace DynamicIsland
             return list;
         }
 
+        /// <summary>Die nächsten Titel der Warteschlange (Spotify zählt Wiederholungen mit, darum höchstens <paramref name="max"/>).</summary>
+        public async Task<List<SpotifyTrack>> QueueAsync(int max = 5)
+        {
+            var list = new List<SpotifyTrack>();
+            if (demo)
+            {
+                list.Add(new SpotifyTrack { Id = "demo-q1", Title = "Blaue Stunde", Artist = "Beispiel Eins", DurationMs = 221000 });
+                list.Add(new SpotifyTrack { Id = "demo-q2", Title = "Gartenlicht", Artist = "Beispiel Zwei", DurationMs = 242000 });
+                list.Add(new SpotifyTrack { Id = "demo-q3", Title = "Sommerregen", Artist = "Beispiel Drei", DurationMs = 178000 });
+                list.Add(new SpotifyTrack { Id = "demo-q4", Title = "Fernweh", Artist = "Beispiel Vier", DurationMs = 205000 });
+                return list;
+            }
+            var (st, j) = await ApiAsync(HttpMethod.Get, "/me/player/queue");
+            if (st == 200 && j.ValueKind == JsonValueKind.Object && j.TryGetProperty("queue", out var arr) && arr.ValueKind == JsonValueKind.Array)
+                foreach (var item in arr.EnumerateArray())
+                {
+                    if (list.Count >= max) break;
+                    if (item.ValueKind != JsonValueKind.Object) continue;
+                    var t = new SpotifyTrack { Id = Str(item, "id"), Uri = Str(item, "uri"), Title = Str(item, "name") ?? "", DurationMs = Int(item, "duration_ms") };
+                    if (item.TryGetProperty("artists", out var artists) && artists.ValueKind == JsonValueKind.Array)
+                        t.Artist = string.Join(", ", artists.EnumerateArray().Select(a => Str(a, "name")).Where(n => n != null));
+                    var album = Obj(item, "album");
+                    if (album.ValueKind != JsonValueKind.Object) album = Obj(item, "show"); // Podcast
+                    if (t.Artist.Length == 0) t.Artist = Str(album, "name") ?? "";
+                    t.Album = Str(album, "name") ?? "";
+                    t.ArtUrl = BestImage(album) ?? BestImage(item);
+                    list.Add(t);
+                }
+            return list;
+        }
+
+        /// <summary>Springt zum Titel an Stelle <paramref name="index"/> der Warteschlange (Spotify kennt keinen direkten Sprung: so oft „Weiter“).</summary>
+        public async Task SkipToAsync(int index)
+        {
+            if (demo) return;
+            for (int i = 0; i <= index; i++)
+            {
+                if (!await CommandAsync(HttpMethod.Post, "/me/player/next")) break;
+                await Task.Delay(250);
+            }
+            await Task.Delay(500);
+            await RefreshAsync();
+        }
+
         public async Task PlayContextAsync(string uri)
         {
             if (await CommandAsync(HttpMethod.Put, "/me/player/play", new { context_uri = uri }))

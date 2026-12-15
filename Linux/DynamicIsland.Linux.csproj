@@ -42,6 +42,9 @@
     <Compile Include="../Services/Teams.cs" Link="Shared/Teams.cs" />
     <Compile Include="../Services/AirPods.cs" Link="Shared/AirPods.cs" />
     <Compile Include="../Services/Logitech.cs" Link="Shared/Logitech.cs" />
+    <Compile Include="../Services/GitHub.cs" Link="Shared/GitHub.cs" />
+    <Compile Include="../Services/SystemMonitor.cs" Link="Shared/SystemMonitor.cs" />
+    <Compile Include="../Services/Lyrics.cs" Link="Shared/Lyrics.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -207,6 +207,9 @@ namespace DynamicIsland
         }
 
         /// <summary>Kleine Island beim Songwechsel: Cover dreht sich weich ein, Titel rollt von unten herein.</summary>
+        /// <summary>Schriftgröße der Songtext-Zeile auf der Startseite (Einstellung 0 klein · 1 mittel · 2 groß).</summary>
+        public static double LyricSize(int setting) => setting <= 0 ? 13.5 : setting == 1 ? 15.5 : 18;
+
         public static void CompactChange(Control art, Control title)
         {
             if (Ui.ReduceMotion) return;
@@ -362,5 +365,71 @@ namespace DynamicIsland
         }
 
         static DateTime testUntil;
+    }
+}
+
+namespace DynamicIsland
+{
+    /// <summary>
+    /// Songtext-Zeile mit sauberem Wechsel: die alte Zeile gleitet nach oben weg und blendet aus,
+    /// die neue kommt weich von unten herein. Höchstens zwei Zeilen, lange Zeilen enden mit „…“.
+    /// </summary>
+    public sealed class LyricView : Avalonia.Controls.Grid
+    {
+        static readonly IEasingFunction EaseOut = new QuinticEase { EasingMode = EasingMode.EaseOut };
+        readonly double size;
+        readonly Avalonia.Media.IBrush fg, dim = Ui.Br(Avalonia.Media.Colors.White, 110);
+        Avalonia.Controls.TextBlock cur, old;
+        public string Line { get; private set; }
+
+        public LyricView(double fontSize, Avalonia.Media.IBrush fg = null, int maxLines = 2)
+        {
+            size = fontSize;
+            this.fg = fg ?? Ui.White;
+            cur = Make(maxLines);
+            old = Make(maxLines);
+            Children.Add(old);
+            Children.Add(cur);
+            IsHitTestVisible = false;
+        }
+
+        Avalonia.Controls.TextBlock Make(int maxLines)
+        {
+            var t = Ui.Text("", size, fg, true);
+            t.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+            t.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+            t.MaxLines = maxLines;
+            t.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
+            t.RenderTransform = new Avalonia.Media.TranslateTransform();
+            t.Opacity = 0;
+            return t;
+        }
+
+        public void Set(string line)
+        {
+            line ??= "";
+            if (line == Line) return;
+            Line = line;
+            (old, cur) = (cur, old);
+            cur.Text = line;
+            // Pause zwischen zwei Zeilen: Note nur dezent
+            cur.Foreground = line == "♪" ? dim : fg;
+            var to = (Avalonia.Media.TranslateTransform)old.RenderTransform;
+            var tc = (Avalonia.Media.TranslateTransform)cur.RenderTransform;
+            if (Ui.ReduceMotion)
+            {
+                old.BeginAnimation(OpacityProperty, null); old.Opacity = 0;
+                cur.BeginAnimation(OpacityProperty, null); cur.Opacity = 1;
+                tc.BeginAnimation(Avalonia.Media.TranslateTransform.YProperty, null); tc.Y = 0;
+                return;
+            }
+            Func<double, TimeSpan> ms = x => TimeSpan.FromMilliseconds(x);
+            // alte Zeile: kurz nach oben weg und aus
+            to.BeginAnimation(Avalonia.Media.TranslateTransform.YProperty, new DoubleAnimation(-size * 0.6, ms(260)) { EasingFunction = EaseOut });
+            old.BeginAnimation(OpacityProperty, new DoubleAnimation(0, ms(140)) { EasingFunction = EaseOut });
+            // neue Zeile: von unten weich herein, leicht versetzt
+            tc.BeginAnimation(Avalonia.Media.TranslateTransform.YProperty, new DoubleAnimation(size * 0.6, 0, ms(480)) { BeginTime = ms(130), EasingFunction = EaseOut });
+            cur.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, ms(320)) { BeginTime = ms(130), EasingFunction = EaseOut });
+        }
     }
 }

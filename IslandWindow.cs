@@ -180,7 +180,7 @@ namespace DynamicIsland
         {
             notchHoverTimer.Stop();
             // nur wenn die Maus noch drauf ist und nicht gerade gedrückt/gezogen wird
-            if (hovering && NotchOn && expandedAct == null && !mouseDown && !dragging && !rightDown) Expand(dashboard);
+            if (hovering && NotchOn && expandedAct == null && !mouseDown && !dragging && !rightDown) ExpandStart();   // Profil-Startseite (Werkzeuge.cs)
         }
 
         /// <summary>Notch-Modus an – dauerhaft (Einstellung) oder gerade als Beispiel.</summary>
@@ -378,6 +378,7 @@ namespace DynamicIsland
             Ui.CompactAlerts = Ui.AlertDesign == "small" || Ui.AlertDesign == "minimal";
             CatView.CurlUp = Settings.CatsCurl;   // Katzen: im Schlaf einrollen
             CatView.Walk = Settings.CatsWalk;     // Katzen: neben der Island herumlaufen
+            CatView.Vibe = Settings.CatsVibe;     // Katzen: zur Musik mitwippen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
             if (cleanDemo == null) Ui.Clean = Settings.CleanAnim;
@@ -398,7 +399,7 @@ namespace DynamicIsland
             collapseTimer.Tick += (s, e) =>
             {
                 collapseTimer.Stop();
-                if (typing || (expandedAct is AiActivity x && x.Sticky)) return; // beim Tippen / KI-Ergebnis offen lassen
+                if (typing || (expandedAct is AiActivity x && x.Sticky) || expandedAct is PrompterActivity || expandedAct is IntroActivity) return; // beim Tippen / KI-Ergebnis / Teleprompter offen lassen
                 if (!hovering && !catsHover) Collapse();
             };
 
@@ -619,6 +620,7 @@ namespace DynamicIsland
                 StartOcr();
             };
             HookDragDrop();
+            InitTools();   // Werkzeuge.cs: Schüttel-Ablage, Mauszeiger, Profile, Bubbles, Ruhe-Player
             StartScreenshotWatch();
             pill.MouseMove += Pill_Move;
             pill.MouseLeftButtonUp += Pill_Up;
@@ -703,6 +705,7 @@ namespace DynamicIsland
         IntPtr WndProc(IntPtr h, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
             if (msg == 0x031D) OnClipboard();                                   // WM_CLIPBOARDUPDATE
+            else if (msg == 0x007E) OnDisplaysChanged();                        // WM_DISPLAYCHANGE (falls SystemEvents ausbleibt)
             else if (msg == 0x0021) { handled = true; return new IntPtr(typing ? 1 : 3); } // WM_MOUSEACTIVATE → nur beim Tippen aktivieren
             else if (msg == 0x0312) { handled = true; OnHotkey(wParam.ToInt32()); } // WM_HOTKEY
             return IntPtr.Zero;
@@ -730,10 +733,12 @@ namespace DynamicIsland
             api.Query = OnApiQuery;
             api.Start(OnApi);
             StartExtensions();
+            InitWork();
             tick.Start();
             Relayout();
 
             bool noCats = Settings.Cats.Count == 0;
+            if (!MaybeFirstIntro())   // erster Start: Einführung statt Begrüßung (Einfuehrung.cs)
             Alert("hello", noCats ? 8 : 6, g =>
             {
                 g.Banner = true;
@@ -766,6 +771,7 @@ namespace DynamicIsland
             try { Teams.Stop(); } catch { }
             try { AirPods?.Dispose(); } catch { }
             try { Downloads.Stop(); } catch { }
+            try { StopWork(); } catch { }
             Settings.Save();
             base.OnClosed(e);
         }
@@ -779,7 +785,7 @@ namespace DynamicIsland
         public static readonly (string Key, string Name)[] AlertCategories =
         {
             ("call", "Anrufe"), ("message", "Nachrichten"), ("claude", "Claude"), ("reminder", "Termine & Erinnerungen"),
-            ("timer", "Timer"), ("download", "Downloads & Spiele"), ("device", "Geräte"), ("copy", "Kopieren"), ("other", "Sonstiges"),
+            ("timer", "Timer"), ("download", "Downloads & Spiele"), ("device", "Geräte"), ("copy", "Kopieren"), ("github", "GitHub"), ("other", "Sonstiges"),
         };
 
         /// <summary>Kurze Systemanzeigen (Lautstärke, Feststelltaste …) laufen außerhalb der Warteschlange.</summary>
@@ -799,6 +805,7 @@ namespace DynamicIsland
             if (id == "dl-done" || id == "game-done") return "download";
             if (id.StartsWith("bt-") || id.StartsWith("dev-") || id == "usb-in" || id.StartsWith("airpods")) return "device";
             if (id == "clip") return "copy";
+            if (id.StartsWith("gh-")) return "github";
             return "other";
         }
 
@@ -841,6 +848,7 @@ namespace DynamicIsland
         public void Add(Activity a)
         {
             a.Host = this;
+            if (FocusHolds(a)) { RememberMissed(a); return; }   // Fokus: Hinweis wartet bis zur Zusammenfassung
             // Mehrere Hinweise gleichzeitig: nacheinander nach Prioritätsliste statt sich gegenseitig zu überdecken
             if (a.IsAlert && !Transient(a))
             {
@@ -1180,9 +1188,10 @@ namespace DynamicIsland
                     wrap.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
                     Grid.SetRow(el, 1);
                     foreach (UIElement c in wrap.Children) Grid.SetRowSpan(c, 2);
+                    if (a is IntroActivity) { Grid.SetRow(el, 0); Grid.SetRowSpan(el, 2); }   // Einführung ohne Seitensymbole
                 }
                 wrap.Children.Add(el);
-                if (expanded) AddPageDots(wrap, side ? 2 : 1);
+                if (expanded && !(a is IntroActivity)) AddPageDots(wrap, side ? 2 : 1);
                 contentHost.Children.Add(wrap);
 
                 if (expanded) wrap.Tag = CurrentPageKey();   // für die Vorschau beim nächsten Wischen merken
@@ -1834,6 +1843,7 @@ namespace DynamicIsland
         /// </summary>
         void OnTap()
         {
+            if (expandedAct is IntroActivity intro) { intro.Next(); return; }   // Einführung: Antippen = weiter
             if (expandedAct != null)
             {
                 if (expandedAct != dashboard) Expand(dashboard);
@@ -1842,7 +1852,7 @@ namespace DynamicIsland
             }
             var a = currentAct;
             if ((a == null || a == clock) && ReviveRecentClaude()) return;   // Claude-Meldung gerade weg → zurückholen
-            if (a == null || a == clock) { Expand(dashboard); return; }
+            if (a == null || a == clock) { ExpandStart(); return; }   // Profil-Startseite (Werkzeuge.cs)
             if (a.IsAlert)
             {
                 try { a.OnTap(); } catch (Exception ex) { Program.Log(ex); }
@@ -1892,7 +1902,7 @@ namespace DynamicIsland
         /// <summary>Panels (Kurzbefehle, Downloads, Ton, Hilfe) verschwinden, sobald man sie verlässt.</summary>
         static bool IsPanel(Activity a) => a is ShortcutsActivity || a is DownloadsActivity || a is SoundActivity
                                             || a is ClipboardActivity || a is AppSwitcherActivity || a is BrightnessActivity
-                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is BatteryActivity || a is OfficeActivity || a is WidgetPageActivity || a is TimerPickerActivity || a?.Id == "help";
+                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is BatteryActivity || a is OfficeActivity || a is GitHubActivity || a is SystemActivity || a is WidgetPageActivity || a is TimerPickerActivity || a is IToolPage || a?.Id == "help";
 
         void Expand(Activity a)
         {
@@ -1963,9 +1973,29 @@ namespace DynamicIsland
         {
             if (monitor != null) return monitor;
             var all = Native.Monitors();
-            monitor = all.FirstOrDefault(m => !string.IsNullOrEmpty(Settings.MonitorName) && m.Name == Settings.MonitorName)
-                      ?? all.FirstOrDefault(m => m.Primary) ?? Native.PrimaryMonitor();
+            // Während Windows die Bildschirme umbaut, ist die Liste kurz leer – dann nichts festhalten und gleich nochmal fragen
+            if (all.Count == 0) return Native.PrimaryMonitor();
+            monitor = PickMonitor(all);
             return monitor;
+        }
+
+        /// <summary>Der richtige Bildschirm: der gewählte (erst feste Kennung, dann Name), sonst der Hauptbildschirm,
+        /// sonst irgendein angeschlossener – die Island landet nie auf einem Bildschirm, den es nicht mehr gibt.</summary>
+        Native.Monitor PickMonitor(List<Native.Monitor> all)
+        {
+            string id = Settings.MonitorId, name = Settings.MonitorName;
+            if (!string.IsNullOrEmpty(id) && all.FirstOrDefault(m => m.Id == id) is Native.Monitor byId) return byId;
+            // Name nur, wenn kein anderer Bildschirm die Kennung hat (Windows vergibt die Nummern nach dem Abstecken neu)
+            if (!string.IsNullOrEmpty(name) && all.FirstOrDefault(m => m.Name == name) is Native.Monitor byName
+                && (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(byName.Id))) return byName;
+            return all.FirstOrDefault(m => m.Primary) ?? all[0];
+        }
+
+        /// <summary>Bildschirm merken, auf dem die Island jetzt sitzt (leer = Hauptbildschirm).</summary>
+        void RememberMonitor(Native.Monitor m)
+        {
+            Settings.MonitorName = m == null || m.Primary ? "" : m.Name;
+            Settings.MonitorId = m == null || m.Primary ? "" : m.Id ?? "";
         }
 
         /// <summary>Fläche des Bildschirms der Island in WPF-Einheiten.</summary>
@@ -2005,7 +2035,7 @@ namespace DynamicIsland
         // ---- Bildschirm angeschlossen / getrennt ----
         DispatcherTimer monitorCheck;
         Dictionary<string, Native.Monitor> knownMonitors;
-        string monitorBeforeFollow;   // Bildschirmwahl vor dem Mitziehen – kommt zurück, wenn der externe weg ist
+        string monitorBeforeFollow, monitorBeforeFollowId;   // Bildschirmwahl vor dem Mitziehen – kommt zurück, wenn der externe weg ist
 
         void RememberMonitors() => knownMonitors = Native.Monitors().GroupBy(m => m.Name).ToDictionary(g => g.Key, g => g.First());
 
@@ -2023,16 +2053,18 @@ namespace DynamicIsland
             bool moved = false;
             if (Settings.FollowNewMonitor && added.FirstOrDefault(m => !m.Primary) is Native.Monitor ext)
             {
-                monitorBeforeFollow ??= Settings.MonitorName ?? "";
+                if (monitorBeforeFollow == null) { monitorBeforeFollow = Settings.MonitorName ?? ""; monitorBeforeFollowId = Settings.MonitorId ?? ""; }
                 Settings.MonitorName = ext.Name;
+                Settings.MonitorId = ext.Id ?? "";
                 Settings.Save();
                 RePlace();
                 moved = true;
             }
             else if (monitorBeforeFollow != null && removed.Any(m => m.Name == Settings.MonitorName))
             {
-                Settings.MonitorName = now.ContainsKey(monitorBeforeFollow) ? monitorBeforeFollow : "";
-                monitorBeforeFollow = null;
+                Settings.MonitorName = monitorBeforeFollow;
+                Settings.MonitorId = monitorBeforeFollowId ?? "";
+                monitorBeforeFollow = null; monitorBeforeFollowId = null;
                 Settings.Save();
                 RePlace();
             }
@@ -2077,12 +2109,38 @@ namespace DynamicIsland
             monitor = null;
             MoveTo(Settings.PosX, Settings.PosY, false, true);
             Relayout();
+            PushWindowPx();
+        }
+
+        /// <summary>Fenster wirklich an die berechnete Stelle schieben. WPF übergeht „Left = derselbe Wert“ – hat Windows das
+        /// Fenster beim Abstecken heimlich ins Nichts geschoben, bliebe die Island sonst unsichtbar.</summary>
+        void PushWindowPx()
+        {
+            if (hwnd == IntPtr.Zero || double.IsNaN(Left) || double.IsNaN(Top)) return;
+            double k = DipPerPx;
+            if (k <= 0) return;
+            int x = (int)Math.Round(Left / k), y = (int)Math.Round(Top / k);
+            if (Native.WindowRect(hwnd) is Native.RECT wr && Math.Abs(wr.Left - x) <= 2 && Math.Abs(wr.Top - y) <= 2) return;
+            Native.MoveWindowPx(hwnd, x, y);
+            Native.KeepTopmost(hwnd);
+        }
+
+        /// <summary>Liegt das echte Fenster gerade auf einem angeschlossenen Bildschirm – und auf dem richtigen?</summary>
+        bool WindowOnRightMonitor()
+        {
+            if (!(Native.WindowRect(hwnd) is Native.RECT wr)) return true;
+            var on = Native.MonitorAtOrNull((wr.Left + wr.Right) / 2, wr.Top + 4);
+            if (on == null) return false;   // im Nichts (Bildschirm abgesteckt)
+            var all = Native.Monitors();
+            if (all.Count == 0) return true;   // Windows baut gerade um – gleich nochmal schauen
+            return on.Name == PickMonitor(all).Name;
         }
 
         /// <summary>Wächter (alle 2 s): steht die Island nicht mehr da, wo sie hingehört (Monitor weg, von Windows verschoben)?</summary>
         void CheckPlacement()
         {
             if (dragging) return;
+            if (!WindowOnRightMonitor()) { RePlace(); return; }
             var m = monitor;
             if (m != null && !Native.Monitors().Any(x => x.Name == m.Name && x.Bounds.Left == m.Bounds.Left && x.Bounds.Top == m.Bounds.Top
                                                          && x.Bounds.Right == m.Bounds.Right && x.Bounds.Bottom == m.Bounds.Bottom))
@@ -2136,7 +2194,7 @@ namespace DynamicIsland
             if (m != null && (monitor == null || m.Name != monitor.Name))
             {
                 monitor = m;
-                Settings.MonitorName = m.Primary ? "" : m.Name;
+                RememberMonitor(m);
             }
             var c = CursorDip();
             var r = MonRect;
@@ -2271,7 +2329,7 @@ namespace DynamicIsland
             if (tickCount % 10 == 0) ClearStuckFlags();
             // große Island ohne Maus darauf: nach 6 s von selbst zuklappen (sonst blieb sie z. B. nach einem Kürzel ewig offen)
             if (expandedAct != null && !hovering && !catsHover && !typing && !menuOpen && !mouseDown
-                && !(expandedAct is AiActivity ai2 && ai2.Sticky))
+                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is PrompterActivity) && !(expandedAct is IntroActivity))
             {
                 if (expandedIdleSince == DateTime.MinValue) expandedIdleSince = DateTime.Now;
                 else if ((DateTime.Now - expandedIdleSince).TotalSeconds > 6)
@@ -2520,6 +2578,8 @@ namespace DynamicIsland
             return c;
         }
 
+        bool catsMusic;
+
         void TowerTick(DateTime now)
         {
             if (towerSpot == null || stripCats.Count != towerSpot.Length || towerBusy == null) return;
@@ -2533,6 +2593,7 @@ namespace DynamicIsland
                 // aufgewacht (oder gestreichelt) und liegt noch auf dem Kuschelplatz → steht auf
                 if (!v.Sleeping && !towerBusy[i] && towerSpot[i] >= 4 && now >= towerSleepUntil[i]) OnTowerWake(i);
             }
+            if (catsMusic && Settings.CatsVibe) return;   // Musik: alle bleiben auf ihrem Platz und wippen mit
             if (now < towerNext || Ui.ReduceMotion) return;
             towerNext = now.AddSeconds(4 + Rnd.NextDouble() * 5);
 
@@ -2644,7 +2705,7 @@ namespace DynamicIsland
         // =================================================================
         //  Seiten der großen Island: seitlich wischen statt Buttons
         // =================================================================
-        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "shelf", "weather", "worldclock", "battery", "office" };
+        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "shelf", "weather", "worldclock", "battery", "office", "github", "system" };
         int slideDir;
         Point swipeStart;
         bool swipeTracking, pageDrag;
@@ -2925,7 +2986,8 @@ namespace DynamicIsland
                 else if (k == "airpods" || k == "bluetooth") { if (!keys.Contains("bluetooth")) keys.Add("bluetooth"); }
                 else if (k.StartsWith("w:")) { if (Settings.WidgetPages.Any(p => "w:" + p.Id == k)) keys.Add(k); }
                 else if (k == "ai") { if (Settings.AiEnabled) keys.Add(k); }
-                else if (k == "dashboard" || PanelKeys.Contains(k)) keys.Add(k);
+                else if (k == "github") { if (GitHub.HasToken) keys.Add(k); }
+                else if (k == "dashboard" || PanelKeys.Contains(k) || ToolPage(k) != null) keys.Add(k);
             }
             if (!keys.Contains("dashboard")) keys.Insert(0, "dashboard");
             var live = activities.Where(x => !x.IsAlert && x.CanExpand && !IsPanel(x) && !hidden.Contains(x.Id)
@@ -3414,6 +3476,7 @@ namespace DynamicIsland
                     lastActive = DateTime.Now;
                     if (!(expandedAct is ShelfActivity)) dragOpened = true;
                     ShowShelf();
+                    ShelfAct().Tools = Settings.DropTools && HasFiles(e.Data);   // Teilen · Umwandeln (Werkzeuge.cs)
                     ShelfAct().BeginDrop(Settings.ObsidianEnabled && Obsidian.VaultPath(Settings) != null);
                     return;
                 }
@@ -3456,8 +3519,10 @@ namespace DynamicIsland
                     shelfDrag = false;
                     var sa = ShelfAct();
                     bool toObs = sa.ObsidianZone != null && CursorOver(sa.ObsidianZone);
+                    string tool = sa.ShareZone != null && CursorOver(sa.ShareZone) ? "share" : sa.ConvertZone != null && CursorOver(sa.ConvertZone) ? "convert" : null;
                     sa.EndDrop();
                     if (toObs) { SaveToObsidian(e.Data); return; }
+                    if (tool != null && DropTool(tool, e.Data)) return;   // Werkzeuge.cs
                     if (Shelf.AddData(e.Data) != null) { Celebrate(ShelfActivity.Tint, "copy"); ShowShelf(); }
                     return;
                 }
@@ -3635,8 +3700,11 @@ namespace DynamicIsland
             if (a is ShelfActivity) return "shelf";
             if (a is WorldClockActivity) return "worldclock";
             if (a is BatteryActivity) return "battery";
+            if (a is GitHubActivity) return "github";
+            if (a is SystemActivity) return "system";
             if (a is OfficeActivity) return "office";
             if (a is WeatherActivity) return "weather";
+            if (ToolKeyOf(a) is string tk) return tk;   // Werkzeuge.cs
             return "live:" + a.Id;
         }
 
@@ -3678,11 +3746,14 @@ namespace DynamicIsland
                 case "shelf": ShowShelf(); break;
                 case "worldclock": ShowWorldClock(); break;
                 case "battery": ShowBattery(); break;
+                case "github": ShowGitHub(); break;
+                case "system": ShowSystem(); break;
                 case "office": ShowOffice(); break;
                 case "weather": ShowWeather(); break;
                 case "airpods":
                 case "bluetooth": ShowBluetooth(); break;
                 default:
+                    if (OpenToolPage(key)) break;   // Werkzeuge.cs
                     if (key.StartsWith("w:")) { ShowWidgetPage(key.Substring(2)); break; }
                     var a = activities.FirstOrDefault(x => "live:" + x.Id == key);
                     if (a != null) Expand(a);
@@ -3726,6 +3797,8 @@ namespace DynamicIsland
                 if (liveAct is ClaudeActivity) icon = Logos.Claude(pro ? 14 : 15, op, mono);
                 else if (liveAct is DiscordVoiceActivity) icon = Logos.Discord(pro ? 15 : 16, op, mono);
                 else if (liveAct is TeamsActivity) icon = Logos.Teams(pro ? 15 : 16, op, mono);
+                else if (liveAct is CiActivity || key == "github") icon = Logos.GitHub(pro ? 13 : 14, op, mono);
+                else if (liveAct is FocusActivity || liveAct is FocusSummaryActivity) icon = Ui.Glyph(FocusActivity.Glyph, gs, brush);
                 else if (g != null) icon = Ui.Glyph(g, gs, brush);
                 else icon = new System.Windows.Shapes.Ellipse { Width = 6.5, Height = 6.5, Fill = brush };
                 if (pro)
@@ -3810,15 +3883,20 @@ namespace DynamicIsland
                 case "shelf": return ShelfActivity.Tint;
                 case "worldclock": return Ui.Orange;
                 case "battery": return Ui.Green;
+                case "github": return Ui.WhiteC;
+                case "system": return SystemActivity.Tint;
                 case "office": return ClaudeTracker.Orange;
                 case "weather": return Ui.Teal;
             }
+            if (ToolPage(key) is { } tpc) return tpc.Color;   // Werkzeuge.cs
             if (key.StartsWith("w:")) return Ui.Teal;
             if (live is ClaudeActivity) return ClaudeActivity.DoneColor();
             if (live is DiscordVoiceActivity) return Logos.DiscordBlurple;
             if (live is TeamsActivity) return Logos.TeamsPurple;
             if (live is GenericActivity ga) return ga.Accent;
             if (live is TimerActivity) return Ui.Orange;
+            if (live is FocusActivity) return FocusActivity.Tint;
+            if (live is CiActivity) return Color.FromRgb(0xD2, 0x99, 0x22);
             return Ui.WhiteC;
         }
 
@@ -4108,6 +4186,9 @@ namespace DynamicIsland
             // Hinweise: Warteschlange leeren, sichtbare und Demos beenden
             alertQueue.Clear();
             ClearAlertStack();
+            StopFocus(false);
+            Media.StopFake();
+            foreach (var ci in activities.OfType<CiActivity>().ToList()) ci.Finished = true;
             foreach (var a in activities.Where(x => x.IsAlert || (x.Id ?? "").StartsWith("demo")).ToList()) a.Finished = true;
             // Licht kurz ausblenden
             if (pillStackRef != null)
@@ -4769,9 +4850,12 @@ namespace DynamicIsland
                 case "shelf": return ShelfActivity.Glyph;
                 case "worldclock": return WorldClockActivity.Glyph;
                 case "battery": return BatteryActivity.Glyph;
+                case "github": return GitHubActivity.Glyph;
+                case "system": return SystemActivity.Glyph;
                 case "office": return OfficeActivity.Glyph;
                 case "weather": return WeatherActivity.Glyph;
             }
+            if (ToolPage(key) is { } tpg) return tpg.Glyph;   // Werkzeuge.cs
             if (key.StartsWith("w:")) return "\uF0E2"; // Widget-Seite
             return null;                              // laufende Aktivität: kleiner Punkt
         }
@@ -4797,13 +4881,19 @@ namespace DynamicIsland
                 case "shelf": return "Ablage";
                 case "worldclock": return "Weltuhr";
                 case "battery": return "Akku";
+                case "github": return "GitHub";
+                case "system": return "System";
                 case "office": return "Büro";
                 case "weather": return "Wetter";
             }
+            if (ToolPage(key) is { } tpt) return tpt.Title;   // Werkzeuge.cs
             if (key.StartsWith("w:")) return Settings.WidgetPages.FirstOrDefault(p => "w:" + p.Id == key)?.Name ?? "Widgets";
             var live = key.StartsWith("live:") ? activities.FirstOrDefault(x => "live:" + x.Id == key) : null;
             if (live is ClaudeActivity) return "Claude";
             if (live is DiscordVoiceActivity) return "Discord";
+            if (live is CiActivity) return "GitHub-Lauf";
+            if (live is FocusActivity) return "Fokus";
+            if (live is FocusSummaryActivity) return "Während Fokus";
             if (live is TeamsActivity) return "Teams";
             return "Aktivität";
         }
@@ -5577,7 +5667,7 @@ namespace DynamicIsland
 
         void ShowSpotifyList(bool devicesMode)
         {
-            var a = activities.OfType<SpotifyListActivity>().FirstOrDefault(x => x.Devices == devicesMode)
+            var a = activities.OfType<SpotifyListActivity>().FirstOrDefault(x => x.Devices == devicesMode && !x.Queue)
                     ?? new SpotifyListActivity(this, Spotify, devicesMode);
             a.ExpiresAt = DateTime.Now.AddSeconds(30);
             if (activities.Contains(a)) Rebuild(a);
@@ -5974,6 +6064,9 @@ namespace DynamicIsland
             (11, "settings",  "Einstellungen öffnen",                 ""),
             (12, "notch",     "Notch-Modus an / aus",                 ""),
             (13, "battery",   "Akkustand zeigen",                     ""),
+            (14, "focus",     "Fokus an / aus",                       ""),
+            (15, "terminal",  "Terminal öffnen",                      ""),
+            (16, "prompter",  "Teleprompter starten / anhalten",      ""),
         };
 
         /// <summary>Kürzel einer Funktion: eigenes aus den Einstellungen, sonst der Standard.</summary>
@@ -6046,6 +6139,9 @@ namespace DynamicIsland
                         g.CompactW = 240;
                     });
                     break;
+                case 14: ToggleFocus(); break;
+                case 15: ShowTerminal(true); break;
+                case 16: TogglePrompter(); break;
                 case 13:
                     if (HasBattery) ShowChargingAlert(OnAc, BatteryPct);
                     else Alert("nobat", 2, g => { g.Glyph = ""; g.Accent = Ui.Gray; g.LeftText = "Kein Akku"; g.RightText = "Netzbetrieb"; g.RightColor = Ui.Gray; g.CompactW = 230; });
@@ -6108,6 +6204,17 @@ namespace DynamicIsland
             UpdateAutoHide();
             if (alertQueue.Count > 0 && tickCount % 4 == 0) Relayout();   // nächsten Hinweis aus der Warteschlange holen
             if (tickCount % 4 == 0) UpdateAlertStack();   // Hinweise unter der Island (mehrere gleichzeitig)
+            // Musik für die Katzen: läuft etwas (Windows-Player oder Spotify), wie laut gerade
+            bool music = !Demo && (Media.Playing || (Spotify.Connected && Spotify.Playing));
+            if (music && Settings.CatsVibe && tickCount % 10 == 0)
+            {
+                // Musik läuft: Katzen wachen auf und machen mit (auch die auf dem Kratzbaum, die erst später erscheinen)
+                foreach (var c in catViews) c.Wake();
+                foreach (var c in stripCats) c.Wake();
+            }
+            catsMusic = music;
+            CatView.MusicOn = music;
+            CatView.MusicLevel = Audio.Peak;
             if (catViews.Count > 0)
             {
                 var now = DateTime.Now;
@@ -6117,7 +6224,7 @@ namespace DynamicIsland
                     // eine Minute nichts los → Katzen schlafen ein
                     // (verschlafene Katzen früher, verspielte später – je nach Charakter)
                     double quietFor = (now - lastInteraction).TotalSeconds;
-                    bool calm = !hovering && !catsHover && expandedAct == null && !activities.Any(x => x.IsAlert);
+                    bool calm = !hovering && !catsHover && expandedAct == null && !activities.Any(x => x.IsAlert) && !(catsMusic && Settings.CatsVibe);   // bei Musik bleiben sie wach
                     if (calm) foreach (var c in catViews) if (quietFor > c.SleepAfterSeconds) c.Sleeping = true;
                 }
             }
@@ -6157,7 +6264,7 @@ namespace DynamicIsland
 
             if (tickCount % 2 == 0) PollAudio();
             if (tickCount % 5 == 0) { Media.Poll(); SyncMedia(); PollCapsLock(); Relayout(); }
-            if (tickCount % 20 == 0) { Stats.Sample(); PollFullscreen(); }
+            if (tickCount % 20 == 0) { Stats.Sample(); PollFullscreen(); WorkTick(); }
             if (tickCount % 30 == 0) PollPrivacy();
             if (tickCount % 20 == 10) BroadcastMedia();
             if (tickCount % 40 == 0) { PollPower(); PollUsb(); }
@@ -7357,7 +7464,7 @@ namespace DynamicIsland
         // ---- Vollbild ----
         void PollFullscreen()
         {
-            bool fs = Settings.HideInFullscreen && Native.IsForegroundFullscreen(hwnd);
+            bool fs = Settings.HideInFullscreen && !PrompterOpen && Native.IsForegroundFullscreen(hwnd);   // Teleprompter bleibt über Vollbild
             if (fs == fsHidden) return;
             fsHidden = fs;
             // gleiche Bewegung wie das automatische Wegfahren (nach oben gleiten statt ausblenden)
@@ -7420,6 +7527,9 @@ namespace DynamicIsland
                 StartPomodoro(!focus, focus ? round : round + 1);
             };
             Add(t);
+            // Fokus-Modus läuft während der Fokusrunde mit (ohne eigene Pille – die Pomodoro-Pille zeigt die Zeit)
+            if (focus && Settings.FocusWithPomodoro) StartFocus(minutes, t);
+            else if (!focus && focusPomodoro != null) StopFocus(true);
             UpdateHoverScale();
         }
 
@@ -7534,6 +7644,7 @@ namespace DynamicIsland
         /// <summary>Abfragen mit Antwort: /state (JSON). null = kein Abfrage-Pfad.</summary>
         string OnApiQuery(string path, NameValueCollection q)
         {
+            if (path.StartsWith("/monitor")) return Dispatcher.Invoke(MonitorState);   // für die Monitor-Tests
             if (!path.StartsWith("/state")) return null;
             return Dispatcher.Invoke(() =>
             {
@@ -7618,6 +7729,40 @@ namespace DynamicIsland
                 return;
             }
             if (path.StartsWith("/test") && q["event"] == "stack") { if (q["side"] == "1") Settings.AlertStackSide = true; else if (q["side"] == "0") Settings.AlertStackSide = false; StackDemo(); return; }   // mehrere Hinweise gleichzeitig vorführen
+            if (ToolsTest(path, q)) return;   // neue Werkzeuge (Werkzeuge.cs)
+            if (path.StartsWith("/test") && q["event"] == "lyrics") { LyricsDemo(q["off"] != "1", q["open"]); return; }   // Songtext vorführen: Beispielsong ohne echte Musik (?open=home Startseite, ?open=none nichts öffnen, ?off=1 beenden)
+            if (path.StartsWith("/test") && q["event"] == "github") { if (q["page"] == "1") { GitHub.FillDemo(); ShowGitHub(); } else GitHubDemo(q["fail"] == "1"); return; }   // GitHub: Lauf mit Ring und Ergebnis (?fail=1 rot), ?page=1 Seite mit Beispieldaten
+            if (path.StartsWith("/test") && q["event"] == "ghalert")   // einzelner GitHub-Hinweis: kind=pr|review|comment|release
+            {
+                var k = q["kind"] ?? "pr";
+                OnGitHubEvent(new GhEvent
+                {
+                    Kind = k, Key = "demo-" + k, Url = "https://github.com", Tone = k == "pr" ? "ok" : "info",
+                    Title = k == "pr" ? "PR gemergt · #12" : k == "review" ? "Review angefragt · #41" : k == "comment" ? "3 neue Kommentare · insel" : "Release veröffentlicht · insel",
+                    Subtitle = k == "pr" ? "insel · Systemmonitor als Seite" : k == "review" ? "tool · Dark Mode · von freund" : k == "comment" ? "Island flackert" : "v2.3.0",
+                });
+                return;
+            }
+            if (path.StartsWith("/test") && q["event"] == "system") { if (q["high"] == "1") OnSystemHigh("cpu", 0.94); else ShowSystem(); return; }   // Systemmonitor (?high=1: Warnung)
+            if (path.StartsWith("/test") && q["event"] == "focus")   // Fokus: ?min=25 (0 = ohne Ende), ?stop=1 beenden, ?msg=3 Beispiel-Nachrichten schicken
+            {
+                if (q["stop"] == "1") { StopFocus(true); return; }
+                if (int.TryParse(q["msg"], out var nm))
+                {
+                    for (int i = 0; i < nm; i++)
+                    {
+                        int n = i;
+                        Alert("msg", 5, g => { g.Banner = true; g.Category = "message"; g.Glyph = ""; g.Accent = Ui.Green; g.Title = new[] { "Lena", "Max", "Team" }[n % 3]; g.Subtitle = new[] { "Kommst du später?", "Hab dir was geschickt", "Stand-up in 5 min" }[n % 3]; });
+                    }
+                    Alert("dl-done", 5, g => { g.Banner = true; g.Glyph = ""; g.Accent = Ui.Green; g.Title = "Download fertig"; g.Subtitle = "bericht.pdf"; });
+                    return;
+                }
+                StartFocus(int.TryParse(q["min"], out var fm) ? fm : Settings.FocusMinutes);
+                if (focusAct != null && q["open"] == "1") Expand(focusAct);
+                return;
+            }
+            if (path.StartsWith("/test") && q["event"] == "update") { ShowUpdateAlert(q["v"] ?? "9.9.9", true); return; }   // Update-Hinweis vorführen (ohne Download)
+            if (path.StartsWith("/focus")) { if (q["on"] == "0" || (q["on"] == null && FocusOn)) StopFocus(true); else StartFocus(int.TryParse(q["min"], out var am) ? am : Settings.FocusMinutes); return; }   // Fokus an/aus: ?on=1&min=50
             if (path.StartsWith("/test") && q["event"] == "fluid") { FluidDemo(q["what"]); return; }   // Apple-Gesten vorführen: pull, pullsoft, swipe, swipeslow, interrupt, wiggle
             if (path.StartsWith("/test") && q["event"] == "appledesign") { RunAppleDesignTest(null); return; }   // Apple Design Test (Ergebnis in apple-design-test.txt im Datenordner)
             if (path.StartsWith("/test") && q["event"] == "style") { TestAnimStyle(q["clean"] != "0"); return; }   // Beispiel im Clean- (?clean=1) bzw. Standard-Stil (?clean=0)
@@ -7946,6 +8091,7 @@ namespace DynamicIsland
             Ui.CompactAlerts = Ui.AlertDesign == "small" || Ui.AlertDesign == "minimal";
             CatView.CurlUp = Settings.CatsCurl;   // Katzen: im Schlaf einrollen
             CatView.Walk = Settings.CatsWalk;     // Katzen: neben der Island herumlaufen
+            CatView.Vibe = Settings.CatsVibe;     // Katzen: zur Musik mitwippen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
             if (cleanDemo == null) Ui.Clean = Settings.CleanAnim;
@@ -8011,6 +8157,7 @@ namespace DynamicIsland
             cm.Items.Add(SubMenu("Demos", AddDemoItems));
             if (hidden.Count > 0)
                 cm.Items.Add(MItem($"Ausgeblendete zurückholen ({hidden.Count})", () => { hidden.Clear(); hiddenStack.Clear(); Relayout(); }));
+            cm.Items.Add(MItem("Einführung", ShowIntro));
             cm.Items.Add(MItem("Hilfe", ShowHelp));
             cm.Items.Add(new Separator());
             cm.Items.Add(MItem("PC sperren", LockPc));

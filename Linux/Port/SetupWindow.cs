@@ -19,7 +19,7 @@ namespace DynamicIsland
     /// Einstellungen im Stil der Apple-Systemeinstellungen: Seitenleiste links, gruppierte
     /// Listen rechts, Schalter, Segment-Auswahl, Systemfarben. Änderungen gelten sofort.
     /// </summary>
-    public sealed class SetupWindow : Window
+    public sealed partial class SetupWindow : Window
     {
         static readonly SolidColorBrush BgBrush = Ui.Br(Color.FromRgb(0x1C, 0x1C, 0x1E));
         static readonly SolidColorBrush SideBrush = Ui.Br(Color.FromRgb(0x26, 0x26, 0x28));
@@ -81,6 +81,9 @@ namespace DynamicIsland
             new Page { Group = "Planen",            Key = "todo",      Title = "To Do & Erinnerungen", Glyph = "\uE73A", Tint = Ui.Blue, Subtitle = "Microsoft To Do – und Apple-Erinnerungen über dein Outlook-Konto" },
             new Page { Group = "Planen",            Key = "weather",   Title = "Wetter",       Glyph = WeatherActivity.Glyph, Tint = Ui.Teal, Subtitle = "Wetter jetzt, die nächsten Stunden und Tage" },
             new Page { Group = "Planen",            Key = "worldclock", Title = "Weltuhr",     Glyph = WorldClockActivity.Glyph, Tint = Ui.Orange, Subtitle = "Uhrzeiten in anderen Städten – Uhr in der Übersicht antippen" },
+            new Page { Group = "Arbeiten",          Key = "github",    Title = "GitHub",       Glyph = GitHubActivity.Glyph, Logo = s => Logos.GitHub(s), Tint = Color.FromRgb(0x24, 0x29, 0x2F), Subtitle = "CI-Läufe, Pull Requests, Reviews und Benachrichtigungen" },
+            new Page { Group = "Arbeiten",          Key = "focus",     Title = "Fokus",        Glyph = FocusActivity.Glyph, Tint = FocusActivity.Tint, Subtitle = "Hinweise zurückhalten, solange du dich konzentrierst" },
+            new Page { Group = "Arbeiten",          Key = "system",    Title = "Systemmonitor", Glyph = SystemActivity.Glyph, Tint = SystemActivity.Tint, Subtitle = "CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk" },
             new Page { Group = "KI",                Key = "ai",        Title = "KI",           Glyph = "\uE8BD", Tint = Ui.Purple, Subtitle = "Gemini-Chat, Text-Drop-Zone und Texterkennung" },
             new Page { Group = "KI",                Key = "claude",    Title = "Claude",       Glyph = "\uE945", Logo = s => Logos.Claude(s, 1, Colors.White), Tint = ClaudeTracker.Orange, Subtitle = "Sehen, was Claude Code gerade macht – und wie lange schon" },
             new Page { Group = "Erweitern",         Key = "extensions", Title = "Erweiterungen", Glyph = "", Tint = Ui.Blue, Subtitle = "Eigene Skripte, die Pillen und Hinweise zeigen und auf die Island reagieren" },
@@ -220,6 +223,9 @@ namespace DynamicIsland
                 case "todo": BuildTodo(root); break;
                 case "obsidian": BuildObsidian(root); break;
                 case "extensions": BuildExtensions(root); break;
+                case "github": BuildGitHub(root); break;
+                case "focus": BuildFocus(root); break;
+                case "system": BuildSystem(root); break;
             }
         }
 
@@ -542,6 +548,22 @@ namespace DynamicIsland
             pl.Children.Add(ToggleRow("Player dauerhaft erreichbar (auch pausiert)", s.KeepPlayer, v => { s.KeepPlayer = v; Apply(); }, out _));
             root.Children.Add(Card(pl));
             root.Children.Add(Footer("Spielt Spotify, wird es bevorzugt angezeigt. In der Übersicht steht immer ein schlichter Mini-Player."));
+
+            root.Children.Add(Header("Songtexte"));
+            var ly = new StackPanel();
+            ly.Children.Add(ToggleRow("Songtext im Player mitlaufen lassen", s.Lyrics, v => { s.Lyrics = v; s.Save(); }, out _));
+            ly.Children.Add(Divider());
+            ly.Children.Add(ToggleRow("Auch auf der Startseite (unter dem kleinen Player)", s.LyricsHome, v => { s.LyricsHome = v; s.Save(); }, out _));
+            ly.Children.Add(Divider());
+            ly.Children.Add(SegmentRow("Schrift auf der Startseite", new[] { "Klein", "Mittel", "Groß" }, Math.Max(0, Math.Min(2, s.LyricsHomeSize)), i => { s.LyricsHomeSize = i; s.Save(); }));
+            ly.Children.Add(Divider());
+            ly.Children.Add(ToggleRow("In der kleinen Pille (statt Titel)", s.LyricsPill, v => { s.LyricsPill = v; s.Save(); }, out _));
+            ly.Children.Add(Divider());
+            ly.Children.Add(ButtonRow(SmallButton("Vorschau: Player", () => host.TestApi("/test?event=lyrics")), SmallButton("Vorschau: Startseite", () => host.TestApi("/test?event=lyrics&open=home")),
+                                      SmallButton("Vorschau beenden", () => host.TestApi("/test?event=lyrics&off=1"))));
+            root.Children.Add(Card(ly));
+            root.Children.Add(Footer("Die Zeile, die gerade gesungen wird – für Spotify, Browser, VLC und alle anderen Player. Die Texte kommen aus der freien Datenbank LRCLIB (lrclib.net); " +
+                                     "dafür schickt die Island nur Titel, Interpret und Länge des laufenden Songs, sonst nichts. Ist „Songtext im Player“ aus, fragt sie gar nicht. Nicht jeder Song hat mitlaufenden Text."));
 
             root.Children.Add(Header("System"));
             var sys = new StackPanel();
@@ -1474,6 +1496,8 @@ namespace DynamicIsland
             act.Children.Add(ToggleRow("Im Schlaf zusammenrollen", s.CatsCurl, v => { s.CatsCurl = v; Changed(); }, out _));
             act.Children.Add(Divider());
             act.Children.Add(ToggleRow("Herumlaufen", s.CatsWalk, v => { s.CatsWalk = v; Changed(); }, out _));
+            act.Children.Add(Divider());
+            act.Children.Add(ToggleRow("Zur Musik mitwippen", s.CatsVibe, v => { s.CatsVibe = v; Changed(); }, out _));
             act.Children.Add(Divider());
             var moodNow = Ui.Text("", 12, Ui.Dim, false);
             void ShowMoodNow()

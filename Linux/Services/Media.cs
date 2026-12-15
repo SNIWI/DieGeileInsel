@@ -37,7 +37,30 @@ namespace DynamicIsland
         public TimeSpan Position, Duration;
         public DateTime LastPlayingAt = DateTime.MinValue;
 
-        public bool HasSession => current != null;
+        public bool HasSession => current != null || Fake;
+
+        // ---- Vorführen ohne echte Wiedergabe (Test-Route „lyrics“): fester Beispielsong, Zeit läuft ----
+        public bool Fake { get; private set; }
+
+        public void StartFake(string title, string artist, TimeSpan duration)
+        {
+            Fake = true;
+            Title = title; Artist = artist; AppId = "Die Geile Insel";
+            Provider = null; Site = null; current = null;
+            Art = null; Accent = Color.FromRgb(0xBF, 0x5A, 0xF2);
+            Duration = duration; Position = TimeSpan.Zero;
+            pos = TimeSpan.Zero; posAt = DateTime.Now;
+            Playing = true; LastPlayingAt = DateTime.Now;
+            CanShuffle = CanRepeat = false;
+        }
+
+        public void StopFake()
+        {
+            if (!Fake) return;
+            Fake = false;
+            Title = Artist = ""; Playing = false; artKey = "";
+            _ = RefreshPropsAsync();
+        }
         public bool KeepPlayer = true;
         public bool ShouldShow => HasSession && !string.IsNullOrWhiteSpace(Title) &&
                                   (Playing || PinnedAppId != null || (DateTime.Now - LastPlayingAt).TotalMinutes < (KeepPlayer ? 3 : 1));
@@ -116,6 +139,7 @@ namespace DynamicIsland
 
         public async Task RefreshPropsAsync()
         {
+            if (Fake) return;
             if (Program.Demo) { DemoTick(); return; }
             if (refreshing) return;
             refreshing = true;
@@ -161,8 +185,17 @@ namespace DynamicIsland
 
         public void Poll()
         {
+            if (Fake)
+            {
+                var fp = Playing ? pos + (DateTime.Now - posAt) : pos;
+                if (fp >= Duration) { pos = fp = TimeSpan.Zero; posAt = DateTime.Now; }
+                Position = fp;
+                if (Playing) LastPlayingAt = DateTime.Now;
+                return;
+            }
             if (Program.Demo) { DemoTick(); }
             var p = Playing ? pos + (DateTime.Now - posAt) : pos;
+
             if (Duration > TimeSpan.Zero && p > Duration) p = Duration;
             Position = p < TimeSpan.Zero ? TimeSpan.Zero : p;
             if (Playing) LastPlayingAt = DateTime.Now;
@@ -299,7 +332,7 @@ namespace DynamicIsland
         // ---- Steuerung ----
         public void PlayPause()
         {
-            if (Program.Demo) { Playing = !Playing; pos = Position; posAt = DateTime.Now; return; }
+            if (Program.Demo || Fake) { Playing = !Playing; pos = Position; posAt = DateTime.Now; return; }
             Playing = !Playing; pos = Position; posAt = DateTime.Now;
             Command("PlayPause", "play-pause");
         }

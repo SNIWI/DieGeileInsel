@@ -277,13 +277,50 @@ namespace DynamicIsland
         /// <summary>DPI des Systems (ändert sich für dieses Programm nicht, solange es läuft).</summary>
         public static uint SystemDpi { get { try { return GetDpiForSystem(); } catch { return 96; } } }
 
-        public sealed class Monitor { public string Name; public RECT Bounds; public bool Primary; }
+        public sealed class Monitor { public string Name; public string Id = ""; public RECT Bounds; public bool Primary; }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DISPLAY_DEVICE
+        {
+            public int cb;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+            public int StateFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string device, uint index, ref DISPLAY_DEVICE dd, uint flags);
+
+        /// <summary>Feste Kennung des Bildschirms (Hersteller, Modell, Anschluss) – „\\.\DISPLAY2“ kann nach dem Abstecken anders heißen.</summary>
+        static string StableId(string device)
+        {
+            try
+            {
+                var dd = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
+                // Flag 1 = EDD_GET_DEVICE_INTERFACE_NAME → „\\?\DISPLAY#GSM5B08#…“
+                if (EnumDisplayDevices(device, 0, ref dd, 1) && !string.IsNullOrEmpty(dd.DeviceID)) return dd.DeviceID;
+            }
+            catch { }
+            return "";
+        }
 
         static Monitor Info(IntPtr h)
         {
             var mi = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>() };
             if (h == IntPtr.Zero || !GetMonitorInfoEx(h, ref mi)) return null;
-            return new Monitor { Name = mi.szDevice, Bounds = mi.rcMonitor, Primary = (mi.dwFlags & 1) != 0 };
+            return new Monitor { Name = mi.szDevice, Id = StableId(mi.szDevice), Bounds = mi.rcMonitor, Primary = (mi.dwFlags & 1) != 0 };
+        }
+
+        /// <summary>Bildschirm an einem Punkt – null, wenn dort gar keiner ist (Fenster liegt im Nichts).</summary>
+        public static Monitor MonitorAtOrNull(int x, int y) => Info(MonitorFromPoint(new POINT { X = x, Y = y }, 0));
+
+        /// <summary>Echte Lage eines Fensters in Bildschirm-Pixeln.</summary>
+        public static RECT? WindowRect(IntPtr h) => h != IntPtr.Zero && GetWindowRect(h, out var r) ? r : (RECT?)null;
+
+        /// <summary>Fenster direkt in Bildschirm-Pixeln verschieben (Größe, Reihenfolge und Fokus bleiben).</summary>
+        public static void MoveWindowPx(IntPtr h, int x, int y)
+        {
+            if (h != IntPtr.Zero) SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010);
         }
 
         public static System.Collections.Generic.List<Monitor> Monitors()

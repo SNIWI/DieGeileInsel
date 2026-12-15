@@ -54,4 +54,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-        run: gh release upload "$TAG" out/* --clobber
+        run: |
+          # Das Release wird oft erst nach dem Tag angelegt: bis zu 15 Minuten darauf warten, sonst selbst anlegen
+          for i in $(seq 1 30); do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            echo "Release $TAG gibt es noch nicht – warte 30 s …"; sleep 30
+          done
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "macOS ${TAG#mac-v}" --generate-notes
+          gh release upload "$TAG" out/* --clobber

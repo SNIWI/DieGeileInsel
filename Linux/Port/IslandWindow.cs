@@ -26,7 +26,7 @@ namespace DynamicIsland
     /// in dem die schwarze Pille (und der kleine Kreis) leben. Durchsichtige Bereiche
     /// lassen Klicks durch, man merkt das Fenster also nicht.
     /// </summary>
-    public sealed class IslandWindow : Window
+    public sealed partial class IslandWindow : Window
     {
         public readonly Settings Settings = Settings.Load();
         public readonly AudioService Audio = new AudioService();
@@ -178,6 +178,7 @@ namespace DynamicIsland
             Ui.CompactAlerts = Ui.AlertDesign == "small" || Ui.AlertDesign == "minimal";
             CatView.CurlUp = Settings.CatsCurl;   // Katzen: im Schlaf einrollen
             CatView.Walk = Settings.CatsWalk;     // Katzen: neben der Island herumlaufen
+            CatView.Vibe = Settings.CatsVibe;   // Katzen: zur Musik mitwippen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
@@ -524,6 +525,7 @@ namespace DynamicIsland
             api.Query = OnApiQuery;
             api.Start(OnApi);
             StartExtensions();
+            InitWork();
             tick.Start();
             Relayout();
 
@@ -558,6 +560,7 @@ namespace DynamicIsland
             try { Teams.Stop(); } catch { }
             try { AirPods?.Dispose(); } catch { }
             try { Downloads.Stop(); } catch { }
+            try { StopWork(); } catch { }
             Settings.Save();
             base.OnClosed(e);
         }
@@ -571,7 +574,7 @@ namespace DynamicIsland
         public static readonly (string Key, string Name)[] AlertCategories =
         {
             ("call", "Anrufe"), ("message", "Nachrichten"), ("claude", "Claude"), ("reminder", "Termine & Erinnerungen"),
-            ("timer", "Timer"), ("download", "Downloads & Spiele"), ("device", "Geräte"), ("copy", "Kopieren"), ("other", "Sonstiges"),
+            ("timer", "Timer"), ("download", "Downloads & Spiele"), ("device", "Geräte"), ("copy", "Kopieren"), ("github", "GitHub"), ("other", "Sonstiges"),
         };
 
         /// <summary>Kurze Systemanzeigen (Lautstärke, Feststelltaste …) laufen außerhalb der Warteschlange.</summary>
@@ -591,6 +594,7 @@ namespace DynamicIsland
             if (id == "dl-done" || id == "game-done") return "download";
             if (id.StartsWith("bt-") || id.StartsWith("dev-") || id == "usb-in" || id.StartsWith("airpods")) return "device";
             if (id == "clip") return "copy";
+            if (id.StartsWith("gh-")) return "github";
             return "other";
         }
 
@@ -630,6 +634,7 @@ namespace DynamicIsland
         public void Add(Activity a)
         {
             a.Host = this;
+            if (FocusHolds(a)) { RememberMissed(a); return; }   // Fokus: Hinweis wartet bis zur Zusammenfassung
             // Mehrere Hinweise gleichzeitig: nacheinander nach Prioritätsliste statt sich gegenseitig zu überdecken
             if (a.IsAlert && !Transient(a))
             {
@@ -1473,7 +1478,7 @@ namespace DynamicIsland
         /// <summary>Panels (Kurzbefehle, Downloads, Ton, Hilfe) verschwinden, sobald man sie verlässt.</summary>
         static bool IsPanel(Activity a) => a is ShortcutsActivity || a is DownloadsActivity || a is SoundActivity
                                             || a is ClipboardActivity || a is AppSwitcherActivity || a is BrightnessActivity
-                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is WidgetPageActivity || a is TimerPickerActivity || a?.Id == "help";
+                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is GitHubActivity || a is SystemActivity || a is WidgetPageActivity || a is TimerPickerActivity || a?.Id == "help";
 
         void Expand(Activity a)
         {
@@ -2022,6 +2027,8 @@ namespace DynamicIsland
             return c;
         }
 
+        bool catsMusic;
+
         void TowerTick(DateTime now)
         {
             if (towerSpot == null || stripCats.Count != towerSpot.Length || towerBusy == null) return;
@@ -2035,6 +2042,7 @@ namespace DynamicIsland
                 // aufgewacht (oder gestreichelt) und liegt noch auf dem Kuschelplatz → steht auf
                 if (!v.Sleeping && !towerBusy[i] && towerSpot[i] >= 4 && now >= towerSleepUntil[i]) OnTowerWake(i);
             }
+            if (catsMusic && Settings.CatsVibe) return;   // Musik: alle wippen mit, keine Kratzbaum-Ausflüge
             if (now < towerNext || Ui.ReduceMotion) return;
             towerNext = now.AddSeconds(4 + Rnd.NextDouble() * 5);
 
@@ -2146,7 +2154,7 @@ namespace DynamicIsland
         // =================================================================
         //  Seiten der großen Island: seitlich wischen statt Buttons
         // =================================================================
-        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "shelf", "weather", "worldclock" };
+        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "shelf", "weather", "worldclock", "github", "system" };
         int slideDir;
         Point swipeStart;
         bool swipeTracking, pageDrag;
@@ -2412,6 +2420,7 @@ namespace DynamicIsland
                 else if (k == "airpods" || k == "bluetooth") { if (!keys.Contains("bluetooth")) keys.Add("bluetooth"); }
                 else if (k.StartsWith("w:")) { if (Settings.WidgetPages.Any(p => "w:" + p.Id == k)) keys.Add(k); }
                 else if (k == "ai") { if (Settings.AiEnabled) keys.Add(k); }
+                else if (k == "github") { if (GitHub.HasToken) keys.Add(k); }
                 else if (k == "dashboard" || PanelKeys.Contains(k)) keys.Add(k);
             }
             if (!keys.Contains("dashboard")) keys.Insert(0, "dashboard");
@@ -2972,6 +2981,8 @@ namespace DynamicIsland
             if (a is NoteActivity) return "note";
             if (a is ShelfActivity) return "shelf";
             if (a is WorldClockActivity) return "worldclock";
+            if (a is GitHubActivity) return "github";
+            if (a is SystemActivity) return "system";
             if (a is WeatherActivity) return "weather";
             return "live:" + a.Id;
         }
@@ -3013,6 +3024,8 @@ namespace DynamicIsland
                 case "note": ShowNote(); break;
                 case "shelf": ShowShelf(); break;
                 case "worldclock": ShowWorldClock(); break;
+                case "github": ShowGitHub(); break;
+                case "system": ShowSystem(); break;
                 case "weather": ShowWeather(); break;
                 case "airpods":
                 case "bluetooth": ShowBluetooth(); break;
@@ -3057,6 +3070,8 @@ namespace DynamicIsland
                 if (liveAct is ClaudeActivity) icon = Logos.Claude(15, op, mono);
                 else if (liveAct is DiscordVoiceActivity) icon = Logos.Discord(16, op, mono);
                 else if (liveAct is TeamsActivity) icon = Logos.Teams(16, op, mono);
+                else if (liveAct is CiActivity || key == "github") icon = Logos.GitHub(14, op, mono);
+                else if (liveAct is FocusActivity || liveAct is FocusSummaryActivity) icon = Ui.Glyph(FocusActivity.Glyph, 13, brush);
                 else if (g != null) icon = Ui.Glyph(g, 13, brush);
                 else icon = new Ellipse { Width = 6.5, Height = 6.5, Fill = brush };
                 var cell = new Border
@@ -3116,6 +3131,8 @@ namespace DynamicIsland
                 case "shelf": return ShelfActivity.Tint;
                 case "worldclock": return Ui.Orange;
                 case "weather": return Ui.Teal;
+                case "github": return Ui.WhiteC;
+                case "system": return SystemActivity.Tint;
             }
             if (key.StartsWith("w:")) return Ui.Teal;
             if (live is ClaudeActivity) return ClaudeActivity.DoneColor();
@@ -3123,6 +3140,8 @@ namespace DynamicIsland
             if (live is TeamsActivity) return Logos.TeamsPurple;
             if (live is GenericActivity ga) return ga.Accent;
             if (live is TimerActivity) return Ui.Orange;
+            if (live is FocusActivity) return FocusActivity.Tint;
+            if (live is CiActivity) return Color.FromRgb(0xD2, 0x99, 0x22);
             return Ui.WhiteC;
         }
 
@@ -3583,6 +3602,8 @@ namespace DynamicIsland
                 case "note": return NoteActivity.Glyph;
                 case "shelf": return ShelfActivity.Glyph;
                 case "worldclock": return WorldClockActivity.Glyph;
+                case "github": return GitHubActivity.Glyph;
+                case "system": return SystemActivity.Glyph;
                 case "weather": return WeatherActivity.Glyph;
             }
             if (key.StartsWith("w:")) return "\uF0E2"; // Widget-Seite
@@ -3609,12 +3630,17 @@ namespace DynamicIsland
                 case "note": return "Notiz";
                 case "shelf": return "Ablage";
                 case "worldclock": return "Weltuhr";
+                case "github": return "GitHub";
+                case "system": return "System";
                 case "weather": return "Wetter";
             }
             if (key.StartsWith("w:")) return Settings.WidgetPages.FirstOrDefault(p => "w:" + p.Id == key)?.Name ?? "Widgets";
             var live = key.StartsWith("live:") ? activities.FirstOrDefault(x => "live:" + x.Id == key) : null;
             if (live is ClaudeActivity) return "Claude";
             if (live is DiscordVoiceActivity) return "Discord";
+            if (live is CiActivity) return "GitHub-Lauf";
+            if (live is FocusActivity) return "Fokus";
+            if (live is FocusSummaryActivity) return "Während Fokus";
             if (live is TeamsActivity) return "Teams";
             return "Aktivität";
         }
@@ -4851,6 +4877,17 @@ namespace DynamicIsland
             }
             UpdateAutoHide();
             if (alertQueue.Count > 0 && tickCount % 4 == 0) Relayout();   // nächsten Hinweis aus der Warteschlange holen
+            // Musik für die Katzen: läuft etwas (Player oder Spotify), wie laut gerade
+            bool music = !Demo && (Media.Playing || (Spotify.Connected && Spotify.Playing));
+            if (music && Settings.CatsVibe && tickCount % 10 == 0)
+            {
+                // Musik läuft: Katzen wachen auf und machen mit (auch die auf dem Kratzbaum)
+                foreach (var c in catViews) c.Wake();
+                foreach (var c in stripCats) c.Wake();
+            }
+            catsMusic = music;
+            CatView.MusicOn = music;
+            CatView.MusicLevel = Audio.Peak;
             if (catViews.Count > 0)
             {
                 var now = DateTime.Now;
@@ -4860,7 +4897,7 @@ namespace DynamicIsland
                     // eine Minute nichts los → Katzen schlafen ein
                     // (verschlafene Katzen früher, verspielte später – je nach Charakter)
                     double quietFor = (now - lastInteraction).TotalSeconds;
-                    bool calm = !hovering && !catsHover && expandedAct == null && !activities.Any(x => x.IsAlert);
+                    bool calm = !hovering && !catsHover && expandedAct == null && !activities.Any(x => x.IsAlert) && !(catsMusic && Settings.CatsVibe);
                     if (calm) foreach (var c in catViews) if (quietFor > c.SleepAfterSeconds) c.Sleeping = true;
                 }
             }
@@ -4900,7 +4937,7 @@ namespace DynamicIsland
 
             if (tickCount % 2 == 0) PollAudio();
             if (tickCount % 5 == 0) { Media.Poll(); SyncMedia(); PollCapsLock(); Relayout(); }
-            if (tickCount % 20 == 0) { Stats.Sample(); PollFullscreen(); }
+            if (tickCount % 20 == 0) { Stats.Sample(); PollFullscreen(); WorkTick(); }
             if (tickCount % 30 == 0) PollPrivacy();
             if (tickCount % 20 == 10) BroadcastMedia();
             if (tickCount % 40 == 0) { PollPower(); PollUsb(); }
@@ -5809,6 +5846,9 @@ namespace DynamicIsland
                 StartPomodoro(!focus, focus ? round : round + 1);
             };
             Add(t);
+            // Fokus-Modus läuft während der Fokusrunde mit (ohne eigene Pille – die Pomodoro-Pille zeigt die Zeit)
+            if (focus && Settings.FocusWithPomodoro) StartFocus(minutes, t);
+            else if (!focus && focusPomodoro != null) StopFocus(true);
             UpdateHoverScale();
         }
 
@@ -5975,6 +6015,38 @@ namespace DynamicIsland
         {
             if (path.StartsWith("/claude-limits")) { Claude.HandleLimits(body); return; }   // Statuszeile: Nutzungs-Limits
             if (path.StartsWith("/logitech")) { ShowLogitech(); return; }                       // Akku von Maus & Tastatur zeigen
+            if (path.StartsWith("/test") && q["event"] == "lyrics") { LyricsDemo(q["off"] != "1", q["open"]); return; }   // Songtext: Beispielsong mit eigenem Text (?open=home|none, ?off=1 beendet)
+            if (path.StartsWith("/test") && q["event"] == "github") { if (q["page"] == "1") { GitHub.FillDemo(); ShowGitHub(); } else GitHubDemo(q["fail"] == "1"); return; }   // GitHub: Lauf mit Ring und Ergebnis (?fail=1 rot), ?page=1 Seite mit Beispieldaten
+            if (path.StartsWith("/test") && q["event"] == "ghalert")   // einzelner GitHub-Hinweis: kind=pr|review|comment|release
+            {
+                var k = q["kind"] ?? "pr";
+                OnGitHubEvent(new GhEvent
+                {
+                    Kind = k, Key = "demo-" + k, Url = "https://github.com", Tone = k == "pr" ? "ok" : "info",
+                    Title = k == "pr" ? "PR gemergt · #12" : k == "review" ? "Review angefragt · #41" : k == "comment" ? "3 neue Kommentare · insel" : "Release veröffentlicht · insel",
+                    Subtitle = k == "pr" ? "insel · Systemmonitor als Seite" : k == "review" ? "tool · Dark Mode · von freund" : k == "comment" ? "Island flackert" : "v2.3.0",
+                });
+                return;
+            }
+            if (path.StartsWith("/test") && q["event"] == "system") { if (q["high"] == "1") OnSystemHigh("cpu", 0.94); else ShowSystem(); return; }   // Systemmonitor (?high=1: Warnung)
+            if (path.StartsWith("/test") && q["event"] == "focus")   // Fokus: ?min=25 (0 = ohne Ende), ?stop=1 beenden, ?msg=3 Beispiel-Nachrichten schicken
+            {
+                if (q["stop"] == "1") { StopFocus(true); return; }
+                if (int.TryParse(q["msg"], out var nm))
+                {
+                    for (int i = 0; i < nm; i++)
+                    {
+                        int n = i;
+                        Alert("msg", 5, g => { g.Banner = true; g.Category = "message"; g.Glyph = ""; g.Accent = Ui.Green; g.Title = new[] { "Lena", "Max", "Team" }[n % 3]; g.Subtitle = new[] { "Kommst du später?", "Hab dir was geschickt", "Stand-up in 5 min" }[n % 3]; });
+                    }
+                    Alert("dl-done", 5, g => { g.Banner = true; g.Glyph = ""; g.Accent = Ui.Green; g.Title = "Download fertig"; g.Subtitle = "bericht.pdf"; });
+                    return;
+                }
+                StartFocus(int.TryParse(q["min"], out var fm) ? fm : Settings.FocusMinutes);
+                if (focusAct != null && q["open"] == "1") Expand(focusAct);
+                return;
+            }
+            if (path.StartsWith("/focus")) { if (q["on"] == "0" || (q["on"] == null && FocusOn)) StopFocus(true); else StartFocus(int.TryParse(q["min"], out var am) ? am : Settings.FocusMinutes); return; }   // Fokus an/aus: ?on=1&min=50
             if (path.StartsWith("/test") && q["event"] == "battery") { PreviewBatteryGlow(int.TryParse(q["pct"], out var bp) ? Math.Max(0, Math.Min(100, bp)) : 50); return; }   // Licht nach Akkustand vorführen
             if (path.StartsWith("/test") && q["event"] == "msg") { ShowMessage(q["app"] ?? "WhatsApp", q["title"] ?? "Luca", q["body"] ?? "Kommst du heute noch?", null, null); return; }   // echte Nachricht vorführen (Verlauf, App-Farbe)
             if (path.StartsWith("/test") && q["event"] == "song") { PlayerUi.TestChange = q["dir"] == "-1" ? -1 : 1; return; }   // Songwechsel-Animation im Player vorführen
@@ -6242,6 +6314,7 @@ namespace DynamicIsland
             Ui.CompactAlerts = Ui.AlertDesign == "small" || Ui.AlertDesign == "minimal";
             CatView.CurlUp = Settings.CatsCurl;   // Katzen: im Schlaf einrollen
             CatView.Walk = Settings.CatsWalk;     // Katzen: neben der Island herumlaufen
+            CatView.Vibe = Settings.CatsVibe;   // Katzen: zur Musik mitwippen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));

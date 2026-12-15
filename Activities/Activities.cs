@@ -24,6 +24,7 @@ namespace DynamicIsland
         Visualizer cViz, eViz, mViz;
         TextBlock cTitle;
         string cKey;
+        LyricView eLyric;
         TextBlock eTitle, eArtist, eApp, ePos, eDur, ePlay, eVolT, eVolIcon, eShuffleG, eRepeatG;
         DragBar eSeek, eVol;
         Border eShuffle, eRepeat;
@@ -125,7 +126,9 @@ namespace DynamicIsland
             eArtist = Ui.Text("", 13, Ui.Dim, false);
             eApp = Ui.Link("", m.OpenApp, 11.5);
             eApp.Margin = new Thickness(0, 3, 0, 0);
-            var texts = Ui.VStack(1, eTitle, eArtist, eApp);
+            // Songtext-Zeile: ersetzt „In … öffnen“, solange der Song mitlaufenden Text hat
+            eLyric = new LyricView(13) { Margin = new Thickness(0, 5, 0, 0), Visibility = Visibility.Collapsed };
+            var texts = Ui.VStack(1, eTitle, eArtist, eApp, eLyric);
             texts.Margin = new Thickness(0, 0, 10, 0);
             eViz = new Visualizer(5, 22, 3.4, 3) { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0) };
             FrameworkElement right = eViz;
@@ -217,13 +220,23 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
                 string ck = m.Title + "|" + m.Artist;
                 if (cKey != null && ck != cKey) PlayerUi.CompactChange(cArt, cTitle);
                 cKey = ck;
-                cTitle.Text = m.Title;
+                var pill = Host != null && Host.Settings.LyricsPill ? Host.MediaLyric() : null;
+                cTitle.Text = string.IsNullOrEmpty(pill) ? m.Title : pill;
             }
 
             if (eTitle == null) return;
             eTitle.Text = m.Title;
             eArtist.Text = m.Artist;
             eApp.Text = string.IsNullOrEmpty(m.AppName) ? "" : "In " + m.AppName + " öffnen";
+            var lyric = Host?.MediaLyric();
+            bool hasLyric = lyric != null;
+            if (eLyric.Visibility == Visibility.Visible != hasLyric)
+            {
+                eLyric.Visibility = hasLyric ? Visibility.Visible : Visibility.Collapsed;
+                eApp.Visibility = hasLyric ? Visibility.Collapsed : Visibility.Visible;
+            }
+            // zwischen zwei Zeilen (Instrumental-Stelle): Notenzeichen statt Leere
+            if (hasLyric) eLyric.Set(lyric.Length > 0 ? lyric : "♪");
             player?.Animate(m.Title + "|" + m.Artist, m.Playing, m.Accent, ePlay);
             if (!eSeek.Dragging)
             {
@@ -767,6 +780,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         // Mini-Player
         Image miniArt;
         TextBlock miniTitle, miniArtist, miniPlay;
+        LyricView miniLyric;
         BitmapSource miniShownArt;
 
         public DashboardActivity(IslandWindow h)
@@ -988,10 +1002,12 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         FrameworkElement BuildMiniPlayer()
         {
             var m = host.Media;
-            var box = new Border { Background = Ui.Br(Colors.White, 20), CornerRadius = new CornerRadius(16), Height = 60, Width = 236, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(9, 0, 6, 0) };
-            var art = Ui.ArtBox(42, 10, out miniArt);
-            miniTitle = Ui.Text("", 13, Ui.White);
-            miniArtist = Ui.Text("", 11.5, Ui.Br(Colors.White, 150), false);
+            // mit Songtext: Player kleiner, darunter die Zeile direkt auf dem Schwarz
+            bool lyrics = host.Settings.Lyrics && host.Settings.LyricsHome;
+            var box = new Border { Background = Ui.Br(Colors.White, 20), CornerRadius = new CornerRadius(lyrics ? 13 : 16), Height = lyrics ? 46 : 60, Width = 236, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(lyrics ? 7 : 9, 0, 4, 0) };
+            var art = Ui.ArtBox(lyrics ? 32 : 42, lyrics ? 8 : 10, out miniArt);
+            miniTitle = Ui.Text("", lyrics ? 12.5 : 13, Ui.White);
+            miniArtist = Ui.Text("", lyrics ? 11 : 11.5, Ui.Br(Colors.White, 150), false);
             var texts = Ui.VStack(1, miniTitle, miniArtist);
             texts.Margin = new Thickness(10, 0, 6, 0);
             var info = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Player öffnen" };
@@ -1016,8 +1032,14 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             row.Children.Add(info);
             row.Children.Add(btns);
             box.Child = row;
+            miniLyric = null;
+            if (!lyrics) { UpdateMini(); return box; }
+            if (play.Child is TextBlock pg) pg.FontSize = 14;
+            play.Width = play.Height = 30;
+            miniLyric = new LyricView(PlayerUi.LyricSize(host.Settings.LyricsHomeSize)) { Width = 236, Margin = new Thickness(3, 8, 0, 0), Visibility = Visibility.Collapsed };
+            var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { box, miniLyric } };
             UpdateMini();
-            return box;
+            return stack;
         }
 
         void UpdateMini()
@@ -1026,6 +1048,14 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             var m = host.Media;
             miniTitle.Text = m.Title;
             miniArtist.Text = string.IsNullOrEmpty(m.AppName) ? m.Artist : m.Artist + " · " + m.AppName;
+            // Songtext unter dem kleinen Player, direkt auf dem Schwarz (nur wenn der Song mitlaufenden Text hat)
+            if (miniLyric != null)
+            {
+                var lyric = host.MediaLyric();
+                var vis = lyric != null ? Visibility.Visible : Visibility.Collapsed;
+                if (miniLyric.Visibility != vis) miniLyric.Visibility = vis;
+                if (lyric != null) miniLyric.Set(lyric.Length > 0 ? lyric : "♪");
+            }
             miniPlay.Text = m.Playing ? "\uE769" : "\uE768";
             if (m.Art != miniShownArt) { miniShownArt = m.Art; miniArt.Source = m.Art; }
         }

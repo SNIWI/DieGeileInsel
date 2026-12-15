@@ -20,6 +20,7 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
 3. Keine persönlichen Daten an fremde Dienste schicken. Der User-Agent ist nur „DieGeileInsel“, ohne E-Mail oder Namen.
 4. Tokens werden verschlüsselt gespeichert: unter Windows mit DPAPI, unter Linux und macOS mit AES-GCM und einem Schlüssel in `.schluessel`. In `einstellungen.json` steht nie ein Token im Klartext.
 5. Was die Island nicht braucht, holt sie nicht. Kein Adminrecht, keine Treiber, GitHub nur lesend.
+6. Testbilder nur vom Fenster der Island (`snap`, `islandsnap`, `setupsnap`), nie Bildschirmfotos (`CopyFromScreen`). Ein Bildschirmfoto zeigt sonst fremde Fenster mit echten Inhalten.
 
 ## 3. Testen
 
@@ -42,6 +43,8 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
 6. Jede neue Funktion bekommt eine Test-Route, damit sie sich ohne echte Daten (Token, Nachricht, Update) vorführen lässt. In den Einstellungen sind das die Knöpfe „Vorschau“.
 7. Migrationen nur mit erfundenen Werten in der Test-Instanz testen, danach aufräumen (so lief der DPAPI-Test mit `test-refresh-123`).
 8. Nach dem Testen `fehler.log` prüfen, ob neue Fehler dazugekommen sind.
+9. Erststart mit leerem Datenordner testen (`INSEL_DATEN` auf einen neuen Ordner), wenn sich etwas am ersten Start ändert, z. B. die Einführung.
+10. Bildschirme mit der Test-Route nachstellen: `test?event=monitor&mode=lost|gone|back|to`, Lage unter `/monitor` prüfen. Echtes Abstecken trotzdem als „ungeprüft“ melden, bis es jemand gemacht hat.
 
 ## 4. Dateien bearbeiten
 
@@ -50,6 +53,7 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
 3. Jede Skript-Ersetzung nachprüfen, mit grep oder Trefferzählung („ok / FEHLER: 2 Treffer“). Eine Ersetzung muss genau einmal greifen, sonst wird nichts geändert.
 4. Vor großen Skript-Eingriffen eine Sicherung anlegen. Beim Port-Hook-Skript hat das gerettet: `$1` war zu früh ausgewertet worden, die Sicherung wurde zurückgespielt und das Skript neu geschrieben.
 5. Lange Daten nie abtippen, sondern kopieren. Pfaddaten wie das GitHub-Logo werden aus der Quelldatei übernommen und per `diff` als identisch geprüft.
+6. Symbol-Kürzel können umgeschrieben werden: Nach dem Speichern steht statt `"\uE73E"` manchmal das Zeichen selbst in der Datei. Ersetzungen an solchen Zeilen deshalb mit Muster (`Ui.Glyph("[^"]*", 26`) statt wörtlich.
 
 ## 5. Aufbau des Codes
 
@@ -67,6 +71,8 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
 5. Große Features in eigene Dateien als `partial class`: `Arbeit.cs` für IslandWindow, `SetupArbeit.cs` für SetupWindow. In den Riesendateien landen nur kurze Haken.
 6. Dienste ohne Oberfläche (GitHub.cs, SystemMonitor.cs) enthalten keinen WPF-Code, damit Windows, Linux und macOS sie gemeinsam nutzen können.
 7. UI-Updates aus Hintergrund-Threads gehen immer über den Dispatcher.
+8. Werkzeug-Seiten über die Tabelle `ToolPages` in `Werkzeuge.cs` anlegen (Schlüssel, Titel, Symbol, Farbe, Öffnen); die Haken in IslandWindow lesen sie von dort.
+9. Bildschirm nur über `PickMonitor` wählen: erst feste Kennung (`MonitorId`), dann Name, dann Hauptbildschirm, dann der einzige. Die Nummer „DISPLAY2“ allein reicht nie, Windows vergibt sie nach dem Abstecken neu.
 
 ## 6. Einstellungen
 

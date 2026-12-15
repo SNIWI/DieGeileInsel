@@ -128,7 +128,12 @@
 - **Wetter und Kalender:** Open-Meteo ohne Konto, iCal mit Erinnerung und „Beitreten“
 - **Geräte:** Kopfhörer, AirPods (auf Wunsch), Logitech-Akku, USB-Sticks, Laden, WLAN
 - **Laptop:** Restzeit, Akku-Zustand und Verlauf, Energiemodus, externe Bildschirme, Flugmodus
-- **Werkzeuge:** Downloads, Zwischenablage-Verlauf, Timer und Pomodoro, KI-Chat, Texterkennung, Obsidian
+- **Werkzeuge:** Downloads, Zwischenablage-Verlauf, Timer und Pomodoro, KI-Chat, Texterkennung, Obsidian, Terminal, Spiegel (Kamera), Teleprompter
+- **GitHub:** letzte Läufe, eigene Pull Requests, Reviews und Benachrichtigungen; CI-Lauf als Pille mit Ring – nur lesend
+- **Fokus und App-Profile:** Hinweise für 25/50/90 min zurückhalten, am Ende sehen, was verpasst wurde; pro App eine eigene Startseite
+- **System:** CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf
+- **Musik extra:** Songtexte im Takt (LRCLIB), Lautstärke pro App, Warteschlange, Ruhe-Player, Last.fm-Scrobbling
+- **Dateien ziehen:** auf die Island ziehen zum Ablegen, Teilen oder Umwandeln (JPG, PNG, PDF, ZIP, kleiner); Maus schütteln öffnet eine Ablage am Mauszeiger
 - **Erweiterungen:** eigene Skripte über die lokale Schnittstelle ([Anleitung](docs/ERWEITERUNGEN.md)) und eigene Begleiter statt der Katzen
 
 ## Bedienung
@@ -137,6 +142,8 @@
 - **Rechte Maustaste ziehen:** verschieben · **Rechtsklick:** Menü mit allen Funktionen und Demos
 - **Tastenkürzel:** <kbd>Strg</kbd> + <kbd>Alt</kbd> + <kbd>Leertaste</kbd> Übersicht, <kbd>K</kbd> Kurzbefehle, <kbd>V</kbd> Zwischenablage, <kbd>M</kbd> Mikro, <kbd>G</kbd> KI, <kbd>T</kbd> Texterkennung … – alle frei änderbar unter Einstellungen › Tastenkürzel
 - **Einstellungen › Hinweise › Beispiele:** jede Animation zum Ausprobieren
+- **Einführung:** kommt beim ersten Start; wieder abspielen unter Einstellungen › Allgemein oder im Halte-Menü
+- **Mehrere Bildschirme:** Die Island bleibt auf ihrem Bildschirm und kommt nach dem Abstecken sofort auf einen angeschlossenen zurück
 
 ## Loslegen
 
@@ -151,4 +158,4 @@
 - [SPEZIFIKATION.md](SPEZIFIKATION.md) – vollständige technische Beschreibung
 - [CHANGELOG.md](CHANGELOG.md) – Änderungen je Version
 - [Issues](https://github.com/SNIWI/DieGeileInsel/issues) – Fehler und Wünsche
-- Noch keine Lizenz festgelegt – alle Rechte vorbehalten
+- Lizenz: [MIT](LICENSE)

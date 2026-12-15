@@ -201,6 +201,21 @@ namespace DynamicIsland
             tt.BeginAnimation(TranslateTransform.XProperty, a);
         }
 
+        /// <summary>Schriftgröße der Songtext-Zeile auf der Startseite (Einstellung 0 klein · 1 mittel · 2 groß).</summary>
+        public static double LyricSize(int setting) => setting <= 0 ? 13.5 : setting == 1 ? 15.5 : 18;
+
+        /// <summary>Songtext-Zeile setzen; eine neue Zeile gleitet sanft von unten herein (wie in Apple Music).</summary>
+        public static void SetLyric(TextBlock t, string line)
+        {
+            if (t == null || t.Text == line) return;
+            t.Text = line;
+            if (Ui.ReduceMotion || string.IsNullOrEmpty(line)) return;
+            var tt = t.RenderTransform as TranslateTransform;
+            if (tt == null || tt.IsFrozen) { tt = new TranslateTransform(); t.RenderTransform = tt; }
+            tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6, 0, TimeSpan.FromMilliseconds(320)) { EasingFunction = Smooth });
+            t.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { EasingFunction = Out });
+        }
+
         /// <summary>Kleine Island beim Songwechsel: Cover dreht sich weich ein, Titel rollt von unten herein.</summary>
         public static void CompactChange(FrameworkElement art, FrameworkElement title)
         {
@@ -357,5 +372,74 @@ namespace DynamicIsland
         }
 
         static DateTime testUntil;
+    }
+}
+
+namespace DynamicIsland
+{
+    /// <summary>
+    /// Songtext-Zeile mit sauberem Wechsel: die alte Zeile gleitet nach oben weg und blendet aus,
+    /// die neue kommt weich von unten herein. Höchstens zwei Zeilen, lange Zeilen enden mit „…“.
+    /// </summary>
+    public sealed class LyricView : System.Windows.Controls.Grid
+    {
+        static readonly System.Windows.Media.Animation.IEasingFunction EaseIn = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+        static readonly System.Windows.Media.Animation.IEasingFunction EaseOut = new System.Windows.Media.Animation.QuinticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        readonly double size;
+        readonly System.Windows.Media.Brush fg, dim = Ui.Br(System.Windows.Media.Colors.White, 110);
+        System.Windows.Controls.TextBlock cur, old;
+        public string Line { get; private set; }
+
+        public LyricView(double fontSize, System.Windows.Media.Brush fg = null, int maxLines = 2)
+        {
+            size = fontSize;
+            this.fg = fg ?? Ui.White;
+            cur = Make(fg, maxLines);
+            old = Make(fg, maxLines);
+            Children.Add(old);
+            Children.Add(cur);
+            IsHitTestVisible = false;
+        }
+
+        System.Windows.Controls.TextBlock Make(System.Windows.Media.Brush fg, int maxLines)
+        {
+            var t = Ui.Text("", size, fg ?? Ui.White, true);
+            t.TextWrapping = System.Windows.TextWrapping.Wrap;
+            t.TextTrimming = System.Windows.TextTrimming.CharacterEllipsis;
+            t.LineHeight = Math.Round(size * 1.25);
+            t.LineStackingStrategy = System.Windows.LineStackingStrategy.BlockLineHeight;
+            t.MaxHeight = t.LineHeight * maxLines + 1;
+            t.VerticalAlignment = System.Windows.VerticalAlignment.Top;
+            t.RenderTransform = new System.Windows.Media.TranslateTransform();
+            t.Opacity = 0;
+            return t;
+        }
+
+        public void Set(string line)
+        {
+            line ??= "";
+            if (line == Line) return;
+            Line = line;
+            (old, cur) = (cur, old);
+            cur.Text = line;
+            // Pause zwischen zwei Zeilen: Note nur dezent
+            cur.Foreground = line == "♪" ? dim : fg;
+            ToolTip = line.Length > 0 ? line : null;
+            var to = (System.Windows.Media.TranslateTransform)old.RenderTransform;
+            var tc = (System.Windows.Media.TranslateTransform)cur.RenderTransform;
+            if (Ui.ReduceMotion)
+            {
+                old.BeginAnimation(OpacityProperty, null); old.Opacity = 0;
+                cur.BeginAnimation(OpacityProperty, null); cur.Opacity = 1;
+                return;
+            }
+            var ms = (Func<double, TimeSpan>)(x => TimeSpan.FromMilliseconds(x));
+            // alte Zeile: kurz nach oben weg und aus
+            to.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(-size * 0.6, ms(260)) { EasingFunction = EaseOut });
+            old.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, ms(140)) { EasingFunction = EaseOut });
+            // neue Zeile: von unten weich herein, leicht versetzt
+            tc.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(size * 0.6, 0, ms(480)) { BeginTime = ms(130), EasingFunction = EaseOut });
+            cur.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, ms(320)) { BeginTime = ms(130), EasingFunction = EaseOut });
+        }
     }
 }

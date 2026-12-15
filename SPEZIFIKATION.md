@@ -1,8 +1,8 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.2.0 (Linux und macOS noch 2.0.0)
-- **Stand:** 12.12.2026
+- **Version:** 2.3.0 (Linux und macOS noch 2.0.0)
+- **Stand:** 15.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
@@ -272,6 +272,9 @@ flowchart LR
   - `sound` – Lautstärke, Mikrofon
   - `w:<id>` – eigene Widget-Seite (bis 4 Widgets)
   - `downloads`, `clipboard`, `messages`, `apps`, `brightness`, `shortcuts` – Panels
+  - `github` – GitHub: letzte Läufe, eigene Pull Requests, Reviews, Benachrichtigungen (nur mit Token)
+  - `system` – Systemmonitor: CPU, Arbeitsspeicher, GPU, Datenträger, Netzwerk, Laufzeit mit 90-Sekunden-Verlauf
+  - `terminal`, `mirror`, `prompter` – Werkzeug-Seiten (Tabelle `ToolPages` in `Werkzeuge.cs`, siehe 8.20)
 
 ### 7.2 Schrift und Stil
 
@@ -655,7 +658,11 @@ flowchart LR
 ### 8.16 Position und Monitore
 
 - DPI aus dem Fenster statt aus der Hauptbildschirm-Breite
-- nach `DisplaySettingsChanged` mehrfach neu platzieren (0,4 / 1,5 / 4 / 9 s), Wächter alle 2 s
+- nach `DisplaySettingsChanged` und `WM_DISPLAYCHANGE` mehrfach neu platzieren (0,4 / 1,5 / 4 / 9 s), Wächter alle 2 s
+- Bildschirm-Wahl (`PickMonitor`): erst feste Kennung (`MonitorId`, Geräte-Schnittstelle „\\?\DISPLAY#…“ aus `EnumDisplayDevices`), dann Name (`MonitorName`, „\\.\DISPLAY2“), sonst Hauptbildschirm, sonst der einzige angeschlossene; leer = Hauptbildschirm
+- Wächter prüft die echte Fensterlage (`GetWindowRect`): liegt die Mitte auf keinem oder dem falschen Bildschirm, wird neu platziert und das Fenster direkt in Pixeln verschoben (`PushWindowPx`) – WPF übergeht sonst „Left = derselbe Wert“
+- während Windows die Bildschirme umbaut (leere Liste), wird kein Bildschirm festgehalten
+- Test: `/test?event=monitor&mode=lost|gone|back|to&name=…&renamed=1`, Lage als JSON unter `/monitor`
 - gespeicherte Position bleibt unverändert
 - Bildschirm angeschlossen/getrennt: Hinweis und auf Wunsch Mitziehen, siehe 8.8
 
@@ -688,6 +695,15 @@ flowchart LR
 - Steuern die Island über die lokale API (9.1)
 - **Begleiter-Pakete** im Unterordner `Begleiter` (keine Programme, nur Bilder + `begleiter.json`) ersetzen die Katzen (siehe 8.13)
 
+
+### 8.20 Neu in 2.3 (nur Windows)
+
+- **Einführung** (`IntroActivity`, `Einfuehrung.cs`): 5 Schritte in der großen Island ohne Seitensymbole – Willkommen (Schimmer-Titel, Lichtringe), Antippen (kleine Insel klappt auf), Gedrückt halten (Ring füllt sich), Funktionen (8 Kacheln ploppen federnd auf), Fertig (Häkchen, Knopf „Fertig“). Läuft von allein (3,6–7 s je Schritt), Antippen = weiter, „Überspringen“ beendet; ohne Bewegung, wenn Windows-Animationen aus sind. Kommt beim ersten Start statt der Begrüßung (`IntroSeen`; bestehende Einstellungsdateien gelten als gesehen), sonst über Allgemein › „Einführung abspielen“ und das Halte-Menü. Test: `/test?event=intro&step=0–4`
+- **GitHub** (Seite `github`, CI-Pille, Hinweise `gh-…`), **Fokus** (`focus`, Zusammenfassung „Verpasst“), **Systemmonitor** (Seite `system`), **Songtexte** (LRCLIB, „Der Geile Player“), **Update-Hinweis** (`AppUpdate`, nur echte Releases)
+- **Lautstärke pro App** (Seite `sound`), **Warteschlange** (Spotify, „Als Nächstes“)
+- **Werkzeuge** (Einstellungsseite `tools`): Terminal (`terminal`), Umwandeln/Teilen beim Ziehen, Schüttel-Ablage, Spiegel (`mirror`), Mauszeiger-Effekte, Teleprompter (`prompter`), App-Profile, Ruhe-Player, Last.fm, App-Bubbles (Testfunktion, aus)
+- Test-Routen: `appvol`, `queue`, `terminal`, `dropzones`, `convert&to=…`, `shake`, `mirror`, `pointerfx&mode=…&snap=…`, `prompter`, `profile&name=…`, `bubbles&hover=1&snap=…`, `idleplayer&snap=…`, `lastfm`, `setupsnap&page=…&path=…`
+- Keine Test-Route führt Terminal-Befehle aus; Bilder der Test-Routen zeigen nur Fenster der Island, nie den Bildschirm
 
 ## 9. Schnittstellen
 
@@ -728,6 +744,9 @@ flowchart LR
   - `?event=set&notch=0|1&corner=center|left|right&clean=0|1&pro=0|1`: Modi für Aufnahmen umschalten (speichert die Einstellungen)
   - `?event=record&file=…&secs=5&scale=1.1&h=300&fps=20&w=860`: Island als GIF aufnehmen (siehe 13.1), fertig, wenn `Datei.txt` daneben liegt
   - `?event=islandsnap&snap=…&expand=1&timer=1&at=ms`, `?event=setsnap&page=…&snap=…`: Island bzw. Einstellungsseite als PNG
+  - `?event=github|system|focus|update|lyrics|geilerplayer`: Funktionen aus 2.3 mit erfundenen Daten
+  - Werkzeuge aus 2.3, `?event=intro&step=…` und `?event=monitor&mode=…`: siehe 8.20 und 8.16
+- **`/monitor`** (GET) – JSON zur Bildschirm-Lage (gewählt, Kennung, echte Fensterlage, angeschlossene Bildschirme); nur zum Testen
 - **`/player`** (GET) – `?app=…`: Player wechseln (Teil von App-Name, App-ID oder Titel)
 
 ### 9.2 Externe Dienste (nur wenn eingerichtet)
@@ -738,6 +757,9 @@ flowchart LR
 - KI-Anbieter (Gemini, OpenAI, xAI, Anthropic, Mistral, DeepSeek, OpenRouter)
 - Open-Meteo (Wetter + Geocoding, Stadtsuche der Weltuhr)
 - iCal-Adressen des Nutzers
+- GitHub REST-API (nur lesend) und GitHub Releases (Update-Hinweis, Tag-Präfix `v`)
+- LRCLIB (Songtexte, ohne Konto)
+- Last.fm (Scrobbling mit eigenem API-Schlüssel)
 
 ---
 
@@ -865,6 +887,11 @@ DynamicIsland/
 ├─ AlertStack.cs          mehrere Hinweise gleichzeitig (Pillen unter der Island)
 ├─ Fluid.cs                echte Feder mit Tempo (FluidSpring), Gummiband
 ├─ FluidDemo.cs            Apple-Gesten vorführen (Test-Route fluid)
+├─ Arbeit.cs, SetupArbeit.cs  GitHub, Fokus, System (Island bzw. Einstellungen, partial)
+├─ Werkzeuge.cs            Werkzeug-Seiten, Profile, Last.fm, Test-Routen der Werkzeuge
+├─ Einfuehrung.cs          Einführung starten/beenden, erster Start
+├─ Songtexte.cs            Songtexte in Player und Pille
+├─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
 ├─ Activities/
 │  ├─ Activity.cs          Basisklasse + GenericActivity
 │  ├─ Activities.cs        Medien-Player, Timer, Stoppuhr, Sprachmemo, Uhr, Übersicht
@@ -887,6 +914,9 @@ DynamicIsland/
 │  ├─ Logos.cs             gezeichnete Claude-/Discord-/Teams-Logos
 │  ├─ TileEditor.cs        Kacheln der Startseite: Wackeln und Umsortieren
 │  ├─ Companions.cs        eigene Begleiter statt Katzen (Pakete, Beispiel „Wüste“)
+│  ├─ GitHubActivity.cs, FocusActivity.cs, SystemActivity.cs
+│  ├─ TerminalActivity.cs, ConvertActivity.cs, MirrorActivity.cs, PrompterActivity.cs
+│  ├─ IntroActivity.cs     Einführung (5 animierte Schritte)
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs
@@ -898,6 +928,7 @@ DynamicIsland/
 │  ├─ PowerInfo.cs        Restzeit, Akku-Zustand, Verlauf, Energiemodus
 │  ├─ VoiceInput.cs       Diktieren über die Windows-Spracherkennung
 │  ├─ Downloads.cs, GameDownloads.cs
+│  ├─ GitHub.cs, SystemMonitor.cs, Lyrics.cs, AppUpdate.cs, LastFm.cs, FileTools.cs, AppVolume.cs
 │  ├─ ScreenOcr.cs, SystemTools.cs, Native.cs, LiquidGlass.cs
 │  └─ Settings.cs
 ├─ README.md, CHANGELOG.md, SPEZIFIKATION.md
@@ -920,7 +951,6 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 
 - Windows-Mitteilungen brauchen die Freigabe von Windows; ohne sie kein App-Logo und keine Anruf-Knöpfe
 - Eine Island pro Bildschirm nicht umgesetzt (eine Island, frei verschiebbar)
-- Spotify-/Discord-Tokens sollten mit DPAPI verschlüsselt werden
 - WhatsApp-Antworten öffnen den Chat über die Suche – bei ähnlichen Namen evtl. falscher Treffer (Direkt-Senden abschaltbar)
 - Flugmodus wird nur geschätzt (WLAN und Bluetooth gehen gleichzeitig aus); Windows meldet ihn Desktop-Apps nicht direkt
 - Büro: welches Fenster zu welcher Claude-Sitzung gehört, wird über den Fenstertitel geschätzt; Erlaubnisse lassen sich nicht aus der Island erteilen (nur das Fenster nach vorn holen)
@@ -931,11 +961,11 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 - Discord „Stream beenden“ hängt von der Beschriftung im Discord-Fenster ab (deutsch/englisch)
 - Antworten-Knopf per App-Namensliste (Windows verrät nicht, ob eine Mitteilung eine Antwort-Funktion hat)
 - Teams: Kopplung nur während einer Besprechung möglich; Teilnehmer und Sprecher liefert die Teams-API nicht
-- Teams-Token liegt wie die Discord-Tokens unverschlüsselt in den Einstellungen
 - Musikdienste nur am Namen erkannt; gesteuert wird über Windows-Medien (volle Anbindung mit Playlists nur bei Spotify)
 - Browser-Tabs als Musikdienst nur erkennbar, wenn der Songtitel im Fenstertitel steht (aktiver Tab)
 - Wetter-Tagesansicht für andere Tage nur in 2-Stunden-Schritten
 - Nachrichten-Verlauf geht beim Beenden verloren (gewollt)
 - WLAN-Name braucht die Standortfreigabe für Desktop-Apps (Windows 11); ohne sie nur „Online“
 - Lade-Animation, Pille am Rand, WLAN-Name und Notch-Modus bisher nur unter Windows (Linux und macOS noch nicht übertragen)
-- Noch keine Lizenzdatei im Repository
+- Neu in 2.3 noch nicht mit echten Daten geprüft: Kamera (Spiegel), Teilen-Dialog, Schütteln beim echten Ziehen (erkannt am Mauszeiger), Last.fm-Anmeldung und Scrobbeln, „folgt der Stimme“, Live-Vorschau der App-Bubbles; Abstecken eines echten Bildschirms nur nachgestellt
+- Funktionen aus 2.3 außer Songtexten und mitwippenden Katzen gibt es unter Linux und macOS noch nicht

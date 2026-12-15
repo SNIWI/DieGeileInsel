@@ -223,6 +223,48 @@ namespace DynamicIsland
             return g;
         }
 
+        /// <summary>Leere Seite, überall gleich: graues Symbol, kurzer Text, darunter ein kleiner runder Knopf (optional).</summary>
+        public static StackPanel EmptyState(string glyph, string text, string action = null, Action onClick = null)
+        {
+            var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 8) };
+            if (!string.IsNullOrEmpty(glyph))
+            {
+                var g = Glyph(glyph, 22, Br(Colors.White, 75));
+                g.HorizontalAlignment = HorizontalAlignment.Center;
+                g.Margin = new Thickness(0, 0, 0, 7);
+                sp.Children.Add(g);
+            }
+            var t = Text(text, 12.5, Dim, false);
+            t.TextWrapping = TextWrapping.Wrap;
+            t.TextAlignment = TextAlignment.Center;
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            t.MaxWidth = 320;
+            sp.Children.Add(t);
+            if (!string.IsNullOrEmpty(action) && onClick != null)
+            {
+                var b = new Border
+                {
+                    Background = Br(Colors.White, 26),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(13, 4, 13, 5),
+                    Margin = new Thickness(0, 9, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Cursor = new Cursor(StandardCursorType.Hand),
+                    Child = Text(action, 12, Br(Accent), false)
+                };
+                b.PointerEntered += (s, e) => b.Background = Br(Colors.White, 44);
+                b.PointerExited += (s, e) => b.Background = Br(Colors.White, 26);
+                WpfEvents.LeftDown(b, (s, e) => e.Handled = true);
+                WpfEvents.LeftUp(b, (s, e) =>
+                {
+                    e.Handled = true;
+                    try { onClick(); } catch (Exception ex) { Program.Log(ex); }
+                });
+                sp.Children.Add(b);
+            }
+            return sp;
+        }
+
         /// <summary>Runder Knopf wie die Kacheln der Übersicht (dezent hell hinterlegt).</summary>
         public static Border CircleButton(string glyph, Action act, double box = 32, IBrush fg = null) =>
             RoundButton(glyph, box * 0.4, act, box, Br(Colors.White, 26), fg ?? White);
