@@ -2,6 +2,32 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+### Neu
+
+- **Großer Player:** Der Erweitern-Knopf im Player (Spotify und Windows-Player) öffnet eine große Ansicht, etwa halb so breit wie der Bildschirm.
+  - Das Cover liegt stark verschwommen im Hintergrund und bewegt sich langsam; ohne Cover ein weicher Verlauf aus der Cover-Farbe.
+  - Der Songtext läuft über die ganze Breite: aktuelle Zeile hell, kommende halb durchsichtig, vergangene blasser, oben und unten weich ausgeblendet. Beim Zeilenwechsel rollt er federnd weiter. Mausrad blättert, Klick auf eine Zeile springt dorthin.
+  - Sänger: Kennzeichnet der Songtext die Stimmen („Lena: …“, „Ben: …“, „Beide: …“), steht Sänger 1 links, Sänger 2 rechts und Gemeinsames in der Mitte; Zeilen in Klammern als kleiner Hintergrundgesang. Die Namen verschwinden aus der Zeile, auch im normalen Player.
+  - Oben Titel und Reiter: Songtext, Als Nächstes, Playlists (mit ihren Titeln, ein Titel startet die Playlist ab dort), Suche (Songs, Künstler, Alben, Playlists) und Geräte. Unten Zeit, Zufall, Zurück, Pause, Weiter und Gefällt mir (beim Windows-Player Wiederholen).
+  - Playlists, Suche und Geräte brauchen das Spotify-Konto; ohne Konto zeigen sie „Mit Spotify verbinden“.
+  - Schließt bei Klick daneben, Esc oder X – nicht von selbst. Hinweise erscheinen währenddessen als kleine Pille oben im Player; Antippen schließt den Player.
+  - Test-Route: `/test?event=bigplayer&tab=lyrics|queue|playlists|search|devices`, `&q=Suchbegriff`, `&playlist=1`, `&off=1`.
+
+### Geändert
+
+- **Große Einführung:** statt fünf kurzer Schritte jetzt 15 Kapitel nach Wichtigkeit (gut zwei Minuten): Bedienung, Musik, Hinweise und Animationen, Claude Code, Nachrichten und Anrufe, Discord und Teams, Kalender und Wetter, Apps, KI-Chat, Notizen und Ablage, GitHub und System, Werkzeuge und als Finale die Katzen.
+  - Die Island wird dafür so groß, wie der Bildschirm erlaubt, und zeigt echte Seiten mit Beispieldaten (Beispielsong, ausgedachte GitHub-Läufe und Claude-Agenten). Echte Songs, KI-Verlauf und Konten erscheinen nicht.
+  - Die Island bleibt die ganze Zeit groß, nur der Inhalt wechselt: hineinrutschen, umdrehen, von oben fallen, heranzoomen. Hinweise und Anrufe laufen auf einem kleinen Bildschirm in der Bühne als echte Hinweis-Pillen, die sich federnd verwandeln (Nachricht, Laden, Lichtring, Hinweisstapel, Antworten, Anruf).
+  - Vor dem Finale wird die Bühne kurz dunkel und still, dann kommen Lichtring, Konfetti und die Katzen. Bis dahin sind die Katzen neben der Island ausgeblendet.
+  - Unten „Anhalten“, „Zurück“, „Weiter“ und „Überspringen“. Echte Hinweise warten, bis die Einführung vorbei ist.
+  - Einstellungen › Allgemein: Übersicht aller Kapitel, jedes einzeln abspielbar.
+
+### Behoben
+
+- **Songtext beim Vorspulen:** Der Songtext springt jetzt sofort mit. Vorher blieb er beim Windows-Player (z. B. Spotify-App) stehen, bis der Player die neue Stelle meldete, beim Beispielsong passierte gar nichts, und bei Spotify sprang die Zeile kurz zurück. Test-Route: `/test?event=seek&to=0.5`.
+
 ## [2.3.0] – 15.12.2026
 
 ### Neu

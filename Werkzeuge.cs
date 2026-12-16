@@ -91,9 +91,24 @@ namespace DynamicIsland
                         default: OnDisplaysChanged(); break;
                     }
                     return true;
-                case "intro":   // Einführung abspielen (&step=0–4 springt direkt zu einem Schritt)
-                    ShowIntro();
-                    if (int.TryParse(q["step"], out int st)) Intro?.Go(st);
+                case "seek":   // Vorspulen wie mit dem Balken (?to=0.5 = Mitte); Songtext muss mitspringen
+                    if (double.TryParse(q["to"], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double to))
+                    {
+                        if (Spotify.Connected && PlayerAct() == spotifyAct && spotifyAct != null) Spotify.Seek(to);
+                        else Media.Seek(to);
+                    }
+                    return true;
+                case "bigplayer":   // großer Player (&tab=lyrics|queue|playlists|search|devices, &q=Suchbegriff, &off=1 schließen)
+                    if (q["off"] == "1") { CloseBigPlayer(); return true; }
+                    ShowBigPlayer(q["tab"]);
+                    if (q["q"] != null) bigPlayer?.TestSearch(q["q"]);
+                    if (q["playlist"] == "1") bigPlayer?.TestPlaylist();
+                    return true;
+                case "intro":   // Einführung abspielen (&step=0–14 ab Kapitel, &key=player Kapitel per Name, &single=1 nur dieses, &end=1 beenden)
+                    if (q["end"] == "1") { if (Intro is IntroActivity ia) ia.Close(); return true; }
+                    int st = 0;
+                    if (!int.TryParse(q["step"], out st) && q["key"] != null) st = Math.Max(0, IntroActivity.IndexOf(q["key"]));
+                    ShowIntro(st, q["single"] == "1");
                     return true;
                 case "appvol":   // Lautstärke pro App mit erfundenen Apps (?off=1 = wieder echte Apps)
                     AppVolume.Demo = q["off"] == "1" ? null : new List<AppAudio>

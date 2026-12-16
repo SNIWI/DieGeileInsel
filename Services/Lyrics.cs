@@ -21,6 +21,10 @@ namespace DynamicIsland
 
         public bool HasSynced => State == Kind.Synced && Lines.Count > 0;
 
+        /// <summary>Stimme je Zeile (so lang wie Lines): 0 = erster Sänger (links), 1 = zweiter (rechts), 2 = gemeinsam (Mitte).
+        /// Nur gesetzt, wenn der Text Sänger kennzeichnet („Lena: …“) – sonst null.</summary>
+        public List<byte> Voices;
+
         /// <summary>Zeile zur Abspielzeit (leer zwischen zwei Strophen), dazu die nächste Zeile.</summary>
         public string LineAt(TimeSpan pos, out string next, out int index)
         {
@@ -87,6 +91,7 @@ namespace DynamicIsland
         public void Put(string title, string artist, string lrc)
         {
             var r = new LyricsResult { State = LyricsResult.Kind.Synced, Lines = ParseLrc(lrc) };
+            r.Voices = SplitVoices(r.Lines);
             Store(Key(title, artist), r);
             Changed?.Invoke();
         }
@@ -119,6 +124,7 @@ namespace DynamicIsland
                     if (!string.IsNullOrWhiteSpace(synced))
                     {
                         result.Lines = ParseLrc(synced);
+                        result.Voices = SplitVoices(result.Lines);
                         result.State = result.Lines.Count > 0 ? LyricsResult.Kind.Synced : LyricsResult.Kind.None;
                     }
                     if (result.State != LyricsResult.Kind.Synced)
@@ -179,6 +185,41 @@ namespace DynamicIsland
             }
             lines.Sort((a, b) => a.Item1.CompareTo(b.Item1));
             return lines;
+        }
+
+        static readonly Regex Singer = new Regex(@"^([\p{Lu}][\p{L}\d .&'\-]{0,23}):\s+(\S.*)$", RegexOptions.Compiled);
+        static readonly string[] Together = { "beide", "both", "alle", "all", "zusammen", "together", "chor", "chorus" };
+
+        /// <summary>Sänger aus „Name: Zeile“ herauslösen. Die Zeilen bekommen den Text ohne Namen; zurück kommt die Stimme je Zeile
+        /// (der Name gilt, bis ein neuer kommt). Weniger als zwei Sänger → null, die Zeilen bleiben unverändert.</summary>
+        public static List<byte> SplitVoices(List<(TimeSpan At, string Text)> lines)
+        {
+            if (lines == null || lines.Count == 0) return null;
+            var names = new List<string>();
+            int marked = 0;
+            foreach (var l in lines)
+            {
+                var m = Singer.Match(l.Text);
+                if (!m.Success) continue;
+                marked++;
+                var n = m.Groups[1].Value.Trim().ToLowerInvariant();
+                if (!Together.Contains(n) && !names.Contains(n)) names.Add(n);
+            }
+            if (names.Count < 2 || marked < 2) return null;
+            var voices = new List<byte>(lines.Count);
+            byte cur = 0;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var m = Singer.Match(lines[i].Text);
+                if (m.Success)
+                {
+                    var n = m.Groups[1].Value.Trim().ToLowerInvariant();
+                    cur = Together.Contains(n) ? (byte)2 : (byte)(names.IndexOf(n) % 2);
+                    lines[i] = (lines[i].At, m.Groups[2].Value.Trim());
+                }
+                voices.Add(cur);
+            }
+            return voices;
         }
 
         static readonly Regex Noise = new Regex(

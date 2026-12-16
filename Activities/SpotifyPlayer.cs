@@ -110,7 +110,7 @@ namespace DynamicIsland
             upNext.ToolTip = "Als Nächstes";
             var switcher = Ui.RoundButton("", 13, host.ShowPlayerSources, 32, Brushes.Transparent, Ui.Dim);
             switcher.ToolTip = "Player wechseln (Spotify, Browser, …)";
-            var right = Ui.HStack(2, heart, upNext, lists, switcher);
+            var right = Ui.HStack(2, heart, upNext, lists, switcher, MediaActivity.BigButton(() => host.ShowBigPlayer()));
             right.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(texts, 1); Grid.SetColumn(right, 2);
             top.Children.Add(texts); top.Children.Add(right);

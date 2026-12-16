@@ -37,6 +37,17 @@ namespace DynamicIsland
         public Action OpenSound;
         /// <summary>Player-Wechsler: Spotify, Browser, VLC … (setzt die Island).</summary>
         public Action SwitchSource;
+        /// <summary>Großer Player (setzt die Island).</summary>
+        public Action OpenBig;
+
+        /// <summary>Erweitern-Knopf: öffnet den großen Player (beide Player nutzen ihn).</summary>
+        public static Border BigButton(Action open)
+        {
+            var b = Ui.RoundButton("\uE740", 13, open, 32, Brushes.Transparent, Ui.Dim);
+            b.ToolTip = "Großer Player";
+            b.VerticalAlignment = VerticalAlignment.Top;
+            return b;
+        }
 
         public MediaActivity(MediaService media, AudioService a)
         {
@@ -137,7 +148,7 @@ namespace DynamicIsland
                 var sw = Ui.RoundButton("", 13, SwitchSource, 32, Brushes.Transparent, Ui.Dim);
                 sw.ToolTip = "Player wechseln";
                 sw.VerticalAlignment = VerticalAlignment.Top;
-                var rs = Ui.HStack(4, sw, eViz);
+                var rs = OpenBig != null ? Ui.HStack(4, BigButton(OpenBig), sw, eViz) : Ui.HStack(4, sw, eViz);
                 rs.VerticalAlignment = VerticalAlignment.Top;
                 right = rs;
             }

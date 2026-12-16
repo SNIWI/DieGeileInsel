@@ -268,6 +268,15 @@ namespace DynamicIsland
                         var since = DateTimeOffset.Now - tl.LastUpdatedTime;
                         if (since > TimeSpan.Zero && since < TimeSpan.FromHours(6)) pos += since;
                     }
+                    // Nach dem Vorspulen melden viele Player (z. B. die Spotify-App) die neue Stelle erst Sekunden später –
+                    // bis dahin mit dem Ziel weiterrechnen, sonst springt der Songtext auf die alte Stelle zurück
+                    if (seekTarget.HasValue)
+                    {
+                        var expect = seekTarget.Value + (Playing ? DateTime.Now - seekAt : TimeSpan.Zero);
+                        bool fresh = tl.LastUpdatedTime.UtcDateTime > seekAt.ToUniversalTime().AddMilliseconds(200);
+                        if ((fresh && Math.Abs((pos - expect).TotalSeconds) < 3) || (DateTime.Now - seekAt).TotalSeconds > 8) seekTarget = null;
+                        else if (Math.Abs((pos - expect).TotalSeconds) > 1.5) pos = expect;
+                    }
                     if (dur > TimeSpan.Zero && pos > dur) pos = dur;
                     if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
                     Duration = dur;
@@ -307,13 +316,21 @@ namespace DynamicIsland
             catch { }
         }
 
+        TimeSpan? seekTarget;
+        DateTime seekAt;
+
         public async void Seek(double fraction)
         {
             try
             {
                 fraction = Math.Max(0, Math.Min(1, fraction));
+                var target = TimeSpan.FromTicks((long)(Duration.Ticks * fraction));
+                if (Fake) { fakeAt = target; fakeSince = DateTime.Now; Position = target; return; }   // Beispielsong spult mit
                 if (session != null && Duration > TimeSpan.Zero)
-                    await session.TryChangePlaybackPositionAsync((start + TimeSpan.FromTicks((long)(Duration.Ticks * fraction))).Ticks);
+                {
+                    seekTarget = target; seekAt = DateTime.Now; Position = target;   // Songtext und Balken springen sofort mit
+                    await session.TryChangePlaybackPositionAsync((start + target).Ticks);
+                }
             }
             catch { }
         }

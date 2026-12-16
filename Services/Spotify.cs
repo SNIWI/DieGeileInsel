@@ -31,6 +31,12 @@ namespace DynamicIsland
         public int Tracks;
     }
 
+    /// <summary>Ein Treffer der Suche: Song, Album, Playlist oder Künstler.</summary>
+    public sealed class SpotifyHit
+    {
+        public string Kind = "track", Uri, Title = "", Sub = "", ImageUrl;
+    }
+
     /// <summary>
     /// Verbindung zu deinem Spotify-Konto über die offizielle Web API (Anmeldung mit PKCE,
     /// kein Secret nötig). Liefert, was gerade läuft – auch auf Handy oder Lautsprecher –
@@ -65,6 +71,7 @@ namespace DynamicIsland
         public DateTime LastPlaying { get; private set; } = DateTime.MinValue;
         int progressMs;
         DateTime progressAt = DateTime.Now;
+        DateTime seekHoldUntil;
 
         public event Action StatusChanged, StateChanged;
         /// <summary>Fehlermeldung für einen kurzen Hinweis in der Island.</summary>
@@ -348,8 +355,10 @@ namespace DynamicIsland
                 Playing = Bool(p, "is_playing");
                 Shuffle = Bool(p, "shuffle_state");
                 Repeat = Str(p, "repeat_state") ?? "off";
-                progressMs = Int(p, "progress_ms");
-                progressAt = DateTime.Now;
+                int polled = Int(p, "progress_ms");
+                // kurz nach dem Vorspulen liefert Spotify manchmal noch die alte Stelle – dann die eigene behalten
+                bool keep = DateTime.Now < seekHoldUntil && Math.Abs(polled - (progressMs + (Playing ? (DateTime.Now - progressAt).TotalMilliseconds : 0))) > 1500;
+                if (!keep) { progressMs = polled; progressAt = DateTime.Now; }
                 if (Playing) LastPlaying = DateTime.Now;
 
                 var dev = Obj(p, "device");
@@ -421,6 +430,7 @@ namespace DynamicIsland
             int ms = (int)(Math.Max(0, Math.Min(1, fraction)) * Track.DurationMs);
             progressMs = ms;
             progressAt = DateTime.Now;
+            seekHoldUntil = DateTime.Now.AddSeconds(4);
             await CommandAsync(HttpMethod.Put, "/me/player/seek?position_ms=" + ms);
         }
 
@@ -480,6 +490,13 @@ namespace DynamicIsland
         public async Task<List<SpotifyDevice>> DevicesAsync()
         {
             var list = new List<SpotifyDevice>();
+            if (demo)
+            {
+                list.Add(new SpotifyDevice { Id = "demo-d1", Name = "Der Geile Player", Type = "Computer", Active = true });
+                list.Add(new SpotifyDevice { Id = "demo-d2", Name = "Handy", Type = "Smartphone" });
+                list.Add(new SpotifyDevice { Id = "demo-d3", Name = "Wohnzimmer", Type = "Speaker" });
+                return list;
+            }
             var (st, j) = await ApiAsync(HttpMethod.Get, "/me/player/devices");
             if (st == 200 && j.ValueKind == JsonValueKind.Object && j.TryGetProperty("devices", out var arr) && arr.ValueKind == JsonValueKind.Array)
                 foreach (var d in arr.EnumerateArray())
@@ -499,6 +516,14 @@ namespace DynamicIsland
         public async Task<List<SpotifyPlaylist>> PlaylistsAsync()
         {
             var list = new List<SpotifyPlaylist>();
+            if (demo)
+            {
+                list.Add(new SpotifyPlaylist { Uri = "demo:pl1", Name = "Abendlicht", Tracks = 24 });
+                list.Add(new SpotifyPlaylist { Uri = "demo:pl2", Name = "Konzentriert arbeiten", Tracks = 61 });
+                list.Add(new SpotifyPlaylist { Uri = "demo:pl3", Name = "Sommer an der Insel", Tracks = 38 });
+                list.Add(new SpotifyPlaylist { Uri = "demo:pl4", Name = "Lieblingssongs", Tracks = 112 });
+                return list;
+            }
             var (st, j) = await ApiAsync(HttpMethod.Get, "/me/playlists?limit=30");
             if (st == 200 && j.ValueKind == JsonValueKind.Object && j.TryGetProperty("items", out var arr) && arr.ValueKind == JsonValueKind.Array)
                 foreach (var p in arr.EnumerateArray())
@@ -566,6 +591,97 @@ namespace DynamicIsland
                 await Task.Delay(800);
                 await RefreshAsync();
             }
+        }
+
+        /// <summary>Songs einer Playlist (höchstens <paramref name="max"/>). Seit 2026 heißt der Weg „/items“, sonst noch „/tracks“.</summary>
+        public async Task<List<SpotifyTrack>> PlaylistTracksAsync(string playlistUri, int max = 50)
+        {
+            var list = new List<SpotifyTrack>();
+            if (demo)
+            {
+                string[] n = { "Blaue Stunde", "Gartenlicht", "Sommerregen", "Fernweh", "Nachtzug", "Leuchtturm" };
+                for (int i = 0; i < n.Length; i++) list.Add(new SpotifyTrack { Id = "demo-p" + i, Title = n[i], Artist = "Beispiel " + (i + 1), DurationMs = 180000 + i * 13000 });
+                return list;
+            }
+            var id = (playlistUri ?? "").Split(':').LastOrDefault();
+            if (string.IsNullOrEmpty(id)) return list;
+            var (st, j) = await ApiAsync(HttpMethod.Get, "/playlists/" + id + "/items?limit=" + max);
+            if (st != 200) (st, j) = await ApiAsync(HttpMethod.Get, "/playlists/" + id + "/tracks?limit=" + max);
+            if (st == 200 && j.ValueKind == JsonValueKind.Object && j.TryGetProperty("items", out var arr) && arr.ValueKind == JsonValueKind.Array)
+                foreach (var row in arr.EnumerateArray())
+                {
+                    if (row.ValueKind != JsonValueKind.Object) continue;
+                    var item = Obj(row, "item");
+                    if (item.ValueKind != JsonValueKind.Object) item = Obj(row, "track");
+                    if (item.ValueKind != JsonValueKind.Object) continue;
+                    var t = TrackOf(item);
+                    if (t.Uri != null) list.Add(t);
+                }
+            return list;
+        }
+
+        /// <summary>Suche nach Songs, Alben, Playlists und Künstlern (je wenige Treffer, Spotify erlaubt im Entwicklermodus nur 10).</summary>
+        public async Task<List<SpotifyHit>> SearchAsync(string query)
+        {
+            var list = new List<SpotifyHit>();
+            if (string.IsNullOrWhiteSpace(query)) return list;
+            if (demo)
+            {
+                list.Add(new SpotifyHit { Kind = "track", Uri = "demo:1", Title = query.Trim(), Sub = "Song · Beispiel Eins" });
+                list.Add(new SpotifyHit { Kind = "artist", Uri = "demo:2", Title = "Beispiel Eins", Sub = "Künstler" });
+                list.Add(new SpotifyHit { Kind = "album", Uri = "demo:3", Title = "Inselalbum", Sub = "Album · Beispiel Zwei" });
+                list.Add(new SpotifyHit { Kind = "playlist", Uri = "demo:4", Title = "Abendlicht", Sub = "Playlist" });
+                return list;
+            }
+            var (st, j) = await ApiAsync(HttpMethod.Get, "/search?type=track,artist,album,playlist&limit=5&q=" + Uri.EscapeDataString(query.Trim()));
+            if (st != 200 || j.ValueKind != JsonValueKind.Object) return list;
+            IEnumerable<JsonElement> Items(string key)
+            {
+                var o = Obj(j, key);
+                if (o.ValueKind == JsonValueKind.Object && o.TryGetProperty("items", out var a) && a.ValueKind == JsonValueKind.Array)
+                    foreach (var x in a.EnumerateArray()) if (x.ValueKind == JsonValueKind.Object) yield return x;
+            }
+            string Artists(JsonElement x) => x.TryGetProperty("artists", out var a) && a.ValueKind == JsonValueKind.Array
+                ? string.Join(", ", a.EnumerateArray().Select(n => Str(n, "name")).Where(n => n != null)) : "";
+            foreach (var x in Items("tracks"))
+            {
+                var t = TrackOf(x);
+                list.Add(new SpotifyHit { Kind = "track", Uri = t.Uri, Title = t.Title, Sub = "Song · " + t.Artist, ImageUrl = t.ArtUrl });
+            }
+            foreach (var x in Items("artists").Take(2))
+                list.Add(new SpotifyHit { Kind = "artist", Uri = Str(x, "uri"), Title = Str(x, "name") ?? "", Sub = "Künstler", ImageUrl = BestImage(x) });
+            foreach (var x in Items("albums").Take(3))
+                list.Add(new SpotifyHit { Kind = "album", Uri = Str(x, "uri"), Title = Str(x, "name") ?? "", Sub = "Album · " + Artists(x), ImageUrl = BestImage(x) });
+            foreach (var x in Items("playlists").Take(3))
+                list.Add(new SpotifyHit { Kind = "playlist", Uri = Str(x, "uri"), Title = Str(x, "name") ?? "", Sub = "Playlist", ImageUrl = BestImage(x) });
+            return list.Where(h => h.Uri != null).ToList();
+        }
+
+        /// <summary>Einen Song abspielen – innerhalb einer Playlist (dann geht es danach in ihr weiter) oder allein.</summary>
+        public async Task PlayTrackAsync(string trackUri, string contextUri = null)
+        {
+            if (demo || string.IsNullOrEmpty(trackUri)) return;
+            object body = contextUri != null
+                ? new { context_uri = contextUri, offset = new { uri = trackUri } }
+                : (object)new { uris = new[] { trackUri } };
+            if (await CommandAsync(HttpMethod.Put, "/me/player/play", body))
+            {
+                await Task.Delay(800);
+                await RefreshAsync();
+            }
+        }
+
+        static SpotifyTrack TrackOf(JsonElement item)
+        {
+            var t = new SpotifyTrack { Id = Str(item, "id"), Uri = Str(item, "uri"), Title = Str(item, "name") ?? "", DurationMs = Int(item, "duration_ms") };
+            if (item.TryGetProperty("artists", out var artists) && artists.ValueKind == JsonValueKind.Array)
+                t.Artist = string.Join(", ", artists.EnumerateArray().Select(a => Str(a, "name")).Where(n => n != null));
+            var album = Obj(item, "album");
+            if (album.ValueKind != JsonValueKind.Object) album = Obj(item, "show"); // Podcast
+            if (t.Artist.Length == 0) t.Artist = Str(album, "name") ?? "";
+            t.Album = Str(album, "name") ?? "";
+            t.ArtUrl = BestImage(album) ?? BestImage(item);
+            return t;
         }
 
         // ---- Helfer ----

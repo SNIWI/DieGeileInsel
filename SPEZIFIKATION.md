@@ -338,6 +338,14 @@ flowchart LR
   - Weiter/Zurück-Knopf stupst in seine Richtung; kleine Island: Cover federt auf, Titel rollt von unten herein
   - Bei „Animationen aus“ in Windows ohne Bewegung
 - „Zurück zum Player“ öffnet den Player immer (auch pausiert, 2 Minuten erreichbar)
+- **Großer Player** (`GrosserPlayer.cs`, `BigPlayerActivity`): Erweitern-Knopf in beiden Playern
+  - Feste Bühne 720 × 460, als Ganzes vergrößert auf etwa die halbe Bildschirmbreite (höchstens ~66 % der Höhe, `BigK`); Fenster dafür kurz auf Bildschirmgröße wie bei der Einführung
+  - Hintergrund: Cover klein gerendert, verschwommen, groß skaliert, dreht und wandert langsam; ohne Cover Verlauf aus der Akzentfarbe; abgedunkelt für Lesbarkeit
+  - Songtext (`LyricStage`): ganze Breite, aktuelle Zeile 100 %, kommende 60 → 32 %, vergangene 28 %, oben und unten ausgeblendet; Zeilenwechsel rollt federnd (0,7 s); Mausrad blättert, nach 4 s zurück; Klick auf eine Zeile spult dorthin; nur Text ohne Zeiten zum Lesen
+  - Sänger (`LyricsService.SplitVoices`): „Name: Zeile“ mit mindestens zwei Namen → Stimme je Zeile (gilt, bis ein neuer Name kommt); „Beide/Alle/Both/All/Zusammen/Chor“ = Mitte; Zeilen ganz in Klammern = Hintergrundgesang
+  - Reiter: Songtext, Als Nächstes, Playlists (`PlaylistTracksAsync`, erst `/playlists/{id}/items`, sonst `/tracks`), Suche (`SearchAsync`, je bis 5 Treffer; Enter oder 0,45 s nach dem Tippen), Geräte; Song abspielen mit `PlayTrackAsync` (in der Playlist ab dieser Stelle)
+  - Schließen: Klick daneben, Esc (systemweit abgefragt, solange er offen ist), X; klappt nicht von selbst zu, kein Wischen zur nächsten Seite
+  - Hinweise schließen ihn nicht: der neueste erscheint 6 s als kleine Pille oben; Antippen schließt den Player, damit der Hinweis normal zu sehen ist
 
 ### 8.2 Wetter
 
@@ -698,7 +706,17 @@ flowchart LR
 
 ### 8.20 Neu in 2.3 (nur Windows)
 
-- **Einführung** (`IntroActivity`, `Einfuehrung.cs`): 5 Schritte in der großen Island ohne Seitensymbole – Willkommen (Schimmer-Titel, Lichtringe), Antippen (kleine Insel klappt auf), Gedrückt halten (Ring füllt sich), Funktionen (8 Kacheln ploppen federnd auf), Fertig (Häkchen, Knopf „Fertig“). Läuft von allein (3,6–7 s je Schritt), Antippen = weiter, „Überspringen“ beendet; ohne Bewegung, wenn Windows-Animationen aus sind. Kommt beim ersten Start statt der Begrüßung (`IntroSeen`; bestehende Einstellungsdateien gelten als gesehen), sonst über Allgemein › „Einführung abspielen“ und das Halte-Menü. Test: `/test?event=intro&step=0–4`
+- **Einführung** (`IntroActivity`, `Einfuehrung.cs`): 15 Kapitel nach Wichtigkeit, zusammen gut zwei Minuten (`IntroActivity.Chapters`: Schlüssel, Titel, Text, Stichpunkte, Farbe, Dauer, Übergang, Bild, optional Live-Teil).
+  - Bühne 960 × 540, als Ganzes vergrößert (`IntroK`): höchstens 92 % der Bildschirmbreite und 88 % der Höhe. Das Fenster wächst dafür auf Bildschirmgröße und kommt danach auf 1600 × 580 zurück.
+  - Kapitel: Willkommen, Bedienung, Musik, Hinweise und Animationen (live), Claude Code, Nachrichten und Anrufe (live), Discord und Teams, Kalender und Wetter, Apps und Kurzbefehle, KI-Chat, Notizen/Ablage/Zwischenablage, GitHub und System, Werkzeuge, Katzen (Finale), Los geht’s.
+  - Links echte Seiten in einer leuchtenden Karte (`IntroPage`: eigene Instanzen von Player, Büro, Startseite, KI, Wetter, GitHub, System), rechts Titel und Stichpunkte, die nacheinander aufsteigen.
+  - Beispieldaten: Beispielsong über `LyricsDemo`, `GitHub.FillDemo()`, vier ausgedachte Claude-Agenten. Die KI-Seite ist eine frische Instanz ohne Verlauf; Spotify- und Player-Pille sind ausgeblendet. Danach wird alles zurückgesetzt, auch beim Überspringen.
+  - Die Island bleibt die ganze Zeit groß. Übergänge nur innerhalb der Bühne: `slide`, `flip`, `drop`, `zoom`, `climax` (dunkle Bühne mit atmendem Punkt, dann Lichtring, Konfetti, Katzen).
+  - Hinweise und Anrufe: kleiner Bildschirm in der Bühne (`Desk`) mit echten `GenericActivity`-Pillen, die sich federnd verwandeln; dazu Lichtring und Hinweisstapel. `IntroHolds` hält echte Hinweise zurück und spielt sie nach dem Ende ab.
+  - Katzen: neben der Island ausgeblendet (`CatStrip`, `PlaceCats`). Im Finale laufen bis zu fünf eigene Katzen herein (ab drei eigenen) oder fünf Beispielkatzen mit Kostümen.
+  - Steuerung: Antippen oder „Weiter“, „Zurück“, „Anhalten“, „Überspringen“. Ohne Bewegung (nur Überblenden), wenn Windows-Animationen aus sind.
+  - Start: beim ersten Start statt der Begrüßung (`IntroSeen`; bestehende Einstellungsdateien gelten als gesehen), sonst über Allgemein (ganze Einführung oder ein Kapitel aus der Übersicht) und das Halte-Menü.
+  - Test: `/test?event=intro&step=0–14` (ab Kapitel), `&key=player` (Kapitel per Schlüssel), `&single=1` (nur dieses Kapitel), `&end=1` (beenden)
 - **GitHub** (Seite `github`, CI-Pille, Hinweise `gh-…`), **Fokus** (`focus`, Zusammenfassung „Verpasst“), **Systemmonitor** (Seite `system`), **Songtexte** (LRCLIB, „Der Geile Player“), **Update-Hinweis** (`AppUpdate`, nur echte Releases)
 - **Lautstärke pro App** (Seite `sound`), **Warteschlange** (Spotify, „Als Nächstes“)
 - **Werkzeuge** (Einstellungsseite `tools`): Terminal (`terminal`), Umwandeln/Teilen beim Ziehen, Schüttel-Ablage, Spiegel (`mirror`), Mauszeiger-Effekte, Teleprompter (`prompter`), App-Profile, Ruhe-Player, Last.fm, App-Bubbles (Testfunktion, aus)
@@ -746,6 +764,8 @@ flowchart LR
   - `?event=islandsnap&snap=…&expand=1&timer=1&at=ms`, `?event=setsnap&page=…&snap=…`: Island bzw. Einstellungsseite als PNG
   - `?event=github|system|focus|update|lyrics|geilerplayer`: Funktionen aus 2.3 mit erfundenen Daten
   - Werkzeuge aus 2.3, `?event=intro&step=…` und `?event=monitor&mode=…`: siehe 8.20 und 8.16
+  - `?event=bigplayer&tab=lyrics|queue|playlists|search|devices&q=…&playlist=1&off=1`: großer Player (8.1); mit `?event=lyrics` (Beispielsong mit zwei Sängern) oder `?event=geilerplayer` (Spotify mit Beispiellisten)
+  - `?event=seek&to=0.5`: vorspulen wie mit dem Balken
 - **`/monitor`** (GET) – JSON zur Bildschirm-Lage (gewählt, Kennung, echte Fensterlage, angeschlossene Bildschirme); nur zum Testen
 - **`/player`** (GET) – `?app=…`: Player wechseln (Teil von App-Name, App-ID oder Titel)
 
@@ -890,6 +910,7 @@ DynamicIsland/
 ├─ Arbeit.cs, SetupArbeit.cs  GitHub, Fokus, System (Island bzw. Einstellungen, partial)
 ├─ Werkzeuge.cs            Werkzeug-Seiten, Profile, Last.fm, Test-Routen der Werkzeuge
 ├─ Einfuehrung.cs          Einführung starten/beenden, erster Start
+├─ GrosserPlayer.cs        Großer Player: Bühne, Songtext über die ganze Breite, Reiter
 ├─ Songtexte.cs            Songtexte in Player und Pille
 ├─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
 ├─ Activities/
@@ -916,7 +937,7 @@ DynamicIsland/
 │  ├─ Companions.cs        eigene Begleiter statt Katzen (Pakete, Beispiel „Wüste“)
 │  ├─ GitHubActivity.cs, FocusActivity.cs, SystemActivity.cs
 │  ├─ TerminalActivity.cs, ConvertActivity.cs, MirrorActivity.cs, PrompterActivity.cs
-│  ├─ IntroActivity.cs     Einführung (5 animierte Schritte)
+│  ├─ IntroActivity.cs     Einführung (15 Kapitel, Übergänge, Finale)
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs
