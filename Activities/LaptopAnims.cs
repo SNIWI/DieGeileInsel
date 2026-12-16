@@ -323,6 +323,7 @@ namespace DynamicIsland
             b.RenderTransform = tt;
             var shake = Keys(2200, speed, 0, true, (0, 0), (60, -2.0), (120, 2.0), (180, -1.5), (240, 1.5), (300, 0), (2200, 0));
             shake.RepeatBehavior = RepeatBehavior.Forever;
+            shake.Ambient();
             b.Loaded += (s, e) => tt.BeginAnimation(TranslateTransform.XProperty, shake);
             b.Unloaded += (s, e) => tt.BeginAnimation(TranslateTransform.XProperty, null);
             return b;

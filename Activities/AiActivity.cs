@@ -309,7 +309,7 @@ namespace DynamicIsland
             glow.Loaded += (s, e) =>
             {
                 if (Ui.ReduceMotion) { glow.RenderTransform = new TranslateTransform(track.ActualWidth / 2 - 55, 0); return; }
-                var anim = new DoubleAnimation(-110, track.ActualWidth, TimeSpan.FromSeconds(1.3)) { RepeatBehavior = RepeatBehavior.Forever };
+                var anim = new DoubleAnimation(-110, track.ActualWidth, TimeSpan.FromSeconds(1.3)) { RepeatBehavior = RepeatBehavior.Forever }.Ambient();
                 ((TranslateTransform)glow.RenderTransform).BeginAnimation(TranslateTransform.XProperty, anim);
             };
             sp.Children.Add(track);

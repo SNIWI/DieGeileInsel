@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -284,7 +284,7 @@ namespace DynamicIsland
             breathing = on;
             if (on)
             {
-                var a = new DoubleAnimation(0.95, 1.07, TimeSpan.FromSeconds(2.8)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+                var a = new DoubleAnimation(0.95, 1.07, TimeSpan.FromSeconds(2.8)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } }.Ambient();
                 glowScale.BeginAnimation(ScaleTransform.ScaleXProperty, a);
                 glowScale.BeginAnimation(ScaleTransform.ScaleYProperty, a);
             }

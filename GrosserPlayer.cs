@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -214,14 +214,14 @@ namespace DynamicIsland
             tg.Children.Add(rot); tg.Children.Add(scale); tg.Children.Add(move);
             holder.RenderTransform = tg;
             holder.RenderTransformOrigin = new Point(0.5, 0.5);
-            if (!Ui.ReduceMotion)
+            if (!Ui.ReduceMotion && !Ui.SaveEnergy)   // im Akkubetrieb steht der Hintergrund still
             {
-                rot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(90)) { RepeatBehavior = RepeatBehavior.Forever });
-                var sx = new DoubleAnimation(8, 9.4, TimeSpan.FromSeconds(13)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+                rot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(90)) { RepeatBehavior = RepeatBehavior.Forever }.Ambient());
+                var sx = new DoubleAnimation(8, 9.4, TimeSpan.FromSeconds(13)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } }.Ambient();
                 scale.BeginAnimation(ScaleTransform.ScaleXProperty, sx);
                 scale.BeginAnimation(ScaleTransform.ScaleYProperty, sx);
-                move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-60, 60, TimeSpan.FromSeconds(17)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
-                move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-30, 30, TimeSpan.FromSeconds(11)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+                move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-60, 60, TimeSpan.FromSeconds(17)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } }.Ambient());
+                move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-30, 30, TimeSpan.FromSeconds(11)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } }.Ambient());
             }
             var clip = new Grid { ClipToBounds = true, IsHitTestVisible = false };
             clip.Children.Add(holder);

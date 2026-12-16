@@ -42,7 +42,7 @@
   - `fehler.log`
   - `Katzen\` (Fotos)
 - **Fehler:** globale Handler, Ausnahmen nach `fehler.log`, gleiche Meldung nur einmal
-- **Takt:** `DispatcherTimer`, 50 ms (20×/s) – Aktivitäten, Auto-Ausblenden, Abfragen
+- **Takt:** `DispatcherTimer`, 50 ms (20×/s) – Aktivitäten, Auto-Ausblenden, Abfragen; im Leerlauf 100 ms (siehe 12)
 
 ---
 
@@ -338,7 +338,7 @@ flowchart LR
   - Weiter/Zurück-Knopf stupst in seine Richtung; kleine Island: Cover federt auf, Titel rollt von unten herein
   - Bei „Animationen aus“ in Windows ohne Bewegung
 - „Zurück zum Player“ öffnet den Player immer (auch pausiert, 2 Minuten erreichbar)
-- **Großer Player** (`GrosserPlayer.cs`, `BigPlayerActivity`): Erweitern-Knopf in beiden Playern
+- **Großer Player** (`GrosserPlayer.cs`, `BigPlayerActivity`): Erweitern-Knopf in beiden Playern; unter Linux und macOS als `Linux/Port/GrosserPlayer.cs` (Esc und Fensterwechsel statt systemweiter Abfrage)
   - Feste Bühne 720 × 460, als Ganzes vergrößert auf etwa die halbe Bildschirmbreite (höchstens ~66 % der Höhe, `BigK`); Fenster dafür kurz auf Bildschirmgröße wie bei der Einführung
   - Hintergrund: Cover klein gerendert, verschwommen, groß skaliert, dreht und wandert langsam; ohne Cover Verlauf aus der Akzentfarbe; abgedunkelt für Lesbarkeit
   - Songtext (`LyricStage`): ganze Breite, aktuelle Zeile 100 %, kommende 60 → 32 %, vergangene 28 %, oben und unten ausgeblendet; Zeilenwechsel rollt federnd (0,7 s); Mausrad blättert, nach 4 s zurück; Klick auf eine Zeile spult dorthin; nur Text ohne Zeiten zum Lesen
@@ -850,6 +850,14 @@ flowchart LR
 - **Discord:** normales Trennen nicht im Fehlerprotokoll, erneuter Versuch; nur echter CLOSE-Rahmen = „abgelehnt“
 - **Claude:** Esc zählt nur als neueste Nutzer-Zeile; Prozessregel nur, wenn während der Aufgabe ein `claude`-Prozess lief; Antippen von „fertig“ pinnt 30 s
 - **Kratzbaum:** feste Ebene über den Seiten, wird beim Wischen nicht neu gebaut
+- **Sparsam zeichnen** (`Sparsam.cs`, `Ui.Ambient`):
+  - Fensterhöhe (`FitWindow`, jeder Takt und vor jedem `Relayout`): eingeklappt Unterkante der Pille + 70 DIP (mindestens 160), sonst 580. Sofort 580 bei offener Seite, Hinweis, Hinweisstapel, Warteschlange, Maus, Ziehen, Menü, Tippen; verkleinert erst nach 1,2 s Ruhe. Großer Player und Einführung setzen die Größe selbst.
+  - Hintergrund: Das Fenster ist durchsichtig, Windows setzt bei jeder Änderung die ganze Fläche neu zusammen – je kleiner, desto billiger jedes Bild
+  - Musik-Balken (`Visualizer`): volle Höhe, gestreckt per `ScaleTransform`, kleinste Änderungen werden ausgelassen
+  - Endlos-Animationen: `Timeline.DesiredFrameRate` 30 (Akkubetrieb 20) über `.Ambient()`; einmalige Übergänge bleiben bei der Bildrate des Bildschirms
+  - Leerlauf-Takt (`IdleNow`): Island zu, keine Maus, keine Musik, keine Hinweise, Katzen schlafen → 100 ms; `tickCount` zählt dann doppelt, damit „alle n Takte“ dieselbe Zeit bleibt
+  - Akkubetrieb (`Ui.SaveEnergy`, aus `PollPower`): mit Akku und ohne Netzteil; großer Player ohne bewegten Hintergrund
+  - Ausprobiert und verworfen: `BitmapCache` am verschwommenen Hintergrund des großen Players (Grafikkarte deutlich höher) und am Leuchten des Players (kein messbarer Gewinn)
 
 ---
 
@@ -911,6 +919,7 @@ DynamicIsland/
 ├─ Werkzeuge.cs            Werkzeug-Seiten, Profile, Last.fm, Test-Routen der Werkzeuge
 ├─ Einfuehrung.cs          Einführung starten/beenden, erster Start
 ├─ GrosserPlayer.cs        Großer Player: Bühne, Songtext über die ganze Breite, Reiter
+├─ Sparsam.cs              Fensterhöhe eingeklappt (sparsam zeichnen)
 ├─ Songtexte.cs            Songtexte in Player und Pille
 ├─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
 ├─ Activities/
@@ -970,6 +979,7 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 
 ## 15. Bekannte Einschränkungen und offene Punkte
 
+- Sparsam zeichnen: Akkubetrieb und echtes Wechseln oder Abstecken von Bildschirmen mit kleinem Fenster sind ungeprüft; nur unter Windows (Linux und macOS unverändert)
 - Windows-Mitteilungen brauchen die Freigabe von Windows; ohne sie kein App-Logo und keine Anruf-Knöpfe
 - Eine Island pro Bildschirm nicht umgesetzt (eine Island, frei verschiebbar)
 - WhatsApp-Antworten öffnen den Chat über die Suche – bei ähnlichen Namen evtl. falscher Treffer (Direkt-Senden abschaltbar)

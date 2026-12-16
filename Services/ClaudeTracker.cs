@@ -578,7 +578,7 @@ namespace DynamicIsland
                 bubbleArc.Visibility = State == ClaudeState.Working ? Visibility.Visible : Visibility.Collapsed;
                 if (State == ClaudeState.Working && !Ui.ReduceMotion)
                     arcSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
-                        new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
+                        new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }.Ambient());
                 else arcSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, null);
             }
             var total = State == ClaudeState.Done ? doneAfter : DateTime.Now - taskStart;

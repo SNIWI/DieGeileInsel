@@ -2,6 +2,26 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+### Geändert
+
+- **Sparsamer mit Prozessor und Grafikkarte** (gemessen mit der Debug-Version, Prozent eines Kerns):
+  - Leerlauf: etwa 6–7 % → 3 % Prozessor
+  - Musik läuft, Island zu: etwa 24 % → 10 % Prozessor, Grafikkarte 5,6 % → 1,5 %
+  - Großer Player offen: etwa 14 % → 7–9 % Prozessor
+  - Arbeitsspeicher unverändert bei rund 150–175 MB; kein Speicherleck beim häufigen Öffnen und Schließen
+- So geht es:
+  - Eingeklappt und ohne Hinweise ist das Fenster der Island nur so hoch wie nötig (z. B. 160 statt 580 Pixel). Vor dem Aufklappen, bei Hinweisen, Maus oder Ziehen ist es sofort wieder voll hoch.
+  - Musik-Balken werden gestreckt statt in der Höhe geändert, die Island muss dafür nicht mehr neu ausgemessen werden.
+  - Endlos-Animationen (Leuchten, Pulsieren, Katzen, Büro) laufen mit 30 statt 60 Bildern pro Sekunde. Übergänge wie Aufklappen und Songwechsel bleiben flüssig.
+  - Ist nichts los (Island zu, keine Maus, keine Musik, keine Hinweise, Katzen schlafen), läuft der Takt alle 100 statt 50 ms.
+  - Im Akkubetrieb laufen Endlos-Animationen mit 20 Bildern pro Sekunde, und der Hintergrund des großen Players steht still.
+
+### Linux und macOS
+
+- Großer Player übertragen: verschwommenes Cover, Songtext über die ganze Breite mit Sängern links und rechts, Reiter für Als Nächstes, Playlists, Suche und Geräte. Schließt mit X, Esc oder beim Wechsel in ein anderes Fenster. Ungeprüft auf echten Geräten.
+
 ## [2.4.0] – 16.12.2026
 
 ### Neu

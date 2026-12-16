@@ -662,8 +662,8 @@ namespace DynamicIsland
                     AutoReverse = true,
                     RepeatBehavior = RepeatBehavior.Forever,
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                });
-                var z = new DoubleAnimationUsingKeyFrames { Duration = new Duration(TimeSpan.FromSeconds(3.2)), RepeatBehavior = RepeatBehavior.Forever };
+                }.Ambient());
+                var z = new DoubleAnimationUsingKeyFrames { Duration = new Duration(TimeSpan.FromSeconds(3.2)), RepeatBehavior = RepeatBehavior.Forever }.Ambient();
                 z.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
                 z.KeyFrames.Add(new LinearDoubleKeyFrame(0.85, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.9))));
                 z.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2.4))));
@@ -738,17 +738,17 @@ namespace DynamicIsland
 
             // Schritte: leicht auf und ab, Pfoten abwechselnd, kleines Watscheln
             const double step = 0.26;
-            var bob = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(step), RepeatBehavior = RepeatBehavior.Forever };
+            var bob = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(step), RepeatBehavior = RepeatBehavior.Forever }.Ambient();
             bob.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
             bob.KeyFrames.Add(new EasingDoubleKeyFrame(-1.3, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(step / 2)), new SineEase()));
             bob.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(step)), new SineEase()));
             hop.BeginAnimation(TranslateTransform.YProperty, bob);
-            var paw = new DoubleAnimation(0, -1.4, TimeSpan.FromSeconds(step / 2)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+            var paw = new DoubleAnimation(0, -1.4, TimeSpan.FromSeconds(step / 2)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever }.Ambient();
             pawL.BeginAnimation(TranslateTransform.YProperty, paw);
             pawR.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -1.4, TimeSpan.FromSeconds(step / 2))
-                { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(step / 2) });
-            wiggle.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-3, 3, TimeSpan.FromSeconds(step)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
-            tailRot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-8, 6, TimeSpan.FromSeconds(step * 2)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+                { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(step / 2) }.Ambient());
+            wiggle.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-3, 3, TimeSpan.FromSeconds(step)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever }.Ambient());
+            tailRot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-8, 6, TimeSpan.FromSeconds(step * 2)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever }.Ambient());
 
             var move = new DoubleAnimation(from, to, TimeSpan.FromSeconds(secs)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
             move.Completed += (s, e) => { if (walking) StopWalk(); };
@@ -1066,7 +1066,7 @@ namespace DynamicIsland
                     AutoReverse = true,
                     RepeatBehavior = RepeatBehavior.Forever,
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                });
+                }.Ambient());
         }
 
         void Add(UIElement e, double x, double y)
@@ -1117,7 +1117,7 @@ namespace DynamicIsland
                     AutoReverse = true,
                     RepeatBehavior = RepeatBehavior.Forever,
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                });
+                }.Ambient());
         }
 
         void Add(UIElement e, double x, double y)

@@ -958,6 +958,7 @@ namespace DynamicIsland
         public void Relayout()
         {
             var now = DateTime.Now;
+            FitWindow();   // vor dem Aufklappen wieder volle Fensterhöhe (Sparsam.cs)
             foreach (var a in activities.ToArray())
             {
                 bool expired = a.ExpiresAt.HasValue && now >= a.ExpiresAt.Value;
@@ -6189,9 +6190,24 @@ namespace DynamicIsland
         // =================================================================
         //  Takt: alles regelmäßig aktualisieren
         // =================================================================
+        /// <summary>
+        /// Nichts los: Island zu, keine Maus, keine Musik, keine Hinweise, Katzen schlafen. Dann reicht ein Takt alle 100 ms
+        /// statt alle 50 ms. Sobald sich etwas tut, geht es sofort wieder auf 50 ms.
+        /// </summary>
+        bool IdleNow() =>
+            tickCount > 200 && expandedAct == null && !hovering && !catsHover && !mouseDown && !dragging && !menuOpen && !typing
+            && alertQueue.Count == 0 && !activities.Any(a => a.IsAlert)
+            && !Media.Playing && !(Spotify.Connected && Spotify.Playing)
+            && stripCats.Count == 0 && catViews.All(c => c.Sleeping);
+
         void OnTick()
         {
             tickCount++;
+            // Leerlauf: halb so oft – ein Takt zählt dann doppelt, damit „alle n Takte“ dieselbe Zeit bleibt
+            bool idle = IdleNow();
+            var interval = TimeSpan.FromMilliseconds(idle ? 100 : 50);
+            if (tick.Interval != interval) tick.Interval = interval;
+            if (idle) tickCount++;
             if (tickCount % 40 == 0) CheckPlacement();                       // Island noch richtig platziert?
             if (Settings.LogitechEnabled && (tickCount == 160 || tickCount % 2400 == 0)) PollLogitech();   // Logitech-Akku: nach 8 s, dann alle 2 Min
             if (tickCount % 200 == 0)                                         // Wetter für die Laune der Katzen
@@ -6209,6 +6225,7 @@ namespace DynamicIsland
                 if (tickCount > 1) _ = Calendar.RefreshAsync();
             }
             UpdateAutoHide();
+            FitWindow();
             if (alertQueue.Count > 0 && tickCount % 4 == 0) Relayout();   // nächsten Hinweis aus der Warteschlange holen
             if (tickCount % 4 == 0) UpdateAlertStack();   // Hinweise unter der Island (mehrere gleichzeitig)
             // Musik für die Katzen: läuft etwas (Windows-Player oder Spotify), wie laut gerade
@@ -6875,6 +6892,7 @@ namespace DynamicIsland
             HasBattery = ps.BatteryFlag != 128 && ps.BatteryFlag != 255 && ps.BatteryLifePercent != 255;
             BatteryPct = ps.BatteryLifePercent == 255 ? -1 : ps.BatteryLifePercent;
             OnAc = ps.ACLineStatus == 1;
+            Ui.SaveEnergy = HasBattery && !OnAc;   // Akkubetrieb: Endlos-Animationen sparsamer
             Power.Update(HasBattery, BatteryPct, OnAc, ps.BatteryLifeTime);
             PollPowerMode();
             if (!powerInit)

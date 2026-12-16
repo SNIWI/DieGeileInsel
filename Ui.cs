@@ -56,6 +56,18 @@ namespace DynamicIsland
 
         /// <summary>Windows-Einstellung „Animationen anzeigen“ aus = Bewegung reduzieren (Apple: Reduce Motion).</summary>
         public static bool ReduceMotion => !SystemParameters.ClientAreaAnimation;
+
+        /// <summary>Im Akkubetrieb (ohne Netzteil): Endlos-Animationen langsamer, großer Player ohne bewegten Hintergrund.</summary>
+        public static bool SaveEnergy;
+        /// <summary>Bilder pro Sekunde für Endlos-Animationen (Leuchten, Pulsieren, Katzen): 30, im Akkubetrieb 20. Übergänge bleiben flüssig.</summary>
+        public static int AmbientFps => SaveEnergy ? 20 : 30;
+
+        /// <summary>Endlos-Animation drosseln: sie braucht keine 60 Bilder pro Sekunde, jedes Bild kostet Zeichenzeit.</summary>
+        public static T Ambient<T>(this T t) where T : Timeline
+        {
+            Timeline.SetDesiredFrameRate(t, AmbientFps);
+            return t;
+        }
         /// <summary>Hinweise einzeilig (Design „Klein“ oder „Minimal“, Einstellungen → Hinweise → Aussehen).</summary>
         public static bool CompactAlerts = true;
 
@@ -511,7 +523,7 @@ namespace DynamicIsland
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever
-            };
+            }.Ambient();
             e.BeginAnimation(UIElement.OpacityProperty, a);
         }
 
@@ -779,6 +791,7 @@ namespace DynamicIsland
     {
         static readonly Random Rnd = new Random();
         readonly Border[] bars;
+        readonly ScaleTransform[] scales;
         readonly double[] cur;
         readonly double maxH, barW;
         public bool FakeWhenSilent = true;
@@ -791,14 +804,19 @@ namespace DynamicIsland
             maxH = maxHeight;
             barW = barWidth;
             bars = new Border[count];
+            scales = new ScaleTransform[count];
             cur = new double[count];
             for (int i = 0; i < count; i++)
             {
+                // volle Höhe, gestreckt per ScaleY: ändert sich nur das Bild, nicht das Layout der ganzen Island
+                scales[i] = new ScaleTransform(1, barWidth / maxHeight);
                 bars[i] = new Border
                 {
                     Width = barWidth,
-                    Height = barWidth,
+                    Height = maxHeight,
                     CornerRadius = new CornerRadius(barWidth / 2),
+                    RenderTransform = scales[i],
+                    RenderTransformOrigin = new Point(0.5, 0.5),
                     Background = Ui.White,
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(i == 0 ? 0 : gap, 0, 0, 0)
@@ -823,7 +841,8 @@ namespace DynamicIsland
                 else if (lvl < 0.02) target = FakeWhenSilent ? 0.25 + Rnd.NextDouble() * 0.45 : 0.12;
                 else target = Math.Min(1, lvl * (0.5 + Rnd.NextDouble() * 0.8));
                 cur[i] += (target - cur[i]) * 0.5;
-                bars[i].Height = Math.Max(barW, cur[i] * maxH);
+                double sy = Math.Max(barW, cur[i] * maxH) / maxH;
+                if (Math.Abs(scales[i].ScaleY - sy) > 0.004) scales[i].ScaleY = sy;   // kaum Änderung → nicht neu zeichnen
             }
         }
     }
@@ -935,7 +954,7 @@ namespace DynamicIsland
                     BeginTime = Ms(doFill ? 700 : 0),
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
                     RepeatBehavior = RepeatBehavior.Forever
-                });
+                }.Ambient());
             }
         }
 
@@ -949,7 +968,7 @@ namespace DynamicIsland
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-            });
+            }.Ambient());
         }
 
         void StopAnimations()

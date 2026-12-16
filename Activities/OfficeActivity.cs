@@ -234,7 +234,7 @@ namespace DynamicIsland
             micButton.Background = on ? Ui.Br(Ui.Red) : Ui.Br(Colors.White, 30);
             micButton.ToolTip = on ? "Zuhören beenden" : "Sprechen";
             if (on && !Ui.ReduceMotion)
-                micButton.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, 0.55, TimeSpan.FromMilliseconds(650)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+                micButton.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, 0.55, TimeSpan.FromMilliseconds(650)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever }.Ambient());
             else micButton.BeginAnimation(UIElement.OpacityProperty, null);
             placeholder.Text = on ? "Ich höre zu …" : "Sprich oder tippe …";
         }
@@ -445,7 +445,7 @@ namespace DynamicIsland
                 var lightCol = s == ClaudeState.Working ? ClaudeActivity.DoneColor() : s == ClaudeState.Waiting ? Ui.Yellow : Ui.Green;
                 screenLight.Background = Ui.Br(lightCol);
                 screenLight.BeginAnimation(UIElement.OpacityProperty, s == ClaudeState.Working && motion
-                    ? new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(420)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever } : null);
+                    ? new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(420)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever }.Ambient() : null);
                 Typing(s == ClaudeState.Working && motion);
                 Pop(check, s == ClaudeState.Done);
                 lean.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(s == ClaudeState.Done ? -9 : 0, TimeSpan.FromMilliseconds(motion ? 700 : 1)) { EasingFunction = new SpringEase { Damping = 0.6 } });
@@ -462,10 +462,10 @@ namespace DynamicIsland
                 foreach (var (hand, delay) in new[] { (handL, 0.0), (handR, 140.0) })
                 {
                     var t = (TranslateTransform)hand.RenderTransform;
-                    if (on) t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -2.2, TimeSpan.FromMilliseconds(140)) { BeginTime = TimeSpan.FromMilliseconds(delay), AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+                    if (on) t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -2.2, TimeSpan.FromMilliseconds(140)) { BeginTime = TimeSpan.FromMilliseconds(delay), AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever }.Ambient());
                     else t.BeginAnimation(TranslateTransform.YProperty, null);
                 }
-                if (on) headBob.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, 0.8, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() });
+                if (on) headBob.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, 0.8, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() }.Ambient());
                 else headBob.BeginAnimation(TranslateTransform.YProperty, null);
             }
 
