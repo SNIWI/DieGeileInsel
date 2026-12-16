@@ -33,6 +33,7 @@ INSEL_DUMP=1 "/Applications/Die Geile Insel.app/Contents/MacOS/die-geile-insel"
 - [ ] Gedrückthalten öffnet direkt die Übersicht
 - [ ] Scrollen (Trackpad und Maus) und Symbolleiste wechseln die Seiten
 - [ ] Klick neben die Pille geht an das Fenster darunter (Klick-Durchlass), auch in die Menüleiste
+- [ ] Große Island offen, dann irgendwo daneben klicken (links oder rechts): Sie klappt sofort zu. Danach kommen Hinweise aus der Warteschlange weiter, und die Katzen wippen zur Musik (der Takt läuft). In ein Textfeld der Island tippen geht. Seit der Umstellung weg von user32 noch ungetestet.
 - [ ] Rechtsklick öffnet das Menü, „Demos“ zeigen Hinweise
 - [ ] Einstellungsfenster öffnet sich, alle Bereiche lassen sich anklicken, Texte lassen sich eintippen
 - [ ] Schriften scharf (Retina), nichts abgeschnitten

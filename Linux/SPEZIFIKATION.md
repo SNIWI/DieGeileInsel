@@ -115,6 +115,14 @@ Spotify, Gemini, Discord, …
 
 **gleich**: Tippen, Gedrückthalten, Wischen, Mausrad, Rechtsklick-Menü und Ziehen mit der rechten Maustaste. Die Mausposition kommt über X11 (`XQueryPointer`). Ohne X11 nutzt die Island die letzte Zeigerposition über ihren eigenen Fenstern.
 
+**angepasst**: Klick neben die große Island und Maustasten ohne `user32`. Windows fragt die Tasten mit `GetAsyncKeyState` ab. Unter Linux und macOS gibt es diese Bibliothek nicht: Jeder Takt hätte eine `DllNotFoundException` geworfen, und alles danach im Takt (Warteschlange der Hinweise, Katzen-Musik, Seiten-Updates) wäre ausgefallen.
+
+- Klick daneben: `Native.ButtonDown` fragt den globalen Tastenzustand ab, unter Linux über X11 (`XQueryPointer`), unter macOS über CoreGraphics (`CGEventSourceButtonState`). Ganz kurze Klicks unter 50 ms zwischen zwei Takten sieht diese Abfrage nicht.
+- Ohne X11 (reines Wayland) ist der Zustand unbekannt (`Native.ButtonsKnown`). Dann klappt die große Island nach 6 s ohne Maus von selbst zu.
+- Hängende Tasten (Pille gedrückt, Loslassen verpasst) setzen Avalonia-Ereignisse zurück: `PointerReleased` am Insel-Fenster und Verlust der Zeigererfassung. Wo der Zustand bekannt ist, prüft der Takt zusätzlich mit `Native.ButtonDown`.
+- Fensterwechsel (`AiNative`: vorderes Fenster, nach vorn holen, nicht aktivieren) ruft `user32` nur auf, wenn der Port zum Testen unter Windows läuft. Unter Linux und macOS tut er nichts, und das Zurückspringen ins vorige Fenster nach dem Tippen oder Antworten entfällt.
+- Auf echten Linux- und Mac-Geräten noch ungetestet (Testliste, Abschnitt 2).
+
 ### 5.2 Tastenkürzel (global)
 
 **angepasst** (X11 `XGrabKey`)
