@@ -2,7 +2,7 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.4.0] – 16.12.2026
 
 ### Neu
 
