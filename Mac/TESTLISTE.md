@@ -57,6 +57,10 @@ Einstellungen → Allgemein → „Berechtigungen (macOS)“: jeder „Öffnen�
 - [ ] Antippen des App-Namens holt die richtige App nach vorn
 - [ ] Songtext: `curl "http://localhost:7843/test?event=lyrics"` zeigt den Beispielsong mit mitlaufender Zeile im Player; `&open=home` auf der Startseite (kleiner Player, Zeile darunter), `&off=1` beendet
 - [ ] Songtext mit echtem Song (Spotify oder Musik): Zeile wechselt sauber im Takt; Schriftgröße Klein/Mittel/Groß in den Einstellungen
+- [ ] Großer Player: Erweitern-Knopf oben rechts im Player öffnet ihn (etwa halbe Bildschirmbreite); `curl "http://localhost:7843/test?event=lyrics"` und danach `curl "http://localhost:7843/test?event=bigplayer"` zeigt den Beispielsong mit zwei Sängern (links, rechts, gemeinsam in der Mitte)
+- [ ] Großer Player: Hintergrund ist das verschwommene Cover und bewegt sich langsam; Songtext rollt beim Zeilenwechsel weich, Mausrad blättert, Klick auf eine Zeile spult dorthin
+- [ ] Großer Player: Reiter Als Nächstes, Playlists, Suche, Geräte (mit Spotify-Konto); ohne Konto „Mit Spotify verbinden“
+- [ ] Großer Player schließt mit X, mit Esc und beim Klick in ein anderes Fenster; neue Hinweise erscheinen als kleine Pille oben im Player
 - [ ] Katzen wippen zur Musik (nicken, Schwanz schwingt, Noten steigen auf) und schlafen dabei nicht ein
 
 ## 5. Ton, Helligkeit, Akku

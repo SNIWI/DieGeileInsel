@@ -166,6 +166,7 @@ Spotify, Gemini, Discord, …
 - Titel, Cover, Fortschritt, Steuerung und Player-Wechsel kommen von jedem MPRIS-Player: Spotify, Browser, VLC, mpv und weitere.
 - Die Akzentfarbe wird aus dem Cover berechnet, wie unter Windows.
 - Spotify über die Web-API ist **gleich** (gemeinsamer Code).
+- **Großer Player** (`Port/GrosserPlayer.cs`) ist **angepasst**: Aussehen, Songtext über die ganze Breite mit Sängern, Reiter und Hinweis-Pille wie unter Windows. Esc wirkt, weil sich die Insel beim Öffnen die Tastatur holt; statt eines Klicks irgendwo daneben schließt ihn der Wechsel in ein anderes Fenster (Linux und macOS haben keine systemweite Maus- und Tastenabfrage wie Windows).
 
 ### 8.2 Wetter
 

@@ -131,7 +131,7 @@ namespace DynamicIsland
         double PageWide => Math.Max(1.0, Math.Min(1.5, Settings.PageWide));
         double PageWEff => PageW * PageWide;
         readonly List<CatView> stripCats = new List<CatView>();
-        bool CatStrip => Settings.CatsMode == "expanded" && Settings.Cats != null && Settings.Cats.Count > 0;
+        bool CatStrip => Settings.CatsMode == "expanded" && Settings.Cats != null && Settings.Cats.Count > 0 && !(expandedAct is BigPlayerActivity);
 
         // Controller + Player
         readonly bool[] padConnected = new bool[4];
@@ -196,7 +196,7 @@ namespace DynamicIsland
             collapseTimer.Tick += (s, e) =>
             {
                 collapseTimer.Stop();
-                if (typing || (expandedAct is AiActivity x && x.Sticky)) return; // beim Tippen / KI-Ergebnis offen lassen
+                if (typing || (expandedAct is AiActivity x && x.Sticky) || expandedAct is BigPlayerActivity) return; // beim Tippen / KI-Ergebnis offen lassen
                 if (!hovering && !catsHover) Collapse();
             };
 
@@ -769,7 +769,7 @@ namespace DynamicIsland
             if (expandedAct != null && expandedAct != dashboard &&
                 (!activities.Contains(expandedAct) || hidden.Contains(expandedAct.Id)))
                 expandedAct = null;
-            if (expandedAct != null && alert != null && alert.CreatedAt > expandedSince)
+            if (expandedAct != null && alert != null && alert.CreatedAt > expandedSince && !(expandedAct is BigPlayerActivity))
                 DropExpanded();
 
             Activity show;
@@ -779,8 +779,12 @@ namespace DynamicIsland
             {
                 show = expandedAct;
                 expanded = true;
-                w = (PageWEff + (CatStrip ? CatColW : 0)) * PageScale; // Platz für Katzen + Kratzbaum
-                h = PageH * PageScale;
+                if (show is BigPlayerActivity) { w = BigW * BigK; h = BigH * BigK; }   // großer Player: etwa halbe Bildschirmbreite
+                else
+                {
+                    w = (PageWEff + (CatStrip ? CatColW : 0)) * PageScale; // Platz für Katzen + Kratzbaum
+                    h = PageH * PageScale;
+                }
                 secondary = null;
             }
             else if (primary != null) { show = primary; w = primary.CompactWidth; h = primary.CompactHeight; }
@@ -904,14 +908,14 @@ namespace DynamicIsland
 
             if (el != null)
             {
-                double ps = expanded ? PageScale : 1;
+                double ps = expanded ? (a is BigPlayerActivity ? BigK : PageScale) : 1;
                 var wrap = new PageWrap(expanded ? ps : 1, w / ps, h / ps)   // Linux: Layout-Skalierung wie WPF-LayoutTransform
                 {
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                     Opacity = 0
                 };
-                if (expanded && a != null)
+                if (expanded && a != null && !IsStage(a))
                 {
                     // Inhalt in die einheitliche Seitengröße einpassen: Seiten oben, kleine Aktivitäten mittig,
                     // zu lange Listen scrollen (Mausrad)
@@ -949,7 +953,7 @@ namespace DynamicIsland
                     wrap.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     wrap.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(CatColW) });
                 }
-                if (expanded)
+                if (expanded && !IsStage(a))
                 {
                     wrap.RowDefinitions.Add(new RowDefinition { Height = new GridLength(NavTop) });
                     wrap.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -957,7 +961,7 @@ namespace DynamicIsland
                     foreach (Control c in wrap.Children) Grid.SetRowSpan(c, 2);
                 }
                 wrap.Children.Add(el);
-                if (expanded) AddPageDots(wrap.Inner, side ? 2 : 1);
+                if (expanded && !IsStage(a)) AddPageDots(wrap.Inner, side ? 2 : 1);   // großer Player ohne Seitensymbole
                 contentHost.Children.Add(wrap);
 
                 if (expanded) wrap.Tag = CurrentPageKey();   // für die Vorschau beim nächsten Wischen merken
@@ -1413,6 +1417,7 @@ namespace DynamicIsland
         /// </summary>
         void OnTap()
         {
+            if (expandedAct is BigPlayerActivity) return;   // großer Player: nur seine Knöpfe zählen
             if (expandedAct != null)
             {
                 if (expandedAct != dashboard) Expand(dashboard);
@@ -1449,6 +1454,7 @@ namespace DynamicIsland
 
         void OnSwipe(int dir)
         {
+            if (expandedAct is BigPlayerActivity) return;   // im großen Player wird nicht zur nächsten Seite gewischt
             if (expandedAct != null) { SwipePage(dir < 0 ? 1 : -1); return; }
             if (dir < 0)
             {
@@ -1476,7 +1482,7 @@ namespace DynamicIsland
         }
 
         /// <summary>Panels (Kurzbefehle, Downloads, Ton, Hilfe) verschwinden, sobald man sie verlässt.</summary>
-        static bool IsPanel(Activity a) => a is ShortcutsActivity || a is DownloadsActivity || a is SoundActivity
+        static bool IsPanel(Activity a) => a is BigPlayerActivity || a is ShortcutsActivity || a is DownloadsActivity || a is SoundActivity
                                             || a is ClipboardActivity || a is AppSwitcherActivity || a is BrightnessActivity
                                             || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is GitHubActivity || a is SystemActivity || a is WidgetPageActivity || a is TimerPickerActivity || a?.Id == "help";
 
@@ -1778,12 +1784,13 @@ namespace DynamicIsland
 
         void UpdateAutoHide()
         {
+            BigPlayerTick();   // vor CheckClickOutside: das fragt Windows-Tasten ab und kann hier scheitern
             CheckClickOutside();
             if (fsHidden) { SetTucked(true); return; }
             if (tickCount % 10 == 0) ClearStuckFlags();
             // große Island ohne Maus darauf: nach 6 s von selbst zuklappen (sonst blieb sie z. B. nach einem Kürzel ewig offen)
             if (expandedAct != null && !hovering && !catsHover && !typing && !menuOpen && !mouseDown
-                && !(expandedAct is AiActivity ai2 && ai2.Sticky))
+                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is BigPlayerActivity))
             {
                 if (expandedIdleSince == DateTime.MinValue) expandedIdleSince = DateTime.Now;
                 else if ((DateTime.Now - expandedIdleSince).TotalSeconds > 6)
@@ -5026,7 +5033,7 @@ namespace DynamicIsland
                 mediaGoneSince = DateTime.MinValue;
                 if (mediaAct == null || !activities.Contains(mediaAct))
                 {
-                    mediaAct = new MediaActivity(Media, Audio) { OpenSound = ShowSound, SwitchSource = ShowPlayerSources };
+                    mediaAct = new MediaActivity(Media, Audio) { OpenSound = ShowSound, SwitchSource = ShowPlayerSources, OpenBig = () => ShowBigPlayer() };
                     Add(mediaAct);
                 }
             }
@@ -6015,6 +6022,14 @@ namespace DynamicIsland
         {
             if (path.StartsWith("/claude-limits")) { Claude.HandleLimits(body); return; }   // Statuszeile: Nutzungs-Limits
             if (path.StartsWith("/logitech")) { ShowLogitech(); return; }                       // Akku von Maus & Tastatur zeigen
+            if (path.StartsWith("/test") && q["event"] == "bigplayer")   // großer Player: ?tab=lyrics|queue|playlists|search|devices, ?q=Suchbegriff, ?playlist=1, ?off=1 schließt
+            {
+                if (q["off"] == "1") { CloseBigPlayer(); return; }
+                ShowBigPlayer(q["tab"]);
+                if (!string.IsNullOrEmpty(q["q"])) bigPlayer?.TestSearch(q["q"]);
+                if (q["playlist"] == "1") bigPlayer?.TestPlaylist();
+                return;
+            }
             if (path.StartsWith("/test") && q["event"] == "lyrics") { LyricsDemo(q["off"] != "1", q["open"]); return; }   // Songtext: Beispielsong mit eigenem Text (?open=home|none, ?off=1 beendet)
             if (path.StartsWith("/test") && q["event"] == "github") { if (q["page"] == "1") { GitHub.FillDemo(); ShowGitHub(); } else GitHubDemo(q["fail"] == "1"); return; }   // GitHub: Lauf mit Ring und Ergebnis (?fail=1 rot), ?page=1 Seite mit Beispieldaten
             if (path.StartsWith("/test") && q["event"] == "ghalert")   // einzelner GitHub-Hinweis: kind=pr|review|comment|release
