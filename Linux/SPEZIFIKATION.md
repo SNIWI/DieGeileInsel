@@ -3,7 +3,7 @@
 - **Produkt:** Dynamic Island für den Linux-Desktop
 - **Version:** 2.0.0
 - **Stand:** 30.11.2026
-- **Vorbild:** [Windows-Spezifikation](../SPEZIFIKATION.md). Diese Datei folgt derselben Gliederung (gleiche Kapitel und Nummern) und beschreibt nur, was unter Linux anders läuft.
+- **Vorbild:** [Windows-Spezifikation](../docs/SPEZIFIKATION.md). Diese Datei folgt derselben Gliederung (gleiche Kapitel und Nummern) und beschreibt nur, was unter Linux anders läuft.
 - **Änderungen je Version:** [../CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Linux x64 und arm64. Läuft unter X11 und unter Wayland über XWayland.

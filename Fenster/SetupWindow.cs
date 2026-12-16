@@ -234,7 +234,7 @@ namespace DynamicIsland
             else content.ScrollToTop();
         }
 
-        /// <summary>Beispiel-GIFs pro Seite (Datei in docs/, Name für die Auswahl).</summary>
+        /// <summary>Beispiel-GIFs pro Seite (Datei in docs/bilder/, Name für die Auswahl).</summary>
         static readonly Dictionary<string, (string file, string name)[]> Examples = new Dictionary<string, (string, string)[]>
         {
             ["general"] = new[] { ("notch.gif", "Notch"), ("notch-ecke.gif", "Ecke"), ("design-pro.gif", "Pro") },
@@ -263,7 +263,7 @@ namespace DynamicIsland
             {
                 sel = i; exampleChoice[key] = i;
                 GifView gif = null;
-                try { gif = new GifView(new Uri("pack://application:,,,/docs/" + list[i].file)); } catch (Exception ex) { Program.Log(ex); }
+                try { gif = new GifView(new Uri("pack://application:,,,/docs/bilder/" + list[i].file)); } catch (Exception ex) { Program.Log(ex); }
                 frame.Child = gif;
                 if (gif != null)
                 {

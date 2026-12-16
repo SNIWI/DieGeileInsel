@@ -1,6 +1,6 @@
 @echo off
 title Dynamic Island
-cd /d "%~dp0"
+cd /d "%~dp0.."
 where dotnet >nul 2>nul
 if errorlevel 1 (
   echo.

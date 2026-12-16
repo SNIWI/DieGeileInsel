@@ -28,7 +28,7 @@
 
   <!-- Beispiel-GIFs für die Einstellungen (dieselben wie in der README) -->
   <ItemGroup>
-    <Resource Include="docs\*.gif" />
+    <Resource Include="docs\bilder\*.gif" />
   </ItemGroup>
 
 </Project>

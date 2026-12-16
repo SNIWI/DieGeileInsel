@@ -3,7 +3,7 @@
 **Die Dynamic Island des iPhones für den Windows-Desktop – Musik, Claude Code, Nachrichten, Teams und Geräte live in einer schwarzen Pille oben am Bildschirm.**
 
 <p align="center">
-  <img src="docs/banner.png" alt="Die Geile Insel – Dynamic Island für Windows" width="100%">
+  <img src="docs/bilder/banner.png" alt="Die Geile Insel – Dynamic Island für Windows" width="100%">
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="https://github.com/SNIWI/DieGeileInsel/releases"><img src="https://img.shields.io/badge/Alle_Versionen-Releases-2C2C2E?style=for-the-badge&logo=github&logoColor=white" alt="Releases"></a>
 </p>
 
-<p align="center"><img src="docs/uebersicht.gif" alt="Übersicht" width="100%"></p>
+<p align="center"><img src="docs/bilder/uebersicht.gif" alt="Übersicht" width="100%"></p>
 
 ## Kurz gesagt
 
@@ -37,31 +37,31 @@
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/seiten.gif" alt="Seiten wischen" width="100%"><br><sub><b>Seiten</b> · Übersicht, Wetter, Kopfhörer, KI</sub></td>
-<td width="50%" align="center"><img src="docs/wetter.gif" alt="Wetter" width="100%"><br><sub><b>Wetter</b> · Tag antippen für die Stunden</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/seiten.gif" alt="Seiten wischen" width="100%"><br><sub><b>Seiten</b> · Übersicht, Wetter, Kopfhörer, KI</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/wetter.gif" alt="Wetter" width="100%"><br><sub><b>Wetter</b> · Tag antippen für die Stunden</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/teams.gif" alt="Teams-Besprechung" width="100%"><br><sub><b>Teams</b> · Mikro, Kamera, Hand, Reaktionen</sub></td>
-<td width="50%" align="center"><img src="docs/logitech.gif" alt="Maus und Tastatur" width="100%"><br><sub><b>Logitech</b> · Akku von Maus und Tastatur</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/teams.gif" alt="Teams-Besprechung" width="100%"><br><sub><b>Teams</b> · Mikro, Kamera, Hand, Reaktionen</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/logitech.gif" alt="Maus und Tastatur" width="100%"><br><sub><b>Logitech</b> · Akku von Maus und Tastatur</sub></td>
 </tr>
 </table>
 
 ### Hinweise
 
-<p align="center"><img src="docs/ereignisse.gif" alt="Ereignisse" width="100%"><br><sub><b>Ereignisse</b> · Nachricht, Claude fertig, Gerät verbunden</sub></p>
+<p align="center"><img src="docs/bilder/ereignisse.gif" alt="Ereignisse" width="100%"><br><sub><b>Ereignisse</b> · Nachricht, Claude fertig, Gerät verbunden</sub></p>
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/claude-fertig.gif" alt="Claude ist fertig" width="100%"><br><sub><b>Claude Code</b> · Laufzeit im Kreis, Meldung bei „fertig“</sub></td>
-<td width="50%" align="center"><img src="docs/claude-limits.gif" alt="Claude-Limits" width="100%"><br><sub><b>Claude-Limits</b> · 5-Stunden- und Wochen-Limit</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/claude-fertig.gif" alt="Claude ist fertig" width="100%"><br><sub><b>Claude Code</b> · Laufzeit im Kreis, Meldung bei „fertig“</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/claude-limits.gif" alt="Claude-Limits" width="100%"><br><sub><b>Claude-Limits</b> · 5-Stunden- und Wochen-Limit</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/kopieren.gif" alt="Kopieren" width="100%"><br><sub><b>Zwischenablage</b> · zeigt kurz den kopierten Inhalt</sub></td>
-<td width="50%" align="center"><img src="docs/animationen.png" alt="Hinweis-Stile" width="100%"><br><sub><b>Hinweise</b> · Farbe und Logo passend zur App</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/kopieren.gif" alt="Kopieren" width="100%"><br><sub><b>Zwischenablage</b> · zeigt kurz den kopierten Inhalt</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/animationen.png" alt="Hinweis-Stile" width="100%"><br><sub><b>Hinweise</b> · Farbe und Logo passend zur App</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/hinweise-gleichzeitig.gif" alt="Mehrere Hinweise gleichzeitig" width="100%"><br><sub><b>Mehrere gleichzeitig</b> · weitere Hinweise als kleine Pillen darunter</sub></td>
-<td width="50%" align="center"><img src="docs/hinweise-seitlich.gif" alt="Hinweise seitlich" width="100%"><br><sub><b>Oder seitlich</b> · rechts und links neben der Island</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/hinweise-gleichzeitig.gif" alt="Mehrere Hinweise gleichzeitig" width="100%"><br><sub><b>Mehrere gleichzeitig</b> · weitere Hinweise als kleine Pillen darunter</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/hinweise-seitlich.gif" alt="Hinweise seitlich" width="100%"><br><sub><b>Oder seitlich</b> · rechts und links neben der Island</sub></td>
 </tr>
 </table>
 
@@ -69,8 +69,8 @@
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/licht-effekte.gif" alt="Licht-Effekte" width="100%"><br><sub><b>Licht-Effekte</b> · Umlauf, Schein, Glanz, Rahmen</sub></td>
-<td width="50%" align="center"><img src="docs/lichtring.gif" alt="Lichtring" width="100%"><br><sub><b>Lichtring</b> · läuft einmal um die Island</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/licht-effekte.gif" alt="Licht-Effekte" width="100%"><br><sub><b>Licht-Effekte</b> · Umlauf, Schein, Glanz, Rahmen</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/lichtring.gif" alt="Lichtring" width="100%"><br><sub><b>Lichtring</b> · läuft einmal um die Island</sub></td>
 </tr>
 </table>
 
@@ -78,12 +78,12 @@
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/notch.gif" alt="Notch-Modus" width="100%"><br><sub><b>Notch</b> · Licht kommt am Rand heran, Hinweis wächst aus der Notch</sub></td>
-<td width="50%" align="center"><img src="docs/notch-ecke.gif" alt="Notch in der Ecke" width="100%"><br><sub><b>Notch in der Ecke</b> · Licht fährt die Rundung mit</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/notch.gif" alt="Notch-Modus" width="100%"><br><sub><b>Notch</b> · Licht kommt am Rand heran, Hinweis wächst aus der Notch</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/notch-ecke.gif" alt="Notch in der Ecke" width="100%"><br><sub><b>Notch in der Ecke</b> · Licht fährt die Rundung mit</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/clean-modus.gif" alt="Standard und Clean" width="100%"><br><sub><b>Standard und Clean</b> · erst federnd, dann ruhig und schlicht</sub></td>
-<td width="50%" align="center"><img src="docs/design-pro.gif" alt="Design Pro" width="100%"><br><sub><b>Design „Pro“</b> · Icon-Leiste mit Punkt, Timer als Verlaufsbalken</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/clean-modus.gif" alt="Standard und Clean" width="100%"><br><sub><b>Standard und Clean</b> · erst federnd, dann ruhig und schlicht</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/design-pro.gif" alt="Design Pro" width="100%"><br><sub><b>Design „Pro“</b> · Icon-Leiste mit Punkt, Timer als Verlaufsbalken</sub></td>
 </tr>
 </table>
 
@@ -91,8 +91,8 @@
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/laden.gif" alt="Laden und Akku voll" width="100%"><br><sub><b>Laden</b> · Akku füllt sich, danach „Akku voll“</sub></td>
-<td width="50%" align="center"><img src="docs/laptop.gif" alt="Laptop-Hinweise" width="100%"><br><sub><b>Laptop</b> · Energiemodus, Bildschirm, Flugmodus</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/laden.gif" alt="Laden und Akku voll" width="100%"><br><sub><b>Laden</b> · Akku füllt sich, danach „Akku voll“</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/laptop.gif" alt="Laptop-Hinweise" width="100%"><br><sub><b>Laptop</b> · Energiemodus, Bildschirm, Flugmodus</sub></td>
 </tr>
 </table>
 
@@ -112,11 +112,11 @@
 
 ### Katzen
 
-<p align="center"><img src="docs/katzen.png" alt="Katzen" width="85%"><br><sub><b>Bis zu vier eigene Katzen</b> · auf dem Kratzbaum in der großen Island</sub></p>
+<p align="center"><img src="docs/bilder/katzen.png" alt="Katzen" width="85%"><br><sub><b>Bis zu vier eigene Katzen</b> · auf dem Kratzbaum in der großen Island</sub></p>
 
-<p align="center"><img src="docs/katzen-kostueme.gif" alt="Katzen in Wüsten-Kostümen" width="85%"><br><sub><b>Wüsten-Kostüme</b> · Wüstenmantel, Wüstenanzug, Wüstenbrille</sub></p>
+<p align="center"><img src="docs/bilder/katzen-kostueme.gif" alt="Katzen in Wüsten-Kostümen" width="85%"><br><sub><b>Wüsten-Kostüme</b> · Wüstenmantel, Wüstenanzug, Wüstenbrille</sub></p>
 
-<p align="center"><img src="docs/begleiter-wueste.png" alt="Begleiter Wüste" width="70%"><br><sub><b>Eigene Begleiter</b> statt Katzen · Beispiel „Wüste“ mit Sandwurm, Wüstenkrieger und Springmaus (<a href="docs/ERWEITERUNGEN.md#eigene-begleiter">Anleitung</a>)</sub></p>
+<p align="center"><img src="docs/bilder/begleiter-wueste.png" alt="Begleiter Wüste" width="70%"><br><sub><b>Eigene Begleiter</b> statt Katzen · Beispiel „Wüste“ mit Sandwurm, Wüstenkrieger und Springmaus (<a href="docs/ERWEITERUNGEN.md#eigene-begleiter">Anleitung</a>)</sub></p>
 
 ## Funktionen
 
@@ -151,12 +151,12 @@
 - [`DynamicIsland.exe`](https://github.com/SNIWI/DieGeileInsel/releases/latest/download/DynamicIsland.exe) herunterladen und starten – Windows 10 (ab 19041) oder 11, x64, ohne Installation
 - SmartScreen-Warnung beim ersten Start: „Weitere Informationen“ → „Trotzdem ausführen“
 - Autostart: Rechtsklick → Einstellungen → „Mit Windows starten“
-- Aus dem Quellcode: .NET 8 SDK, dann `Starten.bat`
+- Aus dem Quellcode: .NET 8 SDK, dann `Skripte\Starten.bat`
 - Andere Systeme: [Linux](Linux/README.md) · [Android](Android/README.md) · [macOS (Vorabversion)](Mac/README.md)
 
 ## Mehr
 
-- [SPEZIFIKATION.md](SPEZIFIKATION.md) – vollständige technische Beschreibung
+- [SPEZIFIKATION.md](docs/SPEZIFIKATION.md) – vollständige technische Beschreibung
 - [CHANGELOG.md](CHANGELOG.md) – Änderungen je Version
 - [Issues](https://github.com/SNIWI/DieGeileInsel/issues) – Fehler und Wünsche
 - Lizenz: [MIT](LICENSE)

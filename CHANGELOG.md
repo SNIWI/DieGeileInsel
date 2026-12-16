@@ -17,6 +17,7 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
   - Endlos-Animationen (Leuchten, Pulsieren, Katzen, Büro) laufen mit 30 statt 60 Bildern pro Sekunde. Übergänge wie Aufklappen und Songwechsel bleiben flüssig.
   - Ist nichts los (Island zu, keine Maus, keine Musik, keine Hinweise, Katzen schlafen), läuft der Takt alle 100 statt 50 ms.
   - Im Akkubetrieb laufen Endlos-Animationen mit 20 Bildern pro Sekunde, und der Hintergrund des großen Players steht still.
+- **Projekt aufgeräumt:** Die losen Dateien im Hauptordner sind nach Ordnern sortiert: `Fenster/` (Island- und Einstellungsfenster mit ihren Teilen), `Effekte/`, `Tests/`, `Skripte/` (Starten.bat, Als-EXE-bauen.bat). Spezifikation, Regeln und Feature-Abgleich liegen in `docs/`, alle Bilder in `docs/bilder/`. An der App ändert sich dadurch nichts.
 
 ### Linux und macOS
 

@@ -3,10 +3,10 @@
 - **Produkt:** Dynamic Island für den Windows-Desktop
 - **Version:** 2.4.0 (Linux und macOS noch 2.0.0)
 - **Stand:** 16.12.2026
-- **Änderungen je Version:** [CHANGELOG.md](CHANGELOG.md)
+- **Änderungen je Version:** [CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
-- **Linux-Version:** deckungsgleich (übertragene Oberfläche), eigene Spezifikation mit derselben Gliederung: [Linux/SPEZIFIKATION.md](Linux/SPEZIFIKATION.md)
+- **Linux-Version:** deckungsgleich (übertragene Oberfläche), eigene Spezifikation mit derselben Gliederung: [Linux/SPEZIFIKATION.md](../Linux/SPEZIFIKATION.md)
 
 ---
 
@@ -736,7 +736,7 @@ flowchart LR
 - **`/events`** (GET) – Server-Sent Events: `tap`, `button` (`id`, `index`), `media` (Songwechsel, Play/Pause; nicht im Demo-Modus)
 - **`/shelf`** (GET) – Ablage: `add=Pfad` (mehrfach), `text=…`, `clear=1`, `open=0` (Seite nicht öffnen)
 - Aufrufe aus Webseiten (Kopf `Sec-Fetch-Site` ≠ `none`) werden mit 403 abgelehnt; Skripte, curl und PowerShell senden ihn nicht
-- Beschreibung für Entwickler: [docs/ERWEITERUNGEN.md](docs/ERWEITERUNGEN.md)
+- Beschreibung für Entwickler: [docs/ERWEITERUNGEN.md](ERWEITERUNGEN.md)
 - **`/claude`** (POST) – Claude-Code-Hook-JSON
 - **`/claude-limits`** (POST) – Statuszeilen-JSON (Nutzungs-Limits)
 - **`/logitech`** (GET) – Akku von Logitech-Maus/-Tastatur zeigen
@@ -820,7 +820,7 @@ flowchart LR
   - schmale dunkle Bildlaufleisten (nur ein runder Griff, beim Drüberfahren heller)
   - Allgemein: Notch als eigener Abschnitt, Form, Platz und „Maus drauf“ nur sichtbar, wenn der Notch-Modus an ist
 - **Test:** `/test?event=setsnap&page=…&snap=Datei` speichert Seitenleiste und ganze Seite als Bild, `&open=anim-charge,anim-ev-claude,…` klappt Zeilen vorher auf
-- **Beispiel-GIFs:** Seiten mit passendem GIF aus `docs/` (Allgemein, Übersicht, Seiten & Widgets, Hinweise, Animationen, Laptop, Teams, Wetter, Claude; Liste in 13.1) zeigen unter dem Kopf eine Karte „Beispiel“; mehrere GIFs sind über kleine Knöpfe rechts wählbar (Auswahl bleibt bis zum Beenden). Die GIFs sind als Ressource eingebaut; `GifView` setzt die Einzelbilder selbst zusammen (Versatz, Transparenz, Entsorgungsart), entpackt sie erst beim Zeigen und läuft nur, solange es sichtbar ist
+- **Beispiel-GIFs:** Seiten mit passendem GIF aus `docs/bilder/` (Allgemein, Übersicht, Seiten & Widgets, Hinweise, Animationen, Laptop, Teams, Wetter, Claude; Liste in 13.1) zeigen unter dem Kopf eine Karte „Beispiel“; mehrere GIFs sind über kleine Knöpfe rechts wählbar (Auswahl bleibt bis zum Beenden). Die GIFs sind als Ressource eingebaut; `GifView` setzt die Einzelbilder selbst zusammen (Versatz, Transparenz, Entsorgungsart), entpackt sie erst beim Zeigen und läuft nur, solange es sichtbar ist
 - **Apple Design Test** (Animationen, ganz unten; Demo-Menü der Island; `/test?event=appledesign`): prüft die Regeln für flüssige Oberflächen. Gemessen bzw. abgeleitet: Folgen 1:1 (Seiten ja, kleine Island 35 %), Schwung-Vorausberechnung (`SwipeDecel` 0,99 → 0,1 s, Apple 0,3 s), Schwellen (22 % / 70 px / 8 px), langer Druck (0,42 s, Apple ~0,33 s), Gummiband hyperbolisch (rechnerisch mit `Rubberband`), Federn live: die Island wächst um 140 px, wird nach 180 ms zurückgelenkt, und je Bild wird die Breite gemessen – kein Sprung = Position übernommen, Tempo direkt danach in gleicher Richtung = Schwung übernommen. Haptik, Tastatur, Zeiger-Beschleunigung und Wackeln gelten als „trifft auf einen PC nicht zu“. Ergebnis: Liste nach Bereichen mit ✓ / ≈ / ✗ / –, dazu `apple-design-test.txt` im Datenordner
 - **Alle Test-Animationen stoppen** (Knopf neben „Alle abspielen“ auf Animationen und Hinweise › Beispiele, Demo-Menü der Island, `/test?event=stopall`): `StopAllTestAnimations` beendet Vorführung und Stil-Test, leert die Hinweis-Warteschlange, beendet alle sichtbaren Hinweise und Demos, blendet laufendes Licht in 160 ms aus, setzt Hüpfen/Tropfen in 200 ms zurück, zieht die Pille am Rand ein und beendet die Notch-Vorschau. Dauerhafte Aktivitäten (Musik, Timer, Downloads) bleiben
 - **Design „Pro“** (Allgemein › Aussehen › Design: Standard / Pro; Einstellung `DesignPro`, zur Laufzeit `Ui.Pro`): Seitensymbole 12 px in #9AA0A6, aktive Seite weiß mit 3,5-px-Punkt darunter, ohne Hintergrund (farbige Symbole sind dann aus); aufgeklappte Island (Höhe > 60) mit Radius 26 statt halber Höhe (Notch behält ihre Rundung); Musik-Pille: Cover, Titel und Künstler, rechts Play/Pause und Weiter, Hintergrund-Verlauf aus der Cover-Farbe nach Schwarz; Timer-Pille: Stoppuhr-Symbol, Balken Dunkelrot #8E1B1B → Gold #E8B03A, Restzeit weiß. „Pro testen“ (auch Demo-Menü, `/test?event=pro`) zeigt gut 10 s lang große Island und einen Beispiel-Timer, ohne die Einstellung zu ändern; `/test?event=pro&on=1|0` schaltet um, `/test?event=islandsnap&expand=1&timer=1&snap=Datei` speichert die Island als Bild
@@ -863,8 +863,8 @@ flowchart LR
 
 ## 13. Bauen und Veröffentlichen
 
-- **Entwicklung:** `Starten.bat` → `dotnet build -c Release` und Start
-- **Einzelne EXE (mit .NET):** `Als-EXE-bauen.bat` → `dotnet publish -r win-x64 --self-contained false -p:PublishSingleFile=true`
+- **Entwicklung:** `Skripte\Starten.bat` → `dotnet build -c Release` und Start
+- **Einzelne EXE (mit .NET):** `Skripte\Als-EXE-bauen.bat` → `dotnet publish -r win-x64 --self-contained false -p:PublishSingleFile=true`
 - **Eigenständige EXE (Releases):**
   - `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none`
   - ca. 78 MB, läuft ohne .NET
@@ -877,7 +877,7 @@ flowchart LR
   - v1.3.0 – Wetter/Kalender getrennt, farbige Wetter-Symbole, Schrift und Stil der Seiten, neue Animationen
   - v1.4.0 – Microsoft Teams, neues Design, größere Vorschau-Animationen
   - v1.5.0 – kombinierbare Animationen, neuer Lichtring, Nachrichten-Verlauf, Wetter-Tagesansicht, Musikdienste
-  - v2.0.0 – Notiz, Weltuhr, Player-Animationen, Antworten unsichtbar senden, Licht nach Akkustand; ab hier gleiche Nummer wie Linux (Details: [CHANGELOG.md](CHANGELOG.md))
+  - v2.0.0 – Notiz, Weltuhr, Player-Animationen, Antworten unsichtbar senden, Licht nach Akkustand; ab hier gleiche Nummer wie Linux (Details: [CHANGELOG.md](../CHANGELOG.md))
   - v2.1.0 – Lade-Animation, Notch-Modus (auch in der Ecke), WLAN-Name, Akku-Seite, Laptop-Animationen, Clean-Modus, überarbeitete Einstellungen mit Beispiel-GIFs, Apple Design Test, eigene Tastenkürzel
   - v2.2.0 – Design „Pro“, fluide Apple-Animationen (Feder mit Schwung, Wischen, Herunterziehen, wackelnde Kacheln), mehrere Hinweise gleichzeitig (darunter oder seitlich), eigene Begleiter statt Katzen (Beispiel „Wüste“), Wüsten-Kostüme, Akku auf der Startseite, einheitliche leere Seiten
 
@@ -888,7 +888,7 @@ flowchart LR
   - am Ende: Ausschnitt auf den Inhalt plus 16 px Rand zuschneiden, eine Palette mit 254 Farben + Hintergrund per Median-Cut über alle Bilder, pro Bild nur der geänderte Bereich mit durchsichtigen Pixeln für Unverändertes, Dauer pro Bild aus der echten Zeit, endlos wiederholend
   - kein Fremdprogramm nötig (kein ffmpeg)
 - **Ablauf** (Test-Instanz mit `INSEL_INSTANZ`, `INSEL_DATEN`, `INSEL_API_PORT`, `/demo?on=1` blendet Musik aus): Modus mit `/test?event=set&…` setzen, `stopall`, Aufnahme starten, nach 0,4 s die Animationen per `/test` auslösen, auf `Datei.txt` warten
-- **Aufnahmen in `docs/`** (Skalierung 1,1):
+- **Aufnahmen in `docs/bilder/`** (Skalierung 1,1):
   - `notch.gif` – Notch Mitte: Licht kommt am Rand heran und läuft um die Notch, Tropfen, Hinweis „Claude ist fertig“ (11 s)
   - `notch-ecke.gif` – Ecken-Notch links: Licht fährt die Rundung mit, Hinweis wächst aus der Ecke (9 s)
   - `laden.gif` – Island: Laden mit Lade-Animation, danach „Akku voll“ (9 s)
@@ -904,24 +904,30 @@ flowchart LR
 ```
 DynamicIsland/
 ├─ Program.cs              Einstieg, Einzelinstanz, Fehlerprotokoll
-├─ IslandWindow.cs         Fenster, Layout, Gesten, Takt, Menüs, Ereignisse, API-Routen
-├─ SetupWindow.cs          Einstellungsfenster
 ├─ Ui.cs                   Design-Bausteine, Farben, Federanimation, TextBoost, BatteryIcon (Lade-Animation)
-├─ SideToast.cs            kleine Pille am Bildschirmrand (Laden links/rechts oben)
-├─ DesignPro.cs            Design „Pro“: Test-Vorführung, Look neu aufbauen
-├─ AppleDesignTest.cs      Apple Design Test (Regeln prüfen, Federn live messen)
-├─ GifView.cs              GIF-Player für die Beispiel-Karten der Einstellungen
-├─ GifRecorder.cs          GIF-Aufnahme der Island (Test-Route record)
-├─ AlertStack.cs          mehrere Hinweise gleichzeitig (Pillen unter der Island)
-├─ Fluid.cs                echte Feder mit Tempo (FluidSpring), Gummiband
-├─ FluidDemo.cs            Apple-Gesten vorführen (Test-Route fluid)
-├─ Arbeit.cs, SetupArbeit.cs  GitHub, Fokus, System (Island bzw. Einstellungen, partial)
-├─ Werkzeuge.cs            Werkzeug-Seiten, Profile, Last.fm, Test-Routen der Werkzeuge
-├─ Einfuehrung.cs          Einführung starten/beenden, erster Start
-├─ GrosserPlayer.cs        Großer Player: Bühne, Songtext über die ganze Breite, Reiter
-├─ Sparsam.cs              Fensterhöhe eingeklappt (sparsam zeichnen)
-├─ Songtexte.cs            Songtexte in Player und Pille
-├─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
+├─ Fenster/                die beiden Fenster und ihre Teile (partial class)
+│  ├─ IslandWindow.cs      Fenster, Layout, Gesten, Takt, Menüs, Ereignisse, API-Routen
+│  ├─ SetupWindow.cs       Einstellungsfenster
+│  ├─ Arbeit.cs, SetupArbeit.cs  GitHub, Fokus, System (Island bzw. Einstellungen)
+│  ├─ AlertStack.cs        mehrere Hinweise gleichzeitig (Pillen unter der Island)
+│  ├─ Werkzeuge.cs         Werkzeug-Seiten, Profile, Last.fm, Test-Routen der Werkzeuge
+│  ├─ Einfuehrung.cs       Einführung starten/beenden, erster Start
+│  ├─ GrosserPlayer.cs     Großer Player: Bühne, Songtext über die ganze Breite, Reiter
+│  ├─ Songtexte.cs         Songtexte in Player und Pille
+│  └─ Sparsam.cs           Fensterhöhe eingeklappt (sparsam zeichnen)
+├─ Effekte/                Bewegung, Aufnahmen, kleine Zusatzfenster
+│  ├─ Fluid.cs             echte Feder mit Tempo (FluidSpring), Gummiband
+│  ├─ DesignPro.cs         Design „Pro“: Test-Vorführung, Look neu aufbauen
+│  ├─ SideToast.cs         kleine Pille am Bildschirmrand (Laden links/rechts oben)
+│  ├─ GifView.cs           GIF-Player für die Beispiel-Karten der Einstellungen
+│  ├─ GifRecorder.cs       GIF-Aufnahme der Island (Test-Route record)
+│  └─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
+├─ Tests/                  Vorführungen und Prüfungen über Test-Routen
+│  ├─ AppleDesignTest.cs   Apple Design Test (Regeln prüfen, Federn live messen)
+│  └─ FluidDemo.cs         Apple-Gesten vorführen (Test-Route fluid)
+├─ Skripte/
+│  ├─ Starten.bat          bauen (Release) und starten
+│  └─ Als-EXE-bauen.bat    einzelne EXE nach „Fertige App“
 ├─ Activities/
 │  ├─ Activity.cs          Basisklasse + GenericActivity
 │  ├─ Activities.cs        Medien-Player, Timer, Stoppuhr, Sprachmemo, Uhr, Übersicht
@@ -961,8 +967,9 @@ DynamicIsland/
 │  ├─ GitHub.cs, SystemMonitor.cs, Lyrics.cs, AppUpdate.cs, LastFm.cs, FileTools.cs, AppVolume.cs
 │  ├─ ScreenOcr.cs, SystemTools.cs, Native.cs, LiquidGlass.cs
 │  └─ Settings.cs
-├─ README.md, CHANGELOG.md, SPEZIFIKATION.md
-└─ docs/                   README-Grafiken, ERWEITERUNGEN.md (API und Erweiterungen)
+├─ README.md, CHANGELOG.md, LICENSE, CLAUDE.md
+└─ docs/                   SPEZIFIKATION.md, ERWEITERUNGEN.md (API und Erweiterungen), REGELN.md, FEATURE-ABGLEICH.md
+   └─ bilder/              README-Grafiken; die GIFs sind auch als Beispiele in die EXE eingebaut
                            icons/: Symbole für „Auf einen Blick“ (SVG)
                            PNG: banner, player, claude, animationen, katzen
                            GIF: uebersicht, seiten, wetter, teams, ereignisse, claude-fertig, licht-effekte,
@@ -971,9 +978,9 @@ DynamicIsland/
                            (aufgenommen mit Skalierung 1,35, Demo-Modus, /test und nachgebauter Teams-API)
 ```
 
-Der Ordner `Linux/` (eigenes Projekt, vom Windows-Projekt ausgeschlossen) ist in der [Linux-Spezifikation](Linux/SPEZIFIKATION.md) beschrieben. Die Linux-Version übernimmt die Oberfläche dieses Projekts (Übertragung mit `Linux/tools/`) und bindet gemeinsame Dienste aus `Services/` direkt ein; Linux-Weichen darin stehen in `#if LINUX`. Nach Änderungen an Oberfläche oder Diensten deshalb auch das Linux-Projekt bauen.
+Der Ordner `Linux/` (eigenes Projekt, vom Windows-Projekt ausgeschlossen) ist in der [Linux-Spezifikation](../Linux/SPEZIFIKATION.md) beschrieben. Die Linux-Version übernimmt die Oberfläche dieses Projekts (Übertragung mit `Linux/tools/`) und bindet gemeinsame Dienste aus `Services/` direkt ein; Linux-Weichen darin stehen in `#if LINUX`. Nach Änderungen an Oberfläche oder Diensten deshalb auch das Linux-Projekt bauen.
 
-Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgeschlossen) baut die macOS-Version aus den Quellen der Linux-Version mit `LINUX` und `MACOS`. Ersetzt werden nur die Systemdienste (`Mac/Services/`: Objective-C-Brücke, CoreAudio, CoreGraphics, IOBluetooth, CoreBluetooth, Carbon-Tastenkürzel, Vision, Mitteilungsdatenbank); macOS-Abweichungen in gemeinsamen Dateien stehen in `#if MACOS`. Gebaut und signiert (ad hoc) wird auf einem Mac mit `Mac/build-mac.sh` oder im Workflow „macOS-App“ (`.github/workflows/mac-release.yml`, Tag `mac-v…`, von Hand ohne Tag nur als Artefakt). Beschreibung und Berechtigungen: [Mac/README.md](Mac/README.md).
+Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgeschlossen) baut die macOS-Version aus den Quellen der Linux-Version mit `LINUX` und `MACOS`. Ersetzt werden nur die Systemdienste (`Mac/Services/`: Objective-C-Brücke, CoreAudio, CoreGraphics, IOBluetooth, CoreBluetooth, Carbon-Tastenkürzel, Vision, Mitteilungsdatenbank); macOS-Abweichungen in gemeinsamen Dateien stehen in `#if MACOS`. Gebaut und signiert (ad hoc) wird auf einem Mac mit `Mac/build-mac.sh` oder im Workflow „macOS-App“ (`.github/workflows/mac-release.yml`, Tag `mac-v…`, von Hand ohne Tag nur als Artefakt). Beschreibung und Berechtigungen: [Mac/README.md](../Mac/README.md).
 
 ---
 

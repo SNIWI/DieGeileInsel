@@ -73,6 +73,7 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
 7. UI-Updates aus Hintergrund-Threads gehen immer über den Dispatcher.
 8. Werkzeug-Seiten über die Tabelle `ToolPages` in `Werkzeuge.cs` anlegen (Schlüssel, Titel, Symbol, Farbe, Öffnen); die Haken in IslandWindow lesen sie von dort.
 9. Bildschirm nur über `PickMonitor` wählen: erst feste Kennung (`MonitorId`), dann Name, dann Hauptbildschirm, dann der einzige. Die Nummer „DISPLAY2“ allein reicht nie, Windows vergibt sie nach dem Abstecken neu.
+10. Ordnung im Projekt: Fenster und ihre `partial`-Teile in `Fenster/`, Effekte und Zusatzfenster in `Effekte/`, Vorführungen in `Tests/`, `.bat`-Dateien in `Skripte/`, Doku in `docs/`, Bilder in `docs/bilder/`. Im Hauptordner bleiben nur `Program.cs`, `Ui.cs`, die `.csproj`, README, CHANGELOG, LICENSE und CLAUDE.md.
 
 ## 6. Einstellungen
 
@@ -118,6 +119,6 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
 4. Selbst-Update nur für echte Releases, nie für selbst gebaute Versionen aus `bin\` oder `obj\`. Die neue EXE wird geprüft (MZ-Kopf, Größe) und die alte als `.alt` aufgehoben.
 5. Vor jedem Release:
    - Version in der `.csproj` setzen.
-   - `CHANGELOG.md`, `SPEZIFIKATION.md` und `README.md` aktualisieren.
+   - `CHANGELOG.md`, `docs/SPEZIFIKATION.md` und `README.md` aktualisieren.
    - Lizenz prüfen (MIT, „Copyright (c) 2026 SNIWI“).
    - Dann den Nutzer fragen.
