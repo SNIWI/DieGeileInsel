@@ -329,7 +329,7 @@ namespace DynamicIsland
         double PageWide => Math.Max(1.0, Math.Min(1.5, Settings.PageWide));
         double PageWEff => PageW * PageWide;
         readonly List<CatView> stripCats = new List<CatView>();
-        bool CatStrip => Settings.CatsMode == "expanded" && ShownCats.Count > 0;
+        bool CatStrip => Settings.CatsMode == "expanded" && ShownCats.Count > 0 && !IntroRunning && !(expandedAct is BigPlayerActivity);
         /// <summary>Wer neben bzw. in der Island sitzt: eigene Begleiter (Erweiterung) oder die Katzen.</summary>
         List<CatConfig> ShownCats => Companions.Shown(Settings);
 
@@ -399,7 +399,7 @@ namespace DynamicIsland
             collapseTimer.Tick += (s, e) =>
             {
                 collapseTimer.Stop();
-                if (typing || (expandedAct is AiActivity x && x.Sticky) || expandedAct is PrompterActivity || expandedAct is IntroActivity) return; // beim Tippen / KI-Ergebnis / Teleprompter offen lassen
+                if (typing || (expandedAct is AiActivity x && x.Sticky) || expandedAct is PrompterActivity || expandedAct is IntroActivity || expandedAct is BigPlayerActivity) return; // beim Tippen / KI-Ergebnis / Teleprompter offen lassen
                 if (!hovering && !catsHover) Collapse();
             };
 
@@ -848,7 +848,8 @@ namespace DynamicIsland
         public void Add(Activity a)
         {
             a.Host = this;
-            if (FocusHolds(a)) { RememberMissed(a); return; }   // Fokus: Hinweis wartet bis zur Zusammenfassung
+            if (FocusHolds(a)) { RememberMissed(a); return; }
+            if (IntroHolds(a)) return;   // Einführung: echte Hinweise warten bis danach   // Fokus: Hinweis wartet bis zur Zusammenfassung
             // Mehrere Hinweise gleichzeitig: nacheinander nach Prioritätsliste statt sich gegenseitig zu überdecken
             if (a.IsAlert && !Transient(a))
             {
@@ -984,7 +985,7 @@ namespace DynamicIsland
             if (expandedAct != null && expandedAct != dashboard &&
                 (!activities.Contains(expandedAct) || hidden.Contains(expandedAct.Id)))
                 expandedAct = null;
-            if (expandedAct != null && alert != null && alert.CreatedAt > expandedSince)
+            if (expandedAct != null && alert != null && alert.CreatedAt > expandedSince && !(expandedAct is BigPlayerActivity))
                 DropExpanded();
 
             Activity show;
@@ -995,7 +996,10 @@ namespace DynamicIsland
                 show = expandedAct;
                 expanded = true;
                 w = (PageWEff + (CatStrip ? CatColW : 0)) * PageScale; // Platz für Katzen + Kratzbaum
-                h = (PageH + NotchPagePad) * PageScale;   // Notch: oben etwas Luft unter dem Bildschirmrand
+                h = (PageH + NotchPagePad) * PageScale;
+                if (show is IntroActivity) { w = IntroW * IntroK; h = (IntroH + NotchPagePad) * IntroK; }
+                else if (show is BigPlayerActivity) { w = BigW * BigK; h = (BigH + NotchPagePad) * BigK; }   // großer Player: etwa halbe Bildschirmbreite
+                  // Einführung: so groß wie möglich   // Notch: oben etwas Luft unter dem Bildschirmrand
                 secondary = null;
             }
             else if (primary != null) { show = primary; w = primary.CompactWidth; h = primary.CompactHeight; }
@@ -1133,18 +1137,18 @@ namespace DynamicIsland
 
             if (el != null)
             {
-                double ps = expanded ? PageScale : 1;
+                double ps = expanded ? (a is IntroActivity ? IntroK : a is BigPlayerActivity ? BigK : PageScale) : 1;
                 var wrap = new Grid
                 {
                     Width = w / ps,
                     Height = h / ps - (expanded ? NotchPagePad : 0),
-                    LayoutTransform = expanded && ps < 0.999 ? new ScaleTransform(ps, ps) : null,
+                    LayoutTransform = expanded && Math.Abs(ps - 1) > 0.001 ? new ScaleTransform(ps, ps) : null,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     // Notch: Seite unten anlegen, der Platz oben bleibt unter dem Bildschirmrand frei
                     VerticalAlignment = expanded && NotchPagePad > 0 ? VerticalAlignment.Bottom : VerticalAlignment.Center,
                     Opacity = 0
                 };
-                if (expanded && a != null)
+                if (expanded && a != null && !IsStage(a))
                 {
                     // Inhalt in die einheitliche Seitengröße einpassen: Seiten oben, kleine Aktivitäten mittig,
                     // zu lange Listen scrollen (Mausrad)
@@ -1188,10 +1192,10 @@ namespace DynamicIsland
                     wrap.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
                     Grid.SetRow(el, 1);
                     foreach (UIElement c in wrap.Children) Grid.SetRowSpan(c, 2);
-                    if (a is IntroActivity) { Grid.SetRow(el, 0); Grid.SetRowSpan(el, 2); }   // Einführung ohne Seitensymbole
+                    if (IsStage(a)) { Grid.SetRow(el, 0); Grid.SetRowSpan(el, 2); }   // Einführung ohne Seitensymbole
                 }
                 wrap.Children.Add(el);
-                if (expanded && !(a is IntroActivity)) AddPageDots(wrap, side ? 2 : 1);
+                if (expanded && !IsStage(a)) AddPageDots(wrap, side ? 2 : 1);
                 contentHost.Children.Add(wrap);
 
                 if (expanded) wrap.Tag = CurrentPageKey();   // für die Vorschau beim nächsten Wischen merken
@@ -1843,6 +1847,7 @@ namespace DynamicIsland
         /// </summary>
         void OnTap()
         {
+            if (expandedAct is BigPlayerActivity) return;   // großer Player: nur seine Knöpfe zählen
             if (expandedAct is IntroActivity intro) { intro.Next(); return; }   // Einführung: Antippen = weiter
             if (expandedAct != null)
             {
@@ -1873,6 +1878,7 @@ namespace DynamicIsland
 
         void OnSwipe(int dir)
         {
+            if (expandedAct is BigPlayerActivity) return;   // im großen Player wird nicht zur nächsten Seite gewischt
             if (expandedAct != null) { SwipePage(dir < 0 ? 1 : -1); return; }
             if (dir < 0)
             {
@@ -1902,7 +1908,7 @@ namespace DynamicIsland
         /// <summary>Panels (Kurzbefehle, Downloads, Ton, Hilfe) verschwinden, sobald man sie verlässt.</summary>
         static bool IsPanel(Activity a) => a is ShortcutsActivity || a is DownloadsActivity || a is SoundActivity
                                             || a is ClipboardActivity || a is AppSwitcherActivity || a is BrightnessActivity
-                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is BatteryActivity || a is OfficeActivity || a is GitHubActivity || a is SystemActivity || a is WidgetPageActivity || a is TimerPickerActivity || a is IToolPage || a?.Id == "help";
+                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is BatteryActivity || a is OfficeActivity || a is GitHubActivity || a is SystemActivity || a is WidgetPageActivity || a is TimerPickerActivity || a is IToolPage || a is BigPlayerActivity || a?.Id == "help";
 
         void Expand(Activity a)
         {
@@ -2325,11 +2331,12 @@ namespace DynamicIsland
         void UpdateAutoHide()
         {
             CheckClickOutside();
+            BigPlayerTick();
             if (fsHidden) { SetTucked(true); return; }
             if (tickCount % 10 == 0) ClearStuckFlags();
             // große Island ohne Maus darauf: nach 6 s von selbst zuklappen (sonst blieb sie z. B. nach einem Kürzel ewig offen)
             if (expandedAct != null && !hovering && !catsHover && !typing && !menuOpen && !mouseDown
-                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is PrompterActivity) && !(expandedAct is IntroActivity))
+                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is PrompterActivity) && !(expandedAct is IntroActivity) && !(expandedAct is BigPlayerActivity))
             {
                 if (expandedIdleSince == DateTime.MinValue) expandedIdleSince = DateTime.Now;
                 else if ((DateTime.Now - expandedIdleSince).TotalSeconds > 6)
@@ -2432,7 +2439,7 @@ namespace DynamicIsland
         void PlaceCats()
         {
             if (catsPanel == null) return;
-            bool wanted = catViews.Count > 0 && Settings.CatsMode == "always";
+            bool wanted = catViews.Count > 0 && Settings.CatsMode == "always" && !IntroRunning;   // Einführung: Katzen kommen erst im Finale
             bool show = wanted && !fsHidden && !(tucked && !Settings.CatsStayVisible);
             double y = show
                 ? (expandedAct != null ? Math.Max(0, targetH - 34) : 0) // groß: unten neben der Island sitzen
@@ -6353,7 +6360,7 @@ namespace DynamicIsland
                 mediaGoneSince = DateTime.MinValue;
                 if (mediaAct == null || !activities.Contains(mediaAct))
                 {
-                    mediaAct = new MediaActivity(Media, Audio) { OpenSound = ShowSound, SwitchSource = ShowPlayerSources };
+                    mediaAct = new MediaActivity(Media, Audio) { OpenSound = ShowSound, SwitchSource = ShowPlayerSources, OpenBig = () => ShowBigPlayer() };
                     Add(mediaAct);
                 }
             }
@@ -8157,7 +8164,7 @@ namespace DynamicIsland
             cm.Items.Add(SubMenu("Demos", AddDemoItems));
             if (hidden.Count > 0)
                 cm.Items.Add(MItem($"Ausgeblendete zurückholen ({hidden.Count})", () => { hidden.Clear(); hiddenStack.Clear(); Relayout(); }));
-            cm.Items.Add(MItem("Einführung", ShowIntro));
+            cm.Items.Add(MItem("Einführung", () => ShowIntro()));
             cm.Items.Add(MItem("Hilfe", ShowHelp));
             cm.Items.Add(new Separator());
             cm.Items.Add(MItem("PC sperren", LockPc));

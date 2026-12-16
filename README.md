@@ -132,6 +132,7 @@
 - **GitHub:** letzte Läufe, eigene Pull Requests, Reviews und Benachrichtigungen; CI-Lauf als Pille mit Ring – nur lesend
 - **Fokus und App-Profile:** Hinweise für 25/50/90 min zurückhalten, am Ende sehen, was verpasst wurde; pro App eine eigene Startseite
 - **System:** CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf
+- **Großer Player:** Erweitern-Knopf im Player – verschwommenes Cover als Hintergrund, Songtext über die ganze Breite (Sänger links und rechts), Playlists, Suche und Geräte
 - **Musik extra:** Songtexte im Takt (LRCLIB), Lautstärke pro App, Warteschlange, Ruhe-Player, Last.fm-Scrobbling
 - **Dateien ziehen:** auf die Island ziehen zum Ablegen, Teilen oder Umwandeln (JPG, PNG, PDF, ZIP, kleiner); Maus schütteln öffnet eine Ablage am Mauszeiger
 - **Erweiterungen:** eigene Skripte über die lokale Schnittstelle ([Anleitung](docs/ERWEITERUNGEN.md)) und eigene Begleiter statt der Katzen
@@ -142,7 +143,7 @@
 - **Rechte Maustaste ziehen:** verschieben · **Rechtsklick:** Menü mit allen Funktionen und Demos
 - **Tastenkürzel:** <kbd>Strg</kbd> + <kbd>Alt</kbd> + <kbd>Leertaste</kbd> Übersicht, <kbd>K</kbd> Kurzbefehle, <kbd>V</kbd> Zwischenablage, <kbd>M</kbd> Mikro, <kbd>G</kbd> KI, <kbd>T</kbd> Texterkennung … – alle frei änderbar unter Einstellungen › Tastenkürzel
 - **Einstellungen › Hinweise › Beispiele:** jede Animation zum Ausprobieren
-- **Einführung:** kommt beim ersten Start; wieder abspielen unter Einstellungen › Allgemein oder im Halte-Menü
+- **Einführung:** 15 Kapitel über alles, was die Insel kann, mit großem Finale; kommt beim ersten Start. Wieder abspielen, auch einzelne Kapitel, unter Einstellungen › Allgemein oder im Halte-Menü
 - **Mehrere Bildschirme:** Die Island bleibt auf ihrem Bildschirm und kommt nach dem Abstecken sofort auf einen angeschlossenen zurück
 
 ## Loslegen

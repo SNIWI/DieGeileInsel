@@ -85,6 +85,8 @@ namespace DynamicIsland
         public bool Running => cts != null;
         public bool HasToken => !string.IsNullOrEmpty(token) || demo;
         bool demo;
+        /// <summary>Zeigt gerade ausgedachte Beispieldaten (Test-Route, Einführung).</summary>
+        public bool Demo => demo;
 
         public List<GhRun> Runs { get; private set; } = new List<GhRun>();
         public List<GhPr> MyPrs { get; private set; } = new List<GhPr>();

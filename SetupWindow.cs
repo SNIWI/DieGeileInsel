@@ -670,8 +670,8 @@ namespace DynamicIsland
         {
             // ---------- Einführung ----------
             root.Children.Add(Header("Einführung"));
-            root.Children.Add(Card(ButtonRow(SmallButton("Einführung abspielen", () => host.ShowIntro()))));
-            root.Children.Add(Footer("Stellt die Island in fünf kurzen Schritten vor: antippen, gedrückt halten und was alles drin steckt. Läuft von allein, Antippen springt weiter."));
+            root.Children.Add(Card(IntroChapters()));
+            root.Children.Add(Footer("Stellt die Island in 15 Kapiteln vor, gut zwei Minuten. Sie läuft von allein; Antippen springt weiter, „Anhalten“ hält sie an. Einzelne Kapitel lassen sich auch für sich abspielen."));
 
             // ---------- Größe & Position ----------
             root.Children.Add(Header("Größe & Position"));

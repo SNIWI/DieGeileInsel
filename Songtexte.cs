@@ -32,20 +32,22 @@ namespace DynamicIsland
             var lrc = new StringBuilder();
             string[] text =
             {
-                "Die Stadt schläft, nur die Insel wacht",
+                // âLena:â / âBen:â / âBeide:â kennzeichnen die SÃ¤nger â der groÃe Player stellt sie links, rechts und in der Mitte dar
+                "Lena: Die Stadt schläft, nur die Insel wacht",
                 "Ein kleiner Lichtpunkt mitten in der Nacht",
-                "Sie zeigt mir leise, was gerade läuft",
+                "Ben: Sie zeigt mir leise, was gerade läuft",
                 "Und welche Zeile man jetzt am besten singt",
                 "",
-                "Lichter über der Insel",
-                "Jede Zeile kommt genau im Takt",
-                "Lichter über der Insel",
-                "Bis der letzte Ton verklingt",
+                "Beide: Lichter über der Insel",
+                "Lena: Jede Zeile kommt genau im Takt",
+                "(genau im Takt)",
+                "Beide: Lichter über der Insel",
+                "Ben: Bis der letzte Ton verklingt",
             };
             for (int round = 0; round < 6; round++)
                 for (int i = 0; i < text.Length; i++)
                 {
-                    var t = TimeSpan.FromSeconds(1 + round * 30 + i * 3.2);
+                    var t = TimeSpan.FromSeconds(1 + round * 30 + i * 2.9);
                     lrc.Append($"[{(int)t.TotalMinutes:00}:{t.Seconds:00}.{t.Milliseconds / 10:00}] {text[i]}\n");
                 }
             Lyrics.Put(title, artist, lrc.ToString());
