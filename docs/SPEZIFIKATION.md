@@ -417,7 +417,7 @@ flowchart LR
   - ohne Online-Spracherkennung (0x80045509): Windows-Spracheingabe (Win+H) tippt ins Feld, Hinweis mit Link zu Datenschutz › Spracherkennung
 - **Fenster finden** (`FocusAgent`): Fenstertitel mit dem Projektnamen, sonst ein Titel mit ✳/✻ oder „Claude…“, sonst die Claude-App – Windows verrät nicht, welches Terminal zu welcher Sitzung gehört
 - `OfficeOnPermission` (Standard aus): Büro öffnet sich bei einer Erlaubnis-Anfrage
-- Beispiel `OfficeDemo` (40 s): vier Agenten, nach 2,5 s und 8 s brauchen zwei eine Erlaubnis, einer wird fertig, danach zurück an die Arbeit; Test `/test?event=office`; `/test?event=snap&path=…` speichert nur die Island als PNG
+- Beispiel `OfficeDemo` (40 s): vier Agenten, nach 2,5 s und 8 s brauchen zwei eine Erlaubnis, einer wird fertig, danach zurück an die Arbeit; Test `/test?event=office`; `/test?event=snap&path=…` speichert nur die Island als PNG (`&bg=none` durchsichtig, für Doku-Bilder)
 
 ### 8.5 Claude: Limits und Spracheingabe
 
@@ -887,6 +887,7 @@ flowchart LR
   - Hintergrund #39395A wie die älteren GIFs; Aufnahme im Bildtakt (`CompositionTarget.Rendering`), Ziel 20 Bilder/s, real etwa 17 (eine Aufnahme kostet ~30 ms)
   - am Ende: Ausschnitt auf den Inhalt plus 16 px Rand zuschneiden, eine Palette mit 254 Farben + Hintergrund per Median-Cut über alle Bilder, pro Bild nur der geänderte Bereich mit durchsichtigen Pixeln für Unverändertes, Dauer pro Bild aus der echten Zeit, endlos wiederholend
   - kein Fremdprogramm nötig (kein ffmpeg)
+  - während der Aufnahme bleibt das Fenster voll hoch (`GifRecorder.AnyRunning`, sonst schneidet das kleine Fenster aus `Sparsam.cs` unten ab); die Einführung mit `scale=0.45&w=1600&h=1080` aufnehmen, erst nach dem Start der Einführung
 - **Ablauf** (Test-Instanz mit `INSEL_INSTANZ`, `INSEL_DATEN`, `INSEL_API_PORT`, `/demo?on=1` blendet Musik aus): Modus mit `/test?event=set&…` setzen, `stopall`, Aufnahme starten, nach 0,4 s die Animationen per `/test` auslösen, auf `Datei.txt` warten
 - **Aufnahmen in `docs/bilder/`** (Skalierung 1,1):
   - `notch.gif` – Notch Mitte: Licht kommt am Rand heran und läuft um die Notch, Tropfen, Hinweis „Claude ist fertig“ (11 s)
@@ -971,10 +972,14 @@ DynamicIsland/
 └─ docs/                   SPEZIFIKATION.md, ERWEITERUNGEN.md (API und Erweiterungen), REGELN.md, FEATURE-ABGLEICH.md
    └─ bilder/              README-Grafiken; die GIFs sind auch als Beispiele in die EXE eingebaut
                            icons/: Symbole für „Auf einen Blick“ (SVG)
-                           PNG: banner, player, claude, animationen, katzen
+                           PNG: banner, player, grosser-player, claude, animationen, katzen, begleiter-wueste
                            GIF: uebersicht, seiten, wetter, teams, ereignisse, claude-fertig, licht-effekte,
                                 lichtring, kopieren, claude-limits, logitech, notch, notch-ecke, laden,
-                                laptop, clean-modus, design-pro (die neuen mit GifRecorder, siehe 13.1)
+                                laptop, clean-modus, design-pro, einfuehrung (nicht in der EXE, zu groß),
+                                hinweise-gleichzeitig, hinweise-seitlich, katzen-kostueme (mit GifRecorder, siehe 13.1)
+                           Neu aufgenommen am 19.12.2026: uebersicht, seiten, ereignisse, claude-fertig, kopieren,
+                                lichtring, licht-effekte, laden, laptop, notch, notch-ecke, clean-modus, design-pro,
+                                einfuehrung, player, grosser-player (Test-Instanz, Demo-Modus, Beispielsong)
                            (aufgenommen mit Skalierung 1,35, Demo-Modus, /test und nachgebauter Teams-API)
 ```
 

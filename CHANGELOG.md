@@ -18,6 +18,8 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
   - Ist nichts los (Island zu, keine Maus, keine Musik, keine Hinweise, Katzen schlafen), läuft der Takt alle 100 statt 50 ms.
   - Im Akkubetrieb laufen Endlos-Animationen mit 20 Bildern pro Sekunde, und der Hintergrund des großen Players steht still.
 - **Projekt aufgeräumt:** Die losen Dateien im Hauptordner sind nach Ordnern sortiert: `Fenster/` (Island- und Einstellungsfenster mit ihren Teilen), `Effekte/`, `Tests/`, `Skripte/` (Starten.bat, Als-EXE-bauen.bat). Spezifikation, Regeln und Feature-Abgleich liegen in `docs/`, alle Bilder in `docs/bilder/`. An der App ändert sich dadurch nichts.
+- **Neue Bilder in der README:** 14 GIFs neu aufgenommen, weil sich Animationen, Seiten und Startseite seit den alten Aufnahmen geändert haben (Übersicht, Seiten, Ereignisse, Claude fertig, Kopieren, Lichtring, Licht-Effekte, Laden, Laptop, Notch, Notch in der Ecke, Standard und Clean, Pro). Neu: Einführung, Player und großer Player. Alle mit Beispieldaten im Demo-Modus.
+- Aufnahmen: Das Fenster bleibt während einer GIF-Aufnahme voll hoch; das Testbild `/test?event=snap` kann mit `&bg=none` durchsichtig speichern.
 
 ### Linux und macOS
 

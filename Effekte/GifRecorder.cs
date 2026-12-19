@@ -27,6 +27,8 @@ namespace DynamicIsland
         readonly Stopwatch sw = new Stopwatch();
 
         public bool Running => running;
+        /// <summary>Läuft gerade irgendeine Aufnahme? Dann bleibt das Fenster voll hoch (Sparsam.cs).</summary>
+        public static bool AnyRunning;
 
         readonly Rect region;
 
@@ -42,6 +44,7 @@ namespace DynamicIsland
             double step = 1000.0 / fps;
             long last = -100000;
             running = true;
+            AnyRunning = true;
             EventHandler onFrame = null;
             onFrame = (s, e) =>
             {
@@ -50,6 +53,7 @@ namespace DynamicIsland
                 if (sw.Elapsed.TotalSeconds < secs) return;
                 CompositionTarget.Rendering -= onFrame;
                 running = false;
+                AnyRunning = false;
                 string msg;
                 try { msg = Write(file, width); }
                 catch (Exception ex) { Program.Log(ex); msg = "Fehler: " + ex.Message; }

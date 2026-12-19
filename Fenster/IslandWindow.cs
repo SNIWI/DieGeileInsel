@@ -3141,7 +3141,7 @@ namespace DynamicIsland
 
 
         /// <summary>Test: zeichnet nur die Island (ohne Bildschirm dahinter) in eine PNG-Datei – auch wenn sie gerade ausgeblendet ist.</summary>
-        void SnapIsland(string path)
+        void SnapIsland(string path, bool clear = false)
         {
             try
             {
@@ -3151,7 +3151,7 @@ namespace DynamicIsland
                 var dv = new DrawingVisual();
                 using (var dc = dv.RenderOpen())
                 {
-                    dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x58)), null, new Rect(0, 0, rootGrid.ActualWidth, rootGrid.ActualHeight));
+                    if (!clear) dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x58)), null, new Rect(0, 0, rootGrid.ActualWidth, rootGrid.ActualHeight));   // ?bg=none: durchsichtig (für Doku-Bilder)
                     dc.DrawRectangle(new VisualBrush(rootGrid), null, new Rect(0, 0, rootGrid.ActualWidth, rootGrid.ActualHeight));
                 }
                 bmp.Render(dv);
@@ -7723,7 +7723,7 @@ namespace DynamicIsland
         {
             if (path.StartsWith("/claude-limits")) { Claude.HandleLimits(body); return; }   // Statuszeile: Nutzungs-Limits
             if (path.StartsWith("/logitech")) { ShowLogitech(); return; }                       // Akku von Maus & Tastatur zeigen
-            if (path.StartsWith("/test") && q["event"] == "snap" && q["path"] is string snapPath) { SnapIsland(snapPath); return; }   // nur die Island als Bild speichern (Tests, ohne Bildschirmfoto)
+            if (path.StartsWith("/test") && q["event"] == "snap" && q["path"] is string snapPath) { SnapIsland(snapPath, q["bg"] == "none"); return; }   // nur die Island als Bild speichern (Tests, ohne Bildschirmfoto)
             if (path.StartsWith("/test") && q["event"] == "office") { OfficeDemo(); return; }   // Büro mit Beispiel-Agenten vorführen
             if (path.StartsWith("/test") && q["event"] == "laptop")   // Laptop-Hinweise vorführen: kind=crit|mode|saver|saveroff|monitor|monoff|plane|planeoff|bt|btoff|page
             {
@@ -7805,6 +7805,7 @@ namespace DynamicIsland
                 // Ausschnitt: 860 px breit um die Island (am Bildschirmrand bündig), Höhe ?h= DIP
                 int pxw = int.TryParse(q["w"], out var qw) ? Math.Max(200, Math.Min(1600, qw)) : 860;   // ?w= Breite in Pixeln (seitliche Hinweise)
                 double rw = pxw / sc, rh = double.TryParse(q["h"], out var qh) ? qh : 300;
+                if (Height < TallH) { Height = TallH; UpdateLayout(); }   // kleines Fenster (Sparsam.cs): erst voll hoch, sonst fehlt unten etwas
                 double pcx = pill.TranslatePoint(new Point(pill.ActualWidth / 2, 0), rootGrid).X;
                 double rx = Math.Max(0, Math.Min(rootGrid.ActualWidth - rw, pcx - rw / 2));
                 var rec = new GifRecorder(rootGrid, sc, new Rect(rx, 0, Math.Min(rw, rootGrid.ActualWidth), rh));

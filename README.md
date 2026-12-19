@@ -37,14 +37,20 @@
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/bilder/seiten.gif" alt="Seiten wischen" width="100%"><br><sub><b>Seiten</b> · Übersicht, Wetter, Kopfhörer, KI</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/seiten.gif" alt="Seiten wischen" width="100%"><br><sub><b>Seiten</b> · Übersicht, Weltuhr, Kurzbefehle</sub></td>
 <td width="50%" align="center"><img src="docs/bilder/wetter.gif" alt="Wetter" width="100%"><br><sub><b>Wetter</b> · Tag antippen für die Stunden</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/teams.gif" alt="Teams-Besprechung" width="100%"><br><sub><b>Teams</b> · Mikro, Kamera, Hand, Reaktionen</sub></td>
 <td width="50%" align="center"><img src="docs/bilder/logitech.gif" alt="Maus und Tastatur" width="100%"><br><sub><b>Logitech</b> · Akku von Maus und Tastatur</sub></td>
 </tr>
+<tr>
+<td width="50%" align="center"><img src="docs/bilder/player.png" alt="Player" width="100%"><br><sub><b>Player</b> · Songtext, Erweitern-Knopf, Katzen wippen mit</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/grosser-player.png" alt="Großer Player" width="100%"><br><sub><b>Großer Player</b> · Songtext über die ganze Breite</sub></td>
+</tr>
 </table>
+
+<p align="center"><img src="docs/bilder/einfuehrung.gif" alt="Einführung" width="85%"><br><sub><b>Einführung</b> · 15 Kapitel, kommt beim ersten Start</sub></p>
 
 ### Hinweise
 
@@ -92,7 +98,7 @@
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/laden.gif" alt="Laden und Akku voll" width="100%"><br><sub><b>Laden</b> · Akku füllt sich, danach „Akku voll“</sub></td>
-<td width="50%" align="center"><img src="docs/bilder/laptop.gif" alt="Laptop-Hinweise" width="100%"><br><sub><b>Laptop</b> · Energiemodus, Bildschirm, Flugmodus</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/laptop.gif" alt="Laptop-Hinweise" width="100%"><br><sub><b>Laptop</b> · Energiemodus, Bildschirm, Energiesparen</sub></td>
 </tr>
 </table>
 

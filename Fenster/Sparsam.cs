@@ -24,7 +24,7 @@ namespace DynamicIsland
             double small = Math.Ceiling(Math.Max(160, bottom + 70));
             bool tall = expandedAct != null || hovering || mouseDown || dragging || menuOpen || catsHover || typing
                         || stackViews.Count > 0 || alertQueue.Count > 0 || activities.Any(a => a.IsAlert)
-                        || small > TallH - 20;
+                        || small > TallH - 20 || GifRecorder.AnyRunning;
             if (tall)
             {
                 smallSince = DateTime.MinValue;
