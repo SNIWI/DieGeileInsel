@@ -24,7 +24,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 
 /** Was sich geändert hat, damit die Oberfläche nur das Nötige neu zeichnet. */
-enum class Change { MEDIA, ALERT, PROGRESS, TIMER, BATTERY, INBOX, WEATHER, CALENDAR, SETTINGS }
+enum class Change { MEDIA, ALERT, PROGRESS, TIMER, BATTERY, INBOX, WEATHER, CALENDAR, SETTINGS, LYRICS, VOICE, COUNTDOWN }
 
 /** Ein kurzer Hinweis, der in der Insel aufklappt. */
 sealed class Alert {
@@ -43,6 +43,9 @@ sealed class Alert {
         val reply: Notification.Action?,
         val color: Int,
         val time: Long = System.currentTimeMillis(),
+        /** eigenes Logo statt App-Symbol (z. B. Discord) */
+        val logo: Glyph? = null,
+        val logoColor: Int = 0,
     ) : Alert() {
         override val seconds get() = Prefs.notifySeconds
     }
@@ -50,13 +53,34 @@ sealed class Alert {
     class Charging(val level: Int, val plugged: Boolean) : Alert() { override val seconds get() = 3 }
     class Device(val name: String, val connected: Boolean, val headphones: Boolean, var battery: Int) : Alert() { override val seconds get() = 4 }
     class TimerDone(val minutes: Int) : Alert() { override val seconds get() = 12 }
-    class Info(val icon: Glyph, val color: Int, val title: String, val text: String) : Alert()
+    class Info(
+        val icon: Glyph, val color: Int, val title: String, val text: String,
+        /** Antippen (sonst nur schließen) */
+        val onTap: (() -> Unit)? = null,
+        /** Leuchten im Farbverlauf statt in einer Farbe */
+        val glow: IntArray? = null,
+        val secs: Int = 4,
+    ) : Alert() { override val seconds get() = secs }
 
     companion object { private var nextId = 1L }
 }
 
 /** Fortschritt aus einer Mitteilung (Download, Upload, Installation …). */
 class Progress(val key: String, val app: String, val appIcon: Drawable?, val title: String, val value: Float, val indeterminate: Boolean)
+
+/** Laufender Discord-Sprachkanal, gelesen aus der Mitteilung von Discord. */
+class Voice(
+    val key: String,
+    val channel: String,
+    val server: String,
+    /** Beginn in currentTimeMillis */
+    val since: Long,
+    val hangup: PendingIntent?,
+    val mute: PendingIntent?,
+    val muteLabel: String,
+    val open: PendingIntent?,
+    val pkg: String,
+)
 
 /** Zentrale für den Zustand der Insel. Alles läuft auf dem Haupt-Thread. */
 @SuppressLint("StaticFieldLeak")
@@ -137,6 +161,51 @@ object Hub {
         if (p == null) { if (progress.remove(key) != null) emit(Change.PROGRESS) }
         else { progress[key] = p; emit(Change.PROGRESS) }
     }
+
+    // ---------------- Discord-Sprachkanal ----------------
+
+    var voice: Voice? = null
+        private set
+    private val voiceDemoEnd = Runnable { if (voice?.key == "demo") setVoice(null) }
+
+    fun setVoice(v: Voice?) {
+        val had = voice != null
+        voice = v
+        main.removeCallbacks(voiceDemoEnd)
+        if (v?.key == "demo") main.postDelayed(voiceDemoEnd, 40_000)
+        if (v != null || had) emit(Change.VOICE)
+    }
+
+    fun clearVoice(key: String) { if (voice?.key == key) setVoice(null) }
+
+    // ---------------- Katze (Demo) ----------------
+
+    /** Katze kurz zeigen, auch wenn sie in den Einstellungen aus ist */
+    var catDemoUntil = 0L
+    val catsVisible get() = Prefs.cats || SystemClock.elapsedRealtime() < catDemoUntil
+
+    fun demoCat() {
+        catDemoUntil = SystemClock.elapsedRealtime() + 20_000
+        emit(Change.SETTINGS)
+        main.postDelayed({ emit(Change.SETTINGS) }, 20_100)
+    }
+
+    // ---------------- Minutentakt: Countdown, Regenwarnung ----------------
+
+    private val minuteTick = object : Runnable {
+        override fun run() {
+            runCatching { Countdowns.tick() }
+            runCatching { Weather.rainTick() }
+            main.postDelayed(this, 60_000)
+        }
+    }
+
+    fun startTicks() {
+        main.removeCallbacks(minuteTick)
+        main.postDelayed(minuteTick, 8_000)
+    }
+
+    fun stopTicks() { main.removeCallbacks(minuteTick) }
 
     // ---------------- Akku ----------------
 

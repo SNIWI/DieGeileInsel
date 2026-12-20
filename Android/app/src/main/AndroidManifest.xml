@@ -37,6 +37,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Großer Player: eigene Aufgabe, damit Zurück nicht in den Einstellungen landet -->
+        <activity
+            android:name=".BigPlayerActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="de.sniwi.insel.player"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+
+        <activity
+            android:name=".IntroActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+
         <service
             android:name=".IslandService"
             android:exported="false"

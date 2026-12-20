@@ -73,6 +73,7 @@ class IslandService : Service(), IslandView.Host {
         Weather.refresh()
         CalendarRepo.refresh()
         NotifyListener.instance?.let { Media.refresh() }
+        Hub.startTicks()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -84,6 +85,7 @@ class IslandService : Service(), IslandView.Host {
 
     override fun onDestroy() {
         running = false
+        Hub.stopTicks()
         Hub.main.removeCallbacks(rebuildLater)
         Prefs.removeOnChange(prefsListener)
         view?.let { runCatching { wm.removeView(it) } }

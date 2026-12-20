@@ -24,6 +24,8 @@ object Weather {
     var days: List<Day> = emptyList(); private set
     var loadedAt = 0L; private set
     var error = ""; private set
+    var lat = Double.NaN; private set
+    var lon = Double.NaN; private set
     private var loading = false
 
     val ready get() = code >= 0
@@ -62,12 +64,14 @@ object Weather {
     private fun get(u: String): String {
         val c = URL(u).openConnection() as HttpURLConnection
         c.connectTimeout = 8000; c.readTimeout = 8000
-        c.setRequestProperty("User-Agent", "DieGeileInsel-Android")
+        c.setRequestProperty("User-Agent", "DieGeileInsel")
         return c.inputStream.bufferedReader().use { it.readText() }
     }
 
     private fun parse(j: JSONObject) {
         city = j.optString("_city")
+        lat = j.optDouble("latitude", Double.NaN)
+        lon = j.optDouble("longitude", Double.NaN)
         val cur = j.getJSONObject("current")
         temp = Math.round(cur.getDouble("temperature_2m")).toInt()
         feels = Math.round(cur.getDouble("apparent_temperature")).toInt()
@@ -93,6 +97,73 @@ object Weather {
             Hour(if (i == start) "Jetzt" else ht.getString(i).substring(11, 13), hc.getInt(i), Math.round(htemp.getDouble(i)).toInt(), hd.getInt(i) == 0)
         }
         loadedAt = System.currentTimeMillis()
+    }
+
+    // ---------------- Regenwarnung (wie RainSoon in Services/Weather.cs) ----------------
+
+    class Step(val t: java.time.LocalDateTime, val mm: Double, val code: Int)
+
+    private var rainChecked = 0L
+    private var rainWarned = 0L
+    private var rainBusy = false
+
+    /** Jede Minute aufgerufen: fragt höchstens alle 15 Minuten nach, warnt höchstens alle 2 Stunden. */
+    fun rainTick() {
+        if (!Prefs.rainAlert || rainBusy || lat.isNaN() || lon.isNaN()) return
+        val now = System.currentTimeMillis()
+        if (now - rainChecked < 15 * 60_000L || now - rainWarned < 2 * 3600_000L) return
+        rainBusy = true
+        rainChecked = now
+        val la = lat; val lo = lon
+        thread(name = "regen") {
+            val r = runCatching {
+                val url = "https://api.open-meteo.com/v1/forecast?latitude=$la&longitude=$lo" +
+                    "&minutely_15=precipitation,weather_code&forecast_minutely_15=4&timezone=auto"
+                val m = JSONObject(get(url)).getJSONObject("minutely_15")
+                val times = m.getJSONArray("time"); val rain = m.getJSONArray("precipitation"); val codes = m.optJSONArray("weather_code")
+                val steps = (0 until times.length()).mapNotNull { i ->
+                    runCatching {
+                        Step(java.time.LocalDateTime.parse(times.getString(i)), rain.optDouble(i, 0.0).let { if (it.isNaN()) 0.0 else it }, codes?.optInt(i, 0) ?: 0)
+                    }.getOrNull()
+                }
+                rainSoon(steps, java.time.LocalDateTime.now())
+            }.getOrNull()
+            Hub.main.post {
+                rainBusy = false
+                if (r != null) { rainWarned = System.currentTimeMillis(); rainAlert(r.first, r.second) }
+            }
+        }
+    }
+
+    /** Auswertung: Schritt mit „jetzt“ trocken, ein späterer innerhalb von 30 Minuten nass. Ergebnis: Minuten, Gewitter. */
+    fun rainSoon(steps: List<Step>, now: java.time.LocalDateTime): Pair<Int, Boolean>? {
+        fun wet(s: Step) = s.mm >= 0.1 || s.code >= 51
+        val cur = steps.lastOrNull { !it.t.isAfter(now) }
+        if (cur != null && wet(cur)) return null   // regnet schon
+        for (s in steps) {
+            if (!s.t.isAfter(now)) continue
+            val min = java.time.Duration.between(now, s.t).seconds / 60.0
+            if (min > 30) break
+            if (wet(s)) return Pair(maxOf(1, (Math.round(min / 5) * 5).toInt()), s.code >= 95)
+        }
+        return null
+    }
+
+    fun rainAlert(minutes: Int, thunder: Boolean) {
+        val what = if (thunder) "Gewitter" else "Regen"
+        Hub.push(Alert.Info(
+            if (thunder) Glyph.STORM else Glyph.RAIN, if (thunder) Colors.YELLOW else Colors.TEAL,
+            if (city.isNotEmpty()) "Regenwarnung · $city" else "Regenwarnung",
+            "$what in etwa $minutes Minuten",
+            onTap = { IslandHandle.open("weather") }, secs = 8,
+        ))
+    }
+
+    /** Demo: ausgedachte Vorhersage, in 15 Minuten nass. */
+    fun rainDemo() {
+        val now = java.time.LocalDateTime.now()
+        val steps = listOf(Step(now.minusMinutes(5), 0.0, 3), Step(now.plusMinutes(10), 0.0, 3), Step(now.plusMinutes(15), 0.8, 61), Step(now.plusMinutes(25), 1.2, 63))
+        rainSoon(steps, now)?.let { rainAlert(it.first, it.second) }
     }
 
     fun glyph(code: Int, night: Boolean = false): Glyph = when (code) {

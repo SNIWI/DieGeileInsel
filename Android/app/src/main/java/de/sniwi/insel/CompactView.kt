@@ -13,13 +13,15 @@ import kotlin.math.sin
 
 /** Inhalt der kleinen Pille: links ein Bild, rechts eine Anzeige – wie bei der Dynamic Island. */
 class CompactView(c: Context) : View(c) {
-    enum class Kind { NONE, TIMER, MUSIC, PROGRESS }
+    enum class Kind { NONE, TIMER, VOICE, MUSIC, PROGRESS, COUNTDOWN }
 
     var kind = Kind.NONE
         private set
     private var progress: Progress? = null
+    private var countdown: Prefs.Countdown? = null
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val logo = GlyphDrawable(Glyph.DISCORD, Discord.BLURPLE)
     private val r = RectF()
     private fun dp(v: Float) = Ui.dp(context, v)
 
@@ -29,10 +31,13 @@ class CompactView(c: Context) : View(c) {
 
     fun refresh() {
         progress = Hub.progress.values.lastOrNull()
+        countdown = if (Prefs.countdownPill || Countdowns.demoActive) Countdowns.upcoming().firstOrNull() else null
         kind = when {
             Hub.timerActive -> Kind.TIMER
+            Hub.voice != null -> Kind.VOICE
             Prefs.music && Media.hasMedia && (Media.playing || pausedRecently()) -> Kind.MUSIC
             progress != null -> Kind.PROGRESS
+            countdown != null -> Kind.COUNTDOWN
             else -> Kind.NONE
         }
         level.target = if (kind == Kind.MUSIC && Media.playing) 1f else 0f
@@ -55,6 +60,8 @@ class CompactView(c: Context) : View(c) {
         Kind.MUSIC -> dp(250f)
         Kind.TIMER -> dp(220f)
         Kind.PROGRESS -> dp(220f)
+        Kind.VOICE -> dp(230f)
+        Kind.COUNTDOWN -> dp(240f)
         Kind.NONE -> dp(124f)
     }
 
@@ -125,6 +132,32 @@ class CompactView(c: Context) : View(c) {
                     p.typeface = Ui.medium; p.textSize = dp(13f); p.textAlign = Paint.Align.RIGHT; p.color = Colors.BLUE
                     c.drawText("${(pr.value * 100).toInt()} %", r.left - dp(8f), cy - (p.descent() + p.ascent()) / 2, p)
                 }
+            }
+            Kind.VOICE -> {
+                val v = Hub.voice ?: return
+                val s = h - dp(12f)
+                logo.setBounds(dp(8f).toInt(), ((h - s) / 2).toInt(), (dp(8f) + s).toInt(), ((h + s) / 2).toInt()); logo.draw(c)
+                // grüner Punkt für „verbunden“, dann die Dauer
+                p.color = Discord.GREEN
+                c.drawCircle(dp(8f) + s + dp(10f), cy, dp(3.5f), p)
+                p.typeface = Ui.medium; p.textSize = dp(13f); p.textAlign = Paint.Align.LEFT; p.color = Colors.TEXT
+                val name = android.text.TextUtils.ellipsize(v.channel, android.text.TextPaint(p), width - dp(8f) - s - dp(20f) - dp(70f), android.text.TextUtils.TruncateAt.END).toString()
+                c.drawText(name, dp(8f) + s + dp(18f), cy - (p.descent() + p.ascent()) / 2, p)
+                p.textAlign = Paint.Align.RIGHT; p.color = Discord.GREEN
+                c.drawText(Discord.duration(v), width - dp(14f), cy - (p.descent() + p.ascent()) / 2, p)
+                postInvalidateDelayed(1000)
+            }
+            Kind.COUNTDOWN -> {
+                val cd = countdown ?: return
+                Glyph.COUNTDOWN.draw(c, dp(22f), cy, dp(17f), Countdowns.TINT, 2f)
+                p.typeface = Ui.medium; p.textSize = dp(13f)
+                val right = Countdowns.daysText(Countdowns.daysLeft(cd))
+                p.textAlign = Paint.Align.RIGHT; p.color = Countdowns.TINT
+                val rw = p.measureText(right)
+                c.drawText(right, width - dp(15f), cy - (p.descent() + p.ascent()) / 2, p)
+                p.textAlign = Paint.Align.LEFT; p.color = Colors.TEXT
+                val name = android.text.TextUtils.ellipsize(cd.name, android.text.TextPaint(p), width - dp(38f) - rw - dp(24f), android.text.TextUtils.TruncateAt.END).toString()
+                c.drawText(name, dp(38f), cy - (p.descent() + p.ascent()) / 2, p)
             }
             Kind.NONE -> {}
         }

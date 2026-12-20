@@ -41,14 +41,18 @@ class ExpandedView(c: Context, val island: IslandView) : LinearLayout(c) {
     }
 
     private fun build() {
-        val ids = Prefs.pages
+        // Sprachkanal: eigene Seite ganz vorn, nur solange einer läuft
+        val ids = (if (Hub.voice != null) listOf("voice") else emptyList()) + Prefs.pages
         val key = ids.joinToString(",") + "|" + Ui.k
         if (key == builtFor) return
+        val currentId = pages.getOrNull(pager.current)?.first
         builtFor = key
         pager.removeAllViews()
         pages = ids.mapNotNull { id -> create(id)?.let { id to it } }
         if (pages.isEmpty()) pages = listOf("home" to HomePage(context, this))
         pages.forEach { pager.addView(it.second) }
+        val keep = pages.indexOfFirst { it.first == currentId }.coerceAtLeast(0)
+        pager.go(keep, false)
         tabs.invalidate()
     }
 
@@ -61,6 +65,8 @@ class ExpandedView(c: Context, val island: IslandView) : LinearLayout(c) {
         "todo" -> TodoPage(context)
         "notes" -> NotesPage(context)
         "inbox" -> InboxPage(context)
+        "countdown" -> CountdownPage(context)
+        "voice" -> VoicePage(context)
         else -> null
     }
 
@@ -78,7 +84,7 @@ class ExpandedView(c: Context, val island: IslandView) : LinearLayout(c) {
     }
 
     fun onChange(ch: Change) {
-        if (ch == Change.SETTINGS) build()
+        if (ch == Change.SETTINGS || ch == Change.VOICE) build()
         pages.forEach { it.second.onChange(ch) }
     }
 

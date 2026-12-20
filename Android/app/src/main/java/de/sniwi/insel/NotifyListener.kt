@@ -26,6 +26,7 @@ class NotifyListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn, posted = true)
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        Hub.clearVoice(sbn.key)
         Hub.setProgress(null, sbn.key)
         Hub.removeFromInbox(sbn.key)
     }
@@ -39,6 +40,13 @@ class NotifyListener : NotificationListenerService() {
         if (ex.containsKey(Notification.EXTRA_MEDIA_SESSION)) { Media.refresh(); return }
         val template = ex.getString(Notification.EXTRA_TEMPLATE) ?: ""
         if (template.contains("MediaStyle")) return
+
+        // Discord: laufender Sprachkanal aus der dauerhaften Mitteilung
+        if (Discord.isDiscord(sbn.packageName)) {
+            val v = Discord.voiceOf(sbn, n)
+            if (v != null) { if (Prefs.discordVoice) Hub.setVoice(v) else Hub.clearVoice(sbn.key); return }
+            Hub.clearVoice(sbn.key)
+        }
 
         // Fortschritt (Downloads, Uploads, Installationen)
         val max = ex.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
@@ -95,6 +103,8 @@ class NotifyListener : NotificationListenerService() {
             open = n.contentIntent,
             reply = reply,
             color = n.color,
+            logo = if (Discord.isDiscord(sbn.packageName)) Glyph.DISCORD else null,
+            logoColor = Discord.BLURPLE,
         )
     }
 

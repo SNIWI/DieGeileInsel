@@ -9,14 +9,22 @@ Die Android-Version ist eine eigene, native App (Kotlin, ohne Fremdbibliotheken)
 | Bereich | Unter Android |
 |---|---|
 | **Insel** | schwarze Pille über allen Apps, Federanimationen beim Auf- und Zuklappen, Leuchten in der Farbe von Cover oder App |
+| **Farben** | 19 fertige Farbverläufe wie unter Windows (Gemini, Regenbogen, Ozean …), eigener Farbwähler (Farbfeld, Farbton-Regler, Hex, zuletzt benutzt) und eigene Verläufe mit 2–5 Farben; anwendbar auf das Leuchten bei Hinweisen und einen feinen Rand der Pille (Standard: wie bisher) |
 | **Musik** | jede App mit Mediensitzung (Spotify, YouTube Music, Browser, VLC …): Cover und tanzende Balken in der Pille, Player mit Spulleiste; auf der Pille wischen springt zum nächsten oder vorigen Titel |
+| **Songtexte** | mitlaufende Songtexte von LRCLIB im Player (Zeile für Zeile mit der Position der Mediensitzung, auch nach dem Spulen); Antippen einer Zeile spult dorthin |
+| **Großer Player** | Vollbild mit verschwommenem Cover als Hintergrund, großer Songtext über die volle Breite, Zeit und Zurück/Pause/Weiter |
 | **Mitteilungen** | neue Mitteilungen klappen mit App-Symbol oder Profilbild auf, Antippen öffnet die App, **Antworten** direkt aus der Insel (WhatsApp, Signal, Telegram, Messages …), Verlauf auf eigener Seite, Apps einzeln stummschaltbar |
+| **Discord** | Discord-Nachrichten mit Discord-Logo und Antworten (wenn Discord die Aktion anbietet), laufender Sprachkanal als Pille und Seite mit Kanalname, Dauer und Auflegen |
 | **Timer** | Countdown als Live-Aktivität in der Pille, Voreinstellungen, Pause, +1 Minute, Ton und Vibration am Ende |
+| **Countdown** | Liste mit Name und Datum, eigene Seite mit Karten und großer Tageszahl, auf Wunsch als kleine Pille, am Tag selbst ein Hinweis |
+| **Regenwarnung** | warnt bis 30 Minuten vorher (Open-Meteo, 15-Minuten-Vorhersage), höchstens alle 2 Stunden |
+| **Katze** | kleine gezeichnete Katze neben der Pille: blinzelt, wippt bei Musik mit, schläft ein, schnurrt beim Antippen; sechs Fellfarben (Standard: aus) |
+| **Einführung** | beim ersten Start und über die Einstellungen: sieben kurze Kapitel mit Animationen und Beispieldaten, überspringbar |
 | **Downloads** | Fortschritt aus Mitteilungen (Play Store, Browser, Dateien …) als Ring in der Pille |
 | **Ladekabel** | Hinweis beim Ein- und Ausstecken mit Akkustand (rot, gelb, grün) |
 | **Bluetooth** | Kopfhörer und Geräte beim Verbinden und Trennen, mit Akkustand, wenn das Gerät ihn meldet |
-| **Seiten** | Übersicht (Uhr, Wetter, Musik oder Termine), Player, Wetter (Open-Meteo), Kalender, Timer, To Do, Notiz, Mitteilungen; einzeln abschaltbar |
-| **Einstellungen** | Größe, Abstand nach oben, Breite der großen Island, ruhende Pille, Leuchten, Haptik, Anzeigedauer, Wetter-Ort, Demos zum Ausprobieren |
+| **Seiten** | Übersicht (Uhr, Wetter, Musik oder Termine), Player, Wetter (Open-Meteo), Kalender, Timer, Countdown, To Do, Notiz, Mitteilungen, Discord (nur während eines Sprachkanals); einzeln abschaltbar |
+| **Einstellungen** | Größe, Abstand nach oben, Breite der großen Island, ruhende Pille, Leuchten, Farben, Katze, Haptik, Anzeigedauer, Wetter-Ort, Countdowns, Demos zum Ausprobieren für jede Neuerung |
 | **Schnelleinstellung** | Kachel „Insel“ zum Ein- und Ausblenden, dazu ein Knopf in der Mitteilung des Dienstes |
 
 ## Bedienung
@@ -52,12 +60,14 @@ Die Android-Version ist eine eigene, native App (Kotlin, ohne Fremdbibliotheken)
 | | |
 |---|---|
 | **System** | Android 8.0 oder neuer, ausgelegt für Tablets (Hoch- und Querformat), läuft auch auf Handys |
-| **Internet** | nur für das Wetter |
+| **Internet** | nur für Wetter, Regenwarnung (Open-Meteo) und Songtexte (LRCLIB) |
 
 ## Was anders ist als unter Windows
 
 - Die Insel liegt **unter dem Statusbalken** von Android, nicht darin: Android lässt keine App über dem Statusbalken zeichnen, und dort fängt das System Berührungen ab. Der Abstand ist einstellbar (auch in den Statusbalken hinein).
-- Teams, Discord, Claude Code, Gemini, Ablage, Erweiterungen, Logitech und die AirPods-Geräuschkontrolle gibt es unter Android nicht. Mitteilungen dieser Apps erscheinen aber ganz normal in der Insel.
+- Teams, Claude Code, Gemini, Ablage, Umwandeln, Erweiterungen, Logitech, der Mauszeiger und die AirPods-Geräuschkontrolle gibt es unter Android nicht. Mitteilungen dieser Apps erscheinen aber ganz normal in der Insel.
+- **Discord** kennt unter Android keine Schnittstelle wie Discord-RPC am PC. Alles kommt aus den Mitteilungen von Discord: Teilnehmer, Profilbilder und die grüne Sprechanzeige fehlen darum. Auflegen und Stummschalten gibt es nur, wenn die Discord-Mitteilung diese Knöpfe anbietet.
+- Das **Leuchten im Farbverlauf** wird aus schmalen einfarbigen Streifen zusammengesetzt (Android zeichnet nur einfarbige Schatten) und braucht wie das normale Leuchten Android 9 oder neuer.
 - Die Termine kommen aus dem Android-Kalender (alle dort synchronisierten Konten) statt aus iCal-Adressen.
 
 ## Bauen
@@ -72,7 +82,7 @@ Die Android-Version ist eine eigene, native App (Kotlin, ohne Fremdbibliotheken)
 |---|---|
 | `IslandService.kt` | Dienst im Vordergrund, legt die Insel als Überlagerung oben auf den Bildschirm |
 | `IslandView.kt` | die Insel: Zustände Ruhe, Live, Hinweis, große Island; Federn, Fenstergröße, Gesten |
-| `CompactView.kt` | Inhalt der kleinen Pille (Musik, Timer, Fortschritt) |
+| `CompactView.kt` | Inhalt der kleinen Pille (Musik, Timer, Fortschritt, Sprachkanal, Countdown) |
 | `BannerView.kt` | aufgeklappte Hinweise mit Antworten |
 | `ExpandedView.kt`, `Pages.kt` | große Island mit Symbolleiste, wischbaren Seiten und allen Seiten |
 | `Hub.kt` | Zustand und Ereignisse: Hinweise, Timer, Akku, Bluetooth, Verlauf |
@@ -80,3 +90,6 @@ Die Android-Version ist eine eigene, native App (Kotlin, ohne Fremdbibliotheken)
 | `Weather.kt`, `CalendarRepo.kt` | Open-Meteo und Android-Kalender |
 | `Spring.kt`, `Glyphs.kt`, `Colors.kt`, `Ui.kt` | Federn, Symbole, Farben, Bausteine der Oberfläche |
 | `MainActivity.kt` | Einstellungen und Einrichtung |
+| `Lyrics.kt`, `LyricView.kt`, `BigPlayer.kt` | Songtexte von LRCLIB, mitlaufende Anzeige, großer Player |
+| `Schemes.kt`, `ColorPicker.kt` | Farbverläufe und Farbwähler |
+| `Countdown.kt`, `Discord.kt`, `Cats.kt`, `Intro.kt` | Countdown, Discord (Sprachkanal und Logo), Katze, Einführung |

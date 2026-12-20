@@ -11,7 +11,8 @@ import android.graphics.RectF
  */
 enum class Glyph {
     HOME, MUSIC, WEATHER, CALENDAR, TIMER, CHECK, NOTE, BELL, PLAY, PAUSE, NEXT, PREV, BOLT, BLUETOOTH,
-    HEADPHONES, GEAR, PLUS, MINUS, CLOSE, REPLY, SEND, DOWNLOAD, SUN, CLOUD, RAIN, SNOW, STORM, FOG, MOON, BATTERY, INFO, TRASH, STOP, RESET;
+    HEADPHONES, GEAR, PLUS, MINUS, CLOSE, REPLY, SEND, DOWNLOAD, SUN, CLOUD, RAIN, SNOW, STORM, FOG, MOON, BATTERY, INFO, TRASH, STOP, RESET,
+    QUOTE, EXPAND, COUNTDOWN, DISCORD, HANGUP, MIC, HEART, PALETTE, CAT;
 
     fun draw(c: Canvas, cx: Float, cy: Float, size: Float, color: Int, stroke: Float = 1.8f) {
         val p = paint
@@ -58,6 +59,31 @@ enum class Glyph {
             TRASH -> c.drawPath(path { moveTo(4.5f, 6.5f); lineTo(19.5f, 6.5f); moveTo(9.5f, 6.5f); lineTo(9.5f, 4f); lineTo(14.5f, 4f); lineTo(14.5f, 6.5f); moveTo(6.5f, 6.5f); lineTo(7.5f, 20f); lineTo(16.5f, 20f); lineTo(17.5f, 6.5f) }, p)
             STOP -> fill(p) { c.drawRoundRect(RectF(6f, 6f, 18f, 18f), 2.5f, 2.5f, p) }
             RESET -> { c.drawArc(RectF(4.5f, 4.5f, 19.5f, 19.5f), -60f, 300f, false, p); c.drawPath(path { moveTo(15.5f, 3.5f); lineTo(16.3f, 6f); lineTo(13.6f, 7.2f) }, p) }
+            QUOTE -> { c.drawRoundRect(RectF(3.5f, 4.5f, 20.5f, 16.5f), 4f, 4f, p); c.drawPath(path { moveTo(8f, 16.5f); lineTo(7f, 20.5f); lineTo(12f, 16.5f); moveTo(7.5f, 9f); lineTo(16.5f, 9f); moveTo(7.5f, 12.5f); lineTo(13.5f, 12.5f) }, p) }
+            EXPAND -> c.drawPath(path { moveTo(14f, 4f); lineTo(20f, 4f); lineTo(20f, 10f); moveTo(20f, 4f); lineTo(13.5f, 10.5f); moveTo(10f, 20f); lineTo(4f, 20f); lineTo(4f, 14f); moveTo(4f, 20f); lineTo(10.5f, 13.5f) }, p)
+            COUNTDOWN -> c.drawPath(path {
+                moveTo(6f, 3.5f); lineTo(18f, 3.5f); moveTo(6f, 20.5f); lineTo(18f, 20.5f)
+                moveTo(7.5f, 3.5f); cubicTo(7.5f, 9f, 12f, 10f, 12f, 12f); cubicTo(12f, 14f, 7.5f, 15f, 7.5f, 20.5f)
+                moveTo(16.5f, 3.5f); cubicTo(16.5f, 9f, 12f, 10f, 12f, 12f); cubicTo(12f, 14f, 16.5f, 15f, 16.5f, 20.5f)
+            }, p)
+            DISCORD -> fill(p) {
+                val d = path {
+                    moveTo(5f, 6f); cubicTo(7.5f, 4.6f, 9.5f, 4.4f, 10f, 4.6f); lineTo(10.6f, 5.8f); cubicTo(11.5f, 5.6f, 12.5f, 5.6f, 13.4f, 5.8f)
+                    lineTo(14f, 4.6f); cubicTo(14.5f, 4.4f, 16.5f, 4.6f, 19f, 6f); cubicTo(21f, 9f, 21.6f, 12.5f, 21.3f, 16.4f)
+                    cubicTo(19.6f, 17.7f, 17.9f, 18.4f, 16.3f, 18.8f); lineTo(15.2f, 17f); cubicTo(16f, 16.7f, 16.6f, 16.4f, 17.2f, 16f)
+                    cubicTo(13.8f, 17.6f, 10.2f, 17.6f, 6.8f, 16f); cubicTo(7.4f, 16.4f, 8f, 16.7f, 8.8f, 17f); lineTo(7.7f, 18.8f)
+                    cubicTo(6.1f, 18.4f, 4.4f, 17.7f, 2.7f, 16.4f); cubicTo(2.4f, 12.5f, 3f, 9f, 5f, 6f); close()
+                    addOval(RectF(7f, 10.4f, 10.2f, 14f), Path.Direction.CW)
+                    addOval(RectF(13.8f, 10.4f, 17f, 14f), Path.Direction.CW)
+                    fillType = Path.FillType.EVEN_ODD
+                }
+                c.drawPath(d, p)
+            }
+            HANGUP -> fill(p) { c.drawPath(path { moveTo(3f, 13.5f); cubicTo(7.5f, 9f, 16.5f, 9f, 21f, 13.5f); lineTo(19.2f, 16.2f); lineTo(15.8f, 14.8f); lineTo(15.5f, 12.6f); cubicTo(13.2f, 11.9f, 10.8f, 11.9f, 8.5f, 12.6f); lineTo(8.2f, 14.8f); lineTo(4.8f, 16.2f); close() }, p) }
+            MIC -> { c.drawRoundRect(RectF(9f, 3f, 15f, 14f), 3f, 3f, p); c.drawPath(path { moveTo(6f, 11f); cubicTo(6f, 18f, 18f, 18f, 18f, 11f); moveTo(12f, 17f); lineTo(12f, 21f) }, p) }
+            HEART -> fill(p) { c.drawPath(path { moveTo(12f, 20f); cubicTo(5f, 15.5f, 3f, 12f, 3f, 9f); cubicTo(3f, 6.2f, 5.2f, 4.5f, 7.5f, 4.5f); cubicTo(9.5f, 4.5f, 11f, 5.6f, 12f, 7.2f); cubicTo(13f, 5.6f, 14.5f, 4.5f, 16.5f, 4.5f); cubicTo(18.8f, 4.5f, 21f, 6.2f, 21f, 9f); cubicTo(21f, 12f, 19f, 15.5f, 12f, 20f); close() }, p) }
+            PALETTE -> { c.drawCircle(12f, 12f, 8.5f, p); fill(p) { c.drawCircle(8.5f, 10f, 1.4f, p); c.drawCircle(12f, 7.6f, 1.4f, p); c.drawCircle(15.5f, 10f, 1.4f, p) }; c.drawCircle(14.5f, 15f, 2f, p) }
+            CAT -> { c.drawPath(path { moveTo(5f, 9f); lineTo(6f, 4f); lineTo(9.5f, 7f); cubicTo(11f, 6.6f, 13f, 6.6f, 14.5f, 7f); lineTo(18f, 4f); lineTo(19f, 9f); cubicTo(20f, 15f, 16.5f, 19f, 12f, 19f); cubicTo(7.5f, 19f, 4f, 15f, 5f, 9f); close() }, p); fill(p) { c.drawCircle(9.5f, 12f, 1.1f, p); c.drawCircle(14.5f, 12f, 1.1f, p) } }
         }
         c.restore()
     }

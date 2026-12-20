@@ -44,6 +44,7 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
     val compact = CompactView(c)
     val banner = BannerView(c, this)
     val expanded = ExpandedView(c, this)
+    val cat = CatView(c)
 
     private val sw = Spring(0f, .42f, .80f)
     private val sh = Spring(0f, .42f, .80f)
@@ -60,14 +61,17 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val catSize get() = dp(36f)
+    private val catSpace get() = if (Hub.catsVisible) catSize + dp(12f) else 0f
     private val rect = RectF()
     private val clip = Path()
 
     init {
         setWillNotDraw(false)
         clipChildren = false
-        addView(compact); addView(banner); addView(expanded)
-        banner.visibility = INVISIBLE; expanded.visibility = INVISIBLE
+        addView(compact); addView(banner); addView(expanded); addView(cat)
+        banner.visibility = INVISIBLE; expanded.visibility = INVISIBLE; cat.visibility = GONE
         isFocusableInTouchMode = true
         val t = target(Mode.IDLE)
         sw.snap(t[0]); sh.snap(t[1]); sr.snap(t[2])
@@ -175,6 +179,8 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
     private fun defaultPage(): String = when (compact.kind) {
         CompactView.Kind.MUSIC -> "player"
         CompactView.Kind.TIMER -> "timer"
+        CompactView.Kind.VOICE -> "voice"
+        CompactView.Kind.COUNTDOWN -> "countdown"
         else -> "home"
     }
 
@@ -194,7 +200,7 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
         if (settled) { w = sw.target; h = sh.target }
         else { w = max(sw.value, sw.target); h = max(sh.value, sh.target) }
         // Federn schwingen etwas über: Platz dafür lassen
-        var ww = (w * 1.04f + 2 * margin).toInt()
+        var ww = (w * 1.04f + 2 * margin + 2 * catSpace).toInt()
         var wh = (h * 1.04f + 2 * margin).toInt()
         // während der Animation nur wachsen, schrumpfen erst, wenn alles steht
         if (!settled) { ww = max(ww, lastWin.first); wh = max(wh, lastWin.second) }
@@ -240,6 +246,12 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
         set(compact, aCompact.value * p, .85f)
         set(banner, aBanner.value * aBanner.value, .9f)
         set(expanded, aExpanded.value * aExpanded.value, .92f)
+        // Katze sitzt rechts neben der Pille und rutscht mit ihrer Breite mit
+        if (Hub.catsVisible) {
+            cat.visibility = if (p > .02f) VISIBLE else INVISIBLE
+            cat.alpha = p
+            cat.translationX = sw.value * (0.6f + 0.4f * p) / 2 + dp(6f)
+        } else cat.visibility = GONE
     }
 
     // ---------------- Layout und Zeichnen ----------------
@@ -253,16 +265,21 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
         m(compact, live[0], live[1])
         val b = bannerSize(); m(banner, b.first, b.second)
         m(expanded, expandedW, expandedH)
+        m(cat, catSize, catSize)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val cx = (r - l) / 2
         val top = margin.toInt()
-        for (v in listOf(compact, banner, expanded)) {
+        for (v in listOf<View>(compact, banner, expanded)) {
             val w = v.measuredWidth
             v.layout(cx - w / 2, top, cx - w / 2 + w, top + v.measuredHeight)
             v.pivotX = w / 2f; v.pivotY = 0f
         }
+        // Katze: linke Kante in der Mitte, unten bündig mit der kleinen Pille; verschoben wird per translationX
+        val cs = catSize.toInt()
+        val bottom = top + dp(34f).toInt() + dp(2f).toInt()
+        cat.layout(cx, bottom - cs, cx + cs, bottom)
     }
 
     override fun dispatchDraw(c: Canvas) {
@@ -275,16 +292,20 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
         rect.set(cx - w / 2, top, cx + w / 2, top + h)
         val r = sr.value.coerceAtMost(h / 2)
 
-        // Leuchten in der Farbe des Covers bzw. der App
+        // Leuchten in der Farbe des Covers bzw. der App – bei Hinweisen auf Wunsch im Farbverlauf
         val g = glowA.value
         if (g > 0.02f && Build.VERSION.SDK_INT >= 28) {
-            val col = when (mode) {
-                Mode.BANNER -> banner.glowColor
-                else -> Media.accent
+            val cols = if (mode == Mode.BANNER) banner.glowColors else null
+            if (cols != null && cols.size >= 2) drawGradientGlow(c, cols, r, .6f * g * p)
+            else {
+                val col = when (mode) {
+                    Mode.BANNER -> banner.glowColor
+                    else -> Media.accent
+                }
+                glowPaint.color = Color.BLACK
+                glowPaint.setShadowLayer(dp(16f), 0f, dp(2f), Colors.alpha(col, .55f * g * p))
+                c.drawRoundRect(rect, r, r, glowPaint)
             }
-            glowPaint.color = Color.BLACK
-            glowPaint.setShadowLayer(dp(16f), 0f, dp(2f), Colors.alpha(col, .55f * g * p))
-            c.drawRoundRect(rect, r, r, glowPaint)
         }
         bgPaint.alpha = (255 * p).toInt()
         c.drawRoundRect(rect, r, r, bgPaint)
@@ -292,8 +313,45 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
         c.save()
         clip.reset(); clip.addRoundRect(rect, r, r, Path.Direction.CW)
         c.clipPath(clip)
-        super.dispatchDraw(c)
+        val t = drawingTime
+        drawChild(c, compact, t); drawChild(c, banner, t); drawChild(c, expanded, t)
         c.restore()
+
+        // feiner Rand im Farbverlauf
+        Schemes.colors(Prefs.rimScheme)?.let { cols ->
+            rimPaint.strokeWidth = dp(1.6f)
+            rimPaint.shader = Schemes.gradient(cols, rect.left, rect.top, rect.right, rect.bottom)
+            rimPaint.alpha = (255 * p).toInt()
+            val i = rimPaint.strokeWidth / 2
+            rimRect.set(rect.left + i, rect.top + i, rect.right - i, rect.bottom - i)
+            c.drawRoundRect(rimRect, r - i, r - i, rimPaint)
+        }
+
+        if (cat.visibility == VISIBLE) drawChild(c, cat, t)
+    }
+
+    private val rimRect = RectF()
+    private val sliceRect = RectF()
+
+    /**
+     * Android kann nur einfarbige Schatten: Das Leuchten wird darum in schmalen Streifen gezeichnet,
+     * jeder mit der Farbe an seiner Stelle im Verlauf. Durch die Unschärfe verschwimmen die Grenzen.
+     */
+    private fun drawGradientGlow(c: Canvas, cols: IntArray, r: Float, a: Float) {
+        val n = 14
+        val extra = dp(30f)
+        val left = rect.left - extra
+        val step = (rect.width() + 2 * extra) / n
+        glowPaint.color = Color.BLACK
+        for (i in 0 until n) {
+            val col = Schemes.sample(cols, (i + .5f) / n)
+            sliceRect.set(left + i * step, rect.top - extra, left + (i + 1) * step + 1f, rect.bottom + extra)
+            c.save()
+            c.clipRect(sliceRect)
+            glowPaint.setShadowLayer(dp(16f), 0f, dp(2f), Colors.alpha(col, a))
+            c.drawRoundRect(rect, r, r, glowPaint)
+            c.restore()
+        }
     }
 
     // ---------------- Berührungen ----------------
@@ -334,6 +392,11 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
         return abs(x - cx) <= sw.value / 2 + dp(6f) && y >= margin - dp(6f) && y <= margin + sh.value + dp(6f)
     }
 
+    private fun insideCat(x: Float, y: Float): Boolean {
+        val l = cat.left + cat.translationX
+        return x >= l && x <= l + cat.width && y >= cat.top && y <= cat.bottom
+    }
+
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         when (mode) {
             Mode.IDLE, Mode.LIVE -> return true
@@ -363,6 +426,7 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && cat.visibility == VISIBLE && insideCat(e.x, e.y)) { cat.pet(); return false }
         if (e.actionMasked == MotionEvent.ACTION_DOWN && !insideIsland(e.x, e.y)) {
             // Tippen neben die Insel im eigenen Fenster wirkt wie Tippen nach außen
             if (mode == Mode.EXPANDED) collapse()
@@ -405,7 +469,9 @@ class IslandView(c: Context, private val host: Host) : FrameLayout(c) {
                 lastSong = Media.songId
                 update(); expanded.onChange(ch)
             }
-            Change.ALERT, Change.TIMER, Change.PROGRESS, Change.SETTINGS -> {
+            Change.ALERT, Change.TIMER, Change.PROGRESS, Change.SETTINGS, Change.VOICE, Change.COUNTDOWN -> {
+                if (ch == Change.ALERT && Hub.alert != null) cat.wake()
+                if (ch == Change.SETTINGS) cat.look = Cats.look(Prefs.catLook)
                 if (ch == Change.TIMER) {
                     // nur neu einteilen, wenn sich der Zustand ändert, nicht bei jedem Takt
                     val k = compact.kind
