@@ -43,6 +43,15 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 ### Linux und macOS
 
 - Großer Player übertragen: verschwommenes Cover, Songtext über die ganze Breite mit Sängern links und rechts, Reiter für Als Nächstes, Playlists, Suche und Geräte. Schließt mit X, Esc oder beim Wechsel in ein anderes Fenster. Ungeprüft auf echten Geräten.
+- **Version 2.5.0 für Linux und macOS** (gebaut mit 0 Fehlern, noch auf keinem Gerät gestartet):
+  - Große Einführung mit 15 Kapiteln, beim ersten Start und über Einstellungen › Allgemein bzw. das Halte-Menü
+  - Bildschirm-Wahl über `PickMonitor`: gewählter Bildschirm, sonst Hauptbildschirm, sonst der einzige – nie ein abgesteckter
+  - Farbschemata, Warte-Animationen, freier Farbwähler, Seite „Farbverläufe“, Rand/Laden/Balken im Verlauf
+  - Werkzeuge: Terminal (bash bzw. zsh), Teleprompter (ohne „folgt der Stimme“), Countdown, Regenwarnung, Aufs Handy, Last.fm
+  - Umwandeln (JPG, PNG, PDF, ZIP, Kleiner) mit SkiaSharp; unter Linux über „Datei wählen …“, unter macOS auch per Ziehen
+  - App-Profile und Ruhe-Player (macOS über `lsappinfo` und `ioreg`, Linux nur unter X11)
+  - Endlos-Animationen mit höchstens 30 Bildern pro Sekunde (Akku 20)
+  - Nicht verfügbar: Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Spiegel, „In der Nähe teilen“, Lautstärke pro App (Gründe in den Testlisten)
 
 ## [2.4.0] – 16.12.2026
 

@@ -245,7 +245,7 @@ namespace DynamicIsland
         /// <summary>Wird dieser Hinweis gerade zurückgehalten?</summary>
         bool FocusHolds(Activity a)
         {
-            if (!FocusOn || a == null || !a.IsAlert || Transient(a)) return false;
+            if ((!FocusOn && ProfileHold == null) || a == null || !a.IsAlert || Transient(a)) return false;   // Fokus oder App-Profil (Werkzeuge.cs)
             var id = a.Id ?? "";
             if (id.StartsWith("focus")) return false;
             string cat = CategoryOf(a);

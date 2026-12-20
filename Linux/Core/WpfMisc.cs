@@ -151,6 +151,9 @@ namespace DynamicIsland
     /// <summary>Verläufe mit den WPF-Konstruktoren (Winkel in Grad, wie in WPF).</summary>
     public static class Gradient
     {
+        /// <summary>Radialer Verlauf von innen (a) nach außen (b), wie new RadialGradientBrush(a, b) in WPF.</summary>
+        public static RadialGradientBrush Radial(Color a, Color b) => new RadialGradientBrush { GradientStops = { new GradientStop(a, 0), new GradientStop(b, 1) } };
+
         static (RelativePoint s, RelativePoint e) Ends(double angle)
         {
             double r = angle * Math.PI / 180;

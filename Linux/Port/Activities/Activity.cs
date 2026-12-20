@@ -84,6 +84,8 @@ namespace DynamicIsland
         /// <summary>Farbe des linken Texts (Pille) bzw. des Titels (Banner, groß) – sonst Weiß bzw. je nach Design.</summary>
         public Color? LeftColor, TitleColor;
         public double? Progress;
+        /// <summary>Fortschrittsbalken im Farbverlauf (Farbschema der Wartezeit „Umwandeln / Download“); null = Akzentfarbe.</summary>
+        public Color[] BarColors;
         public bool BarInCompact;          // Fortschrittsbalken in der kleinen Pille (z. B. Lautstärke)
         public bool Banner;                // größere Pille mit Titel + Untertitel
         public double CompactW = 250;
@@ -121,6 +123,9 @@ namespace DynamicIsland
             }
         }
 
+        IBrush BarBrush() => BarColors != null && BarColors.Length > 0 ? Schemes.Gradient(BarColors)
+            : Accent == Ui.Accent && Ui.AccentColors != null && Ui.AccentColors.Length >= 2 ? Schemes.Gradient(Ui.AccentColors) : Acc();
+
         SolidColorBrush Acc()
         {
             if (brushCache == null || brushColor != Accent) { brushColor = Accent; brushCache = Ui.Br(Accent); }
@@ -152,7 +157,7 @@ namespace DynamicIsland
             Control middle = null;
             if (BarInCompact)
             {
-                cBar = new Bar(5, Acc()) { Margin = new Thickness(12, 0, 12, 0) };
+                cBar = new Bar(5, BarBrush()) { Margin = new Thickness(12, 0, 12, 0) };
                 middle = cBar;
             }
             Control right;
@@ -195,7 +200,7 @@ namespace DynamicIsland
             else texts = Ui.VStack(1, bTitle, bSub);
             if (Progress.HasValue)
             {
-                cBar = new Bar(4, Acc()) { Margin = new Thickness(0, 6, 0, 0) };
+                cBar = new Bar(4, BarBrush()) { Margin = new Thickness(0, 6, 0, 0) };
                 texts.Children.Add(cBar);
             }
             texts.Margin = new Thickness(AlertLook.D == "minimal" ? 7 : 11, 0, 8, 0);
@@ -244,7 +249,7 @@ namespace DynamicIsland
             }
             if (Progress.HasValue)
             {
-                eBar = new Bar(5, Acc()) { Margin = new Thickness(0, 12, 0, 0) };
+                eBar = new Bar(5, BarBrush()) { Margin = new Thickness(0, 12, 0, 0) };
                 root.Children.Add(eBar);
             }
             if (Buttons.Count > 0)

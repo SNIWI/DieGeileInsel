@@ -55,9 +55,19 @@ namespace DynamicIsland
 
         public static List<AppProfile> Defaults() => new List<AppProfile>
         {
+#if MACOS
+            new AppProfile { Name = "Coding", Apps = new List<string> { "Code", "Xcode", "Terminal", "iTerm2", "Rider", "IntelliJ IDEA" }, FirstPage = "github" },
+            new AppProfile { Name = "Browser", Apps = new List<string> { "Safari", "Google Chrome", "Firefox", "Arc", "Brave Browser" }, FirstPage = "player" },
+            new AppProfile { Name = "Spielen", Apps = new List<string> { "Steam", "steam_osx" }, Hold = new List<string> { "message", "download", "github", "claude", "reminder", "device", "copy", "other" } },
+#elif LINUX
+            new AppProfile { Name = "Coding", Apps = new List<string> { "code", "rider", "idea", "gnome-terminal-server", "konsole", "kitty", "alacritty" }, FirstPage = "github" },
+            new AppProfile { Name = "Browser", Apps = new List<string> { "firefox", "chrome", "chromium", "brave" }, FirstPage = "player" },
+            new AppProfile { Name = "Spielen", Apps = new List<string> { "steam", "steamwebhelper" }, Hold = new List<string> { "message", "download", "github", "claude", "reminder", "device", "copy", "other" } },
+#else
             new AppProfile { Name = "Coding", Apps = new List<string> { "code", "devenv", "rider64", "idea64", "WindowsTerminal", "pwsh", "powershell", "cmd" }, FirstPage = "github" },
             new AppProfile { Name = "Browser", Apps = new List<string> { "chrome", "msedge", "firefox", "brave", "opera" }, FirstPage = "player" },
             new AppProfile { Name = "Spielen", Apps = new List<string> { "steam", "EpicGamesLauncher" }, Hold = new List<string> { "message", "download", "github", "claude", "reminder", "device", "copy", "other" } },
+#endif
         };
     }
 

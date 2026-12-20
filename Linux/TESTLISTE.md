@@ -1,4 +1,4 @@
-# Testliste für Linux 2.0.0
+# Testliste für Linux 2.5.0
 
 Zum Abhaken auf **Bazzite** (KDE oder GNOME, Desktop-Modus) und **Ubuntu** (GNOME). Jeden Punkt einmal pro System prüfen. Klappt etwas nicht: kurz notieren, was passiert ist, und `~/.config/die-geile-insel/protokoll.txt` mitschicken.
 
@@ -139,22 +139,39 @@ Testmitteilung: `notify-send "Test" "Hallo von der Insel"`
 | 8. Weitere Seiten | | | |
 | 9. Wayland | | | |
 
-## Noch nicht übertragen (Version 2.3, nur Windows)
+## Neu in 2.5 (bisher ungeprüft)
 
-Diese Funktionen gibt es bisher nur unter Windows. Hier nichts testen – sie fehlen im Port noch:
+Alles hier ist nur gebaut, noch nie auf einem echten Gerät gestartet worden. Die Vorschau-Knöpfe in den Einstellungen zeigen jede Funktion mit erfundenen Daten.
 
-- Lautstärke pro App (Seite „Ton“)
-- Farbschemata für Animationen und Warte-Animationen (Leuchtrand, Polarlicht …)
-- Countdown, Regenwarnung und „Aufs Handy“ (Version 2.5)
-- Freier Farbwähler, Seite „Farbverläufe“ und Verläufe in der Island (Rand, Laden, Balken) (Version 2.5)
-- Warteschlange „Als Nächstes“ im Spotify-Player
-- Terminal-Seite
-- Umwandeln (JPG, PNG, PDF, ZIP, Kleiner) und „In der Nähe teilen“ beim Ziehen
-- Schüttel-Ablage
-- Spiegel (Kamera)
-- Mauszeiger-Effekte
-- Teleprompter
-- App-Profile
-- App-Bubbles (Testfunktion)
-- Ruhe-Player
-- Last.fm-Scrobbling
+- [ ] Erster Start mit leerem Datenordner: die große Einführung läuft von selbst, Katzen erst im Finale
+- [ ] Einführung über Einstellungen → Allgemein und über das Halte-Menü; einzelnes Kapitel abspielen; Antippen springt weiter, „Überspringen“ beendet
+- [ ] Bildschirm abstecken, auf dem die Insel sitzt: sie wandert auf den Hauptbildschirm bzw. den einzigen übrigen
+- [ ] Einstellungen → Animationen: pro Ereignis „Farben“ wählen; Abschnitt „Warten“ (KI, Claude, Download) mit Vorschau
+- [ ] Farbpunkt antippen öffnet den freien Farbwähler (Farbfeld, Regenbogen, Hex-Feld, zuletzt benutzt)
+- [ ] Seite „Farbverläufe“: eigenen Verlauf anlegen, Vorlage übernehmen; Rand, Laden und Balken im Verlauf
+- [ ] Werkzeuge → Terminal: Befehl ausführen (bash), `cd`, Strg+C bricht ab
+- [ ] Werkzeuge → Teleprompter: Text läuft, +/− ändert das Tempo („folgt der Stimme“ gibt es hier nicht)
+- [ ] Werkzeuge → Countdown: Eintrag anlegen, Pille und Konfetti am Tag selbst (Vorschau)
+- [ ] Wetter → Regenwarnung (Vorschau: Regen, Gewitter)
+- [ ] Werkzeuge → „Umwandeln: Datei wählen …“ (Ziehen aus dem Dateimanager geht unter X11 nicht): JPG, PNG, PDF, ZIP, Kleiner; Ergebnis neben dem Original und in der Ablage
+- [ ] „Aufs Handy“: QR-Code mit dem Handy im selben WLAN scannen, Datei lädt; Firewall-Nachfrage notieren
+- [ ] App-Profile: App 3 s vorne → Antippen öffnet die Startseite des Profils (nur X11, unter Wayland passiert nichts)
+- [ ] Ruhe-Player: Musik an, Rechner 1 min nicht anfassen (Einstellung „1 min“) → großes Cover und Uhr; Maus bewegen blendet ihn aus (nur X11)
+- [ ] Last.fm: eigenen API-Schlüssel eintragen, im Browser anmelden, ein Titel wird gescrobbelt
+
+## Nicht verfügbar
+
+Diese Funktionen gibt es nur unter Windows. Hier nichts testen:
+
+- Schüttel-Ablage – braucht die systemweite Mausabfrage beim Ziehen, die es hier nicht gibt
+- Mauszeiger-Effekte – brauchen ein klickdurchlässiges Fenster über allem, das Wayland so nicht erlaubt
+- App-Bubbles – brauchen Live-Bilder fremder Fenster (Windows-DWM)
+- Spiegel (Kamera) – braucht die Windows-Kamera-Schnittstelle
+- „In der Nähe teilen“ – ist ein Windows-Dialog; stattdessen gibt es „Aufs Handy“
+- Lautstärke pro App – braucht die Windows-Audiositzungen
+- Teleprompter „folgt der Stimme“ – braucht den Mikrofonpegel über Windows-Audio
+
+## Noch nicht übertragen
+
+- Warteschlange „Als Nächstes“ im kleinen Spotify-Player (im großen Player gibt es sie)
+- Claude-Büro (das Kapitel „Claude Code“ der Einführung zeigt dort einen Hinweis)
