@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace DynamicIsland
+{
+    /// <summary>Gemeinsame Rechnung für Countdowns: Datum lesen, Tage zählen, Text „in 3 Tagen“.</summary>
+    public static class Countdowns
+    {
+        public const string Glyph = "\uE823";   // Uhr mit Pfeil
+        public static readonly Color Tint = Color.FromRgb(255, 55, 95);
+        static readonly CultureInfo De = new CultureInfo("de-DE");
+
+        public static DateTime? DateOf(CountdownItem c) =>
+            DateTime.TryParseExact(c?.Date ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.Date : null;
+
+        public static int DaysLeft(CountdownItem c) => DateOf(c) is DateTime d ? (int)(d - DateTime.Today).TotalDays : int.MinValue;
+
+        /// <summary>Beispiele der Vorschau (nur im Speicher, nie gespeichert); null = echte Liste.</summary>
+        public static List<CountdownItem> Demo;
+        public static DateTime DemoUntil;
+
+        /// <summary>Kommende (und heutige) Countdowns, der nächste zuerst.</summary>
+        public static List<CountdownItem> Upcoming(Settings s) =>
+            ((Demo != null && DateTime.Now < DemoUntil ? Demo : null) ?? s?.Countdowns ?? new List<CountdownItem>()).Where(c => DaysLeft(c) >= 0).OrderBy(DaysLeft).ToList();
+
+        public static string DaysText(int d) => d switch { 0 => "Heute", 1 => "Morgen", _ => d + " Tage" };
+
+        public static string DateText(CountdownItem c) => DateOf(c) is DateTime d ? d.ToString("ddd, d. MMMM yyyy", De) : "";
+    }
+
+    /// <summary>
+    /// Seite „Countdown“: die nächsten Tage, auf die man wartet (Urlaub, Geburtstag …), als Karten mit großer Zahl.
+    /// Eintragen unter Einstellungen › Werkzeuge › Countdown.
+    /// </summary>
+    public sealed class CountdownActivity : Activity, IToolPage
+    {
+        readonly IslandWindow host;
+        string shownKey;
+
+        public CountdownActivity(IslandWindow h)
+        {
+            host = h;
+            Id = "countdown";
+            Priority = 1;
+        }
+
+        public override double CompactWidth => 200;
+        public override Size ExpandedSize => new Size(420, 240);
+
+        public override FrameworkElement BuildCompact() =>
+            Ui.Row3(Ui.HStack(7, Ui.Glyph(Countdowns.Glyph, 14, Ui.Br(Countdowns.Tint)), Ui.Text("Countdown", 13, Ui.White)), null, null, new Thickness(13, 0, 15, 0));
+
+        public override FrameworkElement BuildMinimal() => Ui.Glyph(Countdowns.Glyph, 14, Ui.Br(Countdowns.Tint));
+
+        static string Key(List<CountdownItem> l) => DateTime.Today.ToString("yyyyMMdd") + string.Join("|", l.Select(c => c.Name + "@" + c.Date));
+
+        public override FrameworkElement BuildExpanded()
+        {
+            var list = Countdowns.Upcoming(host.Settings).Take(4).ToList();
+            shownKey = Key(list);
+            var root = new Grid { Margin = new Thickness(24, 10, 24, 12) };
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var title = Ui.Text("Countdown", 19, Ui.White);
+            title.VerticalAlignment = VerticalAlignment.Center;
+            var gear = Ui.CircleButton("\uE710", () => host.OpenSetup("tools"), 30);   // Plus
+            gear.ToolTip = "Countdown hinzufügen";
+            Grid.SetColumn(gear, 1);
+            head.Children.Add(title);
+            head.Children.Add(gear);
+            root.Children.Add(head);
+
+            if (list.Count == 0)
+            {
+                var empty = Ui.EmptyState(Countdowns.Glyph, "Noch keine Countdowns", "Hinzufügen", () => host.OpenSetup("tools"));
+                Grid.SetRow(empty, 1);
+                root.Children.Add(empty);
+                return root;
+            }
+
+            bool two = list.Count > 2;
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = two ? 2 : 1, Rows = two ? (list.Count + 1) / 2 : list.Count, Margin = new Thickness(-4, 8, -4, 0) };
+            Grid.SetRow(grid, 1);
+            foreach (var c in list) grid.Children.Add(Card(c, two));
+            root.Children.Add(grid);
+            return root;
+        }
+
+        FrameworkElement Card(CountdownItem c, bool small)
+        {
+            int d = Countdowns.DaysLeft(c);
+            bool today = d == 0;
+            var num = Ui.Text(today ? "🎉" : d.ToString(), small ? 24 : 30, Ui.White, false, true);
+            num.FontWeight = FontWeights.SemiBold;
+            num.HorizontalAlignment = HorizontalAlignment.Center;
+            var unit = Ui.Text(today ? "Heute" : d == 1 ? "Tag" : "Tage", 10.5, Ui.Br(Colors.White, 200), false);
+            unit.HorizontalAlignment = HorizontalAlignment.Center;
+            var badge = new Border
+            {
+                Width = small ? 58 : 66, CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 6, 0, 6),
+                Background = Schemes.Gradient(new[] { Countdowns.Tint, Color.FromRgb(255, 159, 10) }, 0, 255, 45),
+                Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { num, unit } }
+            };
+            var name = Ui.Text(c.Name, small ? 13.5 : 15, Ui.White);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            var date = Ui.Text(Countdowns.DateText(c), small ? 11 : 12, Ui.Dim, false);
+            date.TextTrimming = TextTrimming.CharacterEllipsis;
+            var texts = Ui.VStack(1, name, date);
+            texts.Margin = new Thickness(11, 0, 4, 0);
+            texts.VerticalAlignment = VerticalAlignment.Center;
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(texts, 1);
+            g.Children.Add(badge);
+            g.Children.Add(texts);
+            return new Border { CornerRadius = new CornerRadius(16), Background = Ui.Br(Colors.White, 14), Padding = new Thickness(7, 0, 10, 0), Margin = new Thickness(4, 3, 4, 3), Child = g };
+        }
+
+        public override void Update()
+        {
+            // um Mitternacht oder nach Änderungen in den Einstellungen neu aufbauen
+            if (host.IsShown(this) && Key(Countdowns.Upcoming(host.Settings).Take(4).ToList()) != shownKey) host.Rebuild(this);
+        }
+    }
+
+    /// <summary>Kleine Pille mit dem nächsten Countdown („Urlaub · 3 Tage“), nur wenn in den Einstellungen gewünscht.</summary>
+    public sealed class CountdownPillActivity : Activity
+    {
+        readonly IslandWindow host;
+        string shown;
+
+        public CountdownPillActivity(IslandWindow h)
+        {
+            host = h;
+            Id = "countdown-pill";
+            Priority = 0;
+        }
+
+        public override bool CanExpand => false;
+        public override double CompactWidth => 230;
+
+        CountdownItem Next => Countdowns.Upcoming(host.Settings).FirstOrDefault();
+
+        string Text(CountdownItem c) => c == null ? "" : c.Name + "|" + Countdowns.DaysText(Countdowns.DaysLeft(c));
+
+        public override FrameworkElement BuildCompact()
+        {
+            var c = Next;
+            shown = Text(c);
+            var name = Ui.Text(c?.Name ?? "Countdown", 13, Ui.White);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            var right = Ui.Text(c == null ? "" : Countdowns.DaysText(Countdowns.DaysLeft(c)), 13, Ui.Br(Countdowns.Tint), false, true);
+            return Ui.Row3(Ui.HStack(7, Ui.Glyph(Countdowns.Glyph, 14, Ui.Br(Countdowns.Tint)), name), null, right, new Thickness(13, 0, 15, 0));
+        }
+
+        public override FrameworkElement BuildMinimal() => Ui.Glyph(Countdowns.Glyph, 14, Ui.Br(Countdowns.Tint));
+
+        public override void Update()
+        {
+            if (Text(Next) != shown) host.Rebuild(this);
+        }
+
+        public override bool OnTap() { host.ShowCountdown(); return true; }
+    }
+}

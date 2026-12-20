@@ -3486,6 +3486,7 @@ namespace DynamicIsland
                     if (!(expandedAct is ShelfActivity)) dragOpened = true;
                     ShowShelf();
                     ShelfAct().Tools = Settings.DropTools && HasFiles(e.Data);   // Teilen · Umwandeln (Werkzeuge.cs)
+                    ShelfAct().Phone = Settings.PhoneShare && HasFiles(e.Data);   // Aufs Handy (Extras.cs)
                     ShelfAct().BeginDrop(Settings.ObsidianEnabled && Obsidian.VaultPath(Settings) != null);
                     return;
                 }
@@ -3528,7 +3529,7 @@ namespace DynamicIsland
                     shelfDrag = false;
                     var sa = ShelfAct();
                     bool toObs = sa.ObsidianZone != null && CursorOver(sa.ObsidianZone);
-                    string tool = sa.ShareZone != null && CursorOver(sa.ShareZone) ? "share" : sa.ConvertZone != null && CursorOver(sa.ConvertZone) ? "convert" : null;
+                    string tool = sa.ShareZone != null && CursorOver(sa.ShareZone) ? "share" : sa.ConvertZone != null && CursorOver(sa.ConvertZone) ? "convert" : sa.PhoneZone != null && CursorOver(sa.PhoneZone) ? "phone" : null;
                     sa.EndDrop();
                     if (toObs) { SaveToObsidian(e.Data); return; }
                     if (tool != null && DropTool(tool, e.Data)) return;   // Werkzeuge.cs
@@ -6227,6 +6228,7 @@ namespace DynamicIsland
             FitWindow();
             if (alertQueue.Count > 0 && tickCount % 4 == 0) Relayout();   // nächsten Hinweis aus der Warteschlange holen
             if (tickCount % 4 == 0) CheckWaitRim();   // Leuchtrand während Wartezeiten (Farben.cs)
+            ExtrasTick();   // Countdown, Regen (Extras.cs)
             if (tickCount % 4 == 0) UpdateAlertStack();   // Hinweise unter der Island (mehrere gleichzeitig)
             // Musik für die Katzen: läuft etwas (Windows-Player oder Spotify), wie laut gerade
             bool music = !Demo && (Media.Playing || (Spotify.Connected && Spotify.Playing));
@@ -7670,6 +7672,7 @@ namespace DynamicIsland
         string OnApiQuery(string path, NameValueCollection q)
         {
             if (path.StartsWith("/monitor")) return Dispatcher.Invoke(MonitorState);   // für die Monitor-Tests
+            if (path.StartsWith("/phone")) return Dispatcher.Invoke(PhoneState);   // für die Tests von „Aufs Handy“ (Extras.cs)
             if (!path.StartsWith("/state")) return null;
             return Dispatcher.Invoke(() =>
             {
@@ -7883,6 +7886,7 @@ namespace DynamicIsland
                 if (q["open"] != "0") ShowShelf(); else { var sa = activities.OfType<ShelfActivity>().FirstOrDefault(); if (sa != null) Rebuild(sa); }
                 return;
             }
+            if (path.StartsWith("/test") && ExtrasTest(q["event"], q)) return;   // countdown, rain, phone (Extras.cs)
             if (path.StartsWith("/test") && SchemeTestRoute(q["event"], q)) return;   // Farbschemata: scheme, aiwait (Farben.cs)
             if (path.StartsWith("/test") && q["event"] == "site") { TestSiteLogo(q["title"] ?? ""); return; }   // Webseiten-Logo für einen Fenstertitel prüfen (speichert site-logo.png)
             if (path.StartsWith("/test")) { var tk = q["event"] ?? "message"; TestEvent(tk, EventColor(tk, Ui.Blue)); return; }   // Ereignis-Animation vorführen (?event=claude|timer|download|copy|message|device)

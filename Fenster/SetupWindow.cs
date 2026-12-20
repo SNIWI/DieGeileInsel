@@ -72,6 +72,7 @@ namespace DynamicIsland
             new Page { Group = "Island",            Key = "pages",     Title = "Seiten & Widgets", Glyph = "\uF0E2", Tint = Ui.Teal, Subtitle = "Seiten zum Wischen sortieren, entfernen und mit Widgets bestücken" },
             new Page { Group = "Island",            Key = "keys",      Title = "Tastenkürzel", Glyph = "\uE765", Tint = Ui.Gray,   Subtitle = "Funktionen von überall aufrufen" },
             new Page { Group = "Hinweise & Effekte", Key = "alerts",   Title = "Hinweise",     Glyph = "\uEA8F", Tint = Ui.Red,    Subtitle = "Design, was oben kurz angezeigt wird und in welcher Reihenfolge" },
+            new Page { Group = "Hinweise & Effekte", Key = "gradients", Title = "Farbverläufe", Glyph = "\uE790", Tint = Ui.Pink, Subtitle = "Eigene Verläufe, Farbwähler, Rand der Island" },
             new Page { Group = "Hinweise & Effekte", Key = "anim",     Title = "Animationen",  Glyph = "\uE945", Tint = Ui.Orange, Subtitle = "Licht-Effekt und was pro Ereignis passiert" },
             new Page { Group = "Persönlich",        Key = "cats",      Title = "Katzen",       Glyph = "\U0001F431", Emoji = true, Subtitle = "Deine Begleiter neben der Island" },
             new Page { Group = "Persönlich",        Key = "obsidian",  Title = "Obsidian",     Glyph = "", Tint = Obsidian.Purple, Subtitle = "Texte, Links und Dateien auf die Island ziehen – landen in deiner Notiz" },
@@ -88,7 +89,7 @@ namespace DynamicIsland
             new Page { Group = "Arbeiten",          Key = "github",    Title = "GitHub",       Glyph = GitHubActivity.Glyph, Logo = s => Logos.GitHub(s), Tint = Color.FromRgb(0x24, 0x29, 0x2F), Subtitle = "CI-Läufe, Pull Requests, Reviews und Benachrichtigungen" },
             new Page { Group = "Arbeiten",          Key = "focus",     Title = "Fokus",        Glyph = FocusActivity.Glyph, Tint = FocusActivity.Tint, Subtitle = "Hinweise zurückhalten, solange du dich konzentrierst" },
             new Page { Group = "Arbeiten",          Key = "system",    Title = "Systemmonitor", Glyph = SystemActivity.Glyph, Tint = SystemActivity.Tint, Subtitle = "CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk" },
-            new Page { Group = "Arbeiten",          Key = "tools",     Title = "Werkzeuge",     Glyph = "\uE90F", Tint = Ui.Orange, Subtitle = "Terminal, Umwandeln, Spiegel, Teleprompter, Profile, Last.fm" },
+            new Page { Group = "Arbeiten",          Key = "tools",     Title = "Werkzeuge",     Glyph = "\uE90F", Tint = Ui.Orange, Subtitle = "Terminal, Umwandeln, Aufs Handy, Countdown, Spiegel, Teleprompter, Profile, Last.fm" },
             new Page { Group = "KI",                Key = "ai",       Title = "KI",           Glyph = "\uE8BD", Tint = Ui.Purple, Subtitle = "Gemini-Chat, Text-Drop-Zone und Texterkennung" },
             new Page { Group = "KI",                Key = "claude",    Title = "Claude",       Glyph = "\uE945", Logo = s => Logos.Claude(s, 1, Colors.White), Tint = ClaudeTracker.Orange, Subtitle = "Sehen, was Claude Code gerade macht – und wie lange schon" },
             new Page { Group = "Erweitern",         Key = "extensions", Title = "Erweiterungen", Glyph = "", Tint = Ui.Blue, Subtitle = "Eigene Skripte, die Pillen und Hinweise zeigen und auf die Island reagieren" },
@@ -394,6 +395,7 @@ namespace DynamicIsland
             {
                 case "general": BuildGeneral(root); break;
                 case "anim": BuildAnim(root); break;
+                case "gradients": BuildGradients(root); break;   // SetupVerlaeufe.cs
                 case "overview": BuildOverview(root); break;
                 case "alerts": BuildAlerts(root); break;
                 case "cats": BuildCats(root); break;
@@ -1415,7 +1417,7 @@ namespace DynamicIsland
 
             // ---------- Warten und eigene Farbschemata (SetupFarben.cs) ----------
             WaitSection(root);
-            CustomSchemeSection(root);
+            GradientLink(root);   // SetupVerlaeufe.cs
 
             // ---------- Laden & Laptop ----------
             root.Children.Add(Header("Laden & Laptop"));
@@ -1652,7 +1654,6 @@ namespace DynamicIsland
             dot.MouseLeftButtonUp += (o, e) =>
             {
                 e.Handled = true;   // nicht zugleich auf- oder zuklappen
-                var cm = new ContextMenu();
                 void Pick(string hex)
                 {
                     s.AnimColors ??= new Dictionary<string, string>();
@@ -1661,20 +1662,7 @@ namespace DynamicIsland
                     dot.Background = EventDotBrush(k, c);
                     host.TestEvent(k, c);
                 }
-                var std = new MenuItem { Header = "Standardfarbe" };
-                std.Click += (o2, e2) => Pick(null);
-                cm.Items.Add(std);
-                cm.Items.Add(new Separator());
-                foreach (var (hex, label) in AnimPalette)
-                {
-                    var h = hex;
-                    CatStyle.TryColor(h, out var col);
-                    var mi = new MenuItem { Header = label, Icon = new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = Ui.Br(col) } };
-                    mi.Click += (o2, e2) => Pick(h);
-                    cm.Items.Add(mi);
-                }
-                cm.PlacementTarget = dot;
-                cm.IsOpen = true;
+                ColorPicker.Show((FrameworkElement)o, s.AnimColors.TryGetValue(k, out var curHex) ? curHex : ColorPicker.Hex(c), s, Pick, () => Pick(null));
             };
             FrameworkElement row = null;
             FrameworkElement Body()
@@ -1769,6 +1757,12 @@ namespace DynamicIsland
             charge.Children.Add(Divider());
             charge.Children.Add(new Border { Height = 8 });
             charge.Children.Add(ChipLine("Farbe", colorChips));
+            Border ownCharge = null;
+            ownCharge = SmallButton("Eigene Farbe …", () => ColorPicker.Show(ownCharge, s.ChargeColor ?? "#30D158", s, hex => { s.ChargeColor = hex; s.Save(); TestCharge(); string p = page; Later(() => ShowPage(p)); }));
+            var ownRow = ButtonRow(ownCharge);
+            ownRow.Margin = new Thickness(16, 0, 12, 8);
+            charge.Children.Add(ownRow);
+            charge.Children.Add(ChipLine("Verlauf", SchemeChips(() => s.ChargeScheme ?? "", v => { s.ChargeScheme = v; host.ApplyIslandRim(); TestCharge(); })));   // SetupFarben.cs
             charge.Children.Add(Divider());
             var fullSteps = new[] { 80, 90, 100 };
             FrameworkElement fullRow = null;
@@ -1948,7 +1942,6 @@ namespace DynamicIsland
                 };
                 dot.MouseLeftButtonUp += (o, e) =>
                 {
-                    var cm = new ContextMenu();
                     void Pick(string hex)
                     {
                         map.Keys.Where(k => string.Equals(k, n, StringComparison.OrdinalIgnoreCase)).ToList().ForEach(k => map.Remove(k));
@@ -1957,20 +1950,7 @@ namespace DynamicIsland
                         if (hex != null && CatStyle.TryColor(hex, out var col)) host.Glow(col, host.GlowStyleFor(evt));
                         Later(() => ShowPage("anim"));
                     }
-                    var std = new MenuItem { Header = "Standardfarbe" };
-                    std.Click += (o2, e2) => Pick(null);
-                    cm.Items.Add(std);
-                    cm.Items.Add(new Separator());
-                    foreach (var (hex, label) in AnimPalette)
-                    {
-                        var h = hex;
-                        CatStyle.TryColor(h, out var col);
-                        var mi = new MenuItem { Header = label, Icon = new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = Ui.Br(col) } };
-                        mi.Click += (o2, e2) => Pick(h);
-                        cm.Items.Add(mi);
-                    }
-                    cm.PlacementTarget = dot;
-                    cm.IsOpen = true;
+                    ColorPicker.Show((FrameworkElement)o, map.FirstOrDefault(p => string.Equals(p.Key, n, StringComparison.OrdinalIgnoreCase)).Value ?? ColorPicker.Hex(custom ?? fallback), s, Pick, () => Pick(null));
                 };
                 var label = Ui.HStack(0, dot, Ui.Text(n, 14, Ui.White, false),
                     Ui.Text(custom.HasValue ? "" : "  Standard", 12, Ui.Dim, false));
@@ -2067,7 +2047,12 @@ namespace DynamicIsland
             vis.Children.Add(ToggleRow("Eigene Seite „Wetter“", s.Pages?.Contains("weather") == true, v => SetIslandPage("weather", v), out _));
             vis.Children.Add(Divider());
             vis.Children.Add(ToggleRow("In der kleinen Ansicht neben der Uhr", s.WeatherEnabled, v => { s.WeatherEnabled = v; Apply(); }, out _));
+            vis.Children.Add(Divider());
+            vis.Children.Add(ToggleRow("Warnung vor Regen und Gewitter (bis 30 Minuten vorher)", s.RainAlert, v => { s.RainAlert = v; s.Save(); }, out _));
+            vis.Children.Add(Divider());
+            vis.Children.Add(ButtonRow(SmallButton("Vorschau: Regen", () => host.TestApi("/test?event=rain&min=10")), SmallButton("Vorschau: Gewitter", () => host.TestApi("/test?event=rain&min=20&thunder=1"))));
             root.Children.Add(Card(vis));
+            root.Children.Add(Footer("Die Warnung fragt alle 15 Minuten bei Open-Meteo nach und kommt höchstens alle 2 Stunden, nicht wenn es schon regnet."));
 
             root.Children.Add(Header("Ort"));
             var g = new StackPanel();
@@ -2465,11 +2450,12 @@ namespace DynamicIsland
         }
 
         /// <summary>Zeile mit Titel und runden Farbfeldern darunter.</summary>
-        static FrameworkElement ColorRow(string label, string[] colors, string current, Action<string> pick)
+        FrameworkElement ColorRow(string label, string[] colors, string current, Action<string> pick)
         {
             var sp = new StackPanel { Margin = new Thickness(16, 12, 12, 6) };
             sp.Children.Add(Ui.Text(label, 14.5, Ui.White, false));
             var sw = Swatches(colors, current, false, pick);
+            if (sw is WrapPanel wp) wp.Children.Add(CustomSwatch(current, !colors.Contains(current ?? "", StringComparer.OrdinalIgnoreCase), pick));   // Farbwaehler.cs
             ((FrameworkElement)sw).Margin = new Thickness(-4, 8, 0, 0);
             sp.Children.Add(sw);
             return sp;

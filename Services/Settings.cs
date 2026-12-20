@@ -24,6 +24,13 @@ namespace DynamicIsland
         public string Style { get; set; }
     }
 
+    /// <summary>Countdown bis zu einem Tag, z. B. „Urlaub“ am 14.02. (Datum als yyyy-MM-dd).</summary>
+    public sealed class CountdownItem
+    {
+        public string Name { get; set; } = "";
+        public string Date { get; set; } = "";
+    }
+
     /// <summary>Eigenes Farbschema für Licht-Effekte und Warte-Animationen: Name und 2–5 Farben (Hex).</summary>
     public sealed class ColorScheme
     {
@@ -148,6 +155,14 @@ namespace DynamicIsland
         public string ChargeAnimSpeed { get; set; } = "normal";
         /// <summary>Farbe von Füllung und „Lädt“ beim Laden (Hex, leer = Grün).</summary>
         public string ChargeColor { get; set; }
+        /// <summary>Farbverlauf statt der Ladefarbe (Schlüssel eines Farbschemas, leer = einfarbig).</summary>
+        public string ChargeScheme { get; set; } = "";
+        /// <summary>Feiner Rand um die Island im Farbverlauf (Schlüssel eines Farbschemas, leer = aus).</summary>
+        public string IslandRim { get; set; } = "";
+        /// <summary>Balken in der Akzentfarbe (Timer, Downloads …) im Farbverlauf (leer = einfarbig).</summary>
+        public string AccentScheme { get; set; } = "";
+        /// <summary>Zuletzt im Farbwähler übernommene Farben (höchstens 8).</summary>
+        public List<string> RecentColors { get; set; } = new List<string>();
         /// <summary>Wo die Lade-Anzeige erscheint: island (in der Island), left / right (eigene Pille am Bildschirmrand oben).</summary>
         public string ChargePlace { get; set; } = "island";
         /// <summary>Notch-Modus: Die Island klebt oben am Bildschirmrand – oben flach, nur unten abgerundet (wie beim MacBook).</summary>
@@ -435,6 +450,15 @@ namespace DynamicIsland
         public double PrompterSpeed { get; set; } = 1.0;
         public bool PrompterVoice { get; set; }
         public double PrompterSize { get; set; } = 17;
+        /// <summary>Countdowns (Seite „Countdown“), der nächste auf Wunsch als kleine Pille; am Tag selbst ein Hinweis.</summary>
+        public List<CountdownItem> Countdowns { get; set; } = new List<CountdownItem>();
+        public bool CountdownPill { get; set; }
+        /// <summary>Tag, an dem der Hinweis „Heute ist …“ schon kam (yyyy-MM-dd), damit er nur einmal erscheint.</summary>
+        public string CountdownShown { get; set; } = "";
+        /// <summary>Warnt vor Regen oder Gewitter in den nächsten 30 Minuten (Open-Meteo, alle 15 Minuten).</summary>
+        public bool RainAlert { get; set; } = true;
+        /// <summary>Beim Ziehen auf die Island: Fläche „Aufs Handy“ (QR-Code, Download über das eigene WLAN).</summary>
+        public bool PhoneShare { get; set; } = true;
         /// <summary>App-Profile: Startseite und Hinweis-Filter je nach App im Vordergrund.</summary>
         public bool ProfilesOn { get; set; }
         public List<AppProfile> Profiles { get; set; } = AppProfile.Defaults();
@@ -691,6 +715,9 @@ namespace DynamicIsland
             s.WaitStyles ??= new Dictionary<string, string>();
             s.WaitSchemes ??= new Dictionary<string, string>();
             s.CustomSchemes ??= new List<ColorScheme>();
+            s.Countdowns ??= new List<CountdownItem>();
+            s.RecentColors ??= new List<string>();
+            s.Countdowns.RemoveAll(c => c == null || string.IsNullOrWhiteSpace(c.Name));
             s.CustomSchemes.RemoveAll(c => c == null || string.IsNullOrWhiteSpace(c.Name));
             foreach (var c in s.CustomSchemes) c.Colors ??= new List<string>();
             s.Profiles ??= AppProfile.Defaults();

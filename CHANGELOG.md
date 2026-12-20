@@ -6,6 +6,14 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ### Neu
 
+- **Freier Farbwähler** überall, wo man Farben wählt (Ereignisse, Farbe pro App und Gerät, Akzent, Spotify, Laden, eigene Verläufe): Farbfeld, Regenbogen-Regler, Hex-Wert, zehn schnelle Farben und die zuletzt benutzten.
+- **Seite „Farbverläufe“** (Einstellungen › Hinweise & Effekte): eigene Verläufe mit 2–5 Farben bauen, mit Vorschau als Balken und als Pille mit drehendem Rand, Umdrehen, Testen und Löschen. Alle fertigen Verläufe zum Ansehen, „Als Vorlage nehmen“ kopiert einen zu den eigenen.
+- **Verläufe in der Island:** feiner Rand im Verlauf um die ganze Island, Akku-Füllung beim Laden und Fortschrittsbalken in der Akzentfarbe (Downloads, Timer) im Verlauf. Standard: aus, alles wie bisher.
+- **Countdown** (Einstellungen › Werkzeuge, eigene Seite und Kachel): Tage bis Urlaub, Geburtstag oder Abgabe als Karten mit großer Zahl, der nächste auf Wunsch als kleine Pille. Am Tag selbst einmal ein Hinweis mit buntem Lichtring.
+- **Regenwarnung** (Einstellungen › Wetter, an): „Regen in etwa 10 Minuten“ oder „Gewitter in etwa 20 Minuten“. Fragt alle 15 Minuten bei Open-Meteo nach, warnt höchstens alle 2 Stunden und nicht, wenn es schon regnet.
+- **Aufs Handy**: Beim Ziehen einer Datei auf die Island gibt es die Fläche „Aufs Handy“. Ein QR-Code führt das Handy direkt zur Datei, über das eigene WLAN, ohne Cloud und ohne Konto. Der Link hat einen zufälligen Schlüssel und gilt 10 Minuten. Beim ersten Mal fragt die Windows-Firewall.
+- **14 weitere fertige Farbschemata**: Polarlicht, Neon, Feuer, Eis, Pastell, Galaxie, Kirschblüte, Gold, Minze, Lava, Herbst, Mitternacht, Bonbon und Synthwave.
+- Test-Routen: `countdown&demo=1|today=1|pill=1`, `rain&min=…&thunder=1|check=1`, `phone&demo|file=…|off=1`, Abfrage `/phone`
 - **Farbschemata für Animationen** (Einstellungen › Animationen):
   - Jedes Ereignis kann statt einer Farbe ein Farbschema bekommen: Gemini, Regenbogen, Sonnenuntergang, Ozean, Wald, Akzentfarbe oder ein eigenes. Die Licht-Effekte (Umlauf, Schein, Glanz, Rahmen) laufen dann im Farbverlauf.
   - Neuer Abschnitt „Warten“ mit Stil und Farben für „KI antwortet“, „Claude arbeitet“ und „Umwandeln / Download läuft“. Stile: Balken, Leuchtrand (ein farbiger Rand dreht sich um die Island), Polarlicht, hüpfende Punkte, farbiger Text, bei Claude der Kreis.

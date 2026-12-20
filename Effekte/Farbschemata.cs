@@ -25,6 +25,20 @@ namespace DynamicIsland
             ("sunset",  "Sonnenuntergang", new[] { H("#FF9F0A"), H("#FF375F"), H("#BF5AF2") }),
             ("ocean",   "Ozean",           new[] { H("#30D5C8"), H("#0A84FF"), H("#5E5CE6") }),
             ("forest",  "Wald",            new[] { H("#A8E063"), H("#30D158"), H("#00C7BE") }),
+            ("aurora",   "Polarlicht",  new[] { H("#00FFA3"), H("#00C2FF"), H("#7B61FF") }),
+            ("neon",     "Neon",        new[] { H("#FF2D95"), H("#7A5CFF"), H("#00E5FF") }),
+            ("fire",     "Feuer",       new[] { H("#FFD60A"), H("#FF9F0A"), H("#FF453A") }),
+            ("ice",      "Eis",         new[] { H("#E0F7FF"), H("#64D2FF"), H("#0A84FF") }),
+            ("pastel",   "Pastell",     new[] { H("#FFB3C7"), H("#C9B6FF"), H("#A6E3FF"), H("#B8F2C8") }),
+            ("galaxy",   "Galaxie",     new[] { H("#5B3CC4"), H("#9B59F5"), H("#FF6AC1") }),
+            ("sakura",   "Kirschblüte", new[] { H("#FFD1E3"), H("#FF8FB8"), H("#E85D9F") }),
+            ("gold",     "Gold",        new[] { H("#FFE29A"), H("#FFC23D"), H("#D4920F") }),
+            ("mint",     "Minze",       new[] { H("#B6F5D8"), H("#4BE3AC"), H("#00B894") }),
+            ("lava",     "Lava",        new[] { H("#FF6B00"), H("#FF2E2E"), H("#B3001B") }),
+            ("autumn",   "Herbst",      new[] { H("#FFB347"), H("#E8743B"), H("#A0522D") }),
+            ("midnight", "Mitternacht", new[] { H("#4361EE"), H("#3A0CA3"), H("#7209B7") }),
+            ("candy",    "Bonbon",      new[] { H("#FF7EB3"), H("#FFD86F"), H("#7AF0FF") }),
+            ("synth",    "Synthwave",   new[] { H("#F72585"), H("#FF9E00"), H("#4CC9F0") }),
         };
 
         /// <summary>Alle wählbaren Schemata (fertige, Akzentfarbe, eigene) – ohne „einfarbig“.</summary>

@@ -144,6 +144,8 @@ Diese Funktionen gibt es bisher nur unter Windows. Hier nichts testen – sie fe
 
 - Lautstärke pro App (Seite „Ton“)
 - Farbschemata für Animationen und Warte-Animationen (Leuchtrand, Polarlicht …)
+- Countdown, Regenwarnung und „Aufs Handy“ (Version 2.5)
+- Freier Farbwähler, Seite „Farbverläufe“ und Verläufe in der Island (Rand, Laden, Balken) (Version 2.5)
 - Warteschlange „Als Nächstes“ im Spotify-Player
 - Terminal-Seite
 - Umwandeln (JPG, PNG, PDF, ZIP, Kleiner) und „In der Nähe teilen“ beim Ziehen

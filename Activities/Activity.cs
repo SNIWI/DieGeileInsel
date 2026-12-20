@@ -115,7 +115,8 @@ namespace DynamicIsland
             }
         }
 
-        Brush BarBrush() => BarColors != null && BarColors.Length > 0 ? Schemes.Gradient(BarColors) : Acc();
+        Brush BarBrush() => BarColors != null && BarColors.Length > 0 ? Schemes.Gradient(BarColors)
+            : Accent == Ui.Accent && Ui.AccentColors != null && Ui.AccentColors.Length >= 2 ? Schemes.Gradient(Ui.AccentColors) : Acc();
 
         SolidColorBrush Acc()
         {
