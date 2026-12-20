@@ -25,6 +25,9 @@ class BannerView(c: Context, private val island: IslandView) : LinearLayout(c) {
         private set
     var glowColor = Colors.GREEN
         private set
+    /** Leuchten im Farbverlauf (Einstellung oder Hinweis selbst); null = eine Farbe */
+    var glowColors: IntArray? = null
+        private set
 
     private val icon = ImageBox(c)
     private val header = Ui.text(c, "", 12f, Colors.TEXT2)
@@ -100,17 +103,22 @@ class BannerView(c: Context, private val island: IslandView) : LinearLayout(c) {
         icon.bitmap = null; icon.drawable = null; icon.glyph = null; icon.badge = null; icon.fill = 0
         ring.visibility = GONE; replyBtn.visibility = GONE; actionBtn.visibility = GONE
         body.visibility = VISIBLE; header.visibility = VISIBLE
+        header.setTextColor(Colors.TEXT2)
         time.text = ""
+        glowColors = (a as? Alert.Info)?.glow ?: Schemes.colors(Prefs.glowScheme)
         when (a) {
             is Alert.Note -> {
                 header.text = a.app
                 time.text = Ui.ago(a.time)
                 title.text = a.title.ifBlank { a.app }
                 body.text = a.text
-                if (a.picture != null) { icon.bitmap = a.picture; icon.radiusFrac = .5f; icon.badge = a.appIcon }
+                val logo = a.logo
+                if (a.picture != null) { icon.bitmap = a.picture; icon.radiusFrac = .5f; icon.badge = if (logo != null) GlyphDrawable(logo, a.logoColor) else a.appIcon }
+                else if (logo != null) { icon.drawable = GlyphDrawable(logo, a.logoColor); icon.radiusFrac = .5f }
                 else { icon.drawable = a.appIcon; icon.radiusFrac = .22f }
                 replyBtn.visibility = if (a.reply != null && !replying) VISIBLE else GONE
-                glowColor = if (a.color != 0) a.color or 0xFF000000.toInt() else Colors.BLUE
+                glowColor = if (logo != null) a.logoColor else if (a.color != 0) a.color or 0xFF000000.toInt() else Colors.BLUE
+                if (logo != null) header.setTextColor(Colors.mix(a.logoColor, Colors.TEXT, .3f))
             }
             is Alert.Charging -> {
                 header.visibility = GONE; body.visibility = GONE
@@ -167,6 +175,7 @@ class BannerView(c: Context, private val island: IslandView) : LinearLayout(c) {
                 if (!Hub.launch(a.open)) Hub.launchApp(a.pkg)
                 Hub.dismissAlert()
             }
+            is Alert.Info -> { val t = a.onTap; Hub.dismissAlert(); t?.invoke() }
             else -> Hub.dismissAlert()
         }
     }

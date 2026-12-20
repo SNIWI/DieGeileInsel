@@ -50,6 +50,8 @@ class MainActivity : Activity() {
         setContentView(scroll)
         build()
         handleSection(intent)
+        // beim allerersten Start: Einführung
+        if (!Prefs.introDone) IntroActivity.start(this)
     }
 
     override fun onDestroy() {
@@ -92,6 +94,8 @@ class MainActivity : Activity() {
 
         card(null) {
             switch("Insel anzeigen", "Schwarze Pille oben auf dem Bildschirm", { Prefs.enabled }) { Prefs.enabled = it; if (it) Prefs.hidden = false; InselApp.syncService(this@MainActivity) }
+            divider()
+            link("Einführung abspielen") { IntroActivity.start(this@MainActivity) }
         }
 
         // ---------- Einrichtung ----------
@@ -157,11 +161,15 @@ class MainActivity : Activity() {
             divider()
             switch("Haptik", "Kurzes Vibrieren beim Antippen", { Prefs.haptics }) { Prefs.haptics = it }
         }
+        buildColors()
+        buildCat()
 
         // ---------- Aktivitäten ----------
         section("alerts", "Live-Aktivitäten und Hinweise")
         card(null) {
             switch("Musik", "Cover und Balken in der Pille, Player in der Island", { Prefs.music }) { Prefs.music = it }
+            divider()
+            switch("Songtexte", "Mitlaufende Songtexte im Player (LRCLIB, fragt nur Titel, Interpret und Länge)", { Prefs.lyrics }) { Prefs.lyrics = it }
             divider()
             switch("Mitteilungen", "Neue Mitteilungen kurz aufklappen", { Prefs.notifications }) { Prefs.notifications = it }
             divider()
@@ -174,6 +182,8 @@ class MainActivity : Activity() {
             switch("Bluetooth", "Kopfhörer und Geräte beim Verbinden", { Prefs.bluetooth }) { Prefs.bluetooth = it }
             divider()
             switch("Downloads und Fortschritt", "Fortschritt aus Mitteilungen als Ring in der Pille", { Prefs.progress }) { Prefs.progress = it }
+            divider()
+            switch("Discord-Sprachkanal", "Laufender Sprachkanal als Pille mit Dauer und Auflegen", { Prefs.discordVoice }) { Prefs.discordVoice = it; if (!it) Hub.setVoice(null) }
         }
         card(null) {
             title("Apps stummschalten")
@@ -198,7 +208,7 @@ class MainActivity : Activity() {
         card(null) {
             val all = listOf(
                 "home" to "Übersicht", "player" to "Player", "weather" to "Wetter", "calendar" to "Kalender",
-                "timer" to "Timer", "todo" to "To Do", "notes" to "Notiz", "inbox" to "Mitteilungen",
+                "timer" to "Timer", "countdown" to "Countdown", "todo" to "To Do", "notes" to "Notiz", "inbox" to "Mitteilungen",
             )
             all.forEachIndexed { i, (id, name) ->
                 if (i > 0) divider()
@@ -235,11 +245,16 @@ class MainActivity : Activity() {
             }
             Hub.listen(l); hubListeners += l; l(Change.WEATHER)
         }
+        card(null) {
+            switch("Regenwarnung", "Warnt bis 30 Minuten vorher (Open-Meteo), höchstens alle 2 Stunden", { Prefs.rainAlert }) { Prefs.rainAlert = it }
+        }
+
+        buildCountdowns()
 
         // ---------- Demos ----------
-        section("demo", "Ausprobieren")
+        section("demo", "Demos zum Ausprobieren")
         card(null) {
-            hint("Zeigt die Animationen, ohne auf echte Ereignisse zu warten.")
+            hint("Zeigt die Animationen mit Beispieldaten, ohne auf echte Ereignisse zu warten.")
             val grid = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val demos = listOf<Pair<String, () -> Unit>>(
                 "Mitteilung" to {
@@ -251,6 +266,18 @@ class MainActivity : Activity() {
                 "Timer 10 s" to { Hub.startTimer(10_000) },
                 "Info" to { Hub.push(Alert.Info(Glyph.INFO, Colors.PURPLE, "Die Geile Insel", "Alles eingerichtet")) },
                 "Große Island" to { Hub.collapse(); moveTaskToBack(true); Hub.main.postDelayed({ IslandHandle.expand() }, 400) },
+                "Songtext" to { Media.startDemo(); Prefs.playerLyrics = true; moveTaskToBack(true); Hub.main.postDelayed({ IslandHandle.open("player") }, 400) },
+                "Großer Player" to { Media.startDemo(); BigPlayerActivity.open(this@MainActivity) },
+                "Farbverlauf" to {
+                    val key = Prefs.glowScheme.ifEmpty { "rainbow" }
+                    Hub.push(Alert.Info(Glyph.PALETTE, Colors.PURPLE, "Leuchten im Farbverlauf", Schemes.name(key, "Regenbogen"), glow = Schemes.colors(key) ?: Schemes.colors("rainbow")))
+                },
+                "Countdown" to { Countdowns.startDemo(); Countdowns.alert("Konzert") },
+                "Regenwarnung" to { Weather.rainDemo() },
+                "Einführung" to { IntroActivity.start(this@MainActivity) },
+                "Katze" to { Hub.demoCat() },
+                "Discord" to { Hub.push(Discord.demoNote(this@MainActivity)) },
+                "Sprachkanal" to { Hub.setVoice(Discord.demoVoice()) },
             )
             demos.chunked(3).forEach { line ->
                 val r = LinearLayout(this@MainActivity)
@@ -270,6 +297,245 @@ class MainActivity : Activity() {
         root.addView(label("github.com/SNIWI/DieGeileInsel", 13f, Colors.BLUE).apply {
             setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SNIWI/DieGeileInsel"))) } }
         }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpi(10f) })
+    }
+
+    // =====================================================================
+    // Farben: Leuchten, Rand, eigene und fertige Verläufe (wie SetupVerlaeufe.cs)
+
+    /** Wird nach jeder Änderung an den eigenen Verläufen aufgerufen (Chips und Liste neu füllen). */
+    private val schemeFills = mutableListOf<() -> Unit>()
+    private fun schemesChanged() = schemeFills.forEach { it() }
+
+    private fun buildColors() {
+        section("colors", "Farben")
+        card(null) {
+            title("Leuchten bei Hinweisen")
+            addView(schemeChips({ Prefs.glowScheme }, { Prefs.glowScheme = it }, "Wie bisher"), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(6f) })
+            hint("„Wie bisher“ leuchtet in der Farbe der App. Mit einem Verlauf leuchtet jeder Hinweis in diesen Farben.")
+            divider()
+            title("Rand der Pille")
+            addView(schemeChips({ Prefs.rimScheme }, { Prefs.rimScheme = it }, "Aus"), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(6f) })
+            hint("Ein feiner Rand im Farbverlauf um die ganze Insel.")
+        }
+        card(null) {
+            title("Eigene Farbverläufe")
+            val list = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            addView(list)
+            val fill = {
+                list.removeAllViews()
+                val all = Prefs.customSchemes
+                if (all.isEmpty()) list.addView(label("Noch keine eigenen Verläufe.", 14f, Colors.TEXT3).apply { setPadding(0, dpi(8f), 0, dpi(4f)) })
+                all.forEachIndexed { i, sc -> list.addView(schemeEditor(i, sc)) }
+            }
+            schemeFills += fill; fill()
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
+            val edit = EditText(this@MainActivity).apply {
+                setTextColor(Color.WHITE); setHintTextColor(Colors.TEXT3); hint = "Name, z. B. Mein Verlauf"
+                isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_DONE
+                background = Ui.rounded(Colors.FILL2, dp(12f)); setPadding(dpi(14f), 0, dpi(14f), 0)
+            }
+            val create = {
+                val t = edit.text.toString().trim()
+                if (t.isNotEmpty()) {
+                    Prefs.customSchemes = Prefs.customSchemes + Prefs.Scheme(freeName(t), listOf("#FF375F", "#FF9F0A", "#BF5AF2"))
+                    edit.setText("")
+                    schemesChanged()
+                }
+            }
+            edit.setOnEditorActionListener { _, _, _ -> create(); true }
+            row.addView(edit, LinearLayout.LayoutParams(0, dpi(44f), 1f))
+            row.addView(button("Neuer Verlauf", Colors.BLUE) { create() }, LinearLayout.LayoutParams(-2, dpi(44f)).apply { leftMargin = dpi(10f) })
+            addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(10f); bottomMargin = dpi(6f) })
+            hint("Farbpunkt antippen = Farbe frei wählen (Farbfeld, Farbton-Regler oder Hex-Wert) oder entfernen, + = Farbe dazu (2 bis 5).")
+        }
+        card(null) {
+            title("Fertige Farbverläufe")
+            Schemes.builtIn.forEachIndexed { i, b ->
+                if (i > 0) divider()
+                val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(6f), 0, dpi(6f)) }
+                row.addView(SwatchView(this@MainActivity, b.colors), LinearLayout.LayoutParams(dpi(70f), dpi(16f)))
+                row.addView(label(b.name, 15f, Color.WHITE), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dpi(14f) })
+                row.addView(label("Als Vorlage", 14f, Colors.BLUE, Ui.medium).apply {
+                    setPadding(dpi(10f), dpi(6f), 0, dpi(6f))
+                    setOnClickListener {
+                        Prefs.customSchemes = Prefs.customSchemes + Prefs.Scheme(freeName(b.name + " (eigen)"), b.colors.map { Schemes.hex(it) })
+                        schemesChanged()
+                        android.widget.Toast.makeText(this@MainActivity, "Zu den eigenen Verläufen kopiert", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                })
+                row.setOnClickListener {
+                    if (!IslandService.running) InselApp.syncService(this@MainActivity)
+                    Hub.push(Alert.Info(Glyph.PALETTE, b.colors[0], "Farbverlauf", b.name, glow = b.colors))
+                }
+                addView(row)
+            }
+            hint("Zeile antippen = als Leuchten in der Insel ansehen. „Als Vorlage“ kopiert den Verlauf zu den eigenen.")
+        }
+    }
+
+    private fun freeName(base: String): String {
+        val names = Prefs.customSchemes.map { it.name }.toSet()
+        if (base !in names) return base
+        var i = 2
+        while ("$base $i" in names) i++
+        return "$base $i"
+    }
+
+    /** Eine Zeile: Name, Farbpunkte (antippen = Farbwähler), +, löschen. */
+    private fun schemeEditor(index: Int, sc: Prefs.Scheme): View {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(8f), 0, dpi(8f)) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(label(sc.name, 15f, Color.WHITE))
+        col.addView(SwatchView(this, Schemes.parse(sc.colors).takeIf { it.size >= 2 }), LinearLayout.LayoutParams(dpi(90f), dpi(10f)).apply { topMargin = dpi(6f) })
+        row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        fun save(colors: List<String>) {
+            val l = Prefs.customSchemes.toMutableList()
+            if (index in l.indices) { l[index] = l[index].copy(colors = colors); Prefs.customSchemes = l }
+            schemesChanged()
+        }
+        sc.colors.forEachIndexed { i, hx ->
+            val dot = SwatchView(this, null, Schemes.parseHex(hx) ?: Colors.FILL2).apply { round = true }
+            dot.setOnClickListener {
+                ColorPicker.show(this, hx, { picked -> save(sc.colors.toMutableList().also { it[i] = picked }) },
+                    if (sc.colors.size > 2) ({ save(sc.colors.toMutableList().also { it.removeAt(i) }) }) else null)
+            }
+            row.addView(dot, LinearLayout.LayoutParams(dpi(30f), dpi(30f)).apply { leftMargin = dpi(4f) })
+        }
+        if (sc.colors.size < 5) {
+            val plus = GlyphButton(this, Glyph.PLUS, Color.WHITE, 14f, Colors.FILL2).apply { stroke = 2.2f }
+            plus.setOnClickListener { ColorPicker.show(this, sc.colors.lastOrNull(), { picked -> save(sc.colors + picked) }) }
+            row.addView(plus, LinearLayout.LayoutParams(dpi(30f), dpi(30f)).apply { leftMargin = dpi(6f) })
+        }
+        val del = GlyphButton(this, Glyph.TRASH, Colors.TEXT2, 16f)
+        del.setOnClickListener {
+            val l = Prefs.customSchemes.toMutableList()
+            if (index in l.indices) {
+                val key = "c:" + l[index].name
+                l.removeAt(index); Prefs.customSchemes = l
+                if (Prefs.glowScheme == key) Prefs.glowScheme = ""
+                if (Prefs.rimScheme == key) Prefs.rimScheme = ""
+            }
+            schemesChanged()
+        }
+        row.addView(del, LinearLayout.LayoutParams(dpi(36f), dpi(36f)).apply { leftMargin = dpi(6f) })
+        return row
+    }
+
+    /** Waagrecht wischbare Auswahl: „aus“ bzw. „wie bisher“ und alle Verläufe. */
+    private fun schemeChips(get: () -> String, set: (String) -> Unit, emptyLabel: String): View {
+        val scroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
+        val line = LinearLayout(this)
+        scroll.addView(line)
+        val fill = {
+            line.removeAllViews()
+            val items = listOf(Triple("", emptyLabel, null as IntArray?)) + Schemes.all().map { Triple(it.key, it.name, it.colors as IntArray?) }
+            val cur = get().takeIf { Schemes.colors(it) != null } ?: ""
+            items.forEach { (key, name, cols) ->
+                val chip = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(10f), 0, dpi(12f), 0)
+                    background = Ui.rounded(if (key == cur) Colors.alpha(Color.WHITE, .16f) else Colors.FILL2, dp(16f), if (key == cur) dpi(1.5f) else 0, Color.WHITE)
+                }
+                if (cols != null) chip.addView(SwatchView(this, cols), LinearLayout.LayoutParams(dpi(26f), dpi(12f)).apply { rightMargin = dpi(8f) })
+                chip.addView(label(name, 14f, Color.WHITE))
+                chip.setOnClickListener {
+                    set(key)
+                    schemesChanged()
+                    if (!IslandService.running) InselApp.syncService(this@MainActivity)
+                    if (key.isNotEmpty()) Hub.push(Alert.Info(Glyph.PALETTE, cols?.get(0) ?: Colors.PURPLE, "Farbverlauf", name, glow = cols))
+                }
+                line.addView(chip, LinearLayout.LayoutParams(-2, dpi(34f)).apply { rightMargin = dpi(6f) })
+            }
+        }
+        schemeFills += fill; fill()
+        return scroll
+    }
+
+    // =====================================================================
+    // Katze
+
+    private fun buildCat() {
+        card(null) {
+            switch("Katze neben der Pille", "Blinzelt, wippt bei Musik mit, schläft ein und schnurrt beim Antippen", { Prefs.cats }) { Prefs.cats = it }
+            val line = LinearLayout(this@MainActivity)
+            val fill = {
+                line.removeAllViews()
+                Cats.looks.forEach { lk ->
+                    val sel = lk.key == Prefs.catLook
+                    val chip = LinearLayout(this@MainActivity).apply {
+                        gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(8f), 0, dpi(12f), 0)
+                        background = Ui.rounded(if (sel) Colors.alpha(Color.WHITE, .16f) else Colors.FILL2, dp(16f), if (sel) dpi(1.5f) else 0, Color.WHITE)
+                    }
+                    chip.addView(SwatchView(this@MainActivity, null, lk.fur).apply { round = true }, LinearLayout.LayoutParams(dpi(18f), dpi(18f)).apply { rightMargin = dpi(6f) })
+                    chip.addView(label(lk.name, 14f, Color.WHITE))
+                    chip.setOnClickListener { Prefs.catLook = lk.key; schemesChanged() }
+                    line.addView(chip, LinearLayout.LayoutParams(-2, dpi(34f)).apply { rightMargin = dpi(6f) })
+                }
+            }
+            schemeFills += fill; fill()
+            val sc = android.widget.HorizontalScrollView(this@MainActivity).apply { isHorizontalScrollBarEnabled = false }
+            sc.addView(line)
+            addView(sc, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(4f); bottomMargin = dpi(8f) })
+        }
+    }
+
+    // =====================================================================
+    // Countdown
+
+    private fun buildCountdowns() {
+        section("countdownHead", "Countdown")
+        card("countdown") {
+            val list = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            addView(list)
+            val fill = {
+                list.removeAllViews()
+                val all = Prefs.countdowns
+                if (all.isEmpty()) list.addView(label("Noch keine Countdowns.", 14f, Colors.TEXT3).apply { setPadding(0, dpi(8f), 0, dpi(4f)) })
+                all.forEachIndexed { i, cd ->
+                    val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(6f), 0, dpi(6f)) }
+                    val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+                    col.addView(label(cd.name, 16f, Color.WHITE))
+                    val d = Countdowns.daysLeft(cd)
+                    val sub = Countdowns.dateText(cd) + if (d >= 0) "  ·  " + Countdowns.daysText(d) else "  ·  vorbei"
+                    col.addView(label(sub, 13f, Colors.TEXT2))
+                    row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+                    val del = GlyphButton(this@MainActivity, Glyph.TRASH, Colors.TEXT2, 16f)
+                    del.setOnClickListener { Prefs.countdowns = Prefs.countdowns.filterIndexed { k, _ -> k != i }; schemesChanged() }
+                    row.addView(del, LinearLayout.LayoutParams(dpi(36f), dpi(36f)))
+                    list.addView(row)
+                }
+            }
+            schemeFills += fill; fill()
+            divider()
+            var picked: java.time.LocalDate = java.time.LocalDate.now().plusDays(7)
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("d. MMM yyyy", java.util.Locale.GERMANY)
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
+            val name = EditText(this@MainActivity).apply {
+                setTextColor(Color.WHITE); setHintTextColor(Colors.TEXT3); hint = "z. B. Urlaub"
+                isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_DONE
+                background = Ui.rounded(Colors.FILL2, dp(12f)); setPadding(dpi(14f), 0, dpi(14f), 0)
+            }
+            val date = button(picked.format(fmt), Colors.FILL2) {}
+            date.setOnClickListener {
+                android.app.DatePickerDialog(this@MainActivity, { _, y, m, d ->
+                    picked = java.time.LocalDate.of(y, m + 1, d); date.text = picked.format(fmt)
+                }, picked.year, picked.monthValue - 1, picked.dayOfMonth).show()
+            }
+            val add = {
+                val t = name.text.toString().trim()
+                if (t.isNotEmpty()) {
+                    Prefs.countdowns = Prefs.countdowns + Prefs.Countdown(t, picked.toString())
+                    name.setText("")
+                    schemesChanged()
+                }
+            }
+            row.addView(name, LinearLayout.LayoutParams(0, dpi(44f), 1f))
+            row.addView(date, LinearLayout.LayoutParams(-2, dpi(44f)).apply { leftMargin = dpi(8f) })
+            row.addView(button("Hinzufügen", Colors.BLUE) { add() }, LinearLayout.LayoutParams(-2, dpi(44f)).apply { leftMargin = dpi(8f) })
+            addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(8f); bottomMargin = dpi(6f) })
+            divider()
+            switch("Als kleine Pille", "Den nächsten Countdown in der Pille zeigen, wenn sonst nichts läuft", { Prefs.countdownPill }) { Prefs.countdownPill = it }
+            hint("Die Seite „Countdown“ zeigt die nächsten vier als Karten. Am Tag selbst kommt ein Hinweis.")
+        }
     }
 
     // =====================================================================
@@ -397,4 +663,5 @@ class MainActivity : Activity() {
 object IslandHandle {
     var view: IslandView? = null
     fun expand() { view?.expand("home") }
+    fun open(page: String) { view?.expand(page) }
 }

@@ -12,6 +12,22 @@ object Prefs {
 
     fun init(c: Context) {
         sp = c.getSharedPreferences("insel", Context.MODE_PRIVATE)
+        migrate()
+    }
+
+    /** Neue Seiten in gespeicherte Listen einfügen, ohne die Auswahl des Nutzers zu überschreiben. */
+    private fun migrate() {
+        if (sp.getInt("pagesVersion", 1) < 2) {
+            if (sp.contains("pages")) {
+                val l = pages.toMutableList()
+                if ("countdown" !in l) {
+                    val at = l.indexOf("timer")
+                    l.add(if (at >= 0) at + 1 else l.size, "countdown")
+                }
+                sp.edit().putString("pages", l.joinToString(",")).apply()
+            }
+            sp.edit().putInt("pagesVersion", 2).apply()
+        }
     }
 
     fun onChange(l: () -> Unit) { listeners += l }
@@ -57,8 +73,69 @@ object Prefs {
 
     /** Reihenfolge und Auswahl der Seiten in der großen Island */
     var pages: List<String>
-        get() = s("pages", "home,player,weather,calendar,timer,todo,notes,inbox").split(',').filter { it.isNotBlank() }
+        get() = s("pages", "home,player,weather,calendar,timer,countdown,todo,notes,inbox").split(',').filter { it.isNotBlank() }
         set(v) = setS("pages", v.joinToString(","))
+
+    // --- Version 2.5 ---
+
+    /** Songtexte von LRCLIB im Player */
+    var lyrics: Boolean get() = b("lyrics", true); set(v) = setB("lyrics", v)
+    /** Player zeigt den Songtext statt des Covers (merkt sich die letzte Wahl) */
+    var playerLyrics: Boolean get() = b("playerLyrics", false); set(v) { sp.edit().putBoolean("playerLyrics", v).apply() }
+    /** Farbverlauf für das Leuchten bei Hinweisen; leer = wie bisher (Farbe der App) */
+    var glowScheme: String get() = s("glowScheme", ""); set(v) = setS("glowScheme", v)
+    /** Farbverlauf für einen feinen Rand um die Pille; leer = kein Rand */
+    var rimScheme: String get() = s("rimScheme", ""); set(v) = setS("rimScheme", v)
+    /** Regenwarnung bis 30 Minuten vorher */
+    var rainAlert: Boolean get() = b("rainAlert", true); set(v) = setB("rainAlert", v)
+    /** Countdown als kleine Pille */
+    var countdownPill: Boolean get() = b("countdownPill", false); set(v) = setB("countdownPill", v)
+    /** Tag, an dem der Hinweis „Heute ist es so weit“ schon kam (yyyy-MM-dd) */
+    var countdownShown: String get() = s("countdownShown", ""); set(v) { sp.edit().putString("countdownShown", v).apply() }
+    /** Katze neben der Pille */
+    var cats: Boolean get() = b("cats", false); set(v) = setB("cats", v)
+    var catLook: String get() = s("catLook", "orange"); set(v) = setS("catLook", v)
+    /** Laufender Discord-Sprachkanal als Pille */
+    var discordVoice: Boolean get() = b("discordVoice", true); set(v) = setB("discordVoice", v)
+    /** Einführung schon gesehen */
+    var introDone: Boolean get() = b("introDone", false); set(v) { sp.edit().putBoolean("introDone", v).apply() }
+
+    data class Scheme(val name: String, val colors: List<String>)
+
+    /** Eigene Farbverläufe (2–5 Farben als Hex) */
+    var customSchemes: List<Scheme>
+        get() = runCatching {
+            val a = JSONArray(s("customSchemes", "[]"))
+            (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                val cols = o.getJSONArray("c")
+                Scheme(o.getString("n"), (0 until cols.length()).map { cols.getString(it) })
+            }
+        }.getOrDefault(emptyList())
+        set(v) {
+            val a = JSONArray()
+            v.forEach { sc -> a.put(JSONObject().put("n", sc.name).put("c", JSONArray(sc.colors))) }
+            setS("customSchemes", a.toString())
+        }
+
+    /** Zuletzt im Farbwähler benutzte Farben (höchstens 8) */
+    var recentColors: List<String>
+        get() = s("recentColors", "").split(',').filter { it.isNotBlank() }
+        set(v) { sp.edit().putString("recentColors", v.take(8).joinToString(",")).apply() }
+
+    data class Countdown(val name: String, val date: String)
+
+    /** Countdowns: Name und Datum (yyyy-MM-dd) */
+    var countdowns: List<Countdown>
+        get() = runCatching {
+            val a = JSONArray(s("countdowns", "[]"))
+            (0 until a.length()).map { a.getJSONObject(it).let { o -> Countdown(o.getString("n"), o.getString("d")) } }
+        }.getOrDefault(emptyList())
+        set(v) {
+            val a = JSONArray()
+            v.forEach { a.put(JSONObject().put("n", it.name).put("d", it.date)) }
+            setS("countdowns", a.toString())
+        }
 
     // --- Daten der Seiten ---
 
