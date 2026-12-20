@@ -111,12 +111,12 @@ object Schemes {
 
 /** Kleines Farbmuster: Pille mit dem Verlauf (oder einer Farbe), optional mit Ring für „ausgewählt“. */
 class SwatchView(c: Context, var colors: IntArray?, var single: Int = Colors.FILL2) : View(c) {
-    var selected = false; set(v) { field = v; invalidate() }
+    var chosen = false; set(v) { field = v; invalidate() }
     var round = false
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
     override fun onDraw(c: Canvas) {
-        val inset = if (selected) Ui.dpRaw(context, 3.5f) else Ui.dpRaw(context, 1f)
+        val inset = if (chosen) Ui.dpRaw(context, 3.5f) else Ui.dpRaw(context, 1f)
         r.set(inset, inset, width - inset, height - inset)
         val rad = if (round) r.width() / 2 else r.height() / 2
         val cols = colors
@@ -124,7 +124,7 @@ class SwatchView(c: Context, var colors: IntArray?, var single: Int = Colors.FIL
         p.style = Paint.Style.FILL
         c.drawRoundRect(r, rad, rad, p)
         p.shader = null
-        if (selected) {
+        if (chosen) {
             p.style = Paint.Style.STROKE; p.strokeWidth = Ui.dpRaw(context, 2f); p.color = Color.WHITE
             val o = Ui.dpRaw(context, 1f)
             r.set(o, o, width - o, height - o)
