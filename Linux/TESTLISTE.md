@@ -50,6 +50,7 @@ Alternativ das Paket: `rpm-ostree install ./die-geile-insel-2.0.0-1.x86_64.rpm`,
 - [ ] Mausrad und Symbolleiste wechseln die Seiten
 - [ ] Animationen flüssig, nichts ruckelt oder flackert
 - [ ] Klick neben die Pille geht an das Fenster darunter (Klick-Durchlass)
+- [ ] Große Island offen, dann irgendwo daneben klicken (links oder rechts): Sie klappt sofort zu. Danach kommen Hinweise aus der Warteschlange weiter, und die Katzen wippen zur Musik (der Takt läuft). In ein Textfeld der Island tippen geht. Unter reinem Wayland ohne XWayland klappt sie stattdessen nach 6 s zu. Seit der Umstellung weg von user32 noch ungetestet.
 - [ ] Rechtsklick öffnet das dunkle Menü, „Demos“ zeigen Hinweise
 - [ ] Einstellungsfenster öffnet sich, alle Bereiche lassen sich anklicken, Suche funktioniert
 - [ ] Insel verdeckt die obere Leiste nicht (sonst: mit rechter Maustaste tiefer ziehen)

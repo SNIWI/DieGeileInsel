@@ -477,6 +477,20 @@ namespace DynamicIsland
             InputShape.Attach(this);
             RegisterHotkeys();
             Deactivated += (o, ev) => EndTyping(false);
+            // hängende Maus-Flags auch ohne globale Tastenabfrage zurücksetzen (läuft nach den Handlern der Pille)
+            AddHandler(PointerReleasedEvent, OnWindowPointerReleased, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
+        }
+
+        /// <summary>Losgelassen irgendwo im Insel-Fenster: gedrückt gemerkte Tasten freigeben, die nicht mehr gehalten werden.</summary>
+        void OnWindowPointerReleased(object sender, PointerReleasedEventArgs e)
+        {
+            try
+            {
+                var pp = e.GetCurrentPoint(this).Properties;
+                if (mouseDown && !pp.IsLeftButtonPressed) { mouseDown = false; holdTimer.Stop(); SpringBack(); }
+                if (rightDown && !pp.IsRightButtonPressed) { rightDown = false; EndDrag(); }
+            }
+            catch (Exception ex) { Program.Log(ex); }
         }
 
         IntPtr WndProc(IntPtr h, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -1728,7 +1742,7 @@ namespace DynamicIsland
         bool KeepsVisible(Activity a) =>
             !Settings.HideWithActivities || a.IsAlert || a is VoiceMemoActivity;
 
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
+        // Linux/macOS: kein user32 – Maustasten über Native.ButtonDown (X11 bzw. CoreGraphics) und Avalonia-Zeigerereignisse
         ContextMenu openCm;
 
         /// <summary>Liegt der Mauszeiger wirklich über diesem Element? (echte Bildschirmkoordinaten)</summary>
@@ -1750,8 +1764,13 @@ namespace DynamicIsland
         /// </summary>
         void ClearStuckFlags()
         {
-            if (mouseDown && (GetAsyncKeyState(0x01) & 0x8000) == 0) mouseDown = false;
-            if (rightDown && (GetAsyncKeyState(0x02) & 0x8000) == 0) rightDown = false;
+            // Maustasten nur abfragen, wo der Zustand wirklich bekannt ist (X11, macOS) – sonst räumen
+            // die Zeigerereignisse in OnWindowPointerReleased auf, und ein gehaltener Klick bleibt gehalten
+            if (Native.ButtonsKnown)
+            {
+                if (mouseDown && !Native.ButtonDown(1)) mouseDown = false;
+                if (rightDown && !Native.ButtonDown(2)) rightDown = false;
+            }
             if (menuOpen && (openCm == null || !openCm.IsOpen)) menuOpen = false;
             if (hovering && !CursorOver(pill) && !CursorOver(bubble))
             {
@@ -1766,10 +1785,12 @@ namespace DynamicIsland
         /// <summary>Klick irgendwo neben die große Island: sofort zuklappen und – wenn nichts läuft – wegfahren.</summary>
         void CheckClickOutside()
         {
-            short ls = GetAsyncKeyState(0x01), rs = GetAsyncKeyState(0x02);
-            bool lb = (ls & 0x8000) != 0, rb = (rs & 0x8000) != 0;
-            // auch ganz kurze Klicks zwischen zwei Ticks mitnehmen (Bit 0 = „seit dem letzten Abfragen gedrückt“)
-            bool press = (lb && !prevLb) || (rb && !prevRb) || (!lb && (ls & 1) != 0) || (!rb && (rs & 1) != 0);
+            // Linux/macOS: globaler Tastenzustand über X11 bzw. CoreGraphics (ohne X11, z. B. reines Wayland, unbekannt:
+            // dann klappt die große Island nur über die 6-s-Regel zu). Ganz kurze Klicks zwischen zwei Takten
+            // (unter 50 ms) sieht diese Abfrage nicht – Windows merkt sie sich über Bit 0 von GetAsyncKeyState.
+            if (!Native.ButtonsKnown) { prevLb = prevRb = false; return; }
+            bool lb = Native.ButtonDown(1), rb = Native.ButtonDown(2);
+            bool press = (lb && !prevLb) || (rb && !prevRb);
             prevLb = lb; prevRb = rb;
             if (!press || expandedAct == null || menuOpen || tucked) return;
             if ((DateTime.Now - expandedSince).TotalMilliseconds < 300) return;
@@ -2887,37 +2908,70 @@ namespace DynamicIsland
             });
         }
 
+        /// <summary>
+        /// Fensterwechsel wie unter Windows. Linux/macOS haben kein user32: Dort tut das nichts und liefert „kein Fenster“
+        /// (IntPtr.Zero), das Zurückspringen ins vorige Fenster entfällt dann. Nur wenn der Port zum Testen unter Windows läuft,
+        /// gehen die Aufrufe an user32 – so wirft kein Aufruf eine DllNotFoundException.
+        /// </summary>
         static class AiNative
         {
-            [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-            [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-            [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+            static readonly bool Win = OperatingSystem.IsWindows();
+
+            [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetForegroundWindow")] static extern IntPtr W32GetForegroundWindow();
+            [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetForegroundWindow")] static extern bool W32SetForegroundWindow(IntPtr h);
+            [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "ShowWindow")] static extern bool W32ShowWindow(IntPtr h, int cmd);
             [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
             [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
             [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
             [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
 
+            public static IntPtr GetForegroundWindow()
+            {
+                if (!Win) return IntPtr.Zero;
+                try { return W32GetForegroundWindow(); } catch { return IntPtr.Zero; }
+            }
+
+            public static bool SetForegroundWindow(IntPtr h)
+            {
+                if (!Win || h == IntPtr.Zero) return false;
+                try { return W32SetForegroundWindow(h); } catch { return false; }
+            }
+
+            public static bool ShowWindow(IntPtr h, int cmd)
+            {
+                if (!Win || h == IntPtr.Zero) return false;
+                try { return W32ShowWindow(h, cmd); } catch { return false; }
+            }
+
             /// <summary>Fenster sicher nach vorn holen, auch wenn gerade eine andere App vorne ist (Eingabe kurz koppeln).</summary>
             public static void ForceForeground(IntPtr h)
             {
-                if (h == IntPtr.Zero) return;
-                if (IsIconic(h)) ShowWindow(h, 9);
-                uint fg = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero), me = GetCurrentThreadId();
-                bool att = fg != 0 && fg != me && AttachThreadInput(me, fg, true);
-                try { SetForegroundWindow(h); }
-                finally { if (att) AttachThreadInput(me, fg, false); }
+                if (!Win || h == IntPtr.Zero) return;
+                try
+                {
+                    if (IsIconic(h)) W32ShowWindow(h, 9);
+                    uint fg = GetWindowThreadProcessId(W32GetForegroundWindow(), IntPtr.Zero), me = GetCurrentThreadId();
+                    bool att = fg != 0 && fg != me && AttachThreadInput(me, fg, true);
+                    try { W32SetForegroundWindow(h); }
+                    finally { if (att) AttachThreadInput(me, fg, false); }
+                }
+                catch (Exception ex) { Program.Log(ex); }
             }
             [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
             [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
 
             public static void SetNoActivate(IntPtr h, bool on)
             {
-                if (h == IntPtr.Zero) return;
-                const int GWL_EXSTYLE = -20;
-                const long WS_EX_NOACTIVATE = 0x08000000;
-                long ex = (long)GetWindowLongPtr(h, GWL_EXSTYLE);
-                ex = on ? ex | WS_EX_NOACTIVATE : ex & ~WS_EX_NOACTIVATE;
-                SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(ex));
+                if (!Win || h == IntPtr.Zero) return;
+                try
+                {
+                    const int GWL_EXSTYLE = -20;
+                    const long WS_EX_NOACTIVATE = 0x08000000;
+                    long ex = (long)GetWindowLongPtr(h, GWL_EXSTYLE);
+                    ex = on ? ex | WS_EX_NOACTIVATE : ex & ~WS_EX_NOACTIVATE;
+                    SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(ex));
+                }
+                catch (Exception ex) { Program.Log(ex); }
             }
         }
 
