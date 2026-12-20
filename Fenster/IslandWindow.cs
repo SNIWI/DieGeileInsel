@@ -364,6 +364,7 @@ namespace DynamicIsland
             Calendar = new CalendarService(Settings);
             Todo = new TodoService(Settings);
             Claude = new ClaudeTracker(this);
+            ClaudeActivity.WaitColors = () => WaitColors("claude");   // Farbschema „Claude arbeitet“ (Farben.cs)
             ClaudeActivity.DoneColor = () => EventColor("claude", Logos.ClaudeOrange);   // „fertig“ in der eingestellten Farbe statt Grün
             Weather = new WeatherService(Settings);
             Discord = new DiscordService(Settings);
@@ -4272,7 +4273,7 @@ namespace DynamicIsland
             t.Tick += (s, e) =>
             {
                 t.Stop();
-                if (glow) Glow(c, GlowStyleFor(evt));
+                if (glow) Glow(c, GlowStyleFor(evt), exact.HasValue ? null : SchemeFor(evt));   // App-/Gerätefarbe gewinnt vor dem Farbschema
                 if (hop) Bounce();
                 if (!Ui.Clean) foreach (var cat in catViews.Concat(stripCats)) cat.Hop();   // Clean: Katzen bleiben ruhig
             };
@@ -4280,7 +4281,7 @@ namespace DynamicIsland
         }
 
         /// <summary>Licht-Effekt je nach Einstellung (Einstellungen → Animationen → Licht-Effekt).</summary>
-        public void Glow(Color c, string style = null)
+        public void Glow(Color c, string style = null, Color[] cols = null)
         {
             lastActive = DateTime.Now;
             if (tucked) SetTucked(false);   // Vorschau aus den Einstellungen: Island dafür hervorholen
@@ -4300,6 +4301,7 @@ namespace DynamicIsland
             }
             activeGlows.Clear();
             var before = new HashSet<UIElement>(pillStackRef.Children.Cast<UIElement>());
+            glowCols = cols != null && cols.Length >= 2 ? cols : null;   // Farbschema: die Effekte laufen im Farbverlauf (Farben.cs)
             foreach (var st in list)
                 switch (st)
                 {
@@ -4308,6 +4310,7 @@ namespace DynamicIsland
                     case "shine": GlowShine(c); break;
                     default: GlowRing(c); break;
                 }
+            glowCols = null;
             foreach (UIElement el in pillStackRef.Children)
                 if (!before.Contains(el)) activeGlows.Add(el);
         }
@@ -4336,7 +4339,7 @@ namespace DynamicIsland
             {
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
                 IsHitTestVisible = false, RenderTransform = pill.RenderTransform, RenderTransformOrigin = pill.RenderTransformOrigin,
-                Effect = new DropShadowEffect { Color = c, BlurRadius = Ui.Clean ? 10 : 18, ShadowDepth = 0, Opacity = Ui.Clean ? 0.6 : 0.95 }
+                Effect = new DropShadowEffect { Color = GlowC(c), BlurRadius = Ui.Clean ? 10 : 18, ShadowDepth = 0, Opacity = Ui.Clean ? 0.6 : 0.95 }
             };
             host.SetBinding(WidthProperty, new System.Windows.Data.Binding("Width") { Source = pill });
             host.SetBinding(HeightProperty, new System.Windows.Data.Binding("Height") { Source = pill });
@@ -4357,7 +4360,7 @@ namespace DynamicIsland
                 double period = perim / th, dash = Math.Min(len / th, period * 0.98);
                 var s = new System.Windows.Shapes.Rectangle
                 {
-                    RadiusX = r, RadiusY = r, Stroke = Ui.Br(col), StrokeThickness = th, Opacity = op,
+                    RadiusX = r, RadiusY = r, Stroke = GlowBr(col, col == core ? 0.55 : 0.18), StrokeThickness = th, Opacity = op,
                     StrokeDashArray = new DoubleCollection { dash, period - dash }, StrokeDashCap = cap
                 };
                 // Kopf aller Teile bleibt deckungsgleich: Anfang = Kopf − Länge
@@ -4387,7 +4390,7 @@ namespace DynamicIsland
             if (close)
             {
                 // der Rahmen „füllt“ sich, wenn das Licht ankommt, leuchtet kurz und verblasst sanft
-                var frame = new System.Windows.Shapes.Rectangle { RadiusX = r, RadiusY = r, Stroke = Ui.Br(light), StrokeThickness = 2.2, Opacity = 0 };
+                var frame = new System.Windows.Shapes.Rectangle { RadiusX = r, RadiusY = r, Stroke = GlowBr(light, 0.18), StrokeThickness = 2.2, Opacity = 0 };
                 host.Children.Insert(0, frame);
                 total = 2600;
                 var ff = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(total) };
@@ -4497,7 +4500,7 @@ namespace DynamicIsland
             {
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
                 IsHitTestVisible = false, RenderTransform = pill.RenderTransform, RenderTransformOrigin = pill.RenderTransformOrigin,
-                Effect = new DropShadowEffect { Color = c, BlurRadius = Ui.Clean ? 10 : 18, ShadowDepth = 0, Opacity = Ui.Clean ? 0.6 : 0.95 }
+                Effect = new DropShadowEffect { Color = GlowC(c), BlurRadius = Ui.Clean ? 10 : 18, ShadowDepth = 0, Opacity = Ui.Clean ? 0.6 : 0.95 }
             };
             host.SetBinding(WidthProperty, new System.Windows.Data.Binding("Width") { Source = pill });
             host.SetBinding(HeightProperty, new System.Windows.Data.Binding("Height") { Source = pill });
@@ -4519,7 +4522,7 @@ namespace DynamicIsland
                 double period = (end + tail) * 2 / th, dash = segLen / th;
                 var s = new System.Windows.Shapes.Path
                 {
-                    Data = way, Stroke = Ui.Br(col), StrokeThickness = th, Opacity = op,
+                    Data = way, Stroke = GlowBr(col, col == core ? 0.55 : 0.18), StrokeThickness = th, Opacity = op,
                     StrokeDashArray = new DoubleCollection { dash, period - dash }, StrokeDashCap = cap,
                     StrokeStartLineCap = PenLineCap.Flat, StrokeEndLineCap = PenLineCap.Flat
                 };
@@ -4567,7 +4570,7 @@ namespace DynamicIsland
             if (close)
             {
                 // Kante der Notch füllt sich, wenn das Licht am Rand ankommt, leuchtet kurz und verblasst
-                frames = new System.Windows.Shapes.Path { Data = NotchEdges(w, h, inset, 0, out _, out _, out _), Stroke = Ui.Br(light), StrokeThickness = 2.2, Opacity = 0 };
+                frames = new System.Windows.Shapes.Path { Data = NotchEdges(w, h, inset, 0, out _, out _, out _), Stroke = GlowBr(light, 0.18), StrokeThickness = 2.2, Opacity = 0 };
                 var frameHost = new Canvas(); frameHost.Children.Add(frames); host.Children.Insert(0, frameHost);   // Canvas: Ohren ragen über die Notch hinaus
                 double reach = outAt;
                 total = Math.Max(total, (int)reach + 1500);
@@ -4590,7 +4593,7 @@ namespace DynamicIsland
             var sc = new ScaleTransform(0.9, 0.9);
             var halo = new Border
             {
-                Background = Ui.Br(c, (byte)(Ui.Clean ? 120 : 200)), IsHitTestVisible = false,
+                Background = glowCols != null ? Schemes.Gradient(glowCols, 0, (byte)(Ui.Clean ? 120 : 200)) : Ui.Br(c, (byte)(Ui.Clean ? 120 : 200)), IsHitTestVisible = false,
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
                 RenderTransformOrigin = NotchOn ? pill.RenderTransformOrigin : new Point(0.5, 0.5), RenderTransform = sc,
                 Effect = new BlurEffect { Radius = 26 }, Opacity = 0
@@ -4618,12 +4621,7 @@ namespace DynamicIsland
             var streak = new System.Windows.Shapes.Rectangle
             {
                 Width = w * 0.35, Height = h * 2,
-                Fill = new LinearGradientBrush(new GradientStopCollection
-                {
-                    new GradientStop(Colors.Transparent, 0),
-                    new GradientStop(Color.FromArgb(150, (byte)Math.Min(255, c.R / 2 + 128), (byte)Math.Min(255, c.G / 2 + 128), (byte)Math.Min(255, c.B / 2 + 128)), 0.5),
-                    new GradientStop(Colors.Transparent, 1)
-                }, 0),
+                Fill = ShineBrush(c),
                 RenderTransform = new TransformGroup { Children = { new SkewTransform(-25, 0), tr } },
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center
             };
@@ -4654,7 +4652,7 @@ namespace DynamicIsland
             tg.Children.Add(pillShift);
             var ring = new Border
             {
-                BorderBrush = Ui.Br(c),
+                BorderBrush = GlowBr(c, 0),
                 BorderThickness = NotchEdgeThickness(2.5),
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -4662,7 +4660,7 @@ namespace DynamicIsland
                 RenderTransformOrigin = NotchOn ? pill.RenderTransformOrigin : new Point(0.5, 0.5),
                 RenderTransform = tg,
                 Opacity = 0,
-                Effect = new DropShadowEffect { Color = c, BlurRadius = 26, ShadowDepth = 0, Opacity = 1 }
+                Effect = new DropShadowEffect { Color = GlowC(c), BlurRadius = 26, ShadowDepth = 0, Opacity = 1 }
             };
             // folgt der Island, auch wenn sie gerade wächst oder schrumpft
             ring.SetBinding(WidthProperty, new System.Windows.Data.Binding("Width") { Source = pill });
@@ -5544,6 +5542,7 @@ namespace DynamicIsland
             if (p.HasValue && (DateTime.Now - d.LastChange).TotalSeconds > 45) sub += " · pausiert?";
             a.Subtitle = sub;
             a.Progress = p;
+            a.BarColors = ((IslandWindow)Application.Current.MainWindow)?.WaitColors("work");
         }
 
         void OnDownloadStarted(DownloadItem it)
@@ -6227,6 +6226,7 @@ namespace DynamicIsland
             UpdateAutoHide();
             FitWindow();
             if (alertQueue.Count > 0 && tickCount % 4 == 0) Relayout();   // nächsten Hinweis aus der Warteschlange holen
+            if (tickCount % 4 == 0) CheckWaitRim();   // Leuchtrand während Wartezeiten (Farben.cs)
             if (tickCount % 4 == 0) UpdateAlertStack();   // Hinweise unter der Island (mehrere gleichzeitig)
             // Musik für die Katzen: läuft etwas (Windows-Player oder Spotify), wie laut gerade
             bool music = !Demo && (Media.Playing || (Spotify.Connected && Spotify.Playing));
@@ -7883,6 +7883,7 @@ namespace DynamicIsland
                 if (q["open"] != "0") ShowShelf(); else { var sa = activities.OfType<ShelfActivity>().FirstOrDefault(); if (sa != null) Rebuild(sa); }
                 return;
             }
+            if (path.StartsWith("/test") && SchemeTestRoute(q["event"], q)) return;   // Farbschemata: scheme, aiwait (Farben.cs)
             if (path.StartsWith("/test") && q["event"] == "site") { TestSiteLogo(q["title"] ?? ""); return; }   // Webseiten-Logo für einen Fenstertitel prüfen (speichert site-logo.png)
             if (path.StartsWith("/test")) { var tk = q["event"] ?? "message"; TestEvent(tk, EventColor(tk, Ui.Blue)); return; }   // Ereignis-Animation vorführen (?event=claude|timer|download|copy|message|device)
             if (path.StartsWith("/demo"))                                                       // Demo-Modus für Aufnahmen: Medien (Titel, Cover) ausblenden

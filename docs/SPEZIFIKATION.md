@@ -623,6 +623,14 @@ flowchart LR
   - Weich auslaufen (Standard): 1,3 Runden in 2,1 s, langsam los, bremst am Ende und verglüht dabei
   - Rahmen schließen: eine Runde, danach leuchtet der ganze Rand auf und verblasst sanft (2,6 s)
 - **Farben:** pro Ereignis (`AnimColors`), pro App bei Nachrichten (`AppColors`), pro Gerät (`DeviceColors`); Reihenfolge: App/Gerät vor Ereignis vor Standard
+- **Farbschemata** (`Effekte/Farbschemata.cs` `Schemes`, `Fenster/Farben.cs`, Einstellungen in `Fenster/SetupFarben.cs`):
+  - fertige Schemata `gemini`, `rainbow`, `sunset`, `ocean`, `forest`, dazu `accent` (Akzentfarbe hell/dunkel) und eigene (`CustomSchemes`: Name + 2–5 Hex-Farben, Schlüssel `c:Name`)
+  - pro Ereignis `AnimSchemes[evt]` (fehlt = einfarbig); Licht-Effekte nehmen dann einen waagrechten Verlauf (`glowCols`, `GlowBr`), der Schatten die mittlere Farbe (WPF leuchtet nur einfarbig); App-/Gerätefarbe (`exact`) gewinnt
+  - Wartezeiten `ai` (KI antwortet), `claude` (Claude arbeitet), `work` (Umwandeln, Spiele-Download): Stil `WaitStyles[key]` (`bar`, `rim`, `aurora`, `dots`, `text`; Claude `circle`/`rim`; work `bar`/`rim`) und Farben `WaitSchemes[key]`; Standard KI = Balken in Gemini-Farben, sonst einfarbig
+  - Leuchtrand (`CheckWaitRim`, alle 200 ms im Takt): drehender Verlaufsrand um die Pille, Reihenfolge KI vor Claude vor Umwandeln; einfarbig = zwei Töne der bisherigen Farbe; im Vollbild aus
+  - Balken im Verlauf über `GenericActivity.BarColors`; Claude-Kreis (`ClaudeActivity.WaitColors`) dreht im Verlauf
+  - alle Endlos-Animationen mit `Ambient()` (30/20 Bilder/s); Polarlicht im Akkubetrieb still; `ReduceMotion` = stehend
+  - Vorschau `PreviewWait(key)` (Knopf in den Einstellungen, 5 s); Test-Routen `/test?event=scheme&scheme=rainbow&glow=orbit|halo|shine|ring`, `/test?event=aiwait&wait=ai|claude|work&style=…&colors=…|none`
   - Apps/Geräte erscheinen nach der ersten Nachricht bzw. Verbindung in der Liste (`SeenApps`, `SeenDevices`, je max. 40) oder werden selbst eingetragen
 - **Einstellungsseite:** Kapseln (Mehrfachauswahl) für Licht-Effekte; Bereich „Umlauf“ mit Vorschau; je Ereignis eine Karte (Farbpunkt, Name, Zusammenfassung, Testen, Kapseln „Animation“, bei Licht „Licht“); Listen „Farbe pro App“/„Farbe pro Gerät“; Schnellknöpfe
 - **Spotlight-Inhalte:**
@@ -795,7 +803,7 @@ flowchart LR
   - Aussehen: `DesignPro`, `AccentColor`, `IdlePill`, `Material`, `GlassTint`, `SpotifyColor`
   - Uhr: `ClockDate`, `ClockBattery`, `ClockSeconds`, `ClockStyle`, `ClockSize`
   - Ausblenden: `AutoHide`, `HideWithActivities`, `HideDelay`, `HideInFullscreen`
-  - Animationen: `CleanAnim`, `AnimModes`, `AnimColors`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
+  - Animationen: `CleanAnim`, `AnimModes`, `AnimColors`, `AnimSchemes`, `WaitStyles`, `WaitSchemes`, `CustomSchemes`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
   - Laden: `ChargeAnim`, `ChargeAnimParts`, `ChargeAnimSpeed`, `ChargeColor`, `ChargePlace`, `BatteryFullAlert`, `BatteryFullAt`
   - Laptop: `ShowBatteryTime`, `BatteryCritical`, `ShowPowerMode`, `ShowMonitors`, `FollowNewMonitor`, `ShowRadios`, `IconMotion`, `LaptopAnimParts`, `LaptopPlace`
   - Tastenkürzel: `Hotkeys`
@@ -915,6 +923,7 @@ DynamicIsland/
 │  ├─ Einfuehrung.cs       Einführung starten/beenden, erster Start
 │  ├─ GrosserPlayer.cs     Großer Player: Bühne, Songtext über die ganze Breite, Reiter
 │  ├─ Songtexte.cs         Songtexte in Player und Pille
+│  ├─ Farben.cs, SetupFarben.cs  Farbschemata: Licht im Verlauf, Leuchtrand beim Warten, Einstellungen
 │  └─ Sparsam.cs           Fensterhöhe eingeklappt (sparsam zeichnen)
 ├─ Effekte/                Bewegung, Aufnahmen, kleine Zusatzfenster
 │  ├─ Fluid.cs             echte Feder mit Tempo (FluidSpring), Gummiband
@@ -922,6 +931,7 @@ DynamicIsland/
 │  ├─ SideToast.cs         kleine Pille am Bildschirmrand (Laden links/rechts oben)
 │  ├─ GifView.cs           GIF-Player für die Beispiel-Karten der Einstellungen
 │  ├─ GifRecorder.cs       GIF-Aufnahme der Island (Test-Route record)
+│  ├─ Farbschemata.cs      Farbschemata und Warte-Animationen (Balken, Punkte, Text, Polarlicht)
 │  └─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
 ├─ Tests/                  Vorführungen und Prüfungen über Test-Routen
 │  ├─ AppleDesignTest.cs   Apple Design Test (Regeln prüfen, Federn live messen)

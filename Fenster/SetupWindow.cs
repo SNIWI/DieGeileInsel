@@ -1404,13 +1404,18 @@ namespace DynamicIsland
                 evRows.Add(EventRow(key, name, color));
             root.Children.Add(Rows(evRows.ToArray()));
             root.Children.Add(Footer("App: die Island wird länger und zeigt das App-Symbol groß. Licht: die Licht-Effekte. Hüpfen: ein kleiner Federhüpfer. " +
-                                     "Alles lässt sich kombinieren. Farbpunkt antippen = eigene Farbe, ▶ = testen."));
+                                     "Alles lässt sich kombinieren. Farbpunkt antippen = eigene Farbe, ▶ = testen. Unter „Farben“ läuft das Licht im Farbverlauf eines Farbschemas."));
             root.Children.Add(ButtonRow(
                 SmallButton("Alle: App + Licht", () => SetAllAnim("app,glow")),
                 SmallButton("Alle: App + Licht + Hüpfen", () => SetAllAnim("app,glow,bounce")),
                 SmallButton("Alle: nur Licht", () => SetAllAnim("glow")),
                 SmallButton("Alle aus", () => SetAllAnim("off"), true)));
             ((FrameworkElement)root.Children[root.Children.Count - 1]).Margin = new Thickness(0, 10, 0, 0);
+            root.Children.Add(SchemeAllButtons());
+
+            // ---------- Warten und eigene Farbschemata (SetupFarben.cs) ----------
+            WaitSection(root);
+            CustomSchemeSection(root);
 
             // ---------- Laden & Laptop ----------
             root.Children.Add(Header("Laden & Laptop"));
@@ -1641,7 +1646,7 @@ namespace DynamicIsland
             var dot = new Border
             {
                 Width = 18, Height = 18, CornerRadius = new CornerRadius(9),
-                Background = Ui.Br(host.EventColor(k, c)), BorderBrush = Ui.Br(Colors.White, 90), BorderThickness = new Thickness(1.5),
+                Background = EventDotBrush(k, c), BorderBrush = Ui.Br(Colors.White, 90), BorderThickness = new Thickness(1.5),
                 Cursor = Cursors.Hand, ToolTip = "Farbe ändern", Margin = new Thickness(4, 0, 0, 0)
             };
             dot.MouseLeftButtonUp += (o, e) =>
@@ -1653,7 +1658,7 @@ namespace DynamicIsland
                     s.AnimColors ??= new Dictionary<string, string>();
                     if (hex == null) s.AnimColors.Remove(k); else s.AnimColors[k] = hex;
                     s.Save();
-                    dot.Background = Ui.Br(host.EventColor(k, c));
+                    dot.Background = EventDotBrush(k, c);
                     host.TestEvent(k, c);
                 }
                 var std = new MenuItem { Header = "Standardfarbe" };
@@ -1699,11 +1704,14 @@ namespace DynamicIsland
                 });
                 var lightLine = ChipLine("Licht", lightChips);
                 card.Children.Add(lightLine);
+                var schemeLine = EventSchemeLine(k, c, dot);   // Farbschema (Farben.cs)
+                card.Children.Add(schemeLine);
                 if (LaptopAnims.Events.Any(e => e.Key == k))
                     card.Children.Add(Note("Symbol, Ablauf, Tempo, Ort und Farbe stellst du unter „Laden & Laptop“ ein."));
                 void Sync()
                 {
                     lightLine.Visibility = IslandWindow.ParseAnim(Mode()).Contains("glow") ? Visibility.Visible : Visibility.Collapsed;
+                    schemeLine.Visibility = lightLine.Visibility;
                     if (row is StackPanel sp && sp.Children[0] is Border b && b.Child is Grid hg)
                         foreach (var tb in hg.Children.OfType<TextBlock>()) if (Grid.GetColumn(tb) == 2) tb.Text = DescribeAnim(IslandWindow.ParseAnim(Mode()));
                 }

@@ -24,6 +24,13 @@ namespace DynamicIsland
         public string Style { get; set; }
     }
 
+    /// <summary>Eigenes Farbschema für Licht-Effekte und Warte-Animationen: Name und 2–5 Farben (Hex).</summary>
+    public sealed class ColorScheme
+    {
+        public string Name { get; set; } = "";
+        public List<string> Colors { get; set; } = new List<string>();
+    }
+
     /// <summary>
     /// App-Profil: Ist eine der Apps 3 s im Vordergrund, gilt das Profil – andere erste Seite beim Aufklappen
     /// und andere zurückgehaltene Hinweise (wie beim Fokus). Die übrige Seitenreihenfolge bleibt.
@@ -115,6 +122,14 @@ namespace DynamicIsland
         public int LastTimerSeconds { get; set; } = 300;
         /// <summary>Eigene Farbe pro Ereignis (Hex, leer = Standardfarbe).</summary>
         public Dictionary<string, string> AnimColors { get; set; } = new Dictionary<string, string>();
+        /// <summary>Farbschema pro Ereignis (leer/fehlt = einfarbig wie bisher): gemini, rainbow, sunset, ocean, forest, accent oder c:Name (eigenes).</summary>
+        public Dictionary<string, string> AnimSchemes { get; set; } = new Dictionary<string, string>();
+        /// <summary>Warte-Animation pro Wartezeit (ai, claude, work): Stil bar, rim, aurora, dots, text, circle.</summary>
+        public Dictionary<string, string> WaitStyles { get; set; } = new Dictionary<string, string>();
+        /// <summary>Farbschema pro Wartezeit (fehlt = Standard: KI in Gemini-Farben, sonst einfarbig).</summary>
+        public Dictionary<string, string> WaitSchemes { get; set; } = new Dictionary<string, string>();
+        /// <summary>Eigene Farbschemata (Name + 2–5 Farben als Hex).</summary>
+        public List<ColorScheme> CustomSchemes { get; set; } = new List<ColorScheme>();
         /// <summary>Bewegtes Symbol der Laptop-Hinweise pro Ereignis: off (ruhig), slow, normal (Standard), fast.</summary>
         public Dictionary<string, string> IconMotion { get; set; } = new Dictionary<string, string>();
         /// <summary>Ablauf der Laptop-Animationen pro Ereignis (z. B. powermode = "needle,arc"); fehlt = alle Teile.</summary>
@@ -672,6 +687,12 @@ namespace DynamicIsland
             s.SpotifyClientId ??= "";
             s.GitHubAlerts ??= new List<string> { "ci", "pr", "review", "ownrelease" };
             s.FocusHold ??= new List<string> { "message", "download", "github" };
+            s.AnimSchemes ??= new Dictionary<string, string>();
+            s.WaitStyles ??= new Dictionary<string, string>();
+            s.WaitSchemes ??= new Dictionary<string, string>();
+            s.CustomSchemes ??= new List<ColorScheme>();
+            s.CustomSchemes.RemoveAll(c => c == null || string.IsNullOrWhiteSpace(c.Name));
+            foreach (var c in s.CustomSchemes) c.Colors ??= new List<string>();
             s.Profiles ??= AppProfile.Defaults();
 #if !LINUX
             if (string.IsNullOrEmpty(s.UpdateMode)) s.UpdateMode = "self";

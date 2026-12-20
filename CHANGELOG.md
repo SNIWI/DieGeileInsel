@@ -4,6 +4,17 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Farbschemata für Animationen** (Einstellungen › Animationen):
+  - Jedes Ereignis kann statt einer Farbe ein Farbschema bekommen: Gemini, Regenbogen, Sonnenuntergang, Ozean, Wald, Akzentfarbe oder ein eigenes. Die Licht-Effekte (Umlauf, Schein, Glanz, Rahmen) laufen dann im Farbverlauf.
+  - Neuer Abschnitt „Warten“ mit Stil und Farben für „KI antwortet“, „Claude arbeitet“ und „Umwandeln / Download läuft“. Stile: Balken, Leuchtrand (ein farbiger Rand dreht sich um die Island), Polarlicht, hüpfende Punkte, farbiger Text, bei Claude der Kreis.
+  - Eigene Farbschemata mit Namen und 2 bis 5 Farben, danach überall wählbar.
+  - Knöpfe „Alle: Farbschema …“ und „Alle einfarbig“. Farbe pro App und pro Gerät gewinnt weiterhin vor dem Schema.
+  - Standard bleibt wie bisher: einfarbig, die KI in Gemini-Farben mit dem Balken.
+  - Endlos-Animationen mit 30 Bildern pro Sekunde (Akku 20), das Polarlicht steht im Akkubetrieb still; „Animationen anzeigen“ aus = keine Bewegung.
+  - Test-Routen: `scheme&scheme=…&glow=…`, `aiwait&wait=ai|claude|work&style=…&colors=…`
+
 ### Geändert
 
 - **Sparsamer mit Prozessor und Grafikkarte** (gemessen mit der Debug-Version, Prozent eines Kerns):

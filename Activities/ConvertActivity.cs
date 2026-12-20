@@ -22,6 +22,7 @@ namespace DynamicIsland
         readonly IslandWindow host;
         List<string> files = new List<string>();
         string busyTarget;
+        public bool IsBusy => busyTarget != null;
         double progress;
         List<string> results;
         string error;
@@ -101,7 +102,8 @@ namespace DynamicIsland
                 root.Children.Add(chips);
             }
 
-            bar = new Bar(4, Ui.Br(Tint)) { Margin = new Thickness(0, 12, 0, 0), Visibility = busyTarget != null ? Visibility.Visible : Visibility.Collapsed };
+            var wc = host.WaitColors("work");
+            bar = new Bar(4, wc != null ? Schemes.Gradient(wc) : Ui.Br(Tint)) { Margin = new Thickness(0, 12, 0, 0), Visibility = busyTarget != null ? Visibility.Visible : Visibility.Collapsed };
             status = Ui.Text(error ?? "", 11.5, error != null ? Ui.Br(Ui.Red) : Ui.Dim, false);
             status.Margin = new Thickness(0, 6, 0, 0);
             root.Children.Add(bar);

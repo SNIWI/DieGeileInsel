@@ -143,6 +143,7 @@ Testmitteilung: `notify-send "Test" "Hallo von der Insel"`
 Diese Funktionen gibt es bisher nur unter Windows. Hier nichts testen – sie fehlen im Port noch:
 
 - Lautstärke pro App (Seite „Ton“)
+- Farbschemata für Animationen und Warte-Animationen (Leuchtrand, Polarlicht …)
 - Warteschlange „Als Nächstes“ im Spotify-Player
 - Terminal-Seite
 - Umwandeln (JPG, PNG, PDF, ZIP, Kleiner) und „In der Nähe teilen“ beim Ziehen
