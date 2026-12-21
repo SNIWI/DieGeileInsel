@@ -504,7 +504,8 @@ namespace DynamicIsland
             bubble.MouseLeftButtonUp += (s, e) =>
             {
                 e.Handled = true;
-                if (bubbleAct != null) { pinnedId = bubbleAct.Id; expandedAct = null; Relayout(); }
+                if (bubbleAct is CountdownPillActivity) ShowCountdown();   // sonst wohnte er danach in der Hauptpille
+                else if (bubbleAct != null) { pinnedId = bubbleAct.Id; expandedAct = null; Relayout(); }
             };
 
             camDot = Ui.Dot(Ui.Green, 8);
@@ -980,9 +981,10 @@ namespace DynamicIsland
                               .ToList();
             // Manche Aktivitäten (Claude) wohnen lieber im kleinen Kreis – außer du hast sie angetippt (angepinnt)
             var bubblePref = live.FirstOrDefault(a => a.PreferBubble && a.Id != pinnedId);
-            if (bubblePref != null) live.Remove(bubblePref);
+            live.RemoveAll(a => a.PreferBubble && a.Id != pinnedId);
             Activity primary = alert ?? live.FirstOrDefault();
-            Activity secondary = bubblePref ?? (alert != null ? live.FirstOrDefault() : live.Skip(1).FirstOrDefault());
+            var next = alert != null ? live.FirstOrDefault() : live.Skip(1).FirstOrDefault();
+            Activity secondary = bubblePref is CountdownPillActivity ? next ?? bubblePref : bubblePref ?? next;   // der Countdown macht Platz für Laufendes
 
             if (expandedAct != null && expandedAct != dashboard &&
                 (!activities.Contains(expandedAct) || hidden.Contains(expandedAct.Id)))
@@ -2274,7 +2276,7 @@ namespace DynamicIsland
         /// Musik, Timer und Downloads blenden sich nach kurzer Zeit mit aus (abschaltbar).
         /// </summary>
         bool KeepsVisible(Activity a) =>
-            !Settings.HideWithActivities || a.IsAlert || a is VoiceMemoActivity;
+            !(a is CountdownPillActivity) && (!Settings.HideWithActivities || a.IsAlert || a is VoiceMemoActivity);   // ein Countdown läuft wochenlang
 
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
         ContextMenu openCm;

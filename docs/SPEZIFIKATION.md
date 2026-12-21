@@ -1,8 +1,8 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.4.0 (Linux und macOS noch 2.0.0)
-- **Stand:** 16.12.2026
+- **Version:** 2.5.0 (Windows, Linux, macOS und Android)
+- **Stand:** 21.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
@@ -737,7 +737,7 @@ flowchart LR
 - **Farbverläufe** (`Fenster/SetupVerlaeufe.cs`, Seite `gradients`): Editor für `CustomSchemes` (2–5 Farben, Balken- und Pillen-Vorschau, Umdrehen, Testen, Löschen räumt Verweise in `AnimSchemes`, `WaitSchemes`, `IslandRim`, `ChargeScheme`, `AccentScheme` auf); Liste der fertigen Verläufe mit „Als Vorlage nehmen“
 - **Verläufe in der Island** (`ApplyIslandRim` in `Extras.cs`, auch im Takt): `IslandRim` = Rand (Border über der Pille, an Breite, Höhe und Ecken gebunden, gleiche Transformationen); `ChargeScheme` → `BatteryIcon.ChargeColors` (Füllung beim Laden); `AccentScheme` → `Ui.AccentColors` (Balken von Hinweisen, deren Akzent die Akzentfarbe ist); leer = wie bisher
 - Test-Routen: `test?event=accentbar` (Balken in der Akzentfarbe), `test?event=pickersnap&path=…&color=…` (Farbwähler als Bild)
-- **Countdown** (`Activities/CountdownActivity.cs`, Werkzeug-Seite `countdown`, Kachel `countdown`): `Countdowns` (Name, Datum `yyyy-MM-dd`) in den Einstellungen; Seite zeigt die nächsten 4 (heute und später) als Karten mit Tageszahl; `CountdownPill` = Pille `countdown-pill` (Priorität 0, nicht aufklappbar, Antippen öffnet die Seite); am Tag selbst einmal Hinweis `countdown-today` (Kategorie `reminder`) mit Ring im Regenbogen-Schema, gemerkt in `CountdownShown`; Eingabe `TT.MM.JJJJ`, `TT.MM.` = nächstes Vorkommen
+- **Countdown** (`Activities/CountdownActivity.cs`, Werkzeug-Seite `countdown`, Kachel `countdown`): `Countdowns` (Name, Datum `yyyy-MM-dd`) in den Einstellungen; Seite zeigt die nächsten 4 (heute und später) als Karten mit Tageszahl; `CountdownPill` (Standard an) = kleiner Ring `countdown-pill` neben der Island: Tage in der Mitte, der Ring leert sich in den letzten 30 Tagen, Drüberfahren zeigt Name und Tage, Antippen öffnet die Seite; Claude, Timer und andere laufende Aktivitäten bekommen den Ring zuerst; hält die Island nicht sichtbar, wenn sie sich ausblenden soll; am Tag selbst einmal Hinweis `countdown-today` (Kategorie `reminder`) mit Ring im Regenbogen-Schema, gemerkt in `CountdownShown`; Eingabe `TT.MM.JJJJ`, `TT.MM.` = nächstes Vorkommen
 - **Regenwarnung** (`WeatherService.RainSoonAsync`, gemeinsam mit Linux/Mac): Open-Meteo `minutely_15=precipitation,weather_code`, 4 Schritte; nass = ab 0,1 mm oder Code ≥ 51, Gewitter = Code ≥ 95; warnt nur, wenn der aktuelle Schritt trocken und einer in den nächsten 30 Minuten nass ist; Abfrage alle 15 Minuten, Hinweis `rain-soon` (Kategorie `reminder`) höchstens alle 2 Stunden; `RainAlert` (an), nur mit Wetter an
 - **Aufs Handy** (`Services/PhoneShare.cs`, `Services/QrCode.cs`, `Activities/PhoneActivity.cs`): Fläche in der Ablage beim Ziehen von Dateien (`PhoneShare`, an); kleiner HTTP-Server (`TcpListener`, freier Port) nur auf der privaten IPv4-Adresse mit Gateway; Pfad `/<Schlüssel>/` (12 Zufallsbytes, Base64-URL) = Seite mit den Dateien, `/<Schlüssel>/<Nummer>/<Name>` = Download, alles andere 404; höchstens 20 Dateien, nur lesen, endet nach 10 Minuten oder mit „Beenden“; Hinweis `phone-done` je Download; QR-Code selbst erzeugt (Byte-Modus, Korrektur M, Version 1–10, Maske nach vereinfachter Bewertung); Abfrage `/phone` (nur von diesem PC) für Tests
 - Kamera- und Mikrofon-Punkte gab es schon (`ShowPrivacy`, `PollPrivacy`); daran hat sich nichts geändert

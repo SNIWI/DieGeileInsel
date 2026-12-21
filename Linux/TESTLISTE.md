@@ -151,7 +151,7 @@ Alles hier ist nur gebaut, noch nie auf einem echten Gerät gestartet worden. Di
 - [ ] Seite „Farbverläufe“: eigenen Verlauf anlegen, Vorlage übernehmen; Rand, Laden und Balken im Verlauf
 - [ ] Werkzeuge → Terminal: Befehl ausführen (bash), `cd`, Strg+C bricht ab
 - [ ] Werkzeuge → Teleprompter: Text läuft, +/− ändert das Tempo („folgt der Stimme“ gibt es hier nicht)
-- [ ] Werkzeuge → Countdown: Eintrag anlegen, Pille und Konfetti am Tag selbst (Vorschau)
+- [ ] Werkzeuge → Countdown: Eintrag anlegen, Ring neben der Insel, Lichtring am Tag selbst (Vorschau)
 - [ ] Wetter → Regenwarnung (Vorschau: Regen, Gewitter)
 - [ ] Werkzeuge → „Umwandeln: Datei wählen …“ (Ziehen aus dem Dateimanager geht unter X11 nicht): JPG, PNG, PDF, ZIP, Kleiner; Ergebnis neben dem Original und in der Ablage
 - [ ] „Aufs Handy“: QR-Code mit dem Handy im selben WLAN scannen, Datei lädt; Firewall-Nachfrage notieren

@@ -460,9 +460,9 @@ namespace DynamicIsland
         public double PrompterSpeed { get; set; } = 1.0;
         public bool PrompterVoice { get; set; }
         public double PrompterSize { get; set; } = 17;
-        /// <summary>Countdowns (Seite „Countdown“), der nächste auf Wunsch als kleine Pille; am Tag selbst ein Hinweis.</summary>
+        /// <summary>Countdowns (Seite „Countdown“), der nächste als kleiner Ring neben der Island; am Tag selbst ein Hinweis.</summary>
         public List<CountdownItem> Countdowns { get; set; } = new List<CountdownItem>();
-        public bool CountdownPill { get; set; }
+        public bool CountdownPill { get; set; } = true;
         /// <summary>Tag, an dem der Hinweis „Heute ist …“ schon kam (yyyy-MM-dd), damit er nur einmal erscheint.</summary>
         public string CountdownShown { get; set; } = "";
         /// <summary>Warnt vor Regen oder Gewitter in den nächsten 30 Minuten (Open-Meteo, alle 15 Minuten).</summary>

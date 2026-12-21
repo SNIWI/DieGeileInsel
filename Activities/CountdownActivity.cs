@@ -133,7 +133,10 @@ namespace DynamicIsland
         }
     }
 
-    /// <summary>Kleine Pille mit dem nächsten Countdown („Urlaub · 3 Tage“), nur wenn in den Einstellungen gewünscht.</summary>
+    /// <summary>
+    /// Nächster Countdown als kleiner Ring neben der Island: Tage in der Mitte, der Ring leert sich in den letzten 30 Tagen.
+    /// Drüberfahren zeigt „Urlaub · 3 Tage“, Antippen öffnet die Seite. Wichtigeres (Claude, Timer …) bekommt den Ring zuerst.
+    /// </summary>
     public sealed class CountdownPillActivity : Activity
     {
         readonly IslandWindow host;
@@ -147,7 +150,9 @@ namespace DynamicIsland
         }
 
         public override bool CanExpand => false;
+        public override bool PreferBubble => true;
         public override double CompactWidth => 230;
+        public override double BubbleHoverWidth => 200;
 
         CountdownItem Next => Countdowns.Upcoming(host.Settings).FirstOrDefault();
 
@@ -163,7 +168,32 @@ namespace DynamicIsland
             return Ui.Row3(Ui.HStack(7, Ui.Glyph(Countdowns.Glyph, 14, Ui.Br(Countdowns.Tint)), name), null, right, new Thickness(13, 0, 15, 0));
         }
 
-        public override FrameworkElement BuildMinimal() => Ui.Glyph(Countdowns.Glyph, 14, Ui.Br(Countdowns.Tint));
+        public override FrameworkElement BuildMinimal()
+        {
+            var c = Next;
+            shown = Text(c);   // sonst baut Update den Ring in jedem Takt neu
+            int d = c == null ? 0 : Countdowns.DaysLeft(c);
+            var ring = new TimerRing(28, 2.6, Countdowns.Tint);
+            ring.Set(Math.Min(d, 30) / 30.0, false);
+            var num = Ui.Text(d > 999 ? "…" : d.ToString(), d > 99 ? 8.5 : 11, Ui.White, true, true);
+            num.HorizontalAlignment = HorizontalAlignment.Center;
+            num.VerticalAlignment = VerticalAlignment.Center;
+            ring.Children.Add(num);
+            return ring;
+        }
+
+        public override FrameworkElement BuildBubbleHover()
+        {
+            var c = Next;
+            var ring = BuildMinimal();
+            var name = Ui.Text(c?.Name ?? "Countdown", 12.5, Ui.White, true, true);
+            name.MaxWidth = 88;
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            var days = Ui.Text(c == null ? "" : Countdowns.DaysText(Countdowns.DaysLeft(c)), 12.5, Ui.Br(Countdowns.Tint), true, true);
+            var row = Ui.HStack(7, ring, name, days);
+            row.Margin = new Thickness(4, 0, 0, 0);
+            return row;
+        }
 
         public override void Update()
         {

@@ -24,7 +24,7 @@ namespace DynamicIsland
             var list = new StackPanel();
             list.Children.Add(ToggleRow("Eigene Seite „Countdown“", s.Pages?.Contains("countdown") == true, v => SetIslandPage("countdown", v), out _));
             list.Children.Add(Divider());
-            list.Children.Add(ToggleRow("Nächsten Countdown als kleine Pille zeigen", s.CountdownPill, v => { s.CountdownPill = v; s.Save(); }, out _));
+            list.Children.Add(ToggleRow("Nächsten Countdown als kleinen Ring zeigen", s.CountdownPill, v => { s.CountdownPill = v; s.Save(); }, out _));
             list.Children.Add(Divider());
 
             foreach (var item in s.Countdowns.OrderBy(c => Countdowns.DateOf(c) ?? DateTime.MaxValue).ToList())

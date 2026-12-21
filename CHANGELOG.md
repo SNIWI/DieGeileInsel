@@ -2,14 +2,16 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.5.0] – 21.12.2026
+
+Windows, Linux, macOS und Android tragen ab hier dieselbe Nummer (Tags `v2.5.0`, `linux-v2.5.0`, `mac-v2.5.0`, `android-v2.5.0`). Linux, macOS und Android sind Vorabversionen: gebaut, aber noch auf keinem Gerät geprüft.
 
 ### Neu
 
 - **Freier Farbwähler** überall, wo man Farben wählt (Ereignisse, Farbe pro App und Gerät, Akzent, Spotify, Laden, eigene Verläufe): Farbfeld, Regenbogen-Regler, Hex-Wert, zehn schnelle Farben und die zuletzt benutzten.
 - **Seite „Farbverläufe“** (Einstellungen › Hinweise & Effekte): eigene Verläufe mit 2–5 Farben bauen, mit Vorschau als Balken und als Pille mit drehendem Rand, Umdrehen, Testen und Löschen. Alle fertigen Verläufe zum Ansehen, „Als Vorlage nehmen“ kopiert einen zu den eigenen.
 - **Verläufe in der Island:** feiner Rand im Verlauf um die ganze Island, Akku-Füllung beim Laden und Fortschrittsbalken in der Akzentfarbe (Downloads, Timer) im Verlauf. Standard: aus, alles wie bisher.
-- **Countdown** (Einstellungen › Werkzeuge, eigene Seite und Kachel): Tage bis Urlaub, Geburtstag oder Abgabe als Karten mit großer Zahl, der nächste auf Wunsch als kleine Pille. Am Tag selbst einmal ein Hinweis mit buntem Lichtring.
+- **Countdown** (Einstellungen › Werkzeuge, eigene Seite und Kachel): Tage bis Urlaub, Geburtstag oder Abgabe als Karten mit großer Zahl, der nächste steht als kleiner Ring neben der Island (Tage in der Mitte, abschaltbar). Der Ring macht Platz, wenn Claude, ein Timer oder Ähnliches ihn braucht. Am Tag selbst einmal ein Hinweis mit buntem Lichtring.
 - **Regenwarnung** (Einstellungen › Wetter, an): „Regen in etwa 10 Minuten“ oder „Gewitter in etwa 20 Minuten“. Fragt alle 15 Minuten bei Open-Meteo nach, warnt höchstens alle 2 Stunden und nicht, wenn es schon regnet.
 - **Aufs Handy**: Beim Ziehen einer Datei auf die Island gibt es die Fläche „Aufs Handy“. Ein QR-Code führt das Handy direkt zur Datei, über das eigene WLAN, ohne Cloud und ohne Konto. Der Link hat einen zufälligen Schlüssel und gilt 10 Minuten. Beim ersten Mal fragt die Windows-Firewall.
 - **14 weitere fertige Farbschemata**: Polarlicht, Neon, Feuer, Eis, Pastell, Galaxie, Kirschblüte, Gold, Minze, Lava, Herbst, Mitternacht, Bonbon und Synthwave.
@@ -52,6 +54,14 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
   - App-Profile und Ruhe-Player (macOS über `lsappinfo` und `ioreg`, Linux nur unter X11)
   - Endlos-Animationen mit höchstens 30 Bildern pro Sekunde (Akku 20)
   - Nicht verfügbar: Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Spiegel, „In der Nähe teilen“, Lautstärke pro App (Gründe in den Testlisten)
+
+### Android
+
+- Songtexte im Player und großer Player mit verschwommenem Cover
+- Farbschemata, Farbwähler und eigene Farbverläufe für Leuchten und Rand
+- Countdown als Seite und Pille, Regenwarnung, Einführung beim ersten Start, Katze neben der Pille
+- Discord: Hinweise mit Logo und Anzeige des Sprachkanals. Der Sprachkanal wird aus der laufenden Discord-Benachrichtigung geraten und kann danebenliegen.
+- Ungeprüft: Die App ist gebaut, aber noch auf keinem Gerät gestartet.
 
 ## [2.4.0] – 16.12.2026
 
