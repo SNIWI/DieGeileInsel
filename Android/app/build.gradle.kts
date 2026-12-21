@@ -4,7 +4,7 @@ plugins {
 }
 
 // Versionsnummer wie bei Windows und Linux; der Code wächst mit jedem Build in CI
-val inselVersion = "2.0.0"
+val inselVersion = "2.5.0"
 val buildNummer = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {

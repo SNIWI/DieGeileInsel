@@ -24,6 +24,20 @@ namespace DynamicIsland
         public string Style { get; set; }
     }
 
+    /// <summary>Countdown bis zu einem Tag, z. B. „Urlaub“ am 14.02. (Datum als yyyy-MM-dd).</summary>
+    public sealed class CountdownItem
+    {
+        public string Name { get; set; } = "";
+        public string Date { get; set; } = "";
+    }
+
+    /// <summary>Eigenes Farbschema für Licht-Effekte und Warte-Animationen: Name und 2–5 Farben (Hex).</summary>
+    public sealed class ColorScheme
+    {
+        public string Name { get; set; } = "";
+        public List<string> Colors { get; set; } = new List<string>();
+    }
+
     /// <summary>
     /// App-Profil: Ist eine der Apps 3 s im Vordergrund, gilt das Profil – andere erste Seite beim Aufklappen
     /// und andere zurückgehaltene Hinweise (wie beim Fokus). Die übrige Seitenreihenfolge bleibt.
@@ -41,9 +55,19 @@ namespace DynamicIsland
 
         public static List<AppProfile> Defaults() => new List<AppProfile>
         {
+#if MACOS
+            new AppProfile { Name = "Coding", Apps = new List<string> { "Code", "Xcode", "Terminal", "iTerm2", "Rider", "IntelliJ IDEA" }, FirstPage = "github" },
+            new AppProfile { Name = "Browser", Apps = new List<string> { "Safari", "Google Chrome", "Firefox", "Arc", "Brave Browser" }, FirstPage = "player" },
+            new AppProfile { Name = "Spielen", Apps = new List<string> { "Steam", "steam_osx" }, Hold = new List<string> { "message", "download", "github", "claude", "reminder", "device", "copy", "other" } },
+#elif LINUX
+            new AppProfile { Name = "Coding", Apps = new List<string> { "code", "rider", "idea", "gnome-terminal-server", "konsole", "kitty", "alacritty" }, FirstPage = "github" },
+            new AppProfile { Name = "Browser", Apps = new List<string> { "firefox", "chrome", "chromium", "brave" }, FirstPage = "player" },
+            new AppProfile { Name = "Spielen", Apps = new List<string> { "steam", "steamwebhelper" }, Hold = new List<string> { "message", "download", "github", "claude", "reminder", "device", "copy", "other" } },
+#else
             new AppProfile { Name = "Coding", Apps = new List<string> { "code", "devenv", "rider64", "idea64", "WindowsTerminal", "pwsh", "powershell", "cmd" }, FirstPage = "github" },
             new AppProfile { Name = "Browser", Apps = new List<string> { "chrome", "msedge", "firefox", "brave", "opera" }, FirstPage = "player" },
             new AppProfile { Name = "Spielen", Apps = new List<string> { "steam", "EpicGamesLauncher" }, Hold = new List<string> { "message", "download", "github", "claude", "reminder", "device", "copy", "other" } },
+#endif
         };
     }
 
@@ -115,6 +139,14 @@ namespace DynamicIsland
         public int LastTimerSeconds { get; set; } = 300;
         /// <summary>Eigene Farbe pro Ereignis (Hex, leer = Standardfarbe).</summary>
         public Dictionary<string, string> AnimColors { get; set; } = new Dictionary<string, string>();
+        /// <summary>Farbschema pro Ereignis (leer/fehlt = einfarbig wie bisher): gemini, rainbow, sunset, ocean, forest, accent oder c:Name (eigenes).</summary>
+        public Dictionary<string, string> AnimSchemes { get; set; } = new Dictionary<string, string>();
+        /// <summary>Warte-Animation pro Wartezeit (ai, claude, work): Stil bar, rim, aurora, dots, text, circle.</summary>
+        public Dictionary<string, string> WaitStyles { get; set; } = new Dictionary<string, string>();
+        /// <summary>Farbschema pro Wartezeit (fehlt = Standard: KI in Gemini-Farben, sonst einfarbig).</summary>
+        public Dictionary<string, string> WaitSchemes { get; set; } = new Dictionary<string, string>();
+        /// <summary>Eigene Farbschemata (Name + 2–5 Farben als Hex).</summary>
+        public List<ColorScheme> CustomSchemes { get; set; } = new List<ColorScheme>();
         /// <summary>Bewegtes Symbol der Laptop-Hinweise pro Ereignis: off (ruhig), slow, normal (Standard), fast.</summary>
         public Dictionary<string, string> IconMotion { get; set; } = new Dictionary<string, string>();
         /// <summary>Ablauf der Laptop-Animationen pro Ereignis (z. B. powermode = "needle,arc"); fehlt = alle Teile.</summary>
@@ -133,6 +165,14 @@ namespace DynamicIsland
         public string ChargeAnimSpeed { get; set; } = "normal";
         /// <summary>Farbe von Füllung und „Lädt“ beim Laden (Hex, leer = Grün).</summary>
         public string ChargeColor { get; set; }
+        /// <summary>Farbverlauf statt der Ladefarbe (Schlüssel eines Farbschemas, leer = einfarbig).</summary>
+        public string ChargeScheme { get; set; } = "";
+        /// <summary>Feiner Rand um die Island im Farbverlauf (Schlüssel eines Farbschemas, leer = aus).</summary>
+        public string IslandRim { get; set; } = "";
+        /// <summary>Balken in der Akzentfarbe (Timer, Downloads …) im Farbverlauf (leer = einfarbig).</summary>
+        public string AccentScheme { get; set; } = "";
+        /// <summary>Zuletzt im Farbwähler übernommene Farben (höchstens 8).</summary>
+        public List<string> RecentColors { get; set; } = new List<string>();
         /// <summary>Wo die Lade-Anzeige erscheint: island (in der Island), left / right (eigene Pille am Bildschirmrand oben).</summary>
         public string ChargePlace { get; set; } = "island";
         /// <summary>Notch-Modus: Die Island klebt oben am Bildschirmrand – oben flach, nur unten abgerundet (wie beim MacBook).</summary>
@@ -420,6 +460,15 @@ namespace DynamicIsland
         public double PrompterSpeed { get; set; } = 1.0;
         public bool PrompterVoice { get; set; }
         public double PrompterSize { get; set; } = 17;
+        /// <summary>Countdowns (Seite „Countdown“), der nächste als kleiner Ring neben der Island; am Tag selbst ein Hinweis.</summary>
+        public List<CountdownItem> Countdowns { get; set; } = new List<CountdownItem>();
+        public bool CountdownPill { get; set; } = true;
+        /// <summary>Tag, an dem der Hinweis „Heute ist …“ schon kam (yyyy-MM-dd), damit er nur einmal erscheint.</summary>
+        public string CountdownShown { get; set; } = "";
+        /// <summary>Warnt vor Regen oder Gewitter in den nächsten 30 Minuten (Open-Meteo, alle 15 Minuten).</summary>
+        public bool RainAlert { get; set; } = true;
+        /// <summary>Beim Ziehen auf die Island: Fläche „Aufs Handy“ (QR-Code, Download über das eigene WLAN).</summary>
+        public bool PhoneShare { get; set; } = true;
         /// <summary>App-Profile: Startseite und Hinweis-Filter je nach App im Vordergrund.</summary>
         public bool ProfilesOn { get; set; }
         public List<AppProfile> Profiles { get; set; } = AppProfile.Defaults();
@@ -672,6 +721,15 @@ namespace DynamicIsland
             s.SpotifyClientId ??= "";
             s.GitHubAlerts ??= new List<string> { "ci", "pr", "review", "ownrelease" };
             s.FocusHold ??= new List<string> { "message", "download", "github" };
+            s.AnimSchemes ??= new Dictionary<string, string>();
+            s.WaitStyles ??= new Dictionary<string, string>();
+            s.WaitSchemes ??= new Dictionary<string, string>();
+            s.CustomSchemes ??= new List<ColorScheme>();
+            s.Countdowns ??= new List<CountdownItem>();
+            s.RecentColors ??= new List<string>();
+            s.Countdowns.RemoveAll(c => c == null || string.IsNullOrWhiteSpace(c.Name));
+            s.CustomSchemes.RemoveAll(c => c == null || string.IsNullOrWhiteSpace(c.Name));
+            foreach (var c in s.CustomSchemes) c.Colors ??= new List<string>();
             s.Profiles ??= AppProfile.Defaults();
 #if !LINUX
             if (string.IsNullOrEmpty(s.UpdateMode)) s.UpdateMode = "self";

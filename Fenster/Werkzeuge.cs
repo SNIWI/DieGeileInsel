@@ -31,6 +31,7 @@ namespace DynamicIsland
         {
             new ToolPageInfo { Key = "terminal", Title = "Terminal", Glyph = TerminalActivity.Glyph, Color = TerminalActivity.Tint, Is = a => a is TerminalActivity, Open = h => h.ShowTerminal() },
             new ToolPageInfo { Key = "mirror",   Title = "Spiegel",  Glyph = MirrorActivity.Glyph,   Color = MirrorActivity.Tint,   Is = a => a is MirrorActivity,   Open = h => h.ShowMirror() },
+            new ToolPageInfo { Key = "countdown", Title = "Countdown", Glyph = Countdowns.Glyph, Color = Countdowns.Tint, Is = a => a is CountdownActivity, Open = h => h.ShowCountdown() },
             new ToolPageInfo { Key = "prompter", Title = "Teleprompter", Glyph = PrompterActivity.Glyph, Color = PrompterActivity.Tint, Is = a => a is PrompterActivity, Open = h => h.ShowPrompter() },
         };
 
@@ -485,6 +486,7 @@ namespace DynamicIsland
             try { files = data.GetData(DataFormats.FileDrop) as string[]; } catch { }
             if (files == null || files.Length == 0) return false;
             if (tool == "share") ShareFiles(files);
+            else if (tool == "phone") ShowPhoneShare(files);
             else ShowConvert(files);
             return true;
         }

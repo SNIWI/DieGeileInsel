@@ -44,6 +44,10 @@ namespace DynamicIsland
 
         /// <summary>Akzentfarbe der ganzen Island (einstellbar) – Regler, Häkchen, Symbole, Menü-Auswahl.</summary>
         public static Color Accent = Blue;
+        /// <summary>Akkubetrieb: Endlos-Animationen sparsamer (20 statt 30 Bilder pro Sekunde).</summary>
+        public static bool SaveEnergy;
+        /// <summary>Verlauf für Balken in der Akzentfarbe (Farbverläufe › Balken), null = einfarbig.</summary>
+        public static Color[] AccentColors;
         /// <summary>Eigene Farbe für den Spotify-Player (einstellbar).</summary>
         public static Color SpotifyAccent = Color.FromRgb(0x1E, 0xD7, 0x60);
         public static SolidColorBrush AccentBrush => Br(Accent);
@@ -772,6 +776,8 @@ namespace DynamicIsland
     /// <summary>Akku-Symbol im iOS-Stil.</summary>
     public sealed class BatteryIcon : StackPanel
     {
+        /// <summary>Verlauf der Akku-Füllung beim Laden (Farbverläufe › Laden), null = Grün.</summary>
+        public static Color[] ChargeColors;
         readonly Border fill;
         readonly TextBlock bolt;
         readonly double innerW;
@@ -810,7 +816,7 @@ namespace DynamicIsland
         {
             pct = Math.Max(0, Math.Min(100, pct));
             fill.Width = Math.Max(1.5, innerW * pct / 100.0);
-            fill.Background = charging ? Ui.Br(Ui.Green) : pct <= 20 ? Ui.Br(Ui.Red) : Ui.White;
+            fill.Background = charging ? (ChargeColors != null && ChargeColors.Length >= 2 ? Schemes.Gradient(ChargeColors) : (IBrush)Ui.Br(Ui.Green)) : pct <= 20 ? Ui.Br(Ui.Red) : Ui.White;
             bolt.IsVisible = charging;
         }
     }

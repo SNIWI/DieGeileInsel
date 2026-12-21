@@ -2,7 +2,28 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.5.0] – 21.12.2026
+
+Windows, Linux, macOS und Android tragen ab hier dieselbe Nummer (Tags `v2.5.0`, `linux-v2.5.0`, `mac-v2.5.0`, `android-v2.5.0`). Linux, macOS und Android sind Vorabversionen: gebaut, aber noch auf keinem Gerät geprüft.
+
+### Neu
+
+- **Freier Farbwähler** überall, wo man Farben wählt (Ereignisse, Farbe pro App und Gerät, Akzent, Spotify, Laden, eigene Verläufe): Farbfeld, Regenbogen-Regler, Hex-Wert, zehn schnelle Farben und die zuletzt benutzten.
+- **Seite „Farbverläufe“** (Einstellungen › Hinweise & Effekte): eigene Verläufe mit 2–5 Farben bauen, mit Vorschau als Balken und als Pille mit drehendem Rand, Umdrehen, Testen und Löschen. Alle fertigen Verläufe zum Ansehen, „Als Vorlage nehmen“ kopiert einen zu den eigenen.
+- **Verläufe in der Island:** feiner Rand im Verlauf um die ganze Island, Akku-Füllung beim Laden und Fortschrittsbalken in der Akzentfarbe (Downloads, Timer) im Verlauf. Standard: aus, alles wie bisher.
+- **Countdown** (Einstellungen › Werkzeuge, eigene Seite und Kachel): Tage bis Urlaub, Geburtstag oder Abgabe als Karten mit großer Zahl, der nächste steht als kleiner Ring neben der Island (Tage in der Mitte, abschaltbar). Der Ring macht Platz, wenn Claude, ein Timer oder Ähnliches ihn braucht. Am Tag selbst einmal ein Hinweis mit buntem Lichtring.
+- **Regenwarnung** (Einstellungen › Wetter, an): „Regen in etwa 10 Minuten“ oder „Gewitter in etwa 20 Minuten“. Fragt alle 15 Minuten bei Open-Meteo nach, warnt höchstens alle 2 Stunden und nicht, wenn es schon regnet.
+- **Aufs Handy**: Beim Ziehen einer Datei auf die Island gibt es die Fläche „Aufs Handy“. Ein QR-Code führt das Handy direkt zur Datei, über das eigene WLAN, ohne Cloud und ohne Konto. Der Link hat einen zufälligen Schlüssel und gilt 10 Minuten. Beim ersten Mal fragt die Windows-Firewall.
+- **14 weitere fertige Farbschemata**: Polarlicht, Neon, Feuer, Eis, Pastell, Galaxie, Kirschblüte, Gold, Minze, Lava, Herbst, Mitternacht, Bonbon und Synthwave.
+- Test-Routen: `countdown&demo=1|today=1|pill=1`, `rain&min=…&thunder=1|check=1`, `phone&demo|file=…|off=1`, Abfrage `/phone`
+- **Farbschemata für Animationen** (Einstellungen › Animationen):
+  - Jedes Ereignis kann statt einer Farbe ein Farbschema bekommen: Gemini, Regenbogen, Sonnenuntergang, Ozean, Wald, Akzentfarbe oder ein eigenes. Die Licht-Effekte (Umlauf, Schein, Glanz, Rahmen) laufen dann im Farbverlauf.
+  - Neuer Abschnitt „Warten“ mit Stil und Farben für „KI antwortet“, „Claude arbeitet“ und „Umwandeln / Download läuft“. Stile: Balken, Leuchtrand (ein farbiger Rand dreht sich um die Island), Polarlicht, hüpfende Punkte, farbiger Text, bei Claude der Kreis.
+  - Eigene Farbschemata mit Namen und 2 bis 5 Farben, danach überall wählbar.
+  - Knöpfe „Alle: Farbschema …“ und „Alle einfarbig“. Farbe pro App und pro Gerät gewinnt weiterhin vor dem Schema.
+  - Standard bleibt wie bisher: einfarbig, die KI in Gemini-Farben mit dem Balken.
+  - Endlos-Animationen mit 30 Bildern pro Sekunde (Akku 20), das Polarlicht steht im Akkubetrieb still; „Animationen anzeigen“ aus = keine Bewegung.
+  - Test-Routen: `scheme&scheme=…&glow=…`, `aiwait&wait=ai|claude|work&style=…&colors=…`
 
 ### Geändert
 
@@ -24,6 +45,23 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 ### Linux und macOS
 
 - Großer Player übertragen: verschwommenes Cover, Songtext über die ganze Breite mit Sängern links und rechts, Reiter für Als Nächstes, Playlists, Suche und Geräte. Schließt mit X, Esc oder beim Wechsel in ein anderes Fenster. Ungeprüft auf echten Geräten.
+- **Version 2.5.0 für Linux und macOS** (gebaut mit 0 Fehlern, noch auf keinem Gerät gestartet):
+  - Große Einführung mit 15 Kapiteln, beim ersten Start und über Einstellungen › Allgemein bzw. das Halte-Menü
+  - Bildschirm-Wahl über `PickMonitor`: gewählter Bildschirm, sonst Hauptbildschirm, sonst der einzige – nie ein abgesteckter
+  - Farbschemata, Warte-Animationen, freier Farbwähler, Seite „Farbverläufe“, Rand/Laden/Balken im Verlauf
+  - Werkzeuge: Terminal (bash bzw. zsh), Teleprompter (ohne „folgt der Stimme“), Countdown, Regenwarnung, Aufs Handy, Last.fm
+  - Umwandeln (JPG, PNG, PDF, ZIP, Kleiner) mit SkiaSharp; unter Linux über „Datei wählen …“, unter macOS auch per Ziehen
+  - App-Profile und Ruhe-Player (macOS über `lsappinfo` und `ioreg`, Linux nur unter X11)
+  - Endlos-Animationen mit höchstens 30 Bildern pro Sekunde (Akku 20)
+  - Nicht verfügbar: Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Spiegel, „In der Nähe teilen“, Lautstärke pro App (Gründe in den Testlisten)
+
+### Android
+
+- Songtexte im Player und großer Player mit verschwommenem Cover
+- Farbschemata, Farbwähler und eigene Farbverläufe für Leuchten und Rand
+- Countdown als Seite und Pille, Regenwarnung, Einführung beim ersten Start, Katze neben der Pille
+- Discord: Hinweise mit Logo und Anzeige des Sprachkanals. Der Sprachkanal wird aus der laufenden Discord-Benachrichtigung geraten und kann danebenliegen.
+- Ungeprüft: Die App ist gebaut, aber noch auf keinem Gerät gestartet.
 
 ## [2.4.0] – 16.12.2026
 

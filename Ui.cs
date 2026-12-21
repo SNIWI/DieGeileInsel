@@ -44,6 +44,8 @@ namespace DynamicIsland
         /// <summary>Eigene Farbe für den Spotify-Player (einstellbar).</summary>
         public static Color SpotifyAccent = Color.FromRgb(0x1E, 0xD7, 0x60);
         public static SolidColorBrush AccentBrush => Br(Accent);
+        /// <summary>Verlauf für Balken in der Akzentfarbe (Einstellung „Balken“ unter Farbverläufe), null = einfarbig.</summary>
+        public static Color[] AccentColors;
         public static SolidColorBrush SpotifyBrush => Br(SpotifyAccent);
 
         public static Color ParseColor(string hex, Color fallback)
@@ -850,6 +852,8 @@ namespace DynamicIsland
     /// <summary>Akku-Symbol im iOS-Stil.</summary>
     public sealed class BatteryIcon : StackPanel
     {
+        /// <summary>Verlauf der Akku-Füllung beim Laden (Einstellung „Laden“ unter Farbverläufe), null = Ladefarbe.</summary>
+        public static Color[] ChargeColors;
         readonly Border fill;
         readonly Rectangle shine;
         readonly TranslateTransform shineMove = new TranslateTransform();
@@ -916,7 +920,7 @@ namespace DynamicIsland
             pct = Math.Max(0, Math.Min(100, pct));
             double target = Math.Max(1.5, innerW * pct / 100.0);
             fill.Width = target;
-            fill.Background = charging ? Ui.Br(chargeColor ?? Ui.Green) : pct <= 20 ? Ui.Br(Ui.Red) : Ui.White;
+            fill.Background = charging ? (ChargeColors != null && ChargeColors.Length >= 2 ? Schemes.Gradient(ChargeColors) : (Brush)Ui.Br(chargeColor ?? Ui.Green)) : pct <= 20 ? Ui.Br(Ui.Red) : Ui.White;
             bolt.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
             if (string.IsNullOrWhiteSpace(anim) || !charging || Ui.ReduceMotion) return;
             speed = Math.Max(0.2, speed);

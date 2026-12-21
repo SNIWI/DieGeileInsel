@@ -34,7 +34,11 @@ object Media {
     var lastSkip = 1; private set
     var songId = 0; private set
 
-    val hasMedia get() = controller != null && title.isNotEmpty()
+    /** Beispielsong für Demos und Einführung (ohne echte Mediensitzung) */
+    var demo = false; private set
+    private val demoEnd = Runnable { stopDemo() }
+
+    val hasMedia get() = (controller != null || demo) && title.isNotEmpty()
 
     val positionNow: Long get() {
         if (!playing) return position
@@ -78,6 +82,8 @@ object Media {
     }
 
     private fun pick(list: List<MediaController>) {
+        if (demo && list.none { it.playbackState?.state == PlaybackState.STATE_PLAYING }) return
+        if (demo) endDemoQuietly()
         // spielende Sitzung zuerst, sonst die aktuelle behalten, sonst die erste
         val playingOne = list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
         val keep = list.firstOrNull { it.sessionToken == controller?.sessionToken }
@@ -92,12 +98,45 @@ object Media {
         read()
     }
 
+    /** Beispielsong mit Songtext starten (läuft 90 Sekunden oder bis echte Musik spielt). */
+    fun startDemo() {
+        demo = true
+        title = Lyrics.DEMO_TITLE; artist = Lyrics.DEMO_ARTIST; album = "Beispiele"
+        val a = Schemes.demoArt()
+        art = a; accent = Colors.accentOf(a)
+        appName = "Beispiel"; appIcon = null
+        playing = true; duration = 62_000
+        position = 0; positionAt = SystemClock.elapsedRealtime(); speed = 1f
+        songId++; lastSkip = 1
+        Lyrics.put(title, artist, Lyrics.DEMO_LRC)
+        Hub.main.removeCallbacks(demoEnd); Hub.main.postDelayed(demoEnd, 90_000)
+        Hub.emit(Change.MEDIA)
+    }
+
+    fun stopDemo() {
+        if (!demo) return
+        endDemoQuietly()
+        title = ""; artist = ""; art = null; playing = false; duration = 0
+        Hub.emit(Change.MEDIA)
+        refresh()
+    }
+
+    private fun endDemoQuietly() {
+        demo = false
+        Hub.main.removeCallbacks(demoEnd)
+        // echte Sitzung neu einlesen
+        val c = controller
+        controller = null
+        c?.unregisterCallback(callback)
+    }
+
     private fun clear() {
         title = ""; artist = ""; album = ""; art = null; playing = false; duration = 0
         Hub.emit(Change.MEDIA)
     }
 
     private fun read() {
+        if (demo) return
         val c = controller ?: return clear()
         val md = c.metadata
         val st = c.playbackState
@@ -131,20 +170,26 @@ object Media {
 
     // --- Steuerung ---
     fun playPause() {
+        if (demo) { position = positionNow; positionAt = SystemClock.elapsedRealtime(); playing = !playing; Hub.emit(Change.MEDIA); return }
         val t = controller?.transportControls ?: return
         if (playing) t.pause() else t.play()
         Hub.vibrate()
     }
-    fun next() { lastSkip = 1; controller?.transportControls?.skipToNext(); Hub.vibrate() }
+    fun next() { if (demo) { seekTo(0); return }; lastSkip = 1; controller?.transportControls?.skipToNext(); Hub.vibrate() }
     fun previous() {
+        if (demo) { seekTo(0); return }
         lastSkip = -1
         // wie bei Apple: nach 3 Sekunden springt „Zurück“ zum Liedanfang
         if (positionNow > 3000) controller?.transportControls?.seekTo(0)
         else controller?.transportControls?.skipToPrevious()
         Hub.vibrate()
     }
-    fun seekTo(ms: Long) { controller?.transportControls?.seekTo(ms) }
+    fun seekTo(ms: Long) {
+        if (demo) { position = ms.coerceIn(0, duration); positionAt = SystemClock.elapsedRealtime(); Hub.emit(Change.MEDIA); return }
+        controller?.transportControls?.seekTo(ms)
+    }
     fun open() {
+        if (demo) return
         val c = controller ?: return
         if (!Hub.launch(c.sessionActivity)) Hub.launchApp(c.packageName)
     }

@@ -25,8 +25,10 @@ namespace DynamicIsland
         public FrameworkElement ObsidianZone { get; private set; }
         /// <summary>Werkzeug-Flächen beim Ziehen von Dateien: Teilen und Umwandeln (Werkzeuge.cs).</summary>
         public bool Tools;
+        public bool Phone;   // Fläche „Aufs Handy“ (Extras.cs)
         public FrameworkElement ShareZone { get; private set; }
         public FrameworkElement ConvertZone { get; private set; }
+        public FrameworkElement PhoneZone { get; private set; }
 
         public ShelfActivity(IslandWindow h)
         {
@@ -61,7 +63,7 @@ namespace DynamicIsland
             if (!dropMode) return;
             dropMode = false;
             ObsidianZone = null;
-            ShareZone = ConvertZone = null;
+            ShareZone = ConvertZone = PhoneZone = null;
             host.Rebuild(this);
         }
 
@@ -111,8 +113,8 @@ namespace DynamicIsland
 
         FrameworkElement DropZones()
         {
-            int count = 1 + (dropObsidian ? 1 : 0) + (Tools ? 2 : 0);
-            bool small = count > 2;
+            int count = 1 + (dropObsidian ? 1 : 0) + (Tools ? 2 : 0) + (Phone ? 1 : 0);
+            bool small = count > 2 || Phone;
             Border Zone(string glyph, string text, Color c) => new Border
             {
                 CornerRadius = new CornerRadius(small ? 14 : 16),
@@ -122,16 +124,21 @@ namespace DynamicIsland
                 Margin = small ? new Thickness(3) : new Thickness(0),
                 Child = Center(Ui.VStack(small ? 4 : 6, Ui.Glyph(glyph, small ? 20 : 28, Ui.Br(c)), Ui.Text(text, small ? 12.5 : 13.5, Ui.White)))
             };
-            ShareZone = ConvertZone = null;
+            ShareZone = ConvertZone = PhoneZone = null;
             if (small)
             {
                 // drei oder vier Flächen: Ablage · (Obsidian) · Teilen · Umwandeln
                 var zones = new List<Border> { Zone(Glyph, "Ablage", Tint) };
                 ObsidianZone = null;
                 if (dropObsidian) { var o = Zone("", "In Obsidian", Obsidian.Purple); ObsidianZone = o; zones.Add(o); }
-                var sh = Zone("", "In der Nähe teilen", Ui.Green); ShareZone = sh; zones.Add(sh);
-                var cv = Zone(ConvertActivity.Glyph, "Umwandeln", ConvertActivity.Tint); ConvertZone = cv; zones.Add(cv);
-                var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = zones.Count == 4 ? 2 : 3, Rows = zones.Count == 4 ? 2 : 1, Margin = new Thickness(-3) };
+                if (Tools)
+                {
+                    var sh = Zone("", "In der Nähe teilen", Ui.Green); ShareZone = sh; zones.Add(sh);
+                    var cv = Zone(ConvertActivity.Glyph, "Umwandeln", ConvertActivity.Tint); ConvertZone = cv; zones.Add(cv);
+                }
+                if (Phone) { var ph = Zone(PhoneActivity.Glyph, "Aufs Handy", PhoneActivity.Tint); PhoneZone = ph; zones.Add(ph); }
+                int cols = zones.Count <= 2 ? zones.Count : zones.Count == 4 ? 2 : 3;
+                var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = cols, Rows = (zones.Count + cols - 1) / cols, Margin = new Thickness(-3) };
                 foreach (var z in zones) grid.Children.Add(z);
                 return grid;
             }

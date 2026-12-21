@@ -264,9 +264,10 @@ private class GlowArt(c: Context) : View(c) {
 }
 
 /** Spulleiste: links gespielt, rechts verbleibend; ziehen zum Spulen. */
-private class SeekBarView(c: Context) : View(c) {
+internal class SeekBarView(c: Context) : View(c) {
     var value = 0f; set(v) { if (!dragging) { field = v; invalidate() } }
     var color = Colors.GREEN
+    var track = Colors.FILL2
     var onSeek: ((Float) -> Unit)? = null
     private var dragging = false
     private var dragValue = 0f
@@ -278,7 +279,7 @@ private class SeekBarView(c: Context) : View(c) {
         val th = Ui.dp(context, if (dragging) 8f else 5f)
         val cy = height / 2f
         r.set(0f, cy - th / 2, width.toFloat(), cy + th / 2)
-        p.color = Colors.FILL2; c.drawRoundRect(r, th / 2, th / 2, p)
+        p.color = track; c.drawRoundRect(r, th / 2, th / 2, p)
         r.right = width * v.coerceIn(0f, 1f)
         p.color = color; c.drawRoundRect(r, th / 2, th / 2, p)
     }
@@ -315,6 +316,11 @@ class PlayerPage(c: Context) : Page(c) {
     private val next = GlyphButton(c, Glyph.NEXT, Colors.TEXT, 26f)
     private val empty = FrameLayout(c)
     private var lastSong = -1
+    // Songtext statt Cover (links), dazu Knöpfe „Songtext“ und „Großer Player“
+    private val left = FrameLayout(c)
+    private val lyrics = LyricView(c, big = false)
+    private val lyricsBtn = GlyphButton(c, Glyph.QUOTE, Colors.TEXT2, 17f)
+    private val bigBtn = GlyphButton(c, Glyph.EXPAND, Colors.TEXT2, 16f)
 
     private val tick = object : Runnable {
         override fun run() {
@@ -325,13 +331,19 @@ class PlayerPage(c: Context) : Page(c) {
 
     init {
         content.setPadding(dp(26f).toInt(), 0, dp(30f).toInt(), dp(16f).toInt())
-        content.addView(art, Ui.lp(dp(190f).toInt(), dp(190f).toInt()))
+        left.addView(art, LayoutParams(Ui.MATCH, Ui.MATCH))
+        left.addView(lyrics, LayoutParams(Ui.MATCH, Ui.MATCH))
+        content.addView(left, Ui.lp(dp(190f).toInt(), dp(220f).toInt()))
         val col = Ui.col(c)
         col.addView(title, Ui.lp(Ui.MATCH, Ui.WRAP))
         col.addView(artist, Ui.lp(Ui.MATCH, Ui.WRAP).apply { topMargin = dp(3f).toInt() })
         val appRow = Ui.row(c)
         appRow.addView(appIcon, Ui.lp(dp(16f).toInt(), dp(16f).toInt()))
-        appRow.addView(appName, Ui.lp(Ui.WRAP, Ui.WRAP).apply { leftMargin = dp(6f).toInt() })
+        appRow.addView(appName, Ui.lp(0, Ui.WRAP, 1f).apply { leftMargin = dp(6f).toInt() })
+        appRow.addView(lyricsBtn, Ui.lp(dp(34f).toInt(), dp(30f).toInt()))
+        appRow.addView(bigBtn, Ui.lp(dp(34f).toInt(), dp(30f).toInt()))
+        Ui.pressable(lyricsBtn) { Prefs.playerLyrics = !Prefs.playerLyrics; applyLyricsMode(true) }
+        Ui.pressable(bigBtn) { BigPlayerActivity.open(context) }
         col.addView(appRow, Ui.lp(Ui.MATCH, Ui.WRAP).apply { topMargin = dp(8f).toInt() })
         col.addView(seek, Ui.lp(Ui.MATCH, dp(24f).toInt()).apply { topMargin = dp(12f).toInt() })
         val times = Ui.row(c)
@@ -351,7 +363,26 @@ class PlayerPage(c: Context) : Page(c) {
         Ui.pressable(next) { Media.next(); nudge(1) }
         Ui.pressable(art) { Media.open(); Hub.collapse() }
         seek.onSeek = { v -> if (Media.duration > 0) Media.seekTo((v * Media.duration).toLong()) }
+        applyLyricsMode(false)
         refresh()
+    }
+
+    /** Links Cover oder Songtext; mit Songtext wird die linke Seite breiter. */
+    private fun applyLyricsMode(animate: Boolean) {
+        val on = Prefs.playerLyrics && Prefs.lyrics
+        lyricsBtn.set(Glyph.QUOTE, if (on) Media.accent else Colors.TEXT2)
+        lyricsBtn.visibility = if (Prefs.lyrics) VISIBLE else GONE
+        left.layoutParams = (left.layoutParams as LinearLayout.LayoutParams).apply { width = dp(if (on) 270f else 190f).toInt() }
+        if (animate) {
+            val show = if (on) lyrics else art
+            val hide = if (on) art else lyrics
+            show.alpha = 0f; show.visibility = VISIBLE
+            show.animate().alpha(1f).setDuration(260).start()
+            hide.animate().alpha(0f).setDuration(160).withEndAction { hide.visibility = INVISIBLE }.start()
+        } else {
+            lyrics.visibility = if (on) VISIBLE else INVISIBLE; lyrics.alpha = 1f
+            art.visibility = if (on) INVISIBLE else VISIBLE; art.alpha = 1f
+        }
     }
 
     private fun nudge(dir: Int) {
@@ -389,6 +420,7 @@ class PlayerPage(c: Context) : Page(c) {
         appName.text = Media.appName
         appName.setTextColor(Media.accent)
         seek.color = Media.accent
+        lyricsBtn.set(Glyph.QUOTE, if (Prefs.playerLyrics && Prefs.lyrics) Media.accent else Colors.TEXT2)
         play.set(if (Media.playing) Glyph.PAUSE else Glyph.PLAY)
         art.playing = Media.playing
         art.invalidate()
@@ -405,7 +437,10 @@ class PlayerPage(c: Context) : Page(c) {
         tRight.text = if (d > 0) "-" + Ui.time(d - pos) else ""
     }
 
-    override fun onChange(ch: Change) { if (ch == Change.MEDIA) refresh() }
+    override fun onChange(ch: Change) {
+        if (ch == Change.MEDIA) refresh()
+        if (ch == Change.SETTINGS) applyLyricsMode(false)
+    }
     override fun onShow() = refresh()
     override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
 }
@@ -777,7 +812,10 @@ class InboxPage(c: Context) : Page(c) {
             r.background = Ui.rounded(Colors.FILL, dp(16f))
             r.setPadding(dp(12f).toInt(), dp(10f).toInt(), dp(12f).toInt(), dp(10f).toInt())
             val ic = ImageBox(c).apply {
-                if (n.picture != null) { bitmap = n.picture; radiusFrac = .5f; badge = n.appIcon } else drawable = n.appIcon
+                val logo = n.logo
+                if (n.picture != null) { bitmap = n.picture; radiusFrac = .5f; badge = if (logo != null) GlyphDrawable(logo, n.logoColor) else n.appIcon }
+                else if (logo != null) { drawable = GlyphDrawable(logo, n.logoColor); radiusFrac = .5f }
+                else drawable = n.appIcon
             }
             r.addView(ic, Ui.lp(dp(36f).toInt(), dp(36f).toInt()))
             val tc = Ui.col(c)

@@ -64,6 +64,24 @@ namespace DynamicIsland
         protected override double EaseInCore(double t) => Math.Pow(t, 3) - t * Math.Max(0, Amplitude) * Math.Sin(Math.PI * t);
     }
 
+    /// <summary>Wie WPF-BounceEase: springt ein paarmal auf und ab.</summary>
+    public sealed class BounceEase : EasingFunctionBase
+    {
+        public int Bounces { get; set; } = 3;
+        public double Bounciness { get; set; } = 2;
+        protected override double EaseInCore(double t)
+        {
+            double bounces = Math.Max(0, Bounces), b = Bounciness <= 1.0 ? 1.001 : Bounciness;
+            double pow = Math.Pow(b, bounces), omb = 1 - b;
+            double sum = (1 - pow) / omb + pow * 0.5, unit = t * sum;
+            double start = Math.Floor(Math.Log(-unit * omb + 1, b)), end = start + 1;
+            double t0 = (1 - Math.Pow(b, start)) / (omb * sum), t1 = (1 - Math.Pow(b, end)) / (omb * sum);
+            double mid = (t0 + t1) * 0.5, rel = t - mid, r = mid - t0;
+            double amp = Math.Pow(1 / b, bounces - start);
+            return (-amp / (r * r)) * (rel - r) * (rel + r);
+        }
+    }
+
     public sealed class ElasticEase : EasingFunctionBase
     {
         public int Oscillations { get; set; } = 3;
@@ -132,6 +150,8 @@ namespace DynamicIsland
         public RepeatBehavior RepeatBehavior { get; set; }
         public FillBehavior FillBehavior { get; set; } = FillBehavior.HoldEnd;
         public double SpeedRatio { get; set; } = 1;
+        /// <summary>Höchstens so viele Bilder pro Sekunde (0 = so oft wie möglich); Endlos-Animationen drosseln.</summary>
+        public int MaxFps { get; set; }
         public event EventHandler Completed;
 
         internal virtual double NaturalMs => 1000;
@@ -342,6 +362,7 @@ namespace DynamicIsland
             public AnimationTimeline Tl;
             public object From;
             public double StartMs, DelayMs;
+            public double LastMs = double.NegativeInfinity;
         }
 
         static readonly ConditionalWeakTable<AvaloniaObject, Dictionary<AvaloniaProperty, Base>> bases = new();
@@ -441,6 +462,8 @@ namespace DynamicIsland
             done = false;
             double el = (now - c.StartMs - c.DelayMs) * Math.Max(0.0001, c.Tl.SpeedRatio);
             if (el < 0) return;
+            if (c.Tl.MaxFps > 0 && now - c.LastMs < 1000.0 / c.Tl.MaxFps) return;   // gedrosselt (Ambient)
+            c.LastMs = now;
             double d = Math.Max(1, c.Tl.DurationMs);
             double cycle = c.Tl.AutoReverse ? 2 * d : d;
             double rounds = c.Tl.RepeatBehavior.IsForever ? double.PositiveInfinity : Math.Max(1, c.Tl.RepeatBehavior.Count);

@@ -131,7 +131,7 @@ namespace DynamicIsland
         double PageWide => Math.Max(1.0, Math.Min(1.5, Settings.PageWide));
         double PageWEff => PageW * PageWide;
         readonly List<CatView> stripCats = new List<CatView>();
-        bool CatStrip => Settings.CatsMode == "expanded" && Settings.Cats != null && Settings.Cats.Count > 0 && !(expandedAct is BigPlayerActivity);
+        bool CatStrip => Settings.CatsMode == "expanded" && Settings.Cats != null && Settings.Cats.Count > 0 && !IntroRunning && !(expandedAct is BigPlayerActivity);
 
         // Controller + Player
         readonly bool[] padConnected = new bool[4];
@@ -164,6 +164,7 @@ namespace DynamicIsland
             Calendar = new CalendarService(Settings);
             Todo = new TodoService(Settings);
             Claude = new ClaudeTracker(this);
+            ClaudeActivity.WaitColors = () => WaitColors("claude");   // Farbschema „Claude arbeitet“ (Farben.cs)
             ClaudeActivity.DoneColor = () => EventColor("claude", Logos.ClaudeOrange);   // „fertig“ in der eingestellten Farbe statt Grün
             Weather = new WeatherService(Settings);
             Discord = new DiscordService(Settings);
@@ -196,7 +197,7 @@ namespace DynamicIsland
             collapseTimer.Tick += (s, e) =>
             {
                 collapseTimer.Stop();
-                if (typing || (expandedAct is AiActivity x && x.Sticky) || expandedAct is BigPlayerActivity) return; // beim Tippen / KI-Ergebnis offen lassen
+                if (typing || (expandedAct is AiActivity x && x.Sticky) || expandedAct is BigPlayerActivity || expandedAct is IntroActivity || expandedAct is PrompterActivity) return; // beim Tippen / KI-Ergebnis offen lassen
                 if (!hovering && !catsHover) Collapse();
             };
 
@@ -283,7 +284,8 @@ namespace DynamicIsland
             WpfEvents.LeftUp(bubble, (s, e) =>
             {
                 e.Handled = true;
-                if (bubbleAct != null) { pinnedId = bubbleAct.Id; expandedAct = null; Relayout(); }
+                if (bubbleAct is CountdownPillActivity) ShowCountdown();   // sonst wohnte er danach in der Hauptpille
+                else if (bubbleAct != null) { pinnedId = bubbleAct.Id; expandedAct = null; Relayout(); }
             });
 
             camDot = Ui.Dot(Ui.Green, 8);
@@ -477,6 +479,20 @@ namespace DynamicIsland
             InputShape.Attach(this);
             RegisterHotkeys();
             Deactivated += (o, ev) => EndTyping(false);
+            // hängende Maus-Flags auch ohne globale Tastenabfrage zurücksetzen (läuft nach den Handlern der Pille)
+            AddHandler(PointerReleasedEvent, OnWindowPointerReleased, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
+        }
+
+        /// <summary>Losgelassen irgendwo im Insel-Fenster: gedrückt gemerkte Tasten freigeben, die nicht mehr gehalten werden.</summary>
+        void OnWindowPointerReleased(object sender, PointerReleasedEventArgs e)
+        {
+            try
+            {
+                var pp = e.GetCurrentPoint(this).Properties;
+                if (mouseDown && !pp.IsLeftButtonPressed) { mouseDown = false; holdTimer.Stop(); SpringBack(); }
+                if (rightDown && !pp.IsRightButtonPressed) { rightDown = false; EndDrag(); }
+            }
+            catch (Exception ex) { Program.Log(ex); }
         }
 
         IntPtr WndProc(IntPtr h, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -530,6 +546,7 @@ namespace DynamicIsland
             Relayout();
 
             bool noCats = Settings.Cats.Count == 0;
+            if (!MaybeFirstIntro())   // erster Start: Einführung statt Begrüßung (Einfuehrung.cs)
             Alert("hello", noCats ? 8 : 6, g =>
             {
                 g.Banner = true;
@@ -634,6 +651,7 @@ namespace DynamicIsland
         public void Add(Activity a)
         {
             a.Host = this;
+            if (IntroHolds(a)) return;   // Einführung: echte Hinweise warten bis danach (Einfuehrung.cs)
             if (FocusHolds(a)) { RememberMissed(a); return; }   // Fokus: Hinweis wartet bis zur Zusammenfassung
             // Mehrere Hinweise gleichzeitig: nacheinander nach Prioritätsliste statt sich gegenseitig zu überdecken
             if (a.IsAlert && !Transient(a))
@@ -762,9 +780,10 @@ namespace DynamicIsland
                               .ToList();
             // Manche Aktivitäten (Claude) wohnen lieber im kleinen Kreis – außer du hast sie angetippt (angepinnt)
             var bubblePref = live.FirstOrDefault(a => a.PreferBubble && a.Id != pinnedId);
-            if (bubblePref != null) live.Remove(bubblePref);
+            live.RemoveAll(a => a.PreferBubble && a.Id != pinnedId);
             Activity primary = alert ?? live.FirstOrDefault();
-            Activity secondary = bubblePref ?? (alert != null ? live.FirstOrDefault() : live.Skip(1).FirstOrDefault());
+            var next = alert != null ? live.FirstOrDefault() : live.Skip(1).FirstOrDefault();
+            Activity secondary = bubblePref is CountdownPillActivity ? next ?? bubblePref : bubblePref ?? next;   // der Countdown macht Platz für Laufendes
 
             if (expandedAct != null && expandedAct != dashboard &&
                 (!activities.Contains(expandedAct) || hidden.Contains(expandedAct.Id)))
@@ -779,6 +798,7 @@ namespace DynamicIsland
             {
                 show = expandedAct;
                 expanded = true;
+                if (show is IntroActivity) { w = IntroW * IntroK; h = IntroH * IntroK; }   // Einführung: so groß wie möglich
                 if (show is BigPlayerActivity) { w = BigW * BigK; h = BigH * BigK; }   // großer Player: etwa halbe Bildschirmbreite
                 else
                 {
@@ -908,7 +928,7 @@ namespace DynamicIsland
 
             if (el != null)
             {
-                double ps = expanded ? (a is BigPlayerActivity ? BigK : PageScale) : 1;
+                double ps = expanded ? (a is IntroActivity ? IntroK : a is BigPlayerActivity ? BigK : PageScale) : 1;
                 var wrap = new PageWrap(expanded ? ps : 1, w / ps, h / ps)   // Linux: Layout-Skalierung wie WPF-LayoutTransform
                 {
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -1418,6 +1438,7 @@ namespace DynamicIsland
         void OnTap()
         {
             if (expandedAct is BigPlayerActivity) return;   // großer Player: nur seine Knöpfe zählen
+            if (expandedAct is IntroActivity intro) { intro.Next(); return; }   // Einführung: Antippen = weiter
             if (expandedAct != null)
             {
                 if (expandedAct != dashboard) Expand(dashboard);
@@ -1426,7 +1447,7 @@ namespace DynamicIsland
             }
             var a = currentAct;
             if ((a == null || a == clock) && ReviveRecentClaude()) return;   // Claude-Meldung gerade weg → zurückholen
-            if (a == null || a == clock) { Expand(dashboard); return; }
+            if (a == null || a == clock) { ExpandStart(); return; }   // Profil-Startseite (Werkzeuge.cs)
             if (a.IsAlert)
             {
                 try { a.OnTap(); } catch (Exception ex) { Program.Log(ex); }
@@ -1484,7 +1505,7 @@ namespace DynamicIsland
         /// <summary>Panels (Kurzbefehle, Downloads, Ton, Hilfe) verschwinden, sobald man sie verlässt.</summary>
         static bool IsPanel(Activity a) => a is BigPlayerActivity || a is ShortcutsActivity || a is DownloadsActivity || a is SoundActivity
                                             || a is ClipboardActivity || a is AppSwitcherActivity || a is BrightnessActivity
-                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is GitHubActivity || a is SystemActivity || a is WidgetPageActivity || a is TimerPickerActivity || a?.Id == "help";
+                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is GitHubActivity || a is SystemActivity || a is WidgetPageActivity || a is TimerPickerActivity || a is IToolPage || a?.Id == "help";
 
         void Expand(Activity a)
         {
@@ -1567,9 +1588,19 @@ namespace DynamicIsland
         {
             if (monitor != null) return monitor;
             var all = Native.Monitors();
-            monitor = all.FirstOrDefault(m => !string.IsNullOrEmpty(Settings.MonitorName) && m.Name == Settings.MonitorName)
-                      ?? all.FirstOrDefault(m => m.Primary) ?? Native.PrimaryMonitor();
+            // Während das System die Bildschirme umbaut, ist die Liste kurz leer – dann nichts festhalten und gleich nochmal fragen
+            if (all.Count == 0) return Native.PrimaryMonitor() ?? new Native.Monitor { Name = "", Primary = true, Bounds = new Native.RECT { Right = 1920, Bottom = 1080 } };
+            monitor = PickMonitor(all);
             return monitor;
+        }
+
+        /// <summary>Der richtige Bildschirm: der gewählte (Name), sonst der Hauptbildschirm, sonst der einzige angeschlossene –
+        /// die Island landet nie auf einem Bildschirm, den es nicht mehr gibt.</summary>
+        Native.Monitor PickMonitor(List<Native.Monitor> all)
+        {
+            string name = Settings.MonitorName;
+            if (!string.IsNullOrEmpty(name) && all.FirstOrDefault(m => m.Name == name) is Native.Monitor byName) return byName;
+            return all.FirstOrDefault(m => m.Primary) ?? all[0];
         }
 
         /// <summary>Fläche des Bildschirms der Island in WPF-Einheiten.</summary>
@@ -1726,9 +1757,9 @@ namespace DynamicIsland
         /// Musik, Timer und Downloads blenden sich nach kurzer Zeit mit aus (abschaltbar).
         /// </summary>
         bool KeepsVisible(Activity a) =>
-            !Settings.HideWithActivities || a.IsAlert || a is VoiceMemoActivity;
+            !(a is CountdownPillActivity) && (!Settings.HideWithActivities || a.IsAlert || a is VoiceMemoActivity);   // ein Countdown läuft wochenlang
 
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
+        // Linux/macOS: kein user32 – Maustasten über Native.ButtonDown (X11 bzw. CoreGraphics) und Avalonia-Zeigerereignisse
         ContextMenu openCm;
 
         /// <summary>Liegt der Mauszeiger wirklich über diesem Element? (echte Bildschirmkoordinaten)</summary>
@@ -1750,8 +1781,13 @@ namespace DynamicIsland
         /// </summary>
         void ClearStuckFlags()
         {
-            if (mouseDown && (GetAsyncKeyState(0x01) & 0x8000) == 0) mouseDown = false;
-            if (rightDown && (GetAsyncKeyState(0x02) & 0x8000) == 0) rightDown = false;
+            // Maustasten nur abfragen, wo der Zustand wirklich bekannt ist (X11, macOS) – sonst räumen
+            // die Zeigerereignisse in OnWindowPointerReleased auf, und ein gehaltener Klick bleibt gehalten
+            if (Native.ButtonsKnown)
+            {
+                if (mouseDown && !Native.ButtonDown(1)) mouseDown = false;
+                if (rightDown && !Native.ButtonDown(2)) rightDown = false;
+            }
             if (menuOpen && (openCm == null || !openCm.IsOpen)) menuOpen = false;
             if (hovering && !CursorOver(pill) && !CursorOver(bubble))
             {
@@ -1766,10 +1802,12 @@ namespace DynamicIsland
         /// <summary>Klick irgendwo neben die große Island: sofort zuklappen und – wenn nichts läuft – wegfahren.</summary>
         void CheckClickOutside()
         {
-            short ls = GetAsyncKeyState(0x01), rs = GetAsyncKeyState(0x02);
-            bool lb = (ls & 0x8000) != 0, rb = (rs & 0x8000) != 0;
-            // auch ganz kurze Klicks zwischen zwei Ticks mitnehmen (Bit 0 = „seit dem letzten Abfragen gedrückt“)
-            bool press = (lb && !prevLb) || (rb && !prevRb) || (!lb && (ls & 1) != 0) || (!rb && (rs & 1) != 0);
+            // Linux/macOS: globaler Tastenzustand über X11 bzw. CoreGraphics (ohne X11, z. B. reines Wayland, unbekannt:
+            // dann klappt die große Island nur über die 6-s-Regel zu). Ganz kurze Klicks zwischen zwei Takten
+            // (unter 50 ms) sieht diese Abfrage nicht – Windows merkt sie sich über Bit 0 von GetAsyncKeyState.
+            if (!Native.ButtonsKnown) { prevLb = prevRb = false; return; }
+            bool lb = Native.ButtonDown(1), rb = Native.ButtonDown(2);
+            bool press = (lb && !prevLb) || (rb && !prevRb);
             prevLb = lb; prevRb = rb;
             if (!press || expandedAct == null || menuOpen || tucked) return;
             if ((DateTime.Now - expandedSince).TotalMilliseconds < 300) return;
@@ -1790,7 +1828,7 @@ namespace DynamicIsland
             if (tickCount % 10 == 0) ClearStuckFlags();
             // große Island ohne Maus darauf: nach 6 s von selbst zuklappen (sonst blieb sie z. B. nach einem Kürzel ewig offen)
             if (expandedAct != null && !hovering && !catsHover && !typing && !menuOpen && !mouseDown
-                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is BigPlayerActivity))
+                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is BigPlayerActivity) && !(expandedAct is IntroActivity) && !(expandedAct is PrompterActivity))
             {
                 if (expandedIdleSince == DateTime.MinValue) expandedIdleSince = DateTime.Now;
                 else if ((DateTime.Now - expandedIdleSince).TotalSeconds > 6)
@@ -1888,7 +1926,7 @@ namespace DynamicIsland
         void PlaceCats()
         {
             if (catsPanel == null) return;
-            bool wanted = catViews.Count > 0 && Settings.CatsMode == "always";
+            bool wanted = catViews.Count > 0 && Settings.CatsMode == "always" && !IntroRunning;   // Einführung: Katzen kommen erst im Finale
             bool show = wanted && !fsHidden && !(tucked && !Settings.CatsStayVisible);
             double y = show
                 ? (expandedAct != null ? Math.Max(0, targetH - 34) : 0) // groß: unten neben der Island sitzen
@@ -2428,7 +2466,7 @@ namespace DynamicIsland
                 else if (k.StartsWith("w:")) { if (Settings.WidgetPages.Any(p => "w:" + p.Id == k)) keys.Add(k); }
                 else if (k == "ai") { if (Settings.AiEnabled) keys.Add(k); }
                 else if (k == "github") { if (GitHub.HasToken) keys.Add(k); }
-                else if (k == "dashboard" || PanelKeys.Contains(k)) keys.Add(k);
+                else if (k == "dashboard" || PanelKeys.Contains(k) || ToolPage(k) != null) keys.Add(k);
             }
             if (!keys.Contains("dashboard")) keys.Insert(0, "dashboard");
             var live = activities.Where(x => !x.IsAlert && x.CanExpand && !IsPanel(x) && !hidden.Contains(x.Id)
@@ -2793,6 +2831,9 @@ namespace DynamicIsland
                     ShowObsidianHint();
                     return;
                 }
+                // Dateien ohne Obsidian: Umwandeln (mit „Aufs Handy“) bzw. direkt aufs Handy – unter Windows eigene Flächen in der Ablage
+                phoneDrag = files && (Settings.DropTools || Settings.PhoneShare);
+                if (phoneDrag) { e.Effects = DragDropEffects.Copy; dragLeaveTimer.Stop(); lastActive = DateTime.Now; return; }
                 if (!Settings.AiEnabled || !AiActivity.HasText(e.Data)) { e.Effects = DragDropEffects.None; return; }
                 e.Effects = DragDropEffects.Copy;
                 dragLeaveTimer.Stop();
@@ -2803,7 +2844,7 @@ namespace DynamicIsland
             });
             WpfEvents.DragOver(this, (s, e) =>
             {
-                if (obsDrag) { e.Effects = DragDropEffects.Copy; e.Handled = true; dragLeaveTimer.Stop(); return; }
+                if (obsDrag || phoneDrag) { e.Effects = DragDropEffects.Copy; e.Handled = true; dragLeaveTimer.Stop(); return; }
                 if (!Settings.AiEnabled || !AiActivity.HasText(e.Data)) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
                 e.Effects = DragDropEffects.Copy;
                 e.Handled = true;
@@ -2816,13 +2857,14 @@ namespace DynamicIsland
                 dragLeaveTimer.Stop();
                 dragOpened = false;
                 if (obsDrag) { obsDrag = false; SaveToObsidian(e.Data); return; }
+                if (phoneDrag) { phoneDrag = false; if (e.Data.GetData(DataFormats.Files) is string[] pf && pf.Length > 0) { if (Settings.DropTools) ShowConvert(pf); else ShowPhoneShare(pf); } return; }
                 var t = AiActivity.DroppedText(e.Data);
                 if (string.IsNullOrWhiteSpace(t)) { ai?.EndDrop(); return; }
                 AiAct.ShowResult("Text", t, true);
             });
         }
 
-        bool obsDrag;
+        bool obsDrag, phoneDrag;
         GenericActivity obsHint;
 
         static bool HasFiles(IDataObject d)
@@ -2887,37 +2929,70 @@ namespace DynamicIsland
             });
         }
 
+        /// <summary>
+        /// Fensterwechsel wie unter Windows. Linux/macOS haben kein user32: Dort tut das nichts und liefert „kein Fenster“
+        /// (IntPtr.Zero), das Zurückspringen ins vorige Fenster entfällt dann. Nur wenn der Port zum Testen unter Windows läuft,
+        /// gehen die Aufrufe an user32 – so wirft kein Aufruf eine DllNotFoundException.
+        /// </summary>
         static class AiNative
         {
-            [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-            [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-            [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+            static readonly bool Win = OperatingSystem.IsWindows();
+
+            [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetForegroundWindow")] static extern IntPtr W32GetForegroundWindow();
+            [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetForegroundWindow")] static extern bool W32SetForegroundWindow(IntPtr h);
+            [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "ShowWindow")] static extern bool W32ShowWindow(IntPtr h, int cmd);
             [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
             [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
             [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
             [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
 
+            public static IntPtr GetForegroundWindow()
+            {
+                if (!Win) return IntPtr.Zero;
+                try { return W32GetForegroundWindow(); } catch { return IntPtr.Zero; }
+            }
+
+            public static bool SetForegroundWindow(IntPtr h)
+            {
+                if (!Win || h == IntPtr.Zero) return false;
+                try { return W32SetForegroundWindow(h); } catch { return false; }
+            }
+
+            public static bool ShowWindow(IntPtr h, int cmd)
+            {
+                if (!Win || h == IntPtr.Zero) return false;
+                try { return W32ShowWindow(h, cmd); } catch { return false; }
+            }
+
             /// <summary>Fenster sicher nach vorn holen, auch wenn gerade eine andere App vorne ist (Eingabe kurz koppeln).</summary>
             public static void ForceForeground(IntPtr h)
             {
-                if (h == IntPtr.Zero) return;
-                if (IsIconic(h)) ShowWindow(h, 9);
-                uint fg = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero), me = GetCurrentThreadId();
-                bool att = fg != 0 && fg != me && AttachThreadInput(me, fg, true);
-                try { SetForegroundWindow(h); }
-                finally { if (att) AttachThreadInput(me, fg, false); }
+                if (!Win || h == IntPtr.Zero) return;
+                try
+                {
+                    if (IsIconic(h)) W32ShowWindow(h, 9);
+                    uint fg = GetWindowThreadProcessId(W32GetForegroundWindow(), IntPtr.Zero), me = GetCurrentThreadId();
+                    bool att = fg != 0 && fg != me && AttachThreadInput(me, fg, true);
+                    try { W32SetForegroundWindow(h); }
+                    finally { if (att) AttachThreadInput(me, fg, false); }
+                }
+                catch (Exception ex) { Program.Log(ex); }
             }
             [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
             [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
 
             public static void SetNoActivate(IntPtr h, bool on)
             {
-                if (h == IntPtr.Zero) return;
-                const int GWL_EXSTYLE = -20;
-                const long WS_EX_NOACTIVATE = 0x08000000;
-                long ex = (long)GetWindowLongPtr(h, GWL_EXSTYLE);
-                ex = on ? ex | WS_EX_NOACTIVATE : ex & ~WS_EX_NOACTIVATE;
-                SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(ex));
+                if (!Win || h == IntPtr.Zero) return;
+                try
+                {
+                    const int GWL_EXSTYLE = -20;
+                    const long WS_EX_NOACTIVATE = 0x08000000;
+                    long ex = (long)GetWindowLongPtr(h, GWL_EXSTYLE);
+                    ex = on ? ex | WS_EX_NOACTIVATE : ex & ~WS_EX_NOACTIVATE;
+                    SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(ex));
+                }
+                catch (Exception ex) { Program.Log(ex); }
             }
         }
 
@@ -2974,6 +3049,7 @@ namespace DynamicIsland
             if (a == null) return null;
             if (a == dashboard) return "dashboard";
             if (a is MediaActivity || a is SpotifyActivity || a is SpotifyListActivity) return "player";
+            if (ToolKeyOf(a) is string tk) return tk;   // Werkzeuge.cs
             if (a is ShortcutsActivity) return "shortcuts";
             if (a is AppSwitcherActivity) return "apps";
             if (a is ClipboardActivity) return "clipboard";
@@ -3037,6 +3113,7 @@ namespace DynamicIsland
                 case "airpods":
                 case "bluetooth": ShowBluetooth(); break;
                 default:
+                    if (OpenToolPage(key)) break;   // Werkzeuge.cs
                     if (key.StartsWith("w:")) { ShowWidgetPage(key.Substring(2)); break; }
                     var a = activities.FirstOrDefault(x => "live:" + x.Id == key);
                     if (a != null) Expand(a);
@@ -3119,6 +3196,7 @@ namespace DynamicIsland
         /// <summary>Farbe eines Seitensymbols (wie die Kacheln der Übersicht).</summary>
         static Color PageColor(string key, Activity live)
         {
+            if (ToolPage(key) is { } tpc) return tpc.Color;   // Werkzeuge.cs
             switch (key)
             {
                 case "dashboard": return Ui.Blue;
@@ -3317,7 +3395,7 @@ namespace DynamicIsland
             t.Tick += (s, e) =>
             {
                 t.Stop();
-                if (glow) Glow(c, GlowStyleFor(evt));
+                if (glow) Glow(c, GlowStyleFor(evt), exact.HasValue ? null : SchemeFor(evt));   // App-/Gerätefarbe gewinnt vor dem Farbschema
                 if (hop) Bounce();
                 foreach (var cat in catViews.Concat(stripCats)) cat.Hop();
             };
@@ -3325,13 +3403,14 @@ namespace DynamicIsland
         }
 
         /// <summary>Licht-Effekt je nach Einstellung (Einstellungen → Animationen → Licht-Effekt).</summary>
-        public void Glow(Color c, string style = null)
+        public void Glow(Color c, string style = null, Color[] cols = null)
         {
             lastActive = DateTime.Now;
             if (tucked) SetTucked(false);   // Vorschau aus den Einstellungen: Island dafür hervorholen
             // mehrere Effekte gleichzeitig möglich, z. B. "orbit,halo"
             var list = (style ?? Settings.GlowStyle ?? "orbit").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
             if (list.Count == 0) list.Add("orbit");
+            glowCols = cols != null && cols.Length >= 2 ? cols : null;   // Farbschema: die Effekte laufen im Farbverlauf (Farben.cs)
             foreach (var st in list)
                 switch (st)
                 {
@@ -3340,6 +3419,7 @@ namespace DynamicIsland
                     case "shine": GlowShine(c); break;
                     default: GlowRing(c); break;
                 }
+            glowCols = null;
         }
 
         /// <summary>Ein Licht läuft einmal um die Island herum.
@@ -3361,7 +3441,7 @@ namespace DynamicIsland
             {
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
                 IsHitTestVisible = false, RenderTransform = pill.RenderTransform, RenderTransformOrigin = new RelativePoint(0.5, 0, RelativeUnit.Relative),
-                Effect = new DropShadowDirectionEffect { Color = c, BlurRadius = 18, ShadowDepth = 0, Opacity = 0.95 }
+                Effect = new DropShadowDirectionEffect { Color = GlowC(c), BlurRadius = 18, ShadowDepth = 0, Opacity = 0.95 }
             };
             host.Bind(WidthProperty, pill.GetObservable(WidthProperty));
             host.Bind(HeightProperty, pill.GetObservable(HeightProperty));
@@ -3382,7 +3462,7 @@ namespace DynamicIsland
                 double period = perim / th, dash = Math.Min(len / th, period * 0.98);
                 var s = new Rectangle
                 {
-                    RadiusX = r, RadiusY = r, Stroke = Ui.Br(col), StrokeThickness = th, Opacity = op,
+                    RadiusX = r, RadiusY = r, Stroke = GlowBr(col, col == core ? 0.55 : 0.18), StrokeThickness = th, Opacity = op,
                     StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { dash, period - dash }, StrokeLineCap = cap
                 };
                 // Kopf aller Teile bleibt deckungsgleich: Anfang = Kopf − Länge
@@ -3412,7 +3492,7 @@ namespace DynamicIsland
             if (close)
             {
                 // der Rahmen „füllt“ sich, wenn das Licht ankommt, leuchtet kurz und verblasst sanft
-                var frame = new Rectangle { RadiusX = r, RadiusY = r, Stroke = Ui.Br(light), StrokeThickness = 2.2, Opacity = 0 };
+                var frame = new Rectangle { RadiusX = r, RadiusY = r, Stroke = GlowBr(light, 0.18), StrokeThickness = 2.2, Opacity = 0 };
                 host.Children.Insert(0, frame);
                 total = 2600;
                 var ff = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(total) };
@@ -3434,7 +3514,7 @@ namespace DynamicIsland
             var sc = new ScaleTransform(0.9, 0.9);
             var halo = new Border
             {
-                Background = Ui.Br(c, 200), IsHitTestVisible = false,
+                Background = glowCols != null ? Schemes.Gradient(glowCols, 0, 200) : Ui.Br(c, 200), IsHitTestVisible = false,
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
                 RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative), RenderTransform = sc,
                 Effect = new BlurEffect { Radius = 26 }, Opacity = 0
@@ -3462,12 +3542,7 @@ namespace DynamicIsland
             var streak = new Rectangle
             {
                 Width = w * 0.35, Height = h * 2,
-                Fill = Gradient.Linear(new GradientStopCollection
-                {
-                    new GradientStop(Colors.Transparent, 0),
-                    new GradientStop(Color.FromArgb(150, (byte)Math.Min(255, c.R / 2 + 128), (byte)Math.Min(255, c.G / 2 + 128), (byte)Math.Min(255, c.B / 2 + 128)), 0.5),
-                    new GradientStop(Colors.Transparent, 1)
-                }, 0),
+                Fill = ShineBrush(c),
                 RenderTransform = new TransformGroup { Children = { new SkewTransform(-25, 0), tr } },
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center
             };
@@ -3495,7 +3570,7 @@ namespace DynamicIsland
             tg.Children.Add(pillShift);
             var ring = new Border
             {
-                BorderBrush = Ui.Br(c),
+                BorderBrush = GlowBr(c, 0),
                 BorderThickness = new Thickness(2.5),
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -3503,7 +3578,7 @@ namespace DynamicIsland
                 RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
                 RenderTransform = tg,
                 Opacity = 0,
-                Effect = new DropShadowDirectionEffect { Color = c, BlurRadius = 26, ShadowDepth = 0, Opacity = 1 }
+                Effect = new DropShadowDirectionEffect { Color = GlowC(c), BlurRadius = 26, ShadowDepth = 0, Opacity = 1 }
             };
             // folgt der Island, auch wenn sie gerade wächst oder schrumpft
             ring.Bind(WidthProperty, pill.GetObservable(WidthProperty));
@@ -3591,6 +3666,7 @@ namespace DynamicIsland
 
         static string PageGlyph(string key)
         {
+            if (ToolPage(key) is { } tpg) return tpg.Glyph;   // Werkzeuge.cs
             switch (key)
             {
                 case "dashboard": return "\uE80F";   // Start
@@ -3619,6 +3695,7 @@ namespace DynamicIsland
 
         string PageTitle(string key)
         {
+            if (ToolPage(key) is { } tpt) return tpt.Title;   // Werkzeuge.cs
             switch (key)
             {
                 case "dashboard": return "Übersicht";
@@ -4866,6 +4943,14 @@ namespace DynamicIsland
         void OnTick()
         {
             tickCount++;
+            if (tickCount % 4 == 0) CheckWaitRim();   // Leuchtrand während Wartezeiten (Farben.cs)
+            ExtrasTick();   // Countdown, Regen, Rand im Verlauf (Extras.cs)
+            if (tickCount % 20 == 0)   // jede Sekunde: Last.fm, App-Profile, Ruhe-Player (Werkzeuge.cs, IdlePlayer.cs)
+            {
+                try { ScrobbleTick(); } catch (Exception ex) { Program.Log(ex); }
+                try { ProfileTick(); } catch (Exception ex) { Program.Log(ex); }
+                try { IdlePlayerTick(); } catch (Exception ex) { Program.Log(ex); }
+            }
             if (tickCount % 40 == 0) CheckPlacement();                       // Island noch richtig platziert?
             if (Settings.LogitechEnabled && (tickCount == 160 || tickCount % 2400 == 0)) PollLogitech();   // Logitech-Akku: nach 8 s, dann alle 2 Min
             if (tickCount % 200 == 0)                                         // Wetter für die Laune der Katzen
@@ -5471,6 +5556,7 @@ namespace DynamicIsland
             HasBattery = ps.BatteryFlag != 128 && ps.BatteryFlag != 255 && ps.BatteryLifePercent != 255;
             BatteryPct = ps.BatteryLifePercent == 255 ? -1 : ps.BatteryLifePercent;
             OnAc = ps.ACLineStatus == 1;
+            Ui.SaveEnergy = HasBattery && !OnAc;   // Akkubetrieb: Endlos-Animationen sparsamer
             if (!powerInit) { powerInit = true; lastAc = OnAc; lastPct = BatteryPct; return; }
 
             if (HasBattery && OnAc != lastAc) ShowChargingAlert(OnAc, BatteryPct);
@@ -5961,6 +6047,7 @@ namespace DynamicIsland
         /// <summary>Abfragen mit Antwort: /state (JSON). null = kein Abfrage-Pfad.</summary>
         string OnApiQuery(string path, NameValueCollection q)
         {
+            if (path.StartsWith("/phone")) return Dispatcher.UIThread.Invoke(PhoneState);   // für die Tests von „Aufs Handy“ (Extras.cs)
             if (!path.StartsWith("/state")) return null;
             return Dispatcher.UIThread.Invoke(() =>
             {
@@ -6098,6 +6185,9 @@ namespace DynamicIsland
                 if (q["open"] != "0") ShowShelf(); else { var sa = activities.OfType<ShelfActivity>().FirstOrDefault(); if (sa != null) Rebuild(sa); }
                 return;
             }
+            if (ToolsTest(path, q)) return;   // Werkzeuge (Werkzeuge.cs)
+            if (path.StartsWith("/test") && ExtrasTest(q["event"], q)) return;   // countdown, rain, phone (Extras.cs)
+            if (path.StartsWith("/test") && SchemeTestRoute(q["event"], q)) return;   // Farbschemata: scheme, aiwait (Farben.cs)
             if (path.StartsWith("/test") && q["event"] == "site") { TestSiteLogo(q["title"] ?? ""); return; }   // Webseiten-Logo für einen Fenstertitel prüfen (speichert site-logo.png)
             if (path.StartsWith("/test")) { var tk = q["event"] ?? "message"; TestEvent(tk, EventColor(tk, Ui.Blue)); return; }   // Ereignis-Animation vorführen (?event=claude|timer|download|copy|message|device)
             if (path.StartsWith("/demo"))                                                       // Demo-Modus für Aufnahmen: Medien (Titel, Cover) ausblenden
@@ -6391,6 +6481,7 @@ namespace DynamicIsland
             cm.Items.Add(SubMenu("Demos", AddDemoItems));
             if (hidden.Count > 0)
                 cm.Items.Add(MItem($"Ausgeblendete zurückholen ({hidden.Count})", () => { hidden.Clear(); hiddenStack.Clear(); Relayout(); }));
+            cm.Items.Add(MItem("Einführung", () => ShowIntro()));
             cm.Items.Add(MItem("Hilfe", ShowHelp));
             cm.Items.Add(new Separator());
             cm.Items.Add(MItem("PC sperren", LockPc));

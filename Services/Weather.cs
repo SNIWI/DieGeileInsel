@@ -119,6 +119,49 @@ namespace DynamicIsland
             return 0;
         }
 
+        /// <summary>
+        /// Regen oder Gewitter in den nächsten 30 Minuten? Fragt Open-Meteo in 15-Minuten-Schritten.
+        /// null = jetzt schon nass, nichts in Sicht oder kein Ort; sonst Minuten bis zum Beginn und ob es gewittert.
+        /// </summary>
+        public async Task<(int Minutes, bool Thunder)?> RainSoonAsync()
+        {
+            if (!settings.WeatherEnabled) return null;
+            try
+            {
+                if (!await EnsureLocationAsync()) return null;
+                string url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.ToString(Inv) + "&longitude=" + lon.ToString(Inv) +
+                             "&minutely_15=precipitation,weather_code&forecast_minutely_15=4&timezone=auto";
+                var j = JsonNode.Parse(await http.GetStringAsync(url));
+                var m = j?["minutely_15"];
+                var times = m?["time"]?.AsArray();
+                var rain = m?["precipitation"]?.AsArray();
+                var codes = m?["weather_code"]?.AsArray();
+                if (times == null || rain == null) return null;
+                var steps = new List<(DateTime T, double Mm, int Code)>();
+                for (int i = 0; i < times.Count; i++)
+                    if (DateTime.TryParse((string)times[i], Inv, DateTimeStyles.None, out var t))
+                        steps.Add((t, (double?)rain[i] ?? 0, codes != null && i < codes.Count ? (int?)codes[i] ?? 0 : 0));
+                return RainSoon(steps, DateTime.Now);
+            }
+            catch (Exception ex) { Program.Log(ex); return null; }
+        }
+
+        /// <summary>Auswertung (auch für die Test-Route): Schritt mit „jetzt“ trocken, ein späterer innerhalb 30 Minuten nass.</summary>
+        public static (int Minutes, bool Thunder)? RainSoon(List<(DateTime T, double Mm, int Code)> steps, DateTime now)
+        {
+            static bool Wet((DateTime T, double Mm, int Code) s) => s.Mm >= 0.1 || s.Code >= 51;
+            var cur = steps.FindLast(s => s.T <= now);
+            if (cur.T != default && Wet(cur)) return null;   // regnet schon
+            foreach (var s in steps)
+            {
+                if (s.T <= now) continue;
+                double min = (s.T - now).TotalMinutes;
+                if (min > 30) break;
+                if (Wet(s)) return ((int)Math.Max(1, Math.Round(min / 5) * 5), s.Code >= 95);
+            }
+            return null;
+        }
+
         async Task<bool> EnsureLocationAsync()
         {
             string city = (settings.WeatherCity ?? "").Trim();

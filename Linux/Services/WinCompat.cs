@@ -106,6 +106,9 @@ namespace DynamicIsland
             catch { return false; }
         }
 
+        /// <summary>Lässt sich der Maustasten-Zustand global abfragen? (X11/XWayland, unter Windows zum Testen; reines Wayland: nein)</summary>
+        public static bool ButtonsKnown => Display() != IntPtr.Zero || OperatingSystem.IsWindows();
+
         [DllImport("user32.dll", EntryPoint = "GetAsyncKeyState")] static extern short Win32KeyState(int vk);
         /// <summary>Maustasten: 1 = links, 2 = rechts (wie GetAsyncKeyState 0x01/0x02).</summary>
         public static bool ButtonDown(int vk)

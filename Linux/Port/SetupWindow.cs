@@ -70,6 +70,7 @@ namespace DynamicIsland
             new Page { Group = "Island",            Key = "keys",      Title = "Tastenkürzel", Glyph = "\uE765", Tint = Ui.Gray,   Subtitle = "Funktionen von überall aufrufen" },
             new Page { Group = "Hinweise & Effekte", Key = "alerts",   Title = "Hinweise",     Glyph = "\uEA8F", Tint = Ui.Red,    Subtitle = "Design, was oben kurz angezeigt wird und in welcher Reihenfolge" },
             new Page { Group = "Hinweise & Effekte", Key = "anim",     Title = "Animationen",  Glyph = "\uE945", Tint = Ui.Orange, Subtitle = "Licht-Effekt und was pro Ereignis passiert" },
+            new Page { Group = "Hinweise & Effekte", Key = "gradients", Title = "Farbverläufe", Glyph = "\uE790", Tint = Ui.Pink, Subtitle = "Eigene Verläufe, Farbwähler, Rand der Island" },
             new Page { Group = "Persönlich",        Key = "cats",      Title = "Katzen",       Glyph = "\U0001F431", Emoji = true, Subtitle = "Deine Begleiter neben der Island" },
             new Page { Group = "Persönlich",        Key = "obsidian",  Title = "Obsidian",     Glyph = "", Tint = Obsidian.Purple, Subtitle = "Texte, Links und Dateien auf die Island ziehen – landen in deiner Notiz" },
             new Page { Group = "Persönlich",        Key = "shortcuts", Title = "Kurzbefehle",  Glyph = "\uE8A9", Tint = Ui.Purple, Subtitle = "Programme, Ordner und Webseiten mit einem Klick" },
@@ -84,6 +85,7 @@ namespace DynamicIsland
             new Page { Group = "Arbeiten",          Key = "github",    Title = "GitHub",       Glyph = GitHubActivity.Glyph, Logo = s => Logos.GitHub(s), Tint = Color.FromRgb(0x24, 0x29, 0x2F), Subtitle = "CI-Läufe, Pull Requests, Reviews und Benachrichtigungen" },
             new Page { Group = "Arbeiten",          Key = "focus",     Title = "Fokus",        Glyph = FocusActivity.Glyph, Tint = FocusActivity.Tint, Subtitle = "Hinweise zurückhalten, solange du dich konzentrierst" },
             new Page { Group = "Arbeiten",          Key = "system",    Title = "Systemmonitor", Glyph = SystemActivity.Glyph, Tint = SystemActivity.Tint, Subtitle = "CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk" },
+            new Page { Group = "Arbeiten",          Key = "tools",     Title = "Werkzeuge",     Glyph = "\uE90F", Tint = Ui.Orange, Subtitle = "Terminal, Umwandeln, Aufs Handy, Countdown, Teleprompter, Profile, Ruhe-Player, Last.fm" },
             new Page { Group = "KI",                Key = "ai",        Title = "KI",           Glyph = "\uE8BD", Tint = Ui.Purple, Subtitle = "Gemini-Chat, Text-Drop-Zone und Texterkennung" },
             new Page { Group = "KI",                Key = "claude",    Title = "Claude",       Glyph = "\uE945", Logo = s => Logos.Claude(s, 1, Colors.White), Tint = ClaudeTracker.Orange, Subtitle = "Sehen, was Claude Code gerade macht – und wie lange schon" },
             new Page { Group = "Erweitern",         Key = "extensions", Title = "Erweiterungen", Glyph = "", Tint = Ui.Blue, Subtitle = "Eigene Skripte, die Pillen und Hinweise zeigen und auf die Island reagieren" },
@@ -226,6 +228,8 @@ namespace DynamicIsland
                 case "github": BuildGitHub(root); break;
                 case "focus": BuildFocus(root); break;
                 case "system": BuildSystem(root); break;
+                case "tools": BuildTools(root); break;   // SetupWerkzeuge.cs
+                case "gradients": BuildGradients(root); break;   // SetupVerlaeufe.cs
             }
         }
 
@@ -474,6 +478,11 @@ namespace DynamicIsland
 
         void BuildGeneral(StackPanel root)
         {
+            // ---------- Einführung (SetupEinfuehrung.cs) ----------
+            root.Children.Add(Header("Einführung"));
+            root.Children.Add(Card(IntroChapters()));
+            root.Children.Add(Footer("Stellt die Island in 15 Kapiteln vor, gut zwei Minuten. Sie läuft von allein; Antippen springt weiter, „Anhalten“ hält sie an. Einzelne Kapitel lassen sich auch für sich abspielen."));
+
             // ---------- Größe & Position ----------
             root.Children.Add(Header("Größe & Position"));
             var size = new StackPanel();
@@ -1038,35 +1047,21 @@ namespace DynamicIsland
                 var dot = new Border
                 {
                     Width = 18, Height = 18, CornerRadius = new CornerRadius(9),
-                    Background = Ui.Br(host.EventColor(k, c)), BorderBrush = Ui.Br(Colors.White, 90), BorderThickness = new Thickness(1.5),
+                    Background = EventDotBrush(k, c), BorderBrush = Ui.Br(Colors.White, 90), BorderThickness = new Thickness(1.5),
                     Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
                     Cursor = new Cursor(StandardCursorType.Hand), [ToolTip.TipProperty] = "Farbe ändern"
                 };
                 WpfEvents.LeftUp(dot, (o, e) =>
                 {
-                    var cm = new ContextMenu();
                     void Pick(string hex)
                     {
                         s.AnimColors ??= new Dictionary<string, string>();
                         if (hex == null) s.AnimColors.Remove(k); else s.AnimColors[k] = hex;
                         s.Save();
-                        dot.Background = Ui.Br(host.EventColor(k, c));
+                        dot.Background = EventDotBrush(k, c);
                         host.TestEvent(k, c);
                     }
-                    var std = new MenuItem { Header = "Standardfarbe" };
-                    std.Click += (o2, e2) => Pick(null);
-                    cm.Items.Add(std);
-                    cm.Items.Add(new Separator());
-                    foreach (var (hex, label) in AnimPalette)
-                    {
-                        var h = hex;
-                        CatStyle.TryColor(h, out var col);
-                        var mi = new MenuItem { Header = label, Icon = new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = Ui.Br(col) } };
-                        mi.Click += (o2, e2) => Pick(h);
-                        cm.Items.Add(mi);
-                    }
-                    cm.PlacementTarget = dot;
-                    cm.Open(cm.PlacementTarget);
+                    ColorPicker.Show((Control)o, s.AnimColors.TryGetValue(k, out var curHex) ? curHex : ColorPicker.Hex(c), s, Pick, () => Pick(null));   // Farbwaehler.cs
                 });
                 var title = Ui.HStack(0, dot, Ui.Text(name, 14, Ui.White, true));
                 title.VerticalAlignment = VerticalAlignment.Center;
@@ -1107,11 +1102,14 @@ namespace DynamicIsland
                 });
                 var lightLine = ChipLine("Licht", lightChips, 44);
                 card.Children.Add(lightLine);
+                var schemeLine = EventSchemeLine(k, c, dot);   // Farbschema (SetupFarben.cs)
+                card.Children.Add(schemeLine);
                 void Sync()
                 {
                     var parts = IslandWindow.ParseAnim(Mode());
                     summary.Text = DescribeAnim(parts);
                     lightLine.IsVisible = parts.Contains("glow");
+                    schemeLine.IsVisible = lightLine.IsVisible;
                 }
                 animChips.Changed = Sync;
                 Sync();
@@ -1171,6 +1169,11 @@ namespace DynamicIsland
                 SmallButton("Alle: nur Licht", () => SetAllAnim("glow")),
                 SmallButton("Alle aus", () => SetAllAnim("off"), true)));
             root.Children.Add(Card(quick));
+            root.Children.Add(SchemeAllButtons());
+
+            // ---------- Warten und Farbverläufe (SetupFarben.cs, SetupVerlaeufe.cs) ----------
+            WaitSection(root);
+            GradientLink(root);
         }
 
         /// <summary>Liste mit Farbpunkt pro App bzw. Gerät, dazu ein Feld zum selbst Eintragen.</summary>
@@ -1197,7 +1200,6 @@ namespace DynamicIsland
                 };
                 WpfEvents.LeftUp(dot, (o, e) =>
                 {
-                    var cm = new ContextMenu();
                     void Pick(string hex)
                     {
                         map.Keys.Where(k => string.Equals(k, n, StringComparison.OrdinalIgnoreCase)).ToList().ForEach(k => map.Remove(k));
@@ -1206,20 +1208,7 @@ namespace DynamicIsland
                         if (hex != null && CatStyle.TryColor(hex, out var col)) host.Glow(col, host.GlowStyleFor(evt));
                         Later(() => ShowPage("anim"));
                     }
-                    var std = new MenuItem { Header = "Standardfarbe" };
-                    std.Click += (o2, e2) => Pick(null);
-                    cm.Items.Add(std);
-                    cm.Items.Add(new Separator());
-                    foreach (var (hex, label) in AnimPalette)
-                    {
-                        var h = hex;
-                        CatStyle.TryColor(h, out var col);
-                        var mi = new MenuItem { Header = label, Icon = new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = Ui.Br(col) } };
-                        mi.Click += (o2, e2) => Pick(h);
-                        cm.Items.Add(mi);
-                    }
-                    cm.PlacementTarget = dot;
-                    cm.Open(cm.PlacementTarget);
+                    ColorPicker.Show((Control)o, map.FirstOrDefault(p => string.Equals(p.Key, n, StringComparison.OrdinalIgnoreCase)).Value ?? ColorPicker.Hex(custom ?? fallback), s, Pick, () => Pick(null));   // Farbwaehler.cs
                 });
                 var label = Ui.HStack(0, dot, Ui.Text(n, 14, Ui.White, false),
                     Ui.Text(custom.HasValue ? "" : "  Standard", 12, Ui.Dim, false));
@@ -1316,7 +1305,12 @@ namespace DynamicIsland
             vis.Children.Add(ToggleRow("Eigene Seite „Wetter“", s.Pages?.Contains("weather") == true, v => SetIslandPage("weather", v), out _));
             vis.Children.Add(Divider());
             vis.Children.Add(ToggleRow("In der kleinen Ansicht neben der Uhr", s.WeatherEnabled, v => { s.WeatherEnabled = v; Apply(); }, out _));
+            vis.Children.Add(Divider());
+            vis.Children.Add(ToggleRow("Warnung vor Regen und Gewitter (bis 30 Minuten vorher)", s.RainAlert, v => { s.RainAlert = v; s.Save(); }, out _));
+            vis.Children.Add(Divider());
+            vis.Children.Add(ButtonRow(SmallButton("Vorschau: Regen", () => host.TestApi("/test?event=rain&min=10")), SmallButton("Vorschau: Gewitter", () => host.TestApi("/test?event=rain&min=20&thunder=1"))));
             root.Children.Add(Card(vis));
+            root.Children.Add(Footer("Die Warnung fragt alle 15 Minuten bei Open-Meteo nach und kommt höchstens alle 2 Stunden, nicht wenn es schon regnet."));
 
             root.Children.Add(Header("Ort"));
             var g = new StackPanel();
@@ -1600,11 +1594,12 @@ namespace DynamicIsland
         }
 
         /// <summary>Zeile mit Titel und runden Farbfeldern darunter.</summary>
-        static Control ColorRow(string label, string[] colors, string current, Action<string> pick)
+        Control ColorRow(string label, string[] colors, string current, Action<string> pick)
         {
             var sp = new StackPanel { Margin = new Thickness(16, 12, 12, 6) };
             sp.Children.Add(Ui.Text(label, 14.5, Ui.White, false));
             var sw = Swatches(colors, current, false, pick);
+            if (sw is WrapPanel wp) wp.Children.Add(CustomSwatch(current, !colors.Contains(current ?? "", StringComparer.OrdinalIgnoreCase), pick));   // Farbwaehler
             ((Control)sw).Margin = new Thickness(-4, 8, 0, 0);
             sp.Children.Add(sw);
             return sp;
@@ -1613,12 +1608,14 @@ namespace DynamicIsland
         // =================================================================
         //  Seiten & Widgets
         // =================================================================
-        static readonly (string Key, string Name, string Glyph)[] PageCatalog =
+        static readonly (string Key, string Name, string Glyph)[] BasePages =
         {
             ("player", "Player", "\uE8D6"), ("sound", "Ton", "\uE767"), ("brightness", "Helligkeit", "\uE706"),
             ("clipboard", "Zwischenablage", "\uE77F"), ("apps", "Apps", "\uE7C4"), ("shortcuts", "Kurzbefehle", "\uE8A9"),
             ("downloads", "Downloads", "\uE896"), ("bluetooth", "Bluetooth / AirPods", "\uE702"), ("ai", "Gemini", "\uE8BD"), ("weather", "Wetter", WeatherActivity.Glyph), ("calendar", "Kalender", "\uE787"), ("todo", "To Do", "\uE73A"), ("note", "Notiz", NoteActivity.Glyph), ("shelf", "Ablage", ShelfActivity.Glyph), ("worldclock", "Weltuhr", WorldClockActivity.Glyph),
         };
+        // dazu die Seiten der Werkzeuge (Terminal, Countdown, Teleprompter – Werkzeuge.cs)
+        static readonly (string Key, string Name, string Glyph)[] PageCatalog = BasePages.Concat(IslandWindow.ToolPageList.Select(p => (p.key, p.name, p.glyph))).ToArray();
 
         (string name, string glyph) PageInfo(string key)
         {

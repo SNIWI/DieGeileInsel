@@ -1,8 +1,8 @@
 # Spezifikation – Die Geile Insel für Linux
 
 - **Produkt:** Dynamic Island für den Linux-Desktop
-- **Version:** 2.0.0
-- **Stand:** 30.11.2026
+- **Version:** 2.5.0
+- **Stand:** 21.12.2026
 - **Vorbild:** [Windows-Spezifikation](../docs/SPEZIFIKATION.md). Diese Datei folgt derselben Gliederung (gleiche Kapitel und Nummern) und beschreibt nur, was unter Linux anders läuft.
 - **Änderungen je Version:** [../CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
@@ -115,6 +115,14 @@ Spotify, Gemini, Discord, …
 
 **gleich**: Tippen, Gedrückthalten, Wischen, Mausrad, Rechtsklick-Menü und Ziehen mit der rechten Maustaste. Die Mausposition kommt über X11 (`XQueryPointer`). Ohne X11 nutzt die Island die letzte Zeigerposition über ihren eigenen Fenstern.
 
+**angepasst**: Klick neben die große Island und Maustasten ohne `user32`. Windows fragt die Tasten mit `GetAsyncKeyState` ab. Unter Linux und macOS gibt es diese Bibliothek nicht: Jeder Takt hätte eine `DllNotFoundException` geworfen, und alles danach im Takt (Warteschlange der Hinweise, Katzen-Musik, Seiten-Updates) wäre ausgefallen.
+
+- Klick daneben: `Native.ButtonDown` fragt den globalen Tastenzustand ab, unter Linux über X11 (`XQueryPointer`), unter macOS über CoreGraphics (`CGEventSourceButtonState`). Ganz kurze Klicks unter 50 ms zwischen zwei Takten sieht diese Abfrage nicht.
+- Ohne X11 (reines Wayland) ist der Zustand unbekannt (`Native.ButtonsKnown`). Dann klappt die große Island nach 6 s ohne Maus von selbst zu.
+- Hängende Tasten (Pille gedrückt, Loslassen verpasst) setzen Avalonia-Ereignisse zurück: `PointerReleased` am Insel-Fenster und Verlust der Zeigererfassung. Wo der Zustand bekannt ist, prüft der Takt zusätzlich mit `Native.ButtonDown`.
+- Fensterwechsel (`AiNative`: vorderes Fenster, nach vorn holen, nicht aktivieren) ruft `user32` nur auf, wenn der Port zum Testen unter Windows läuft. Unter Linux und macOS tut er nichts, und das Zurückspringen ins vorige Fenster nach dem Tippen oder Antworten entfällt.
+- Auf echten Linux- und Mac-Geräten noch ungetestet (Testliste, Abschnitt 2).
+
 ### 5.2 Tastenkürzel (global)
 
 **angepasst** (X11 `XGrabKey`)
@@ -170,7 +178,7 @@ Spotify, Gemini, Discord, …
 
 ### 8.2 Wetter
 
-**gleich** (Open-Meteo). Den Standort ohne Stadt liefert GeoClue2 statt der Windows-Ortung.
+**gleich** (Open-Meteo). Den Standort ohne Stadt liefert GeoClue2 statt der Windows-Ortung. Die **Regenwarnung** (bis 30 Minuten vorher, Vorschau unter Wetter) ist gemeinsamer Code.
 
 ### 8.3 Kalender
 
@@ -237,7 +245,15 @@ Spotify, Gemini, Discord, …
 | Sprachmemo | `pw-record`, sonst `parecord` oder `arecord` |
 | Ansage | `spd-say`, sonst `espeak-ng` |
 | PC sperren | `loginctl lock-session` |
-| Timer, Stoppuhr, Fokus, Weltuhr, Notiz, To Do | **gleich** |
+| Timer, Stoppuhr, Fokus, Weltuhr, Notiz, To Do, Countdown | **gleich** |
+| Terminal (Seite) | Shell des Systems: Linux `bash -lc`, macOS `zsh -lc`. Kein Wechsel PowerShell/cmd. |
+| Teleprompter | gleich, aber **ohne** „folgt der Stimme“ (braucht den Mikrofonpegel über Windows-Audio) |
+| Umwandeln (JPG, PNG, PDF, ZIP, Kleiner) | `Port/Services/FileToolsPort.cs` mit **SkiaSharp** (kommt mit Avalonia, kein Download). HEIC kann SkiaSharp nicht lesen. Unter Linux Dateien über „Datei wählen …“ (Werkzeuge), weil X11-Ziehen fehlt (8.18); unter macOS auch per Ziehen auf die Island. Statt „Teilen“ gibt es dort „Aufs Handy“. |
+| Aufs Handy | **gleich** (QR-Code, kleiner Server im WLAN, 10 Minuten) |
+| App-Profile | App vorne: macOS `lsappinfo`, Linux `xprop` (`_NET_ACTIVE_WINDOW`, `_NET_WM_PID`) – nur X11. Eigene Vorschläge mit App-Namen des Systems. |
+| Ruhe-Player | Leerlaufzeit: macOS `ioreg` (`HIDIdleTime`), Linux XScreenSaver-Erweiterung (`libXss`) – nur X11. Eigenes Vollbild-Fenster wie unter Windows. |
+| Last.fm | **gleich** (gemeinsamer Code) |
+| Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Spiegel, „In der Nähe teilen“, Lautstärke pro App | **nicht verfügbar** (Abschnitt 15) |
 
 ### 8.11 KI-Anbieter
 
@@ -258,6 +274,8 @@ Spotify, Gemini, Discord, …
 - Licht-Effekte, Hüpfen, App-Animationen und Federn sind gleich.
 - **Liquid Glass** (Shader-Glas der Windows-Version) gibt es nicht. Knöpfe und Regler zeigen dann die normale Fläche, wie unter Windows ohne Glas.
 - „Animationen reduzieren“ folgt der Einstellung in der App (Linux meldet keinen einheitlichen Systemwert).
+- **Farbschemata, freier Farbwähler und Farbverläufe** (Version 2.5) sind gleich: pro Ereignis ein Schema, Warte-Animationen, eigene Verläufe, Rand/Laden/Balken im Verlauf. Avalonia dreht Verläufe über `Brush.Transform` statt `RelativeTransform`.
+- Endlos-Animationen laufen mit höchstens 30 Bildern pro Sekunde, im Akkubetrieb mit 20 (`AnimationTimeline.MaxFps` in `Core/WpfAnim.cs`).
 
 ### 8.15 Hinweise
 
@@ -265,7 +283,7 @@ Spotify, Gemini, Discord, …
 
 ### 8.16 Position und Monitore
 
-**angepasst**: Bildschirme kommen von Avalonia (`Screens.All`), Änderungen über `Screens.Changed`. Wechsel und Verschieben auf einen anderen Bildschirm funktionieren wie unter Windows.
+**angepasst**: Bildschirme kommen von Avalonia (`Screens.All`), Änderungen über `Screens.Changed`. Wechsel und Verschieben auf einen anderen Bildschirm funktionieren wie unter Windows. Die Wahl läuft über `PickMonitor`: gewählter Bildschirm (Name), sonst Hauptbildschirm, sonst der einzige – nie ein abgesteckter. Avalonia liefert keine feste Kennung wie Windows, darum zählt hier der Name.
 
 ### 8.17 Update-Hinweis
 
@@ -286,6 +304,10 @@ Spotify, Gemini, Discord, …
 ### 8.20 Erweiterungen
 
 **angepasst**: Wie unter Windows (`Extensions.cs` ist gemeinsamer Code), Ordner `~/.config/die-geile-insel/Erweiterungen`. Dateitypen: `.sh` (`sh`), `.py` (`python3 -u`), `.js` (`node`), `.AppImage` und ausführbare Dateien. Das Beispiel ist ein Shell-Skript mit `curl` und `/proc/stat`.
+
+### 8.21 Einführung
+
+**gleich**: 15 Kapitel, beim ersten Start von selbst, sonst über Einstellungen → Allgemein (auch einzelne Kapitel) und das Halte-Menü. Das Kapitel „Claude Code“ zeigt statt des Büros einen Hinweis, weil das Claude-Büro im Port fehlt.
 
 ---
 
@@ -383,6 +405,8 @@ Eingebunden aus dem Windows-Projekt (`Shared/`): `Settings`, `LocalApi`, `Gemini
 - **Antworten im Hintergrund und Anrufknöpfe:** Unter Linux gibt es keine Schnittstelle, mit der die Island Knöpfe in fremden Fenstern drücken könnte.
 - **Liquid Glass:** nicht umgesetzt (braucht einen eigenen Shader in Skia).
 - **Teams:** nur mit einer Teams-Version, die die lokale API anbietet.
+- **Nicht verfügbar:** Schüttel-Ablage (keine systemweite Mausabfrage beim Ziehen), Mauszeiger-Effekte (kein klickdurchlässiges Fenster über allem unter Wayland/macOS), App-Bubbles (keine Live-Bilder fremder Fenster), Spiegel (Kamera-Schnittstelle), „In der Nähe teilen“ (Windows-Dialog), Lautstärke pro App (Windows-Audiositzungen), Teleprompter „folgt der Stimme“.
+- **Version 2.5 ungeprüft:** Einführung, Farben, Werkzeuge, Umwandeln, Profile, Ruhe-Player und Last.fm sind im Port gebaut (Linux und macOS mit 0 Fehlern), aber noch auf keinem Gerät gestartet.
 - **Getestet:** Die Oberfläche ist im Demo-Modus geprüft. Systemfunktionen wie BlueZ, XShape, Hotkeys und der AAP-Kanal sind nach Spezifikation umgesetzt, aber noch nicht auf allen Desktops (GNOME, KDE, XFCE, Cinnamon) erprobt. Rückmeldungen bitte als GitHub-Issue.
 
 ---
@@ -411,3 +435,8 @@ Eingebunden aus dem Windows-Projekt (`Shared/`): `Settings`, `LocalApi`, `Gemini
 | Ablage | angepasst (Zwischenablage und Dateiauswahl statt Ziehen) |
 | Bildschirmfoto-Vorschau | angepasst (Screenshot-Ordner) |
 | Erweiterungen, lokale API | gleich (eigene Dateitypen) |
+| Einführung, Farbschemata, Farbwähler, Farbverläufe | gleich (2.5, ungeprüft) |
+| Countdown, Regenwarnung, Aufs Handy, Last.fm | gleich (2.5, ungeprüft) |
+| Terminal, Teleprompter, Umwandeln | angepasst (2.5, ungeprüft) |
+| App-Profile, Ruhe-Player | angepasst, Linux nur X11 (2.5, ungeprüft) |
+| Schüttel-Ablage, Mauszeiger-Effekte, Bubbles, Spiegel, Lautstärke pro App | nicht verfügbar |

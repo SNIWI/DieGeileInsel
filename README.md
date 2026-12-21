@@ -29,6 +29,7 @@
 - Ablage für Dateien, Bilder und Texte; Vorschau nach jedem Bildschirmfoto
 - Auf Wunsch als Notch direkt am oberen Bildschirmrand – mittig oder in der linken bzw. rechten Ecke
 - Federanimationen wie beim iPhone – oder der ruhige **Clean-Modus** ohne Federn und Wackeln; alles einstellbar: Größe, Farben, Animationen, Tastenkürzel, Katzen
+- **Farben frei wählen:** Farbwähler mit Farbfeld und Hex-Wert, eigene Farbverläufe für Animationen, Wartezeiten, den Rand der Island, das Laden und Fortschrittsbalken
 - Komplett lokal, keine Telemetrie, eine einzige EXE ohne Installation
 
 ## Animationen
@@ -131,7 +132,7 @@
 - **Büro:** alle Claude-Agenten als Figuren, wer eine Erlaubnis braucht, kommt nach vorne; Sprechen und an den Agenten schicken
 - **Nachrichten und Anrufe:** Windows-Mitteilungen mit App-Logo, Antworten aus der Island, WhatsApp/Teams/Discord annehmen
 - **Teams und Discord:** Besprechung bzw. Sprachkanal steuern
-- **Wetter und Kalender:** Open-Meteo ohne Konto, iCal mit Erinnerung und „Beitreten“
+- **Wetter und Kalender:** Open-Meteo ohne Konto, Warnung vor Regen und Gewitter, iCal mit Erinnerung und „Beitreten“, Countdowns
 - **Geräte:** Kopfhörer, AirPods (auf Wunsch), Logitech-Akku, USB-Sticks, Laden, WLAN
 - **Laptop:** Restzeit, Akku-Zustand und Verlauf, Energiemodus, externe Bildschirme, Flugmodus
 - **Werkzeuge:** Downloads, Zwischenablage-Verlauf, Timer und Pomodoro, KI-Chat, Texterkennung, Obsidian, Terminal, Spiegel (Kamera), Teleprompter
@@ -140,7 +141,7 @@
 - **System:** CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf
 - **Großer Player:** Erweitern-Knopf im Player – verschwommenes Cover als Hintergrund, Songtext über die ganze Breite (Sänger links und rechts), Playlists, Suche und Geräte
 - **Musik extra:** Songtexte im Takt (LRCLIB), Lautstärke pro App, Warteschlange, Ruhe-Player, Last.fm-Scrobbling
-- **Dateien ziehen:** auf die Island ziehen zum Ablegen, Teilen oder Umwandeln (JPG, PNG, PDF, ZIP, kleiner); Maus schütteln öffnet eine Ablage am Mauszeiger
+- **Dateien ziehen:** auf die Island ziehen zum Ablegen, Teilen, Umwandeln (JPG, PNG, PDF, ZIP, kleiner) oder per QR-Code aufs Handy (über das WLAN, ohne Cloud); Maus schütteln öffnet eine Ablage am Mauszeiger
 - **Erweiterungen:** eigene Skripte über die lokale Schnittstelle ([Anleitung](docs/ERWEITERUNGEN.md)) und eigene Begleiter statt der Katzen
 
 ## Bedienung

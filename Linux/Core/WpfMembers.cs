@@ -93,6 +93,7 @@ namespace DynamicIsland
     public static class Cursors
     {
         public static readonly Cursor Hand = new(StandardCursorType.Hand);
+        public static readonly Cursor Cross = new(StandardCursorType.Cross);
         public static readonly Cursor Arrow = new(StandardCursorType.Arrow);
         public static readonly Cursor IBeam = new(StandardCursorType.Ibeam);
         public static readonly Cursor SizeNS = new(StandardCursorType.SizeNorthSouth);

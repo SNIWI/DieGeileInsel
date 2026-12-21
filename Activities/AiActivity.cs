@@ -52,14 +52,17 @@ namespace DynamicIsland
 
         public override FrameworkElement BuildMinimal() => SparkGlyph(14);
 
-        static TextBlock SparkGlyph(double size)
+        /// <summary>Farben der Warte-Animation (Einstellungen → Animationen → Warten); einfarbig = Akzentfarbe.</summary>
+        Color[] WaitCols => host.WaitColors("ai") ?? new[] { Ui.Accent };
+
+        TextBlock SparkGlyph(double size)
         {
             var t = new TextBlock
             {
                 Text = Spark,
                 FontSize = size,
                 FontFamily = Ui.SymbolFont,
-                Foreground = new LinearGradientBrush(Color.FromRgb(0x4F, 0x9C, 0xFF), Color.FromRgb(0xC0, 0x7B, 0xFF), 45),
+                Foreground = Schemes.Gradient(WaitCols, 0, 255, 45),
                 VerticalAlignment = VerticalAlignment.Center
             };
             return t;
@@ -79,7 +82,7 @@ namespace DynamicIsland
             switch (mode)
             {
                 case Mode.Drop: head = Head("Loslassen zum …", null); body = DropBody(); break;
-                case Mode.Busy: head = Head(busyLabel, Ui.Link("Abbrechen", Cancel, 12.5)); body = BusyBody(); break;
+                case Mode.Busy: head = Head(host.WaitStyle("ai") == "text" ? host.Gemini.Name : busyLabel, Ui.Link("Abbrechen", Cancel, 12.5)); body = BusyBody(); break;   // „Farbiger Text“: der Text läuft unten im Farbverlauf
                 case Mode.Result: head = Head(resultTitle, ResultButtons()); body = ResultBody(); break;
                 default: head = Head(host.Gemini.Name, HomeButtons()); body = HomeBody(); break;
             }
@@ -288,31 +291,16 @@ namespace DynamicIsland
         FrameworkElement BusyBody()
         {
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var track = new Grid { Height = 4, Margin = new Thickness(2, 0, 2, 12), ClipToBounds = true };
-            track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = Ui.Br(Colors.White, 26) });
-            var glow = new Border
+            var cols = WaitCols;
+            string style = host.WaitStyle("ai");
+            FrameworkElement anim = style switch
             {
-                Width = 110,
-                CornerRadius = new CornerRadius(2),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Background = new LinearGradientBrush(
-                    new GradientStopCollection
-                    {
-                        new GradientStop(Color.FromArgb(0, 0x4F, 0x9C, 0xFF), 0),
-                        new GradientStop(Color.FromRgb(0x4F, 0x9C, 0xFF), 0.4),
-                        new GradientStop(Color.FromRgb(0xC0, 0x7B, 0xFF), 0.7),
-                        new GradientStop(Color.FromArgb(0, 0xC0, 0x7B, 0xFF), 1)
-                    }, 0),
-                RenderTransform = new TranslateTransform(-110, 0)
+                "dots" => Schemes.Dots(cols),
+                "text" => Schemes.ShimmerText(string.IsNullOrWhiteSpace(busyLabel) ? "Denkt nach …" : busyLabel, cols, 20),
+                _ => Schemes.SweepBar(cols)
             };
-            track.Children.Add(glow);
-            glow.Loaded += (s, e) =>
-            {
-                if (Ui.ReduceMotion) { glow.RenderTransform = new TranslateTransform(track.ActualWidth / 2 - 55, 0); return; }
-                var anim = new DoubleAnimation(-110, track.ActualWidth, TimeSpan.FromSeconds(1.3)) { RepeatBehavior = RepeatBehavior.Forever }.Ambient();
-                ((TranslateTransform)glow.RenderTransform).BeginAnimation(TranslateTransform.XProperty, anim);
-            };
-            sp.Children.Add(track);
+            anim.Margin = new Thickness(2, 0, 2, 12);
+            sp.Children.Add(anim);
             if (!string.IsNullOrWhiteSpace(sourceText))
             {
                 var prev = Ui.Text(sourceText.Replace("\r", " ").Replace("\n", " "), 12, Ui.Dim, false);
@@ -322,7 +310,16 @@ namespace DynamicIsland
                 prev.Margin = new Thickness(2, 0, 2, 0);
                 sp.Children.Add(prev);
             }
-            return sp;
+            if (style != "aurora") return sp;
+            // Polarlicht: Farbwolken ziehen hinter dem Inhalt (über die ganze Seite)
+            var g = new Grid();
+            var aur = Schemes.Aurora(cols, 460, 240);
+            aur.Margin = new Thickness(-40, -80, -40, -60);
+            aur.HorizontalAlignment = HorizontalAlignment.Center;
+            aur.VerticalAlignment = VerticalAlignment.Center;
+            g.Children.Add(aur);
+            g.Children.Add(sp);
+            return g;
         }
 
         // ---------- Drop-Zone ----------
@@ -540,8 +537,27 @@ namespace DynamicIsland
             host.Rebuild(this);
         }
 
+        public bool IsBusy => mode == Mode.Busy;
+        bool previewing;
+
+        /// <summary>Vorschau der Warte-Animation (Einstellungen → Animationen → Warten): ein paar Sekunden „denkt nach“.</summary>
+        public void PreviewBusy(double seconds)
+        {
+            if (mode == Mode.Busy && !previewing) return;   // echte Anfrage läuft: nicht stören
+            previewing = true;
+            busyLabel = "Denkt nach …";
+            sourceText = "Fasse diesen Text in drei Sätzen zusammen …";
+            mode = Mode.Busy;
+            host.ShowAi();
+            host.Rebuild(this);
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
+            t.Tick += (s, e) => { t.Stop(); if (!previewing) return; previewing = false; if (mode == Mode.Busy) { mode = Mode.Home; sourceText = null; host.Rebuild(this); } };
+            t.Start();
+        }
+
         public void ShowBusy(string label)
         {
+            previewing = false;
             busyLabel = label;
             sourceText = null;
             mode = Mode.Busy;
@@ -553,6 +569,7 @@ namespace DynamicIsland
         {
             cts?.Cancel();
             var my = cts = new CancellationTokenSource();
+            previewing = false;
             busyLabel = label;
             mode = Mode.Busy;
             host.ShowAi();

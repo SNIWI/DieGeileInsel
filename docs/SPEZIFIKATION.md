@@ -1,8 +1,8 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.4.0 (Linux und macOS noch 2.0.0)
-- **Stand:** 16.12.2026
+- **Version:** 2.5.0 (Windows, Linux, macOS und Android)
+- **Stand:** 21.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
@@ -623,6 +623,14 @@ flowchart LR
   - Weich auslaufen (Standard): 1,3 Runden in 2,1 s, langsam los, bremst am Ende und verglüht dabei
   - Rahmen schließen: eine Runde, danach leuchtet der ganze Rand auf und verblasst sanft (2,6 s)
 - **Farben:** pro Ereignis (`AnimColors`), pro App bei Nachrichten (`AppColors`), pro Gerät (`DeviceColors`); Reihenfolge: App/Gerät vor Ereignis vor Standard
+- **Farbschemata** (`Effekte/Farbschemata.cs` `Schemes`, `Fenster/Farben.cs`, Einstellungen in `Fenster/SetupFarben.cs`):
+  - fertige Schemata `gemini`, `rainbow`, `sunset`, `ocean`, `forest`, `aurora`, `neon`, `fire`, `ice`, `pastel`, `galaxy`, `sakura`, `gold`, `mint`, `lava`, `autumn`, `midnight`, `candy`, `synth`, dazu `accent` (Akzentfarbe hell/dunkel) und eigene (`CustomSchemes`: Name + 2–5 Hex-Farben, Schlüssel `c:Name`)
+  - pro Ereignis `AnimSchemes[evt]` (fehlt = einfarbig); Licht-Effekte nehmen dann einen waagrechten Verlauf (`glowCols`, `GlowBr`), der Schatten die mittlere Farbe (WPF leuchtet nur einfarbig); App-/Gerätefarbe (`exact`) gewinnt
+  - Wartezeiten `ai` (KI antwortet), `claude` (Claude arbeitet), `work` (Umwandeln, Spiele-Download): Stil `WaitStyles[key]` (`bar`, `rim`, `aurora`, `dots`, `text`; Claude `circle`/`rim`; work `bar`/`rim`) und Farben `WaitSchemes[key]`; Standard KI = Balken in Gemini-Farben, sonst einfarbig
+  - Leuchtrand (`CheckWaitRim`, alle 200 ms im Takt): drehender Verlaufsrand um die Pille, Reihenfolge KI vor Claude vor Umwandeln; einfarbig = zwei Töne der bisherigen Farbe; im Vollbild aus
+  - Balken im Verlauf über `GenericActivity.BarColors`; Claude-Kreis (`ClaudeActivity.WaitColors`) dreht im Verlauf
+  - alle Endlos-Animationen mit `Ambient()` (30/20 Bilder/s); Polarlicht im Akkubetrieb still; `ReduceMotion` = stehend
+  - Vorschau `PreviewWait(key)` (Knopf in den Einstellungen, 5 s); Test-Routen `/test?event=scheme&scheme=rainbow&glow=orbit|halo|shine|ring`, `/test?event=aiwait&wait=ai|claude|work&style=…&colors=…|none`
   - Apps/Geräte erscheinen nach der ersten Nachricht bzw. Verbindung in der Liste (`SeenApps`, `SeenDevices`, je max. 40) oder werden selbst eingetragen
 - **Einstellungsseite:** Kapseln (Mehrfachauswahl) für Licht-Effekte; Bereich „Umlauf“ mit Vorschau; je Ereignis eine Karte (Farbpunkt, Name, Zusammenfassung, Testen, Kapseln „Animation“, bei Licht „Licht“); Listen „Farbe pro App“/„Farbe pro Gerät“; Schnellknöpfe
 - **Spotlight-Inhalte:**
@@ -723,6 +731,18 @@ flowchart LR
 - Test-Routen: `appvol`, `queue`, `terminal`, `dropzones`, `convert&to=…`, `shake`, `mirror`, `pointerfx&mode=…&snap=…`, `prompter`, `profile&name=…`, `bubbles&hover=1&snap=…`, `idleplayer&snap=…`, `lastfm`, `setupsnap&page=…&path=…`
 - Keine Test-Route führt Terminal-Befehle aus; Bilder der Test-Routen zeigen nur Fenster der Island, nie den Bildschirm
 
+### 8.21 Neu in 2.5 (nur Windows)
+
+- **Farbwähler** (`Fenster/Farbwaehler.cs`, `ColorPicker.Show(anker, aktuell, settings, pick, onDefault, onRemove)`): Popup mit Sättigung/Helligkeit-Feld, Farbton-Regler, Hex-Feld, zehn schnellen Farben und `RecentColors` (höchstens 8, ohne die schnellen); ersetzt die Palettenmenüs bei Ereignisfarben, Farbe pro App/Gerät und eigenen Verläufen; Akzent-, Spotify- und Ladefarbe bekommen ein Feld „Eigene Farbe“
+- **Farbverläufe** (`Fenster/SetupVerlaeufe.cs`, Seite `gradients`): Editor für `CustomSchemes` (2–5 Farben, Balken- und Pillen-Vorschau, Umdrehen, Testen, Löschen räumt Verweise in `AnimSchemes`, `WaitSchemes`, `IslandRim`, `ChargeScheme`, `AccentScheme` auf); Liste der fertigen Verläufe mit „Als Vorlage nehmen“
+- **Verläufe in der Island** (`ApplyIslandRim` in `Extras.cs`, auch im Takt): `IslandRim` = Rand (Border über der Pille, an Breite, Höhe und Ecken gebunden, gleiche Transformationen); `ChargeScheme` → `BatteryIcon.ChargeColors` (Füllung beim Laden); `AccentScheme` → `Ui.AccentColors` (Balken von Hinweisen, deren Akzent die Akzentfarbe ist); leer = wie bisher
+- Test-Routen: `test?event=accentbar` (Balken in der Akzentfarbe), `test?event=pickersnap&path=…&color=…` (Farbwähler als Bild)
+- **Countdown** (`Activities/CountdownActivity.cs`, Werkzeug-Seite `countdown`, Kachel `countdown`): `Countdowns` (Name, Datum `yyyy-MM-dd`) in den Einstellungen; Seite zeigt die nächsten 4 (heute und später) als Karten mit Tageszahl; `CountdownPill` (Standard an) = kleiner Ring `countdown-pill` neben der Island: Tage in der Mitte, der Ring leert sich in den letzten 30 Tagen, Drüberfahren zeigt Name und Tage, Antippen öffnet die Seite; Claude, Timer und andere laufende Aktivitäten bekommen den Ring zuerst; hält die Island nicht sichtbar, wenn sie sich ausblenden soll; am Tag selbst einmal Hinweis `countdown-today` (Kategorie `reminder`) mit Ring im Regenbogen-Schema, gemerkt in `CountdownShown`; Eingabe `TT.MM.JJJJ`, `TT.MM.` = nächstes Vorkommen
+- **Regenwarnung** (`WeatherService.RainSoonAsync`, gemeinsam mit Linux/Mac): Open-Meteo `minutely_15=precipitation,weather_code`, 4 Schritte; nass = ab 0,1 mm oder Code ≥ 51, Gewitter = Code ≥ 95; warnt nur, wenn der aktuelle Schritt trocken und einer in den nächsten 30 Minuten nass ist; Abfrage alle 15 Minuten, Hinweis `rain-soon` (Kategorie `reminder`) höchstens alle 2 Stunden; `RainAlert` (an), nur mit Wetter an
+- **Aufs Handy** (`Services/PhoneShare.cs`, `Services/QrCode.cs`, `Activities/PhoneActivity.cs`): Fläche in der Ablage beim Ziehen von Dateien (`PhoneShare`, an); kleiner HTTP-Server (`TcpListener`, freier Port) nur auf der privaten IPv4-Adresse mit Gateway; Pfad `/<Schlüssel>/` (12 Zufallsbytes, Base64-URL) = Seite mit den Dateien, `/<Schlüssel>/<Nummer>/<Name>` = Download, alles andere 404; höchstens 20 Dateien, nur lesen, endet nach 10 Minuten oder mit „Beenden“; Hinweis `phone-done` je Download; QR-Code selbst erzeugt (Byte-Modus, Korrektur M, Version 1–10, Maske nach vereinfachter Bewertung); Abfrage `/phone` (nur von diesem PC) für Tests
+- Kamera- und Mikrofon-Punkte gab es schon (`ShowPrivacy`, `PollPrivacy`); daran hat sich nichts geändert
+- Test-Routen: `countdown&demo=1` (Beispiele nur im Speicher), `countdown&today=1`, `countdown&pill=1|0`, `rain&min=10&thunder=1`, `rain&check=1`, `phone` (QR-Code mit Beispieldatei, ohne Server), `phone&file=<Pfad>`, `phone&off=1`
+
 ## 9. Schnittstellen
 
 ### 9.1 Lokale API (`http://localhost:7843`, nur dieser PC)
@@ -795,7 +815,7 @@ flowchart LR
   - Aussehen: `DesignPro`, `AccentColor`, `IdlePill`, `Material`, `GlassTint`, `SpotifyColor`
   - Uhr: `ClockDate`, `ClockBattery`, `ClockSeconds`, `ClockStyle`, `ClockSize`
   - Ausblenden: `AutoHide`, `HideWithActivities`, `HideDelay`, `HideInFullscreen`
-  - Animationen: `CleanAnim`, `AnimModes`, `AnimColors`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
+  - Animationen: `CleanAnim`, `AnimModes`, `AnimColors`, `AnimSchemes`, `WaitStyles`, `WaitSchemes`, `CustomSchemes`, `GlowStyle`, `GlowStyles`, `OrbitLook`, `OrbitEnd`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
   - Laden: `ChargeAnim`, `ChargeAnimParts`, `ChargeAnimSpeed`, `ChargeColor`, `ChargePlace`, `BatteryFullAlert`, `BatteryFullAt`
   - Laptop: `ShowBatteryTime`, `BatteryCritical`, `ShowPowerMode`, `ShowMonitors`, `FollowNewMonitor`, `ShowRadios`, `IconMotion`, `LaptopAnimParts`, `LaptopPlace`
   - Tastenkürzel: `Hotkeys`
@@ -915,6 +935,9 @@ DynamicIsland/
 │  ├─ Einfuehrung.cs       Einführung starten/beenden, erster Start
 │  ├─ GrosserPlayer.cs     Großer Player: Bühne, Songtext über die ganze Breite, Reiter
 │  ├─ Songtexte.cs         Songtexte in Player und Pille
+│  ├─ Farben.cs, SetupFarben.cs  Farbschemata: Licht im Verlauf, Leuchtrand beim Warten, Einstellungen
+│  ├─ Extras.cs, SetupExtras.cs  Version 2.5: Countdown, Regenwarnung, Aufs Handy, Rand im Verlauf
+│  ├─ Farbwaehler.cs, SetupVerlaeufe.cs  Freier Farbwähler und Seite „Farbverläufe“
 │  └─ Sparsam.cs           Fensterhöhe eingeklappt (sparsam zeichnen)
 ├─ Effekte/                Bewegung, Aufnahmen, kleine Zusatzfenster
 │  ├─ Fluid.cs             echte Feder mit Tempo (FluidSpring), Gummiband
@@ -922,6 +945,7 @@ DynamicIsland/
 │  ├─ SideToast.cs         kleine Pille am Bildschirmrand (Laden links/rechts oben)
 │  ├─ GifView.cs           GIF-Player für die Beispiel-Karten der Einstellungen
 │  ├─ GifRecorder.cs       GIF-Aufnahme der Island (Test-Route record)
+│  ├─ Farbschemata.cs      Farbschemata und Warte-Animationen (Balken, Punkte, Text, Polarlicht)
 │  └─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
 ├─ Tests/                  Vorführungen und Prüfungen über Test-Routen
 │  ├─ AppleDesignTest.cs   Apple Design Test (Regeln prüfen, Federn live messen)
@@ -933,6 +957,7 @@ DynamicIsland/
 │  ├─ Activity.cs          Basisklasse + GenericActivity
 │  ├─ Activities.cs        Medien-Player, Timer, Stoppuhr, Sprachmemo, Uhr, Übersicht
 │  ├─ AlertLook.cs         Hinweis-Designs
+│  ├─ CountdownActivity.cs, PhoneActivity.cs  Countdown-Seite und -Pille, QR-Code „Aufs Handy“
 │  ├─ SpotifyPlayer.cs     Spotify-Player, Geräte-/Playlist-Liste
 │  ├─ PlayerUi.cs          gemeinsames Player-Layout
 │  ├─ Spotlight.cs         „App im Vordergrund“
@@ -960,6 +985,7 @@ DynamicIsland/
 │  ├─ Discord.cs, DiscordUi.cs, Teams.cs, Notifications.cs, CallUi.cs
 │  ├─ ClaudeTracker.cs, LocalApi.cs, Extensions.cs, HotkeyText.cs
 │  ├─ Shelf.cs             Ablage (Liste, Bilder, Drag-Daten)
+│  ├─ PhoneShare.cs, QrCode.cs  Freigabe im WLAN (10 Minuten), QR-Code ohne fremdes Paket
 │  ├─ Weather.cs, CalendarService.cs, TodoService.cs, Gemini.cs, Obsidian.cs
 │  ├─ AirPods.cs, AirPodsAap.cs, Logitech.cs, SystemInfo.cs
 │  ├─ PowerInfo.cs        Restzeit, Akku-Zustand, Verlauf, Energiemodus

@@ -507,6 +507,8 @@ namespace DynamicIsland
 
         /// <summary>Claude-Farbe – die bei „Claude ist fertig“ eingestellte Farbe (setzt die Island); gilt für Kreis, Logo und „fertig“.</summary>
         public static Func<Color> DoneColor = () => Ui.Green;
+        /// <summary>Farbschema „Claude arbeitet“ (null = einfarbig in Claude-Orange).</summary>
+        public static Func<Color[]> WaitColors;
         Color StateColor => State == ClaudeState.Waiting ? Ui.Yellow : DoneColor();
 
         public override FrameworkElement BuildMinimal()
@@ -574,7 +576,8 @@ namespace DynamicIsland
             {
                 bubbleState = State;
                 bubbleTrack.Stroke = Ui.Br(c, State == ClaudeState.Working ? (byte)55 : (byte)255);
-                bubbleArc.Stroke = Ui.Br(c);
+                var wc = State == ClaudeState.Working ? WaitColors?.Invoke() : null;   // Farbschema „Claude arbeitet“
+                bubbleArc.Stroke = wc != null ? (System.Windows.Media.Brush)Schemes.Gradient(wc) : Ui.Br(c);
                 bubbleArc.Visibility = State == ClaudeState.Working ? Visibility.Visible : Visibility.Collapsed;
                 if (State == ClaudeState.Working && !Ui.ReduceMotion)
                     arcSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,

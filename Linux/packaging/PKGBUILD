@@ -1,7 +1,7 @@
 # Arch Linux / AUR (Binärpaket aus dem GitHub-Release)
 # Bauen:  makepkg -si
 pkgname=die-geile-insel-bin
-pkgver=2.0.0
+pkgver=2.5.0
 pkgrel=1
 pkgdesc="Dynamic Island für den Linux-Desktop – gleiche Oberfläche und Funktionen wie die Windows-Version"
 arch=('x86_64' 'aarch64')

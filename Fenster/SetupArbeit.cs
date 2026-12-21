@@ -188,12 +188,16 @@ namespace DynamicIsland
             d.Children.Add(Divider());
             d.Children.Add(ToggleRow("Schütteln beim Ziehen öffnet die Ablage am Mauszeiger", s.ShakeShelf, v => { s.ShakeShelf = v; s.Save(); }, out _));
             d.Children.Add(Divider());
+            d.Children.Add(ToggleRow("Fläche „Aufs Handy“ (QR-Code, Download über das WLAN)", s.PhoneShare, v => { s.PhoneShare = v; s.Save(); }, out _));
+            d.Children.Add(Divider());
             d.Children.Add(ButtonRow(SmallButton("Vorschau: Flächen", () => host.TestApi("/test?event=dropzones")),
                                      SmallButton("Vorschau: Umwandeln", () => host.TestApi("/test?event=convert")),
-                                     SmallButton("Vorschau: Schütteln", () => host.TestApi("/test?event=shake"))));
+                                     SmallButton("Vorschau: Schütteln", () => host.TestApi("/test?event=shake")),
+                                     SmallButton("Vorschau: Aufs Handy", () => host.TestApi("/test?event=phone"))));
             root.Children.Add(Card(d));
             root.Children.Add(Footer("Umwandeln in JPG, PNG, PDF (aus Bildern), ZIP oder „Kleiner“ (halbe Größe, JPG). Das Ergebnis liegt neben dem Original und in der Ablage. " +
-                                     "„In der Nähe teilen“ öffnet den Teilen-Dialog von Windows. Schütteln = Datei festhalten und die Maus schnell hin und her bewegen."));
+                                     "„In der Nähe teilen“ öffnet den Teilen-Dialog von Windows. Schütteln = Datei festhalten und die Maus schnell hin und her bewegen. " +
+                                     "„Aufs Handy“ zeigt einen QR-Code: Das Handy lädt die Datei direkt über das eigene WLAN, ohne Cloud. Der Link gilt 10 Minuten; beim ersten Mal fragt die Windows-Firewall."));
 
             // Spiegel
             root.Children.Add(Header("Spiegel"));
@@ -237,6 +241,8 @@ namespace DynamicIsland
             root.Children.Add(Card(p));
             root.Children.Add(Footer("Die Island wird breit, der Text läuft direkt unter der Kamera nach oben und bleibt auch über Vollbild sichtbar. " +
                                      "+/− ändert das Tempo, ein Klick auf den Text hält an (danach geht auch die Leertaste). Starten auch über die Kachel oder ein Tastenkürzel."));
+
+            CountdownSection(root);   // SetupExtras.cs
 
             // Mauszeiger
             root.Children.Add(Header("Mauszeiger-Effekt"));

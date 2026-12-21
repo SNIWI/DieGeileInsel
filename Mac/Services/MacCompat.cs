@@ -74,6 +74,9 @@ namespace DynamicIsland
             catch { p = default; return false; }
         }
 
+        /// <summary>Lässt sich der Maustasten-Zustand global abfragen? macOS: immer (CoreGraphics, ohne Bedienungshilfen-Recht).</summary>
+        public static bool ButtonsKnown => true;
+
         /// <summary>Maustasten: 1 = links, 2 = rechts.</summary>
         public static bool ButtonDown(int vk)
         {

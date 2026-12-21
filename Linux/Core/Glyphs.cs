@@ -32,6 +32,13 @@ namespace DynamicIsland
             [0xE00B] = new("M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z", true),   // Herz voll
             [0xEB51] = new("M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"),         // Herz leer (großer Player)
             [0xE740] = new("M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7"),                                                         // Erweitern (großer Player)
+            [0xE734] = new("M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"),                           // Stern (Einführung)
+            [0xE738] = new("M5 12h14"),                                                                                  // Strich
+            [0xE756] = new("M3.5 5.5h17v13h-17z M7 10l3 2.5-3 2.5 M12 15.5h5"),                                          // Eingabeaufforderung (Terminal)
+            [0xE894] = new("M4 19.5h16 M7.5 15.5l8-8a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8l-5.5 5.5H8.5z"),                 // Leeren
+            [0xE8A4] = new("M6 3.5h8l4 4v13H6z M14 3.5v4h4 M9 12h6 M9 15h6 M9 18h4"),                                     // Lesen (Teleprompter)
+            [0xE8BB] = new("M6.5 6.5l11 11 M17.5 6.5l-11 11"),                                                           // Schließen
+            [0xE90F] = new("M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"),              // Werkzeuge
             [0xE76C] = new("M9.5 6l6 6-6 6"),                                                                                     // Pfeil nach rechts
             [0xE772] = new("M3 5h13v9H3z M7 18h5 M9.5 14v4 M17.5 9h3.5v11h-3.5z"),                                               // Geräte
             [0xE77B] = new("M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M4.5 20.5a7.5 7.5 0 0 1 15 0"),                                     // Person (Künstler)

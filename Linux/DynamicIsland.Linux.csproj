@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>DynamicIsland</RootNamespace>
     <AssemblyName>die-geile-insel</AssemblyName>
-    <Version>2.0.0</Version>
+    <Version>2.5.0</Version>
     <RollForward>Major</RollForward>
     <InvariantGlobalization>false</InvariantGlobalization>
     <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
@@ -45,6 +45,9 @@
     <Compile Include="../Services/GitHub.cs" Link="Shared/GitHub.cs" />
     <Compile Include="../Services/SystemMonitor.cs" Link="Shared/SystemMonitor.cs" />
     <Compile Include="../Services/Lyrics.cs" Link="Shared/Lyrics.cs" />
+    <Compile Include="../Services/QrCode.cs" Link="Shared/QrCode.cs" />
+    <Compile Include="../Services/PhoneShare.cs" Link="Shared/PhoneShare.cs" />
+    <Compile Include="../Services/LastFm.cs" Link="Shared/LastFm.cs" />
   </ItemGroup>
 
   <ItemGroup>
