@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Automatische Prüfungen ohne fremde Pakete. Starten: Skripte/Pruefen.bat -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>DynamicIsland.Pruefung</RootNamespace>
+    <AssemblyName>Pruefung</AssemblyName>
+    <RollForward>Major</RollForward>
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../DynamicIsland.csproj" />
+  </ItemGroup>
+
+</Project>

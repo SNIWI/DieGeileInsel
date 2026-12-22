@@ -173,5 +173,9 @@ Diese Funktionen gibt es nur unter Windows. Hier nichts testen:
 
 ## Noch nicht übertragen
 
+- Mehrere Ringe und einstellbare Rangfolge samt Kapitel in der Einführung (bisher ein Ring, feste Reihenfolge)
+- Jahreszeiten, Feiertage, eigene Tage und Kostüme der Katzen
+- Hinweise im Kreis und das ruhigere Einfahren der Kreise
+- Hinweise schlummern samt Seite „Hinweise“, Einstellungen sichern und laden, Freie Tage
 - Warteschlange „Als Nächstes“ im kleinen Spotify-Player (im großen Player gibt es sie)
 - Claude-Büro (das Kapitel „Claude Code“ der Einführung zeigt dort einen Hinweis)

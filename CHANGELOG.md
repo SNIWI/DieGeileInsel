@@ -2,6 +2,44 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+### Neu
+
+- **Mehrere Ringe neben der Island** (Einstellungen › Ringe & Rangfolge): Läuft mehreres gleichzeitig, steht das Wichtigste in der Island, der Rest als kleine Ringe daneben. 1 bis 8 Ringe, rechts, links oder abwechselnd (Standard: 8, rechts). Passt nicht alles, zeigt der letzte Ring „+2“ und beim Drüberfahren die Namen.
+- **Einstellbare Rangfolge:** Anrufe, Claude, Musik, Sprachmemo, Timer, Stoppuhr, Fokus, GitHub, Termine/Downloads/Erweiterungen und Countdown lassen sich sortieren. Pro Eintrag „Automatisch“, „Immer Ring“ oder „Aus“ und auf Wunsch eine eigene Seite.
+- **Hinweise im Kreis** (Einstellungen › Ringe & Rangfolge): Läuft für einen Hinweis schon ein Kreis neben der Island, geht er dort auf, das Licht läuft um ihn herum und die Island bleibt ruhig. Gilt für Claude, Timer, GitHub-Läufe, Termine, Downloads, Countdown und freie Tage, je Art abschaltbar. Drei Stile: Breit, Groß, Nur Licht. „Alles testen“ spielt alle Arten nacheinander mit den eigenen Einstellungen ab. Wichtiges bleibt doppelt so lange offen, Nachrichten und Anrufe kommen weiter in die Island.
+- **Mehrere Countdowns als Ringe:** Der nächste hat immer einen Ring, weitere mit Stern oder wenn sie bald ablaufen (Standard: ab 3 Tagen vorher, einstellbar).
+- **Jahreszeiten** (Einstellungen › Jahreszeiten & Tage): Schneedecke und Flocken im Winter, Blüten, Glühwürmchen, bunte Blätter, Kürbis und Fledermäuse. Silvester zählt die Island die letzte Minute herunter, um Mitternacht gibt es 30 Sekunden Feuerwerk ohne Ton. Stärke Dezent, Normal oder Viel; Bewegung nur alle 10 Minuten für 20 Sekunden und beim Drüberfahren, Pause bei Vollbild, im Fokus und im Akkubetrieb. Verschwindet die Island nach oben, fährt die Deko mit.
+- **Feiertage:** christlich (an), muslimisch und jüdisch (aus), jeder Feiertag einzeln wählbar, mit Adventskerzen, Lichterkette, Laternen oder Chanukkia. Stille Tage zeigen nur eine Kerze. Alles wird auf dem PC berechnet; muslimische Termine lassen sich um einen Tag verschieben.
+- **Meine Tage:** Geburtstage und andere wichtige Tage eintragen, mit oder ohne Jahr. Einige Tage vorher erscheint ein Ring, am Tag selbst ein Hinweis mit Torte, Konfetti, Herzen, Sternen oder einer stillen Kerze.
+- **Katzen verkleiden sich** passend mit Nikolausmütze, Partyhut, Hexenhut, Hasenohren und mehr. Das eigene Zubehör bleibt gespeichert, Katzen mit eigenem Foto und Begleiter ändern sich nicht.
+- **Hinweise schlummern:** Mit der Maus auf einen Hinweis gehen, Mond antippen, „10 Min“, „1 Std“ oder „Morgen“ (9 Uhr) wählen. Kurz vorher zählt ein kleiner Ring herunter, bei Terminen stimmt die Zeitangabe auch später noch. Geht bei Terminen, Nachrichten, Downloads, GitHub, Claude und eigenen Tagen und übersteht einen Neustart (verschlüsselt gespeichert).
+- **Seite „Hinweise“:** oben, was noch schlummert, darunter alle Hinweise von heute. Antippen zeigt sie noch einmal. Der Verlauf steht nur im Arbeitsspeicher und lässt sich ausschalten.
+- **Einstellungen sichern** (Einstellungen › Allgemein): in eine Datei speichern und auf einem anderen PC laden, nach Bereichen wählbar, mit „Rückgängig“. Passwörter, Zugänge, Kalender-Adressen und Verläufe kommen nie hinein, eigene Tage nur auf Wunsch.
+- **Freie Tage** (Einstellungen › Freie Tage): gesetzliche Feiertage des gewählten Bundeslands, am Vortag ein grüner Ring und um 18 Uhr der Hinweis „Morgen frei · 3 Tage am Stück“. Die Seite zeigt auch mögliche Brückentage und auf Wunsch die Schulferien (OpenHolidays, aus).
+- **Einführung mit neuem Kapitel „Ringe und Rangfolge“** (jetzt 16 Kapitel): Ringe tauchen auf, werden breit, zeigen einen Hinweis, wechseln die Seite und tauschen den Platz mit der Insel. Auch einzeln abspielbar.
+- Test-Route: `rings&n=…&side=right|left|alternate&max=…&hover=1&corner=left|right|center`, `rings&off=1` · `season&key=xmas|nye|…`, `season&own=me|other|hearts|confetti|stars|candle`, `season&date=…`, `season&soon=2`, `season&off=1`, `seasonsnap&path=…`
+
+### Behoben
+
+- **Kreise beim Einfahren:** Ging die Maus weg, sprang der kleine Ring in die Mitte der noch breiten Pille und der Text verschwand schlagartig. Jetzt bleibt der Ring stehen, der Text blendet aus und die Pille wird schmal. Auch der Bogen von Claude dreht sich ohne Sprung weiter.
+- **Kreise bewegen sich wie die Island:** Breit und schmal werden, Erscheinen, Verschwinden, Zoom beim Drüberfahren, Licht und Hüpfen folgen jetzt denselben Regeln und demselben Stil (Standard, Clean, Notch). Verschwindende Kreise bleiben rund, statt zu einem Strich zu werden. Hinweise im Kreis sehen aus wie in der Island: gleiches Symbol, gleiche Schrift, gleicher Auftritt, und Licht gibt es nur noch, wenn es für das Ereignis eingeschaltet ist.
+- **WLAN-Hinweis** erschien oft nicht und schrieb jedes Mal einen Fehler ins Protokoll, weil Windows die Meldung auf einem anderen Thread schickt.
+- **Kopierte Passwörter:** Was ein Passwort-Manager als geheim markiert, zeigt die Island nicht an und hebt es nicht auf („Kopiert · Geschützt“). Auch Passwörter ohne Sonderzeichen („Sommer2026“) und lange Schlüssel sind jetzt verdeckt.
+- **Lokale Schnittstelle:** Eine hängende Verbindung hält die anderen nicht mehr auf. Inhalte müssen in 5 Sekunden ankommen, und wer Ereignisse nicht mehr abholt, wird nach 3 Sekunden getrennt. Gilt auch für Linux und macOS.
+- **Schnee auf dem Nachbarbildschirm:** Sitzt der Notch in einer Ecke, endet der Effekt am Rand des eigenen Bildschirms.
+
+### Geändert
+
+- **Updates mit Prüfsumme:** Die neue EXE wird mit `SHA256SUMS.txt` aus dem Release verglichen, ohne passende Summe bleibt alles beim Alten. Die vorige Version bleibt zwei Wochen liegen, Einstellungen › Allgemein › System wechselt mit einem Knopf zurück.
+- **Ohne Internet ruhiger:** Wetter und Spotify fragen in wachsenden Abständen nach und sofort wieder, wenn das Netzwerk zurück ist. Verbindungsfehler stehen höchstens einmal pro Stunde im Protokoll, und ab 512 KB beginnt ein neues (das vorige bleibt als `fehler.alt.log`).
+- **Automatische Prüfungen** (`Skripte\Pruefen.bat`, bei jedem Push auch auf GitHub): Feiertage, eigene Tage, freie Tage, Schlummern, Hinweise im Kreis, Sicherung, Einstellungen, Update, Zwischenablage, Regenwarnung, Protokoll und Schnittstelle.
+- **README neu gestaltet:** bewegter Kopf, „Auf einen Blick“, eigener Abschnitt für 2.6 und zehn neue Aufnahmen. Die Test-Route `record` nimmt jetzt auch Schnee, Lichter und Feuerwerk auf, mit kräftigeren Farben.
+- Die Befehle der lokalen Schnittstelle liegen in einer eigenen Datei (`Fenster/ApiRouten.cs`). Neue Test-Routen: `net&on=0|1`, `clip&text=…|marked=1`, `snooze&kind=cal|msg|dl|claude&hover=1|pick=1|choose=10|60|morgen`, `hints&demo=1`, `free&at=…&land=BY&alert=1|page=1`, `ringhint&kind=claude|wait|timer|download|cal|ci|cifail&style=wide|big|light`, `ringtour`, `backup&save=…|file=…|apply=1|undo=1`
+- Pillen von Erweiterungen (`/show`) und Downloads stehen in der Rangfolge jetzt unter der Musik. Wer sie wieder darüber haben will, schiebt „Termine, Downloads & Erweiterungen“ nach oben.
+- Die neuen Funktionen gibt es vorerst nur unter Windows; Linux, macOS und Android folgen.
+
 ## [2.5.0] – 21.12.2026
 
 Windows, Linux, macOS und Android tragen ab hier dieselbe Nummer (Tags `v2.5.0`, `linux-v2.5.0`, `mac-v2.5.0`, `android-v2.5.0`). Linux, macOS und Android sind Vorabversionen: gebaut, aber noch auf keinem Gerät geprüft.

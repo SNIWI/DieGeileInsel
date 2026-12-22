@@ -144,6 +144,37 @@ namespace DynamicIsland
     // =====================================================================
     //  Zwischenablage-Verlauf (nur im Arbeitsspeicher, nie auf der Festplatte)
     // =====================================================================
+    public static class ClipGuard
+    {
+        /// <summary>
+        /// Passwort-Manager (KeePass, Bitwarden, 1Password …) markieren Geheimes mit eigenen Formaten, damit
+        /// Zwischenablage-Programme es nicht anzeigen und nicht aufheben.
+        /// </summary>
+        public static bool Marked(System.Windows.IDataObject d)
+        {
+            if (d == null) return false;
+            if (d.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || d.GetDataPresent("Clipboard Viewer Ignore")) return true;
+            if (!d.GetDataPresent("CanIncludeInClipboardHistory")) return false;
+            // Zahl mit 4 Bytes: 0 = nicht in den Verlauf aufnehmen
+            return d.GetData("CanIncludeInClipboardHistory") is System.IO.MemoryStream m && m.Length >= 4 && BitConverter.ToInt32(m.ToArray(), 0) == 0;
+        }
+
+        /// <summary>
+        /// Sieht ein kopiertes Wort nach Passwort oder Zugangsschlüssel aus? Mindestens drei von vier Zeichenarten
+        /// (klein, groß, Ziffer, Sonderzeichen) mit Ziffer oder Sonderzeichen, oder lang mit Buchstaben und vielen Ziffern gemischt.
+        /// </summary>
+        public static bool LooksSecret(string t)
+        {
+            t = t?.Trim() ?? "";
+            if (t.Length < 8 || t.Length > 128 || t.Any(char.IsWhiteSpace) || t.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return false;
+            bool low = t.Any(char.IsLower), up = t.Any(char.IsUpper), digit = t.Any(char.IsDigit), other = t.Any(c => !char.IsLetterOrDigit(c));
+            if (!low && !up) return false;                       // Telefonnummern, Datum, Beträge
+            if (digit && other) return true;                     // wie bisher
+            if (low && up && digit) return true;                 // „Sommer2026“, „aB3dE5fG“
+            return digit && t.Length >= 16 && t.Count(char.IsDigit) >= 4;   // lange Schlüssel („sk1a2b3c…“)
+        }
+    }
+
     public sealed class ClipItem
     {
         public string Text;                 // Text oder Dateiliste

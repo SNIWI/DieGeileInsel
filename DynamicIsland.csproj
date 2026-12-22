@@ -24,11 +24,15 @@
     <Compile Remove="Mac/**" />
     <None Remove="Mac/**" />
     <EmbeddedResource Remove="Mac/**" />
+    <!-- automatische Prüfungen: eigenes Projekt, siehe Tests/Pruefung -->
+    <Compile Remove="Tests/Pruefung/**" />
+    <None Remove="Tests/Pruefung/**" />
+    <EmbeddedResource Remove="Tests/Pruefung/**" />
   </ItemGroup>
 
   <!-- Beispiel-GIFs für die Einstellungen (dieselben wie in der README) -->
   <ItemGroup>
-    <Resource Include="docs\bilder\*.gif" Exclude="docs\bilder\einfuehrung.gif" />
+    <Resource Include="docs\bilder\*.gif" Exclude="docs\bilder\einfuehrung.gif;docs\bilder\ringe.gif;docs\bilder\hinweise-im-kreis.gif;docs\bilder\winter.gif;docs\bilder\weihnachten.gif;docs\bilder\halloween.gif;docs\bilder\geburtstag.gif;docs\bilder\silvester.gif;docs\bilder\schlummern.gif;docs\bilder\hinweise-seite.gif;docs\bilder\freie-tage.gif" />
   </ItemGroup>
 
 </Project>

@@ -16,7 +16,11 @@ namespace DynamicIsland
             var list = new StackPanel();
             list.Children.Add(ToggleRow("Eigene Seite „Countdown“", s.Pages?.Contains("countdown") == true, v => SetIslandPage("countdown", v), out _));
             list.Children.Add(Divider());
-            list.Children.Add(ToggleRow("Nächsten Countdown als kleinen Ring zeigen", s.CountdownPill, v => { s.CountdownPill = v; s.Save(); }, out _));
+            list.Children.Add(ToggleRow("Countdown als kleinen Ring zeigen", s.CountdownPill, v => { s.CountdownPill = v; s.Save(); }, out _));
+            list.Children.Add(Divider());
+            var soon = new[] { -1, 1, 3, 7, 14 };
+            list.Children.Add(SegmentRow("Weitere Ringe ab (Tage vorher)", new[] { "Nie", "1", "3", "7", "14" }, Math.Max(0, Array.IndexOf(soon, s.CountdownSoonDays)),
+                i => { s.CountdownSoonDays = soon[i]; s.Save(); }));
             list.Children.Add(Divider());
 
             foreach (var item in s.Countdowns.OrderBy(c => Countdowns.DateOf(c) ?? DateTime.MaxValue).ToList())
@@ -37,8 +41,14 @@ namespace DynamicIsland
                 del.ToolTip = "Countdown löschen";
                 del.Margin = new Thickness(12, 0, 0, 0);
                 del.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(left, 1); Grid.SetColumn(del, 2);
-                row.Children.Add(texts); row.Children.Add(left); row.Children.Add(del);
+                var star = Ui.RoundButton(it.Important ? "\uE735" : "\uE734", 12, () => { it.Important = !it.Important; s.Save(); Later(() => ShowPage("tools")); }, 30, FieldBrush, it.Important ? Ui.Br(Ui.Yellow) : Ui.Dim);
+                star.ToolTip = it.Important ? "Wichtig: hat immer einen eigenen Ring" : "Als wichtig markieren (eigener Ring)";
+                star.Margin = new Thickness(12, 0, 0, 0);
+                star.VerticalAlignment = VerticalAlignment.Center;
+                del.Margin = new Thickness(6, 0, 0, 0);
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                Grid.SetColumn(left, 1); Grid.SetColumn(star, 2); Grid.SetColumn(del, 3);
+                row.Children.Add(texts); row.Children.Add(left); row.Children.Add(star); row.Children.Add(del);
                 list.Children.Add(row);
                 list.Children.Add(Divider());
             }

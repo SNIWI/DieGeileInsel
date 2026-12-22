@@ -1,36 +1,101 @@
-# Die Geile Insel
-
-**Die Dynamic Island des iPhones für den Windows-Desktop – Musik, Claude Code, Nachrichten, Teams und Geräte live in einer schwarzen Pille oben am Bildschirm.**
+<h1 align="center">Die Geile Insel</h1>
 
 <p align="center">
-  <img src="docs/bilder/banner.png" alt="Die Geile Insel – Dynamic Island für Windows" width="100%">
+  <a href="https://github.com/SNIWI/DieGeileInsel/releases/latest">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/bilder/banner.png">
+      <img src="docs/bilder/kopf.svg" alt="Die Geile Insel: schwarze Pille, die nacheinander Musik, Claude Code, eine Nachricht und drei Ringe zeigt" width="100%">
+    </picture>
+  </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0A84FF?style=for-the-badge&logo=windows&logoColor=white">
-  <img src="https://img.shields.io/badge/.NET-8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white">
-  <img src="https://img.shields.io/badge/WPF-C%23-239120?style=for-the-badge&logo=csharp&logoColor=white">
-  <img src="https://img.shields.io/github/v/release/SNIWI/DieGeileInsel?style=for-the-badge&color=30D158&label=Version">
+  <b>Musik, Claude Code, Nachrichten, Teams und Geräte live in einer schwarzen Pille oben am Bildschirm.</b><br>
+  Komplett lokal, keine Telemetrie, eine einzige EXE ohne Installation.
 </p>
 
 <p align="center">
-  <a href="https://github.com/SNIWI/DieGeileInsel/releases/latest/download/DynamicIsland.exe"><img src="https://img.shields.io/badge/Download-DynamicIsland.exe-0A84FF?style=for-the-badge&logo=windows&logoColor=white" alt="Download"></a>
+  <a href="https://github.com/SNIWI/DieGeileInsel/releases/latest"><img src="https://img.shields.io/github/v/release/SNIWI/DieGeileInsel?style=flat-square&color=30D158&label=Version" alt="Version"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0A84FF?style=flat-square" alt="Windows 10 und 11">
+  <img src="https://img.shields.io/badge/.NET%208-WPF-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 8, WPF">
+  <a href="https://github.com/SNIWI/DieGeileInsel/actions/workflows/pruefung.yml"><img src="https://img.shields.io/github/actions/workflow/status/SNIWI/DieGeileInsel/pruefung.yml?branch=main&style=flat-square&label=Pr%C3%BCfungen" alt="Automatische Prüfungen"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-8E8E93?style=flat-square" alt="Lizenz MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/SNIWI/DieGeileInsel/releases/latest/download/DynamicIsland.exe"><img src="https://img.shields.io/badge/F%C3%BCr_Windows_laden-0A84FF?style=for-the-badge" alt="Für Windows laden"></a>
   &nbsp;
-  <a href="https://github.com/SNIWI/DieGeileInsel/releases"><img src="https://img.shields.io/badge/Alle_Versionen-Releases-2C2C2E?style=for-the-badge&logo=github&logoColor=white" alt="Releases"></a>
+  <a href="Linux/README.md"><img src="https://img.shields.io/badge/Linux-2C2C2E?style=for-the-badge&logo=linux&logoColor=white" alt="Linux"></a>
+  <a href="Android/README.md"><img src="https://img.shields.io/badge/Android-2C2C2E?style=for-the-badge&logo=android&logoColor=white" alt="Android"></a>
+  <a href="Mac/README.md"><img src="https://img.shields.io/badge/macOS-2C2C2E?style=for-the-badge&logo=apple&logoColor=white" alt="macOS"></a>
 </p>
 
-<p align="center"><img src="docs/bilder/uebersicht.gif" alt="Übersicht" width="100%"></p>
+<p align="center">
+  <a href="#auf-einen-blick">Auf einen Blick</a> ·
+  <a href="#neu-in-26">Neu in 2.6</a> ·
+  <a href="#animationen">Animationen</a> ·
+  <a href="#funktionen">Funktionen</a> ·
+  <a href="#bedienung">Bedienung</a> ·
+  <a href="#loslegen">Loslegen</a>
+</p>
 
-## Kurz gesagt
+<p align="center"><img src="docs/bilder/uebersicht.gif" alt="Die Island klappt zur Übersicht auf und wieder zu" width="100%"></p>
 
-- Schwarze Pille oben am Bildschirm, die Live-Aktivitäten zeigt: Musik, Timer, Downloads, Anrufe, Teams, Discord, Claude Code
-- Kurze Hinweise mit App-Logo und Licht-Effekt: Nachrichten, „Claude ist fertig“, Gerät verbunden, Termine, WLAN, Laden
-- Antippen klappt die große Island auf: Übersicht, Wetter, Kalender, Player, Kopfhörer, KI, To Do – seitlich wischen
-- Ablage für Dateien, Bilder und Texte; Vorschau nach jedem Bildschirmfoto
-- Auf Wunsch als Notch direkt am oberen Bildschirmrand – mittig oder in der linken bzw. rechten Ecke
-- Federanimationen wie beim iPhone – oder der ruhige **Clean-Modus** ohne Federn und Wackeln; alles einstellbar: Größe, Farben, Animationen, Tastenkürzel, Katzen
-- **Farben frei wählen:** Farbwähler mit Farbfeld und Hex-Wert, eigene Farbverläufe für Animationen, Wartezeiten, den Rand der Island, das Laden und Fortschrittsbalken
-- Komplett lokal, keine Telemetrie, eine einzige EXE ohne Installation
+## Auf einen Blick
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/bilder/icons/live.svg" alt="" width="40"><br><b>Alles live</b><br>Timer, Downloads, Anrufe, Teams und Discord laufen in der Pille. Läuft mehreres, stehen kleine Ringe daneben.</td>
+<td width="33%" valign="top"><img src="docs/bilder/icons/claude.svg" alt="" width="40"><br><b>Claude Code</b><br>Laufzeit und Werkzeug sehen, Bescheid bekommen, wenn Claude fertig ist oder auf dich wartet, Limits im Blick.</td>
+<td width="33%" valign="top"><img src="docs/bilder/icons/medien.svg" alt="" width="40"><br><b>Musik</b><br>Spotify und jeder Windows-Player, Songtexte im Takt und ein großer Player über die ganze Breite.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/bilder/icons/seiten.svg" alt="" width="40"><br><b>Seiten zum Wischen</b><br>Übersicht, Wetter, Kalender, To Do, Notizen, System, GitHub und mehr. Antippen klappt sie auf.</td>
+<td width="33%" valign="top"><img src="docs/bilder/icons/lokal.svg" alt="" width="40"><br><b>Bleibt bei dir</b><br>Kein Konto nötig, keine Telemetrie, keine Adminrechte. Zugänge liegen verschlüsselt auf deinem PC.</td>
+<td width="33%" valign="top"><img src="docs/bilder/icons/exe.svg" alt="" width="40"><br><b>Eine Datei</b><br>EXE laden und starten. Updates kommen auf Wunsch direkt in der Island.</td>
+</tr>
+</table>
+
+## Neu in 2.6
+
+> [!NOTE]
+> Version 2.6 ist fertig gebaut, aber noch nicht veröffentlicht. Der Download enthält noch 2.5.0. Wer nicht warten will, baut sie [aus dem Quellcode](#loslegen).
+
+### Ringe neben der Island
+
+<p align="center"><img src="docs/bilder/ringe.gif" alt="Vier Ringe erscheinen rechts neben der Island, verteilen sich auf beide Seiten und werden acht" width="100%"><br><sub><b>Bis zu 8 Ringe</b> · rechts, links oder abwechselnd, Rangfolge frei sortierbar</sub></p>
+
+<p align="center"><img src="docs/bilder/hinweise-im-kreis.gif" alt="Ein Ring wird breit und zeigt Claude ist fertig, Claude wartet und Timer abgelaufen" width="100%"><br><sub><b>Hinweise im Kreis</b> · Was schon einen Ring hat, meldet sich dort, und die Island bleibt ruhig</sub></p>
+
+### Jahreszeiten und Feste
+
+<p align="center"><img src="docs/bilder/silvester.gif" alt="Countdown bis Mitternacht, danach Feuerwerk unter der Island" width="85%"><br><sub><b>Silvester</b> · die letzten Sekunden, dann Feuerwerk ohne Ton</sub></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/bilder/winter.gif" alt="Schnee auf der Island" width="100%"><br><sub><b>Winter</b> · Schneedecke und Flocken</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/weihnachten.gif" alt="Lichterkette unter der Island" width="100%"><br><sub><b>Weihnachten</b> · Lichterkette und Nikolausmützen</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/bilder/halloween.gif" alt="Kürbis und Fledermäuse" width="100%"><br><sub><b>Halloween</b> · Kürbis und Fledermäuse</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/geburtstag.gif" alt="Luftballons und Konfetti zum Geburtstag" width="100%"><br><sub><b>Geburtstage</b> · deiner und die von anderen</sub></td>
+</tr>
+</table>
+
+Dazu christliche, muslimische und jüdische Feiertage, jeder einzeln wählbar. Alles wird auf dem PC berechnet.
+
+### Hinweise schlummern und freie Tage
+
+<p align="center"><img src="docs/bilder/schlummern.gif" alt="Mond antippen und 10 Minuten, 1 Stunde oder Morgen wählen" width="85%"><br><sub><b>Schlummern</b> · Mond antippen, in 10 Minuten, einer Stunde oder morgen noch einmal</sub></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/bilder/hinweise-seite.gif" alt="Seite mit allen Hinweisen von heute" width="100%"><br><sub><b>Seite „Hinweise“</b> · was schlummert und alles von heute</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/freie-tage.gif" alt="Morgen frei und die Liste der freien Tage" width="100%"><br><sub><b>Freie Tage</b> · „Morgen frei“ für dein Bundesland</sub></td>
+</tr>
+</table>
+
+Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Passwörter und Zugänge. Alles Weitere steht im [Changelog](CHANGELOG.md).
 
 ## Animationen
 
@@ -51,8 +116,6 @@
 </tr>
 </table>
 
-<p align="center"><img src="docs/bilder/einfuehrung.gif" alt="Einführung" width="85%"><br><sub><b>Einführung</b> · 15 Kapitel, kommt beim ersten Start</sub></p>
-
 ### Hinweise
 
 <p align="center"><img src="docs/bilder/ereignisse.gif" alt="Ereignisse" width="100%"><br><sub><b>Ereignisse</b> · Nachricht, Claude fertig, Gerät verbunden</sub></p>
@@ -63,30 +126,35 @@
 <td width="50%" align="center"><img src="docs/bilder/claude-limits.gif" alt="Claude-Limits" width="100%"><br><sub><b>Claude-Limits</b> · 5-Stunden- und Wochen-Limit</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/bilder/kopieren.gif" alt="Kopieren" width="100%"><br><sub><b>Zwischenablage</b> · zeigt kurz den kopierten Inhalt</sub></td>
-<td width="50%" align="center"><img src="docs/bilder/animationen.png" alt="Hinweis-Stile" width="100%"><br><sub><b>Hinweise</b> · Farbe und Logo passend zur App</sub></td>
-</tr>
-<tr>
 <td width="50%" align="center"><img src="docs/bilder/hinweise-gleichzeitig.gif" alt="Mehrere Hinweise gleichzeitig" width="100%"><br><sub><b>Mehrere gleichzeitig</b> · weitere Hinweise als kleine Pillen darunter</sub></td>
 <td width="50%" align="center"><img src="docs/bilder/hinweise-seitlich.gif" alt="Hinweise seitlich" width="100%"><br><sub><b>Oder seitlich</b> · rechts und links neben der Island</sub></td>
 </tr>
+<tr>
+<td width="50%" align="center"><img src="docs/bilder/kopieren.gif" alt="Kopieren" width="100%"><br><sub><b>Zwischenablage</b> · zeigt kurz den kopierten Inhalt</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/animationen.png" alt="Hinweis-Stile" width="100%"><br><sub><b>Farben</b> · Farbe und Logo passend zur App</sub></td>
+</tr>
 </table>
 
-### Licht-Effekte
+### Katzen
+
+<p align="center"><img src="docs/bilder/katzen.png" alt="Katzen auf dem Kratzbaum" width="85%"><br><sub><b>Bis zu vier eigene Katzen</b> · auf dem Kratzbaum in der großen Island</sub></p>
+
+<p align="center"><img src="docs/bilder/katzen-kostueme.gif" alt="Katzen in Wüsten-Kostümen" width="85%"><br><sub><b>Kostüme</b> · Wüstenmantel, Wüstenanzug, Wüstenbrille</sub></p>
+
+<p align="center"><img src="docs/bilder/begleiter-wueste.png" alt="Begleiter Wüste" width="70%"><br><sub><b>Eigene Begleiter</b> statt Katzen · Beispiel „Wüste“ mit Sandwurm, Wüstenkrieger und Springmaus (<a href="docs/ERWEITERUNGEN.md#eigene-begleiter">Anleitung</a>)</sub></p>
+
+<details>
+<summary><b>Licht-Effekte, Notch und Stile</b></summary>
+<br>
 
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/licht-effekte.gif" alt="Licht-Effekte" width="100%"><br><sub><b>Licht-Effekte</b> · Umlauf, Schein, Glanz, Rahmen</sub></td>
 <td width="50%" align="center"><img src="docs/bilder/lichtring.gif" alt="Lichtring" width="100%"><br><sub><b>Lichtring</b> · läuft einmal um die Island</sub></td>
 </tr>
-</table>
-
-### Notch und Stile
-
-<table>
 <tr>
-<td width="50%" align="center"><img src="docs/bilder/notch.gif" alt="Notch-Modus" width="100%"><br><sub><b>Notch</b> · Licht kommt am Rand heran, Hinweis wächst aus der Notch</sub></td>
-<td width="50%" align="center"><img src="docs/bilder/notch-ecke.gif" alt="Notch in der Ecke" width="100%"><br><sub><b>Notch in der Ecke</b> · Licht fährt die Rundung mit</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/notch.gif" alt="Notch-Modus" width="100%"><br><sub><b>Notch</b> · direkt am Bildschirmrand, der Hinweis wächst aus ihr heraus</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/notch-ecke.gif" alt="Notch in der Ecke" width="100%"><br><sub><b>Notch in der Ecke</b> · links oder rechts, das Licht fährt die Rundung mit</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/clean-modus.gif" alt="Standard und Clean" width="100%"><br><sub><b>Standard und Clean</b> · erst federnd, dann ruhig und schlicht</sub></td>
@@ -94,76 +162,87 @@
 </tr>
 </table>
 
-### Laden, Laptop, WLAN und Notch
+</details>
+
+<details>
+<summary><b>Laden, Laptop und WLAN</b></summary>
+<br>
 
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/laden.gif" alt="Laden und Akku voll" width="100%"><br><sub><b>Laden</b> · Akku füllt sich, danach „Akku voll“</sub></td>
-<td width="50%" align="center"><img src="docs/bilder/laptop.gif" alt="Laptop-Hinweise" width="100%"><br><sub><b>Laptop</b> · Energiemodus, Bildschirm, Energiesparen</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/laptop.gif" alt="Laptop-Hinweise" width="100%"><br><sub><b>Laptop</b> · Energiemodus, Bildschirm, Flugmodus</sub></td>
 </tr>
 </table>
 
-- **Laden:** Akkufüllung läuft hoch, Blitz springt federnd auf, Lichtstreifen wandert durch – Ablauf, Tempo und Farbe wählbar
-- **Laden am Rand:** eigene kleine Pille oben links oder rechts, gleitet vom Rand herein
-- **Akku voll:** Hinweis mit Aufleuchten bei 80, 90 oder 100 %
-- **Akku schwach:** Akku pulsiert rot
-- **Akku kritisch (5 %):** Warnung mit Countdown bis leer
-- **Restzeit:** „noch 3:20 h“ im Akkubetrieb, „voll in 45 min“ beim Laden
+- **Laden:** Ablauf, Tempo und Farbe wählbar, auf Wunsch als eigene kleine Pille oben links oder rechts
+- **Akku:** „noch 3:20 h“ oder „voll in 45 min“, Aufleuchten bei voll, Pulsieren bei schwach, Countdown bei 5 %
 - **Akku-Seite:** Zustand mit Kapazität und Ladezyklen, Verlauf der letzten 12 Stunden, Energiemodus umschalten
-- **Energiemodus:** Hinweis beim Wechsel (Effizienz, Ausbalanciert, Beste Leistung) und beim Energiesparen
-- **Bildschirm verbunden/getrennt:** Island zieht auf Wunsch mit auf den externen Bildschirm
-- **Flugmodus und Bluetooth:** kurzer Hinweis wie bei der Feststelltaste
-- **Bewegte Symbole:** Tacho-Nadel schwingt, Blatt wächst, Bildschirm rutscht herein, Flugzeug hebt ab, Funkwellen, zitternder Akku – Ablauf, Tempo, Ort und Farbe einstellbar wie beim Laden
-- **WLAN verbunden:** Name des Netzes beim Verbinden und beim Wechsel
-- **Notch-Modus:** oben am Rand, geschwungene Übergänge wie beim MacBook, Maus drauf klappt sie auf; auch in der linken oder rechten Ecke
+- **Bildschirme:** Island zieht auf Wunsch mit auf den externen Bildschirm
+- **WLAN, Bluetooth und Flugmodus:** kurzer Hinweis mit bewegtem Symbol
 
-### Katzen
+</details>
 
-<p align="center"><img src="docs/bilder/katzen.png" alt="Katzen" width="85%"><br><sub><b>Bis zu vier eigene Katzen</b> · auf dem Kratzbaum in der großen Island</sub></p>
+<details>
+<summary><b>Einführung beim ersten Start</b></summary>
+<br>
 
-<p align="center"><img src="docs/bilder/katzen-kostueme.gif" alt="Katzen in Wüsten-Kostümen" width="85%"><br><sub><b>Wüsten-Kostüme</b> · Wüstenmantel, Wüstenanzug, Wüstenbrille</sub></p>
+<p align="center"><img src="docs/bilder/einfuehrung.gif" alt="Einführung" width="85%"><br><sub><b>Einführung</b> · 16 Kapitel, auch einzeln abspielbar</sub></p>
 
-<p align="center"><img src="docs/bilder/begleiter-wueste.png" alt="Begleiter Wüste" width="70%"><br><sub><b>Eigene Begleiter</b> statt Katzen · Beispiel „Wüste“ mit Sandwurm, Wüstenkrieger und Springmaus (<a href="docs/ERWEITERUNGEN.md#eigene-begleiter">Anleitung</a>)</sub></p>
+</details>
 
 ## Funktionen
 
-- **Medien:** Spotify mit Playlists und Geräten, jeder Windows-Player, erkennt YouTube Music, Deezer, TIDAL u. a.
-- **Claude Code:** Laufzeit, aktuelles Werkzeug, Fertig-Meldung, Nutzungs-Limits, Spracheingabe
-- **Büro:** alle Claude-Agenten als Figuren, wer eine Erlaubnis braucht, kommt nach vorne; Sprechen und an den Agenten schicken
-- **Nachrichten und Anrufe:** Windows-Mitteilungen mit App-Logo, Antworten aus der Island, WhatsApp/Teams/Discord annehmen
-- **Teams und Discord:** Besprechung bzw. Sprachkanal steuern
-- **Wetter und Kalender:** Open-Meteo ohne Konto, Warnung vor Regen und Gewitter, iCal mit Erinnerung und „Beitreten“, Countdowns
-- **Geräte:** Kopfhörer, AirPods (auf Wunsch), Logitech-Akku, USB-Sticks, Laden, WLAN
-- **Laptop:** Restzeit, Akku-Zustand und Verlauf, Energiemodus, externe Bildschirme, Flugmodus
-- **Werkzeuge:** Downloads, Zwischenablage-Verlauf, Timer und Pomodoro, KI-Chat, Texterkennung, Obsidian, Terminal, Spiegel (Kamera), Teleprompter
-- **GitHub:** letzte Läufe, eigene Pull Requests, Reviews und Benachrichtigungen; CI-Lauf als Pille mit Ring – nur lesend
-- **Fokus und App-Profile:** Hinweise für 25/50/90 min zurückhalten, am Ende sehen, was verpasst wurde; pro App eine eigene Startseite
-- **System:** CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf
-- **Großer Player:** Erweitern-Knopf im Player – verschwommenes Cover als Hintergrund, Songtext über die ganze Breite (Sänger links und rechts), Playlists, Suche und Geräte
-- **Musik extra:** Songtexte im Takt (LRCLIB), Lautstärke pro App, Warteschlange, Ruhe-Player, Last.fm-Scrobbling
-- **Dateien ziehen:** auf die Island ziehen zum Ablegen, Teilen, Umwandeln (JPG, PNG, PDF, ZIP, kleiner) oder per QR-Code aufs Handy (über das WLAN, ohne Cloud); Maus schütteln öffnet eine Ablage am Mauszeiger
-- **Erweiterungen:** eigene Skripte über die lokale Schnittstelle ([Anleitung](docs/ERWEITERUNGEN.md)) und eigene Begleiter statt der Katzen
+| Bereich | Was die Insel kann |
+| --- | --- |
+| **Medien** | Spotify mit Playlists und Geräten, jeder Windows-Player (auch YouTube Music, Deezer, TIDAL), Songtexte im Takt (LRCLIB), Lautstärke pro App, Warteschlange, Last.fm |
+| **Claude Code** | Laufzeit, aktuelles Werkzeug, Fertig-Meldung, Limits, Spracheingabe; im „Büro“ alle Agenten als Figuren, wer eine Erlaubnis braucht, kommt nach vorne |
+| **Nachrichten und Anrufe** | Windows-Mitteilungen mit App-Logo, Antworten aus der Island, WhatsApp, Teams und Discord annehmen |
+| **Wetter und Kalender** | Open-Meteo ohne Konto, Warnung vor Regen und Gewitter, iCal mit Erinnerung und „Beitreten“, Countdowns |
+| **Ringe** | bis zu 8 neben der Island, Rangfolge, Seite und Platz frei einstellbar, Hinweise direkt im Ring · *2.6* |
+| **Jahreszeiten und Feste** | Schnee, Lichterkette, Feuerwerk, Feiertage aus drei Religionen, eigene Tage, Katzen im passenden Kostüm · *2.6* |
+| **Freie Tage** | gesetzliche Feiertage deines Bundeslands, Brückentage, auf Wunsch Schulferien · *2.6* |
+| **Geräte** | Kopfhörer, AirPods (auf Wunsch), Logitech-Akku, USB-Sticks, Laden, WLAN, externe Bildschirme |
+| **Werkzeuge** | Downloads, Zwischenablage-Verlauf, Timer und Pomodoro, KI-Chat, Texterkennung, Obsidian, Terminal, Spiegel (Kamera), Teleprompter |
+| **GitHub** | Läufe, eigene Pull Requests, Reviews und Benachrichtigungen; Lauf als Pille mit Ring, nur lesend |
+| **Fokus** | Hinweise für 25, 50 oder 90 Minuten zurückhalten, am Ende sehen, was verpasst wurde; pro App eine eigene Startseite |
+| **System** | CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf |
+| **Dateien** | auf die Island ziehen zum Ablegen, Teilen, Umwandeln (JPG, PNG, PDF, ZIP) oder per QR-Code aufs Handy, ohne Cloud |
+| **Aussehen** | Größe, Farben, eigene Farbverläufe, Animationen, Notch, Clean-Modus, Tastenkürzel, Katzen |
+| **Erweiterungen** | eigene Skripte über die lokale Schnittstelle und eigene Begleiter ([Anleitung](docs/ERWEITERUNGEN.md)) |
 
 ## Bedienung
 
-- **Antippen:** Island aufklappen · **Halten:** Übersicht · **Wischen / Mausrad:** Seite wechseln
-- **Rechte Maustaste ziehen:** verschieben · **Rechtsklick:** Menü mit allen Funktionen und Demos
-- **Tastenkürzel:** <kbd>Strg</kbd> + <kbd>Alt</kbd> + <kbd>Leertaste</kbd> Übersicht, <kbd>K</kbd> Kurzbefehle, <kbd>V</kbd> Zwischenablage, <kbd>M</kbd> Mikro, <kbd>G</kbd> KI, <kbd>T</kbd> Texterkennung … – alle frei änderbar unter Einstellungen › Tastenkürzel
-- **Einstellungen › Hinweise › Beispiele:** jede Animation zum Ausprobieren
-- **Einführung:** 15 Kapitel über alles, was die Insel kann, mit großem Finale; kommt beim ersten Start. Wieder abspielen, auch einzelne Kapitel, unter Einstellungen › Allgemein oder im Halte-Menü
-- **Mehrere Bildschirme:** Die Island bleibt auf ihrem Bildschirm und kommt nach dem Abstecken sofort auf einen angeschlossenen zurück
+| Geste | Wirkung |
+| --- | --- |
+| **Antippen** | Island aufklappen |
+| **Halten** | Übersicht |
+| **Wischen oder Mausrad** | Seite wechseln |
+| **Rechte Maustaste ziehen** | Island verschieben |
+| **Rechtsklick** | Menü mit allen Funktionen und Demos |
+| <kbd>Strg</kbd> + <kbd>Alt</kbd> + <kbd>Leertaste</kbd> | Übersicht von überall |
+| <kbd>Strg</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> / <kbd>V</kbd> / <kbd>M</kbd> / <kbd>G</kbd> / <kbd>T</kbd> | Kurzbefehle, Zwischenablage, Mikro, KI, Texterkennung |
+
+Alle Tastenkürzel lassen sich ändern. Unter Einstellungen › Hinweise › Beispiele kannst du jede Animation ausprobieren.
 
 ## Loslegen
 
-- [`DynamicIsland.exe`](https://github.com/SNIWI/DieGeileInsel/releases/latest/download/DynamicIsland.exe) herunterladen und starten – Windows 10 (ab 19041) oder 11, x64, ohne Installation
-- SmartScreen-Warnung beim ersten Start: „Weitere Informationen“ → „Trotzdem ausführen“
-- Autostart: Rechtsklick → Einstellungen → „Mit Windows starten“
-- Aus dem Quellcode: .NET 8 SDK, dann `Skripte\Starten.bat`
-- Andere Systeme: [Linux](Linux/README.md) · [Android](Android/README.md) · [macOS (Vorabversion)](Mac/README.md)
+1. [`DynamicIsland.exe`](https://github.com/SNIWI/DieGeileInsel/releases/latest/download/DynamicIsland.exe) laden und starten. Läuft unter Windows 10 (ab 19041) und 11, x64, ohne Installation.
+2. Kommt eine SmartScreen-Warnung: „Weitere Informationen“ → „Trotzdem ausführen“.
+3. Autostart: Rechtsklick auf die Island → Einstellungen → „Mit Windows starten“.
+
+**Aus dem Quellcode:** .NET 8 SDK installieren, dann `Skripte\Starten.bat`.
+
+| System | Stand |
+| --- | --- |
+| **Windows** | Hauptversion |
+| [**Linux**](Linux/README.md) | Vorabversion als `.deb`, `.rpm` und Archiv |
+| [**Android**](Android/README.md) | Vorabversion als APK |
+| [**macOS**](Mac/README.md) | Vorabversion, als Download bisher nur 2.0.0 |
 
 ## Mehr
 
-- [SPEZIFIKATION.md](docs/SPEZIFIKATION.md) – vollständige technische Beschreibung
-- [CHANGELOG.md](CHANGELOG.md) – Änderungen je Version
-- [Issues](https://github.com/SNIWI/DieGeileInsel/issues) – Fehler und Wünsche
+- [Changelog](CHANGELOG.md): Änderungen je Version
+- [Spezifikation](docs/SPEZIFIKATION.md): vollständige technische Beschreibung
+- [Fehler und Wünsche](https://github.com/SNIWI/DieGeileInsel/issues)
 - Lizenz: [MIT](LICENSE)

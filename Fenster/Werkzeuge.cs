@@ -33,6 +33,8 @@ namespace DynamicIsland
             new ToolPageInfo { Key = "mirror",   Title = "Spiegel",  Glyph = MirrorActivity.Glyph,   Color = MirrorActivity.Tint,   Is = a => a is MirrorActivity,   Open = h => h.ShowMirror() },
             new ToolPageInfo { Key = "countdown", Title = "Countdown", Glyph = Countdowns.Glyph, Color = Countdowns.Tint, Is = a => a is CountdownActivity, Open = h => h.ShowCountdown() },
             new ToolPageInfo { Key = "prompter", Title = "Teleprompter", Glyph = PrompterActivity.Glyph, Color = PrompterActivity.Tint, Is = a => a is PrompterActivity, Open = h => h.ShowPrompter() },
+            new ToolPageInfo { Key = "hints", Title = "Hinweise", Glyph = HintsActivity.Glyph, Color = HintsActivity.Tint, Is = a => a is HintsActivity, Open = h => h.ShowHints() },
+            new ToolPageInfo { Key = "freedays", Title = "Freie Tage", Glyph = FreeDaysActivity.Glyph, Color = FreeDaysActivity.Tint, Is = a => a is FreeDaysActivity, Open = h => h.ShowFreeDays() },
         };
 
         /// <summary>Ist diese Seite gerade groß zu sehen?</summary>
@@ -105,7 +107,7 @@ namespace DynamicIsland
                     if (q["q"] != null) bigPlayer?.TestSearch(q["q"]);
                     if (q["playlist"] == "1") bigPlayer?.TestPlaylist();
                     return true;
-                case "intro":   // Einführung abspielen (&step=0–14 ab Kapitel, &key=player Kapitel per Name, &single=1 nur dieses, &end=1 beenden)
+                case "intro":   // Einführung abspielen (&step=0–15 ab Kapitel, &key=player Kapitel per Name, &single=1 nur dieses, &end=1 beenden)
                     if (q["end"] == "1") { if (Intro is IntroActivity ia) ia.Close(); return true; }
                     int st = 0;
                     if (!int.TryParse(q["step"], out st) && q["key"] != null) st = Math.Max(0, IntroActivity.IndexOf(q["key"]));
@@ -222,6 +224,15 @@ namespace DynamicIsland
                 case "lastfm":   // nur die Pille „Gescrobbelt“ – ohne Netz, ohne Konto
                     ScrobbledPill("Blaue Stunde");
                     return true;
+                case "backup":   // &file=… laden, &apply=1 übernehmen, &undo=1 zurück, &save=… speichern (&days=1 mit eigenen Tagen)
+                {
+                    if (q["save"] != null) { System.IO.File.WriteAllText(q["save"], Backup.Export(Settings, q["days"] == "1", AppUpdate.CurrentText, DateTime.Now)); return true; }
+                    OpenSetup("general");
+                    if (q["file"] != null) setupWin?.OpenBackup(q["file"]);
+                    if (q["apply"] == "1") setupWin?.ApplyBackup();
+                    if (q["undo"] == "1") setupWin?.UndoBackup();
+                    return true;
+                }
                 case "setupsnap": // Einstellungsseite öffnen und nur das Fenster als Bild speichern: ?page=tools&path=…&scroll=px
                 {
                     OpenSetup(q["page"] ?? "tools");
@@ -233,7 +244,7 @@ namespace DynamicIsland
                         ts.Stop();
                         if (setupWin?.Content is not FrameworkElement c || sp == null) return;
                         System.Windows.Controls.ScrollViewer best = null;
-                        void Walk(DependencyObject o) { for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var ch = VisualTreeHelper.GetChild(o, i); if (ch is System.Windows.Controls.ScrollViewer sv && (best == null || sv.ExtentHeight > best.ExtentHeight)) best = sv; Walk(ch); } }
+                        void Walk(DependencyObject o) { for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var ch = VisualTreeHelper.GetChild(o, i); if (ch is System.Windows.Controls.ScrollViewer sv && (best == null || sv.ViewportWidth > best.ViewportWidth)) best = sv; Walk(ch); } }
                         Walk(c);
                         best?.ScrollToVerticalOffset(down);
                         c.UpdateLayout();

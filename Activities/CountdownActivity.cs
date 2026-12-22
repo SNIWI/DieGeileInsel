@@ -28,6 +28,25 @@ namespace DynamicIsland
         public static List<CountdownItem> Upcoming(Settings s) =>
             ((Demo != null && DateTime.Now < DemoUntil ? Demo : null) ?? s?.Countdowns ?? new List<CountdownItem>()).Where(c => DaysLeft(c) >= 0).OrderBy(DaysLeft).ToList();
 
+        /// <summary>Schlüssel eines Eintrags (Name und Tag).</summary>
+        public static string KeyOf(CountdownItem c) => c.Name + "|" + c.Date;
+
+        /// <summary>Countdowns mit eigenem Ring: der nächste immer, weitere mit Stern oder wenn höchstens CountdownSoonDays Tage fehlen.</summary>
+        public static List<CountdownItem> WithRing(Settings s) =>
+            Upcoming(s).Where((c, i) => i == 0 || c.Important || DaysLeft(c) <= s.CountdownSoonDays).GroupBy(KeyOf).Select(g => g.First()).ToList();
+
+        /// <summary>Eigene Tage (Geburtstage …) als Einträge: von „from“ bis „to“ Tage im Voraus.</summary>
+        static List<CountdownItem> Own(Settings s, int from, int to) =>
+            s == null || Demo != null && DateTime.Now < DemoUntil ? new List<CountdownItem>()
+            : Feste.OwnList(s).Select(o => (o, d: Feste.NextDay(o, DateTime.Today))).Where(x => (x.d - DateTime.Today).TotalDays is double n && n >= from && n <= to)
+                .Select(x => new CountdownItem { Name = x.o.Me ? "Geburtstag" : Feste.NameOf(x.o), Date = x.d.ToString("yyyy-MM-dd") }).ToList();
+
+        /// <summary>Eigene Tage, die bald da sind: Ring neben der Island (am Tag selbst übernimmt die Deko).</summary>
+        public static List<CountdownItem> OwnSoon(Settings s) => Own(s, 1, s?.OwnDaySoon ?? 0);
+
+        /// <summary>Für die Seite: Countdowns und eigene Tage der nächsten 30 Tage.</summary>
+        public static List<CountdownItem> ForPage(Settings s) => Upcoming(s).Concat(Own(s, 0, 30)).OrderBy(DaysLeft).ToList();
+
         public static string DaysText(int d) => d switch { 0 => "Heute", 1 => "Morgen", _ => d + " Tage" };
 
         public static string DateText(CountdownItem c) => DateOf(c) is DateTime d ? d.ToString("ddd, d. MMMM yyyy", De) : "";
@@ -61,7 +80,7 @@ namespace DynamicIsland
 
         public override FrameworkElement BuildExpanded()
         {
-            var list = Countdowns.Upcoming(host.Settings).Take(4).ToList();
+            var list = Countdowns.ForPage(host.Settings).Take(4).ToList();
             shownKey = Key(list);
             var root = new Grid { Margin = new Thickness(24, 10, 24, 12) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -129,24 +148,27 @@ namespace DynamicIsland
         public override void Update()
         {
             // um Mitternacht oder nach Änderungen in den Einstellungen neu aufbauen
-            if (host.IsShown(this) && Key(Countdowns.Upcoming(host.Settings).Take(4).ToList()) != shownKey) host.Rebuild(this);
+            if (host.IsShown(this) && Key(Countdowns.ForPage(host.Settings).Take(4).ToList()) != shownKey) host.Rebuild(this);
         }
     }
 
     /// <summary>
-    /// Nächster Countdown als kleiner Ring neben der Island: Tage in der Mitte, der Ring leert sich in den letzten 30 Tagen.
-    /// Drüberfahren zeigt „Urlaub · 3 Tage“, Antippen öffnet die Seite. Wichtigeres (Claude, Timer …) bekommt den Ring zuerst.
+    /// Ein Countdown als kleiner Ring neben der Island: Tage in der Mitte, der Ring leert sich in den letzten 30 Tagen.
+    /// Drüberfahren zeigt „Urlaub · 3 Tage“, Antippen öffnet die Seite. Welche einen Ring bekommen: Countdowns.WithRing.
     /// </summary>
     public sealed class CountdownPillActivity : Activity
     {
         readonly IslandWindow host;
         string shown;
 
-        public CountdownPillActivity(IslandWindow h)
+        public readonly CountdownItem Item;
+
+        public CountdownPillActivity(IslandWindow h, CountdownItem item)
         {
             host = h;
-            Id = "countdown-pill";
-            Priority = 0;
+            Item = item;
+            Id = "countdown-pill|" + Countdowns.KeyOf(item);
+            Priority = -Math.Max(0, Countdowns.DaysLeft(item));   // der nächste zuerst
         }
 
         public override bool CanExpand => false;
@@ -154,7 +176,7 @@ namespace DynamicIsland
         public override double CompactWidth => 230;
         public override double BubbleHoverWidth => 200;
 
-        CountdownItem Next => Countdowns.Upcoming(host.Settings).FirstOrDefault();
+        CountdownItem Next => Item;
 
         string Text(CountdownItem c) => c == null ? "" : c.Name + "|" + Countdowns.DaysText(Countdowns.DaysLeft(c));
 

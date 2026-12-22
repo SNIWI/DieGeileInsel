@@ -25,7 +25,10 @@ namespace DynamicIsland
 
         public static string LatestText { get; private set; }
         public static string LatestPage { get; private set; }
-        static string latestExe;
+        static string latestExe, latestSums;
+        const string Sums = "SHA256SUMS.txt";
+        /// <summary>So lange bleibt die vorige Version für den Rückweg liegen.</summary>
+        const int KeepOldDays = 14;
 
         static HttpClient CreateClient()
         {
@@ -46,10 +49,73 @@ namespace DynamicIsland
             }
         }
 
-        /// <summary>Nach einem Update: die alte EXE aufräumen.</summary>
-        public static void CleanupOld()
+        /// <summary>Beim Start: die vorige EXE erst nach zwei Wochen aufräumen (bis dahin gibt es einen Weg zurück).</summary>
+        public static void CleanupOld(bool justUpdated)
         {
-            try { var old = ExePath + ".alt"; if (File.Exists(old)) File.Delete(old); } catch { }
+            // direkt nach dem Update beginnt die Frist (Versionen bis 2.5 setzen das Datum beim Austauschen nicht selbst)
+            try { var old = ExePath + ".alt"; if (!File.Exists(old)) return; if (justUpdated) File.SetLastWriteTime(old, DateTime.Now); else if ((DateTime.Now - File.GetLastWriteTime(old)).TotalDays > KeepOldDays) File.Delete(old); } catch { }
+        }
+
+        /// <summary>Liegt die vorige Version noch da?</summary>
+        public static bool CanGoBack => !IsDevBuild && File.Exists(ExePath + ".alt");
+
+        /// <summary>Nummer der liegen gebliebenen Version; nach dem Zurückgehen ist das die neuere.</summary>
+        public static Version OtherVersion
+        {
+            get
+            {
+                try { var i = FileVersionInfo.GetVersionInfo(ExePath + ".alt"); return new Version(i.FileMajorPart, i.FileMinorPart, i.FileBuildPart); }
+                catch { return null; }
+            }
+        }
+
+        /// <summary>Zur liegen gebliebenen Version wechseln: beide Dateien tauschen und neu starten. Danach die App beenden.</summary>
+        public static bool GoBack(Settings s)
+        {
+            if (!CanGoBack) return false;
+            try
+            {
+                bool older = OtherVersion is not Version o || o < Current;
+                Swap(ExePath, ExePath + ".alt");
+                s.UpdateSkipped = older ? CurrentText : "";   // ging es zurück: diese Version nicht gleich wieder anbieten
+                s.Save();
+                Restart(ExePath);
+                return true;
+            }
+            catch (Exception ex) { Program.Log(ex); return false; }
+        }
+
+        /// <summary>Zwei Dateien tauschen; klappt der zweite Schritt nicht, ist alles wie vorher.</summary>
+        public static void Swap(string exe, string alt)
+        {
+            string mid = exe + ".tausch";
+            if (File.Exists(mid)) File.Delete(mid);
+            File.Move(exe, mid);
+            try { File.Move(alt, exe); }
+            catch { File.Move(mid, exe); throw; }
+            File.Move(mid, alt);
+            File.SetLastWriteTime(alt, DateTime.Now);
+        }
+
+        static void Restart(string exe) =>
+            Process.Start(new ProcessStartInfo(exe, "--nach-update") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
+
+        /// <summary>Prüfsumme einer Datei aus dem Text von SHA256SUMS.txt („hash  Name“); null = steht nicht drin.</summary>
+        public static string SumFor(string text, string name)
+        {
+            foreach (var line in (text ?? "").Split('\n'))
+            {
+                var p = line.Trim().Split((char[])null, 2, StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length == 2 && p[0].Length == 64 && string.Equals(p[1].Trim().TrimStart('*'), name, StringComparison.OrdinalIgnoreCase)) return p[0].ToLowerInvariant();
+            }
+            return null;
+        }
+
+        public static string HashOf(string file)
+        {
+            using var f = File.OpenRead(file);
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            return Convert.ToHexString(sha.ComputeHash(f)).ToLowerInvariant();
         }
 
         /// <summary>Neuere Version? Gibt die Versionsnummer zurück (oder null). force = auch bei Entwickler-Version / vor Ablauf des Tages.</summary>
@@ -64,20 +130,23 @@ namespace DynamicIsland
                 using var res = await http.SendAsync(req);
                 if (!res.IsSuccessStatusCode) return null;
                 if (!(JsonNode.Parse(await res.Content.ReadAsStringAsync()) is JsonArray list)) return null;
-                Version best = null; string page = null, exe = null;
+                Version best = null; string page = null, exe = null, sums = null;
                 foreach (var r in list)
                 {
                     string tag = r?["tag_name"]?.GetValue<string>() ?? "";
                     if (tag.Length < 2 || tag[0] != 'v' || !char.IsDigit(tag[1])) continue;   // nur Windows-Releases (nicht linux-v / mac-v)
                     if ((r["draft"]?.GetValue<bool>() ?? false) || (r["prerelease"]?.GetValue<bool>() ?? false)) continue;
                     if (!Version.TryParse(tag.Substring(1), out var v)) continue;
-                    string dl = null;
+                    string dl = null, sum = null;
                     if (r["assets"] is JsonArray assets)
                         foreach (var a in assets)
-                            if (string.Equals(a?["name"]?.GetValue<string>(), Asset, StringComparison.OrdinalIgnoreCase))
-                                dl = a["browser_download_url"]?.GetValue<string>();
+                        {
+                            var name = a?["name"]?.GetValue<string>();
+                            if (string.Equals(name, Asset, StringComparison.OrdinalIgnoreCase)) dl = a["browser_download_url"]?.GetValue<string>();
+                            else if (string.Equals(name, Sums, StringComparison.OrdinalIgnoreCase)) sum = a["browser_download_url"]?.GetValue<string>();
+                        }
                     if (dl == null) continue;
-                    if (best == null || v > best) { best = v; page = r["html_url"]?.GetValue<string>(); exe = dl; }
+                    if (best == null || v > best) { best = v; page = r["html_url"]?.GetValue<string>(); exe = dl; sums = sum; }
                 }
                 if (best == null) return null;
                 var cur = new Version(Current.Major, Current.Minor, Math.Max(0, Current.Build));
@@ -86,6 +155,8 @@ namespace DynamicIsland
                 LatestText = $"{bestN.Major}.{bestN.Minor}.{bestN.Build}";
                 LatestPage = page ?? ReleasesPage;
                 latestExe = exe;
+                latestSums = sums;
+                if (!force && s.UpdateSkipped == LatestText) return null;   // von dieser Version zurückgegangen
                 // „Später“ gewählt: dieselbe Version erst morgen wieder
                 if (!force && s.UpdateSnoozed == LatestText + "|" + DateTime.Today.ToString("yyyy-MM-dd")) return null;
                 return LatestText;
@@ -104,6 +175,9 @@ namespace DynamicIsland
             string exe = ExePath, neu = exe + ".neu", alt = exe + ".alt";
             try
             {
+                // Prüfsumme vom Release: ohne sie wird nichts ausgetauscht
+                string want = latestSums == null ? null : SumFor(await http.GetStringAsync(latestSums), Asset);
+                if (want == null) throw new IOException("Keine Prüfsumme beim Release");
                 using (var res = await http.GetAsync(latestExe, HttpCompletionOption.ResponseHeadersRead))
                 {
                     res.EnsureSuccessStatusCode();
@@ -123,11 +197,13 @@ namespace DynamicIsland
                 // grobe Prüfung: eine Windows-Programmdatei beginnt mit „MZ“ und ist nicht winzig
                 var head = new byte[2];
                 using (var f = File.OpenRead(neu)) { if (f.Length < 1_000_000 || f.Read(head, 0, 2) != 2 || head[0] != 'M' || head[1] != 'Z') throw new IOException("Datei ist keine EXE"); }
+                if (await Task.Run(() => HashOf(neu)) != want) throw new IOException("Prüfsumme stimmt nicht");
                 if (File.Exists(alt)) File.Delete(alt);
                 File.Move(exe, alt);
                 try { File.Move(neu, exe); }
                 catch { File.Move(alt, exe); throw; }   // zurück, falls das Austauschen scheitert
-                Process.Start(new ProcessStartInfo(exe, "--nach-update") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
+                try { File.SetLastWriteTime(alt, DateTime.Now); } catch { }   // ab jetzt zählt die Frist fürs Aufräumen
+                Restart(exe);
                 return true;
             }
             catch (Exception ex)

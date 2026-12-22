@@ -44,7 +44,8 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
 7. Migrationen nur mit erfundenen Werten in der Test-Instanz testen, danach aufräumen (so lief der DPAPI-Test mit `test-refresh-123`).
 8. Nach dem Testen `fehler.log` prüfen, ob neue Fehler dazugekommen sind.
 9. Erststart mit leerem Datenordner testen (`INSEL_DATEN` auf einen neuen Ordner), wenn sich etwas am ersten Start ändert, z. B. die Einführung.
-10. Bildschirme mit der Test-Route nachstellen: `test?event=monitor&mode=lost|gone|back|to`, Lage unter `/monitor` prüfen. Echtes Abstecken trotzdem als „ungeprüft“ melden, bis es jemand gemacht hat.
+10. Teile ohne Oberfläche in `Tests/Pruefung` prüfen (`Skripte\Pruefen.bat`), ohne fremde Pakete. Neue Berechnungen dort ergänzen.
+11. Bildschirme mit der Test-Route nachstellen: `test?event=monitor&mode=lost|gone|back|to`, Lage unter `/monitor` prüfen. Echtes Abstecken trotzdem als „ungeprüft“ melden, bis es jemand gemacht hat.
 
 ## 4. Dateien bearbeiten
 
@@ -83,7 +84,8 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
    - Die alte Eigenschaft liest nur (`JsonPropertyName("SpotifyAccessToken")`, `WhenWritingNull`).
    - Gespeichert wird nur noch `…Enc`.
    - Entschlüsselt wird mit Zwischenspeicher pro Slot, damit nicht bei jedem Zugriff gerechnet wird.
-4. Plattform-Konflikte mit `#if` lösen. Beispiel: Die Linux/macOS-Settings haben schon `UpdateCheck`, also sind die Windows-Update-Felder `#if !LINUX`.
+4. Jedes neue Feld in `Services/Sicherung.cs` einteilen: in einen Bereich (`Groups`) oder nach `Never`, wenn es Zugänge, Namen, Orte, Verläufe oder nur diesen PC betrifft. `Skripte\Pruefen.bat` meldet vergessene Felder.
+5. Plattform-Konflikte mit `#if` lösen. Beispiel: Die Linux/macOS-Settings haben schon `UpdateCheck`, also sind die Windows-Update-Felder `#if !LINUX`.
 
 ## 7. Design
 
@@ -98,7 +100,8 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
    - Flutbremse (GitHub: höchstens 1 Hinweis pro Thread alle 5 Minuten, Kommentare gebündelt)
    - Wichtiges kommt im Fokus immer durch: Anrufe, Timer-Ende, Claude-Anfragen, Akku unter 10 %, CI-Ergebnis
    - Vieles ist standardmäßig nur auf der Seite statt als Hinweis
-6. Sparsam abfragen: GitHub jede Minute nur, solange ein Lauf aktiv ist, sonst alle 5 Minuten. Detailmessungen (GPU, Datenträger) laufen nur, solange die Seite offen war.
+6. Bewegungen nur aus `Fenster/Bewegung.cs` nehmen (Größe, Überblenden, Hereingleiten, Zoom, Licht, Hüpfen), damit Island und Kreise gleich aussehen. Keine eigenen Zeiten oder Kurven. Erscheinen und Verschwinden laufen auf demselben Weg, jede Bewegung lässt sich mittendrin umkehren. Die Regeln stehen als Tabelle in der SPEZIFIKATION, 8.14.
+7. Sparsam abfragen: GitHub jede Minute nur, solange ein Lauf aktiv ist, sonst alle 5 Minuten. Detailmessungen (GPU, Datenträger) laufen nur, solange die Seite offen war.
 
 ## 8. macOS / Linux
 
@@ -116,7 +119,7 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
 1. Tags pro Plattform: `v…` (Windows), `mac-v…`, `linux-v…`. Der Update-Hinweis jeder Plattform sucht nur nach seinem eigenen Präfix.
 2. Windows-Assets: `DynamicIsland.exe` (eigenständig, ohne .NET lauffähig) und `SHA256SUMS.txt`.
 3. Die Workflows hängen die Dateien ans Release an. Fehlt das Release noch, warten sie bis zu 15 Minuten und legen es sonst selbst an (Lehre aus dem gescheiterten v2.2.0-Lauf).
-4. Selbst-Update nur für echte Releases, nie für selbst gebaute Versionen aus `bin\` oder `obj\`. Die neue EXE wird geprüft (MZ-Kopf, Größe) und die alte als `.alt` aufgehoben.
+4. Selbst-Update nur für echte Releases, nie für selbst gebaute Versionen aus `bin\` oder `obj\`. Die neue EXE wird geprüft (MZ-Kopf, Größe, Prüfsumme aus `SHA256SUMS.txt`) und die alte zwei Wochen als `.alt` aufgehoben.
 5. Vor jedem Release:
    - Version in der `.csproj` setzen.
    - `CHANGELOG.md`, `docs/SPEZIFIKATION.md` und `README.md` aktualisieren.

@@ -235,11 +235,12 @@ namespace DynamicIsland
         {
             if ((!FocusOn && ProfileHold == null) || a == null || !a.IsAlert || Transient(a)) return false;   // Fokus oder App-Profil (Werkzeuge.cs)
             var id = a.Id ?? "";
-            if (id.StartsWith("focus")) return false;
+            if (id.StartsWith("focus") || a is HintAgainActivity { Asked: true }) return false;
             string cat = CategoryOf(a);
             // kommt immer durch: Anrufe, Timer-Ende, Claude-Erlaubnisanfragen, Akku fast leer, CI-Ergebnisse
             if (cat == "call" || cat == "timer") return false;
             if (a.Category == "claudewait" || id == "claude-wait") return false;
+            if (id == "nye") return false;   // Silvester-Countdown
             if (id == "lowbat" || id == "batcrit") return false;
             if (id.StartsWith("gh-ci-")) return false;
             return (FocusOn && Settings.FocusHold != null && Settings.FocusHold.Contains(cat)) || (ProfileHold?.Contains(cat) ?? false);
@@ -315,6 +316,13 @@ namespace DynamicIsland
                 }));
                 g.TapAction = () => { Open(AppUpdate.LatestPage ?? AppUpdate.ReleasesPage); return true; };
             });
+        }
+
+        /// <summary>Knopf in den Einstellungen: vorige Version wieder einsetzen und neu starten.</summary>
+        public void GoBackVersion()
+        {
+            if (AppUpdate.GoBack(Settings)) Application.Current.Shutdown();
+            else Alert("update-fail", 6, g => { g.Glyph = "\uE7BA"; g.Accent = Ui.Orange; g.LeftText = "Zurück ging nicht"; g.CompactW = 260; });
         }
 
         async Task InstallUpdateAsync(string version)

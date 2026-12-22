@@ -70,11 +70,13 @@ namespace DynamicIsland
             new Page { Group = "Island",            Key = "general",   Title = "Allgemein",    Glyph = "\uE713", Tint = Ui.Gray,   Subtitle = "Größe, Position, Aussehen, Ausblenden und Start" },
             new Page { Group = "Island",            Key = "overview",  Title = "Übersicht",    Glyph = "\uE80F", Tint = Ui.Blue,   Subtitle = "Uhr und Kacheln der Startseite" },
             new Page { Group = "Island",            Key = "pages",     Title = "Seiten & Widgets", Glyph = "\uF0E2", Tint = Ui.Teal, Subtitle = "Seiten zum Wischen sortieren, entfernen und mit Widgets bestücken" },
+            new Page { Group = "Island",            Key = "rings",     Title = "Ringe & Rangfolge", Glyph = "\uEA3A", Tint = FocusActivity.Tint, Subtitle = "Was in der Island steht und was als kleiner Ring daneben" },
             new Page { Group = "Island",            Key = "keys",      Title = "Tastenkürzel", Glyph = "\uE765", Tint = Ui.Gray,   Subtitle = "Funktionen von überall aufrufen" },
             new Page { Group = "Hinweise & Effekte", Key = "alerts",   Title = "Hinweise",     Glyph = "\uEA8F", Tint = Ui.Red,    Subtitle = "Design, was oben kurz angezeigt wird und in welcher Reihenfolge" },
             new Page { Group = "Hinweise & Effekte", Key = "gradients", Title = "Farbverläufe", Glyph = "\uE790", Tint = Ui.Pink, Subtitle = "Eigene Verläufe, Farbwähler, Rand der Island" },
             new Page { Group = "Hinweise & Effekte", Key = "anim",     Title = "Animationen",  Glyph = "\uE945", Tint = Ui.Orange, Subtitle = "Licht-Effekt und was pro Ereignis passiert" },
             new Page { Group = "Persönlich",        Key = "cats",      Title = "Katzen",       Glyph = "\U0001F431", Emoji = true, Subtitle = "Deine Begleiter neben der Island" },
+            new Page { Group = "Persönlich",        Key = "seasons",   Title = "Jahreszeiten & Tage", Glyph = "\uEC92", Tint = Ui.Pink, Subtitle = "Schnee, Feuerwerk, Geburtstage und Feiertage an der Island" },
             new Page { Group = "Persönlich",        Key = "obsidian",  Title = "Obsidian",     Glyph = "", Tint = Obsidian.Purple, Subtitle = "Texte, Links und Dateien auf die Island ziehen – landen in deiner Notiz" },
             new Page { Group = "Persönlich",        Key = "shortcuts", Title = "Kurzbefehle",  Glyph = "\uE8A9", Tint = Ui.Purple, Subtitle = "Programme, Ordner und Webseiten mit einem Klick" },
             new Page { Group = "Medien & Geräte",   Key = "spotify",   Title = "Spotify",      Glyph = "\uE8D6", Tint = Color.FromRgb(0x1D, 0xB9, 0x54), Subtitle = "Eingebauter Player mit deinem Spotify-Konto" },
@@ -83,6 +85,7 @@ namespace DynamicIsland
             new Page { Group = "Medien & Geräte",   Key = "airpods",   Title = "Kopfh\u00F6rer",    Glyph = "\uE7F6", Tint = Color.FromRgb(0x63, 0x63, 0x66), Subtitle = "Akku und Wiedergabeger\u00E4t \u2013 AirPods-Funktionen auf Wunsch" },
             new Page { Group = "Medien & Geräte",   Key = "power",     Title = "Laptop",       Glyph = "", Tint = Ui.Green, Subtitle = "Akku, Restzeit, Energiemodus, Bildschirme, Flugmodus und Bluetooth" },
             new Page { Group = "Planen",            Key = "calendar",  Title = "Kalender",     Glyph = "\uE787", Tint = Ui.Red,    Subtitle = "Termine anzeigen, erinnern und ansagen" },
+            new Page { Group = "Planen",            Key = "free",      Title = "Freie Tage",   Glyph = FreeDaysActivity.Glyph, Tint = Ui.Green, Subtitle = "Feiertage, Schulferien und Brückentage in deinem Bundesland" },
             new Page { Group = "Planen",            Key = "todo",      Title = "To Do & Erinnerungen", Glyph = "\uE73A", Tint = Ui.Blue, Subtitle = "Microsoft To Do – und Apple-Erinnerungen über dein Outlook-Konto" },
             new Page { Group = "Planen",            Key = "weather",   Title = "Wetter",       Glyph = WeatherActivity.Glyph, Tint = Ui.Teal, Subtitle = "Wetter jetzt, die nächsten Stunden und Tage" },
             new Page { Group = "Planen",            Key = "worldclock", Title = "Weltuhr",     Glyph = WorldClockActivity.Glyph, Tint = Ui.Orange, Subtitle = "Uhrzeiten in anderen Städten – Uhr in der Übersicht antippen" },
@@ -398,7 +401,9 @@ namespace DynamicIsland
                 case "gradients": BuildGradients(root); break;   // SetupVerlaeufe.cs
                 case "overview": BuildOverview(root); break;
                 case "alerts": BuildAlerts(root); break;
+                case "rings": BuildRings(root); break;   // SetupRinge.cs
                 case "cats": BuildCats(root); break;
+                case "seasons": BuildSeasons(root); break;   // SetupJahreszeiten.cs
                 case "shortcuts": BuildShortcuts(root); break;
                 case "spotify": BuildSpotify(root); break;
                 case "discord": BuildDiscord(root); break;
@@ -412,6 +417,7 @@ namespace DynamicIsland
                 case "worldclock": BuildWorldClock(root); break;
                 case "power": BuildPower(root); break;
                 case "calendar": BuildCalendar(root); break;
+                case "free": BuildFree(root); break;   // SetupFreieTage.cs
                 case "todo": BuildTodo(root); break;
                 case "obsidian": BuildObsidian(root); break;
                 case "extensions": BuildExtensions(root); break;
@@ -673,7 +679,7 @@ namespace DynamicIsland
             // ---------- Einführung ----------
             root.Children.Add(Header("Einführung"));
             root.Children.Add(Card(IntroChapters()));
-            root.Children.Add(Footer("Stellt die Island in 15 Kapiteln vor, gut zwei Minuten. Sie läuft von allein; Antippen springt weiter, „Anhalten“ hält sie an. Einzelne Kapitel lassen sich auch für sich abspielen."));
+            root.Children.Add(Footer($"Stellt die Island in {IntroActivity.Chapters.Length} Kapiteln vor, gut zwei Minuten. Sie läuft von allein; Antippen springt weiter, „Anhalten“ hält sie an. Einzelne Kapitel lassen sich auch für sich abspielen."));
 
             // ---------- Größe & Position ----------
             root.Children.Add(Header("Größe & Position"));
@@ -811,6 +817,8 @@ namespace DynamicIsland
             root.Children.Add(Footer("Die Zeile, die gerade gesungen wird – für Spotify, Browser, VLC und alle anderen Player. Die Texte kommen aus der freien Datenbank LRCLIB (lrclib.net); " +
                                      "dafür schickt die Island nur Titel, Interpret und Länge des laufenden Songs, sonst nichts. Ist „Songtext im Player“ aus, fragt sie gar nicht. Nicht jeder Song hat mitlaufenden Text."));
 
+            BackupSection(root);   // SetupSicherung.cs
+
             root.Children.Add(Header("System"));
             var sys = new StackPanel();
             sys.Children.Add(ToggleRow("Mit Windows starten", Autostart.Enabled, v => Autostart.Set(v), out _));
@@ -821,10 +829,15 @@ namespace DynamicIsland
                 i => { s.UpdateMode = i == 1 ? "page" : "self"; s.Save(); }));
             sys.Children.Add(Divider());
             sys.Children.Add(ButtonRow(SmallButton("Jetzt nachsehen", () => host.CheckUpdateNow()), SmallButton("Release-Seite", () => IslandWindow.Open(AppUpdate.ReleasesPage))));
+            if (AppUpdate.CanGoBack)
+            {
+                sys.Children.Add(Divider());
+                sys.Children.Add(ButtonRow(SmallButton(AppUpdate.OtherVersion is Version ov ? $"Zu Version {ov.ToString(3)} wechseln" : "Zur vorigen Version zurück", () => host.GoBackVersion())));
+            }
             root.Children.Add(Card(sys));
             root.Children.Add(Footer($"Version {AppUpdate.CurrentText}. " + (AppUpdate.IsDevBuild
                 ? "Diese Island ist selbst gebaut (Ordner bin\\…) – sie sucht nicht nach Updates, neue Versionen kommen über Starten.bat."
-                : "„Selbst aktualisieren“ lädt die neue DynamicIsland.exe, tauscht sie aus und startet die Island neu – erst nach deinem „Jetzt“.")));
+                : "„Selbst aktualisieren“ lädt die neue DynamicIsland.exe, prüft sie, tauscht sie aus und startet die Island neu – erst nach deinem „Jetzt“. Die vorige Version bleibt zwei Wochen liegen.")));
 
             var quit = PressBorder(new Border
             {
@@ -1142,6 +1155,8 @@ namespace DynamicIsland
             root.Children.Add(Card(stackCard));
             root.Children.Add(Footer("An: Der wichtigste Hinweis steht in der Island, bis zu zwei weitere erscheinen sofort als kleine Pillen – darunter oder seitlich daneben (rechts, dann links). " +
                                      "jede mit eigener Anzeigezeit. Antippen holt eine Pille in die Island. Aus: Hinweise erscheinen nacheinander."));
+
+            SnoozeSection(root);   // SetupFreieTage.cs
 
             root.Children.Add(Header("Reihenfolge bei mehreren Hinweisen"));
             var prioList = new StackPanel();
@@ -4221,7 +4236,7 @@ namespace DynamicIsland
             Border btn = null;
             void Show(int step, int count, string name)
             {
-                bool running = name != null;
+                bool running = name != null && host.AnimTourRunning;   // der Test der Kreise zählt hier nicht
                 if (btn?.Child is TextBlock t) t.Text = running ? "Stopp" : "▶ Alle Animationen abspielen";
                 status.Text = running ? $"{step} von {count}: {name}" : $"{count} Animationen nacheinander – Licht, Hüpfen, Hinweise, Laden und Laptop, in der aktuellen Form (Island oder Notch).";
             }

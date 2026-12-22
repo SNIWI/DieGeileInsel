@@ -100,7 +100,8 @@ Diese Regeln gelten beim Bauen, Testen und Veröffentlichen der Geilen Insel. Si
    - Flutbremse (z. B. GitHub: höchstens 1 Hinweis pro Thread alle 5 Minuten, Kommentare gebündelt)
    - Wichtiges kommt im Fokus immer durch: Anrufe, Timer-Ende, Claude-Anfragen, Akku unter 10 %, CI-Ergebnis
    - Vieles ist standardmäßig nur auf der Seite statt als Hinweis
-6. **Sparsam abfragen:** GitHub jede Minute nur, solange ein Lauf aktiv ist, sonst alle 5 Minuten. Detailmessungen (GPU, Datenträger) laufen nur, solange die Seite offen war.
+6. **Bewegungen nur aus `Fenster/Bewegung.cs`:** Island und Kreise teilen sich Größe, Überblenden, Hereingleiten, Zoom, Licht und Hüpfen. Keine eigenen Zeiten oder Kurven; Erscheinen und Verschwinden auf demselben Weg, jede Bewegung lässt sich mittendrin umkehren (Tabelle in der SPEZIFIKATION, 8.14).
+7. **Sparsam abfragen:** GitHub jede Minute nur, solange ein Lauf aktiv ist, sonst alle 5 Minuten. Detailmessungen (GPU, Datenträger) laufen nur, solange die Seite offen war.
 
 ## 8. macOS / Linux
 

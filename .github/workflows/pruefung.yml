@@ -1,0 +1,30 @@
+# Baut die Windows-Version und lässt die automatischen Prüfungen laufen (Tests/Pruefung), bei jedem Push und Pull Request.
+name: Pruefung
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['Android/**', '**.md', 'docs/**']
+  pull_request:
+    paths-ignore: ['Android/**', '**.md', 'docs/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefung-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Bauen und prüfen
+        run: dotnet run --project Tests/Pruefung -c Debug
