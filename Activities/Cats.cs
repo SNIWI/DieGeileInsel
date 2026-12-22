@@ -260,6 +260,9 @@ namespace DynamicIsland
         bool sleeping;
         DispatcherTimer happyTimer;
 
+        /// <summary>Kostüm der Jahreszeit („santa:#E0303A“) für die nächste gezeichnete Katze; setzt nur die Island (Jahreszeiten.cs).</summary>
+        public static string SeasonCostume;
+
         public CatView(CatConfig cfg, double size = 30)
         {
             Config = cfg ?? new CatConfig();
@@ -290,7 +293,7 @@ namespace DynamicIsland
                 var photo = Config.UsePhoto ? CatStyle.LoadPhoto(Config.PhotoPath) : null;
                 if (photo != null) BuildPhoto(breed, photo);
                 else { BuildDrawn(breed); BuildCurled(breed); }
-                BuildAccessory();
+                BuildAccessory(photo == null ? SeasonCostume : null);   // eigene Fotos bleiben, wie sie sind
             }
 
             zzz = new TextBlock
@@ -510,11 +513,13 @@ namespace DynamicIsland
         }
 
         /// <summary>Zubehör obendrauf: Halsband, Schleife, Hut, Krone, Brille …</summary>
-        void BuildAccessory()
+        void BuildAccessory(string season = null)
         {
             var key = Config.Accessory ?? "none";
+            var color = Config.AccessoryColor;
+            if (!string.IsNullOrEmpty(season)) { var part = season.Split(':'); key = part[0]; color = part[1]; }
             if (key == "none") return;
-            if (!CatStyle.TryColor(Config.AccessoryColor, out var c)) c = Color.FromRgb(0xFF, 0x45, 0x3A);
+            if (!CatStyle.TryColor(color, out var c)) c = Color.FromRgb(0xFF, 0x45, 0x3A);
             var cb = Ui.Br(c);
             var edge = Ui.Br(CatStyle.Mix(c, Colors.Black, 0.35));
             var gold = Ui.Br(Color.FromRgb(0xFF, 0xD6, 0x0A));
@@ -605,6 +610,44 @@ namespace DynamicIsland
                     Put(new Ellipse { Width = 1.4, Height = 1, Fill = Ui.Br(Colors.White, 200) }, 17.2, 9.7);
                     break;
                 }
+                // ---- Kostüme der Jahreszeiten (nur vorübergehend, nicht in der Auswahl) ----
+                case "party":
+                    Put(Tri(cb, edge, 0.5, 11, 5.4, 15, -5.4, 19, 5.4));
+                    Put(Stroke("M 12.2,2.6 L 17.6,3.8 M 13.4,-0.6 L 16.4,0.2", white, 0.8)).Opacity = 0.85;
+                    Put(new Ellipse { Width = 3, Height = 3, Fill = white }, 13.5, -7);
+                    break;
+                case "santa":
+                    Put(new Path { Data = Geometry.Parse("M 7.6,5.4 Q 11,-3.6 20,-1.4 Q 23.4,-0.4 24.2,3 L 21.6,3.4 Q 21,2.4 20,2.2 L 22.2,5.4 Z"), Fill = cb, Stroke = edge, StrokeThickness = 0.4 });
+                    Put(new Border { Width = 17, Height = 3.4, CornerRadius = new CornerRadius(1.7), Background = white }, 6.5, 3.8);
+                    Put(new Ellipse { Width = 3.6, Height = 3.6, Fill = white }, 21.3, 2);
+                    break;
+                case "witch":
+                {
+                    var dark = Ui.Br(Color.FromRgb(0x2A, 0x1B, 0x3D));
+                    var rim = Ui.Br(Color.FromRgb(0x6A, 0x4C, 0x8A));   // heller Rand: auch auf dunklem Grund zu sehen
+                    Put(new Path { Data = Geometry.Parse("M 9.6,4.8 L 17.6,-5.6 Q 17,-1.6 20.4,4.8 Z"), Fill = dark, Stroke = rim, StrokeThickness = 0.45 });
+                    Put(new Ellipse { Width = 20, Height = 3.6, Fill = dark, Stroke = rim, StrokeThickness = 0.45 }, 5, 3.6);
+                    Put(Stroke("M 10.2,3.9 Q 15,5 19.8,3.9", cb, 1.3));
+                    break;
+                }
+                case "bunny":
+                {
+                    var pinkEar = Ui.Br(Color.FromRgb(0xFF, 0xB0, 0xC8));
+                    foreach (int d in new[] { -1, 1 })
+                    {
+                        var ear = new Canvas { Width = 0, Height = 0, RenderTransform = new RotateTransform(d * 11) };
+                        AddTo(ear, new Ellipse { Width = 4.4, Height = 12, Fill = cb, Stroke = edge, StrokeThickness = 0.35 }, -2.2, -11);
+                        AddTo(ear, new Ellipse { Width = 2, Height = 8.4, Fill = pinkEar }, -1, -9);
+                        Put(ear, 15 + d * 3, 6);
+                    }
+                    break;
+                }
+                case "shades":
+                    Put(new Border { Width = 6, Height = 4.4, CornerRadius = new CornerRadius(1.4, 1.4, 2.2, 2.2), Background = cb }, 8.4, 9.2);
+                    Put(new Border { Width = 6, Height = 4.4, CornerRadius = new CornerRadius(1.4, 1.4, 2.2, 2.2), Background = cb }, 15.6, 9.2);
+                    Put(Stroke("M 6.4,9.8 L 23.6,9.8", cb, 0.9));
+                    Put(Stroke("M 9.8,11.8 L 11.4,10.4 M 17,11.8 L 18.6,10.4", white, 0.5)).Opacity = 0.6;
+                    break;
                 case "headphones":
                     Put(Stroke("M 6.4,11 Q 6,1.6 15,1.8 Q 24,1.6 23.6,11", edge, 1.8));
                     Put(Stroke("M 6.4,11 Q 6,1.6 15,1.8 Q 24,1.6 23.6,11", cb, 1.1));

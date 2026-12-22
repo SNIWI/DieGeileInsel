@@ -203,7 +203,7 @@ namespace DynamicIsland
                         act.Waiting(permission ? "Braucht deine Erlaubnis" : "Wartet auf deine Antwort", alertSeconds: permission ? 0 : 8);
                     }
                     else act.Waiting(permission ? "Braucht deine Erlaubnis" : "Wartet auf dich");
-                    host.Nudge();
+                    host.ClaudeWaits(act);   // Hinweis im Kreis (Kreise.cs)
                     if (permission && host.Settings.OfficeOnPermission) host.ShowOffice();   // Büro: Agent steht auf und kommt nach vorne
                     break;
                 }
@@ -580,8 +580,11 @@ namespace DynamicIsland
                 bubbleArc.Stroke = wc != null ? (System.Windows.Media.Brush)Schemes.Gradient(wc) : Ui.Br(c);
                 bubbleArc.Visibility = State == ClaudeState.Working ? Visibility.Visible : Visibility.Collapsed;
                 if (State == ClaudeState.Working && !Ui.ReduceMotion)
+                {
+                    double at = Environment.TickCount64 % 1100 / 1100.0 * 360;   // nach der Uhr, damit der Bogen beim Breiter- und Schmalerwerden nicht springt
                     arcSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
-                        new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }.Ambient());
+                        new System.Windows.Media.Animation.DoubleAnimation(at, at + 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }.Ambient());
+                }
                 else arcSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, null);
             }
             var total = State == ClaudeState.Done ? doneAfter : DateTime.Now - taskStart;

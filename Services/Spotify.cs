@@ -53,6 +53,15 @@ namespace DynamicIsland
 
         readonly Settings settings;
         bool refreshing, loggingIn;
+        int netFails;
+        DateTime pollAgain;   // ohne Internet nicht alle paar Sekunden neu versuchen
+        public void NetworkBack() { pollAgain = DateTime.MinValue; }
+        void NetFailed(Exception ex)
+        {
+            pollAgain = DateTime.Now.AddSeconds(Math.Min(120, 5 << Math.Min(5, netFails)));   // 5, 10, 20, 40, 80, dann alle 120 s
+            netFails++;
+            Program.Log(ex);
+        }
         string likedChecked;
 
         public string Status { get; private set; } = "Nicht verbunden";
@@ -263,7 +272,7 @@ namespace DynamicIsland
             }
             catch (Exception ex)
             {
-                Program.Log(ex);
+                NetFailed(ex);
                 SetStatus("Keine Verbindung zu Spotify");
                 return false;
             }
@@ -304,6 +313,7 @@ namespace DynamicIsland
                 if (body != null) req.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
                 else if (method != HttpMethod.Get) req.Content = new StringContent("", Encoding.UTF8, "application/json");
                 using var resp = await Http.SendAsync(req);
+                netFails = 0;
                 int st = (int)resp.StatusCode;
                 if (st == 401 && retry && await EnsureTokenAsync(true)) return await ApiAsync(method, path, body, false);
                 var text = await resp.Content.ReadAsStringAsync();
@@ -317,7 +327,7 @@ namespace DynamicIsland
             }
             catch (Exception ex)
             {
-                Program.Log(ex);
+                NetFailed(ex);
                 return (0, default);
             }
         }
@@ -337,7 +347,7 @@ namespace DynamicIsland
         /// <summary>Holt, was gerade läuft (alle paar Sekunden).</summary>
         public async Task RefreshAsync()
         {
-            if (!Connected || refreshing || demo) return;
+            if (!Connected || refreshing || demo || DateTime.Now < pollAgain) return;
             refreshing = true;
             try
             {

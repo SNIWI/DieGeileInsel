@@ -39,11 +39,24 @@ namespace DynamicIsland
         string lastCity;
         double lat, lon;
         bool havePos;
+        int fails;
+        DateTime retryAt;
+
+        /// <summary>Letzte Abfrage scheiterte (kein Internet o. Ä.).</summary>
+        public bool Offline => fails > 0;
+        /// <summary>Netzwerk ist wieder da: nicht auf die nächste Wartezeit warten.</summary>
+        public void NetworkBack() { retryAt = DateTime.MinValue; }
+        void Failed(Exception ex)
+        {
+            retryAt = DateTime.Now.AddMinutes(Math.Min(15, 1 << Math.Min(4, fails)));   // 1, 2, 4, 8, dann alle 15 Minuten
+            fails++;
+            Program.Log(ex);
+        }
 
         public async Task RefreshAsync(bool force = false)
         {
             if (busy || !settings.WeatherEnabled) return;
-            if (!force && HasData && (DateTime.Now - LastUpdate).TotalMinutes < 15) return;
+            if (!force && (HasData && (DateTime.Now - LastUpdate).TotalMinutes < 15 || DateTime.Now < retryAt)) return;
             busy = true;
             try
             {
@@ -97,12 +110,13 @@ namespace DynamicIsland
 
                 HasData = true;
                 Error = "";
+                fails = 0;
                 LastUpdate = DateTime.Now;
             }
             catch (Exception ex)
             {
                 Error = "Wetter konnte nicht geladen werden.";
-                Program.Log(ex);
+                Failed(ex);
             }
             finally
             {
@@ -132,6 +146,7 @@ namespace DynamicIsland
                 string url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.ToString(Inv) + "&longitude=" + lon.ToString(Inv) +
                              "&minutely_15=precipitation,weather_code&forecast_minutely_15=4&timezone=auto";
                 var j = JsonNode.Parse(await http.GetStringAsync(url));
+                fails = 0;
                 var m = j?["minutely_15"];
                 var times = m?["time"]?.AsArray();
                 var rain = m?["precipitation"]?.AsArray();
@@ -143,7 +158,7 @@ namespace DynamicIsland
                         steps.Add((t, (double?)rain[i] ?? 0, codes != null && i < codes.Count ? (int?)codes[i] ?? 0 : 0));
                 return RainSoon(steps, DateTime.Now);
             }
-            catch (Exception ex) { Program.Log(ex); return null; }
+            catch (Exception ex) { Failed(ex); return null; }
         }
 
         /// <summary>Auswertung (auch für die Test-Route): Schritt mit „jetzt“ trocken, ein späterer innerhalb 30 Minuten nass.</summary>

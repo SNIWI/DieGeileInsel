@@ -83,7 +83,7 @@ namespace DynamicIsland
             // Plätze: untereinander unter der Island oder seitlich daneben (abwechselnd rechts, links; in der Ecke nur zur freien Seite)
             bool side = StackSide;
             double pw = pill.ActualWidth > 0 ? pill.ActualWidth : 200, ph = pill.ActualHeight > 0 ? pill.ActualHeight : 36;
-            double startR = pw / 2 + SideGap + (bubbleShown && bubble.ActualWidth > 0 ? bubble.ActualWidth + 6 : 0), startL = pw / 2 + SideGap;
+            double startR = pw / 2 + SideGap + (bubbleShown && bubble.ActualWidth > 0 ? bubble.ActualWidth + 6 : 0) + RingsTarget(false), startL = pw / 2 + SideGap + RingsTarget(true);
             double accR = 0, accL = 0, y = 0;
             int idx = 0;
             foreach (var a in want)

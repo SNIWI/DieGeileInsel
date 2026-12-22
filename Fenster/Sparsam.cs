@@ -23,7 +23,7 @@ namespace DynamicIsland
             try { bottom = pill.TranslatePoint(new Point(0, pill.ActualHeight), this).Y; } catch { }
             double small = Math.Ceiling(Math.Max(160, bottom + 70));
             bool tall = expandedAct != null || hovering || mouseDown || dragging || menuOpen || catsHover || typing
-                        || stackViews.Count > 0 || alertQueue.Count > 0 || activities.Any(a => a.IsAlert)
+                        || stackViews.Count > 0 || alertQueue.Count > 0 || activities.Any(a => a.IsAlert) || ringHints.Count > 0
                         || small > TallH - 20 || GifRecorder.AnyRunning;
             if (tall)
             {

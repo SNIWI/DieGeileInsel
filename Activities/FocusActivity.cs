@@ -257,13 +257,13 @@ namespace DynamicIsland
             _ => n == 1 ? "Hinweis" : "Hinweise",
         };
 
-        static string CatGlyph(string c) => c switch
+        public static string CatGlyph(string c) => c switch
         {
             "message" => "", "download" => "", "github" => "", "claude" => "",
             "reminder" => "", "device" => "", "copy" => "", _ => "",
         };
 
-        static Color CatColor(string c) => c switch
+        public static Color CatColor(string c) => c switch
         {
             "message" => Ui.Blue, "download" => Ui.Green, "github" => Ui.WhiteC, "claude" => Logos.ClaudeOrange,
             "reminder" => Ui.Red, "device" => Ui.Purple, "copy" => Ui.Teal, _ => Ui.Gray,

@@ -21,6 +21,8 @@ namespace DynamicIsland
         public IslandWindow Host;
         /// <summary>Art des Hinweises für die Prioritätsliste (z. B. „message“, „claude“); leer = aus der Id ermittelt.</summary>
         public string Category;
+        /// <summary>Beginn des Termins, um den es geht (fürs Schlummern: „in 15 Minuten“ wird neu gerechnet).</summary>
+        public DateTime? EventAt;
 
         public virtual bool CanExpand => true;
         public virtual double CompactWidth => 250;

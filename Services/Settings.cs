@@ -29,6 +29,24 @@ namespace DynamicIsland
     {
         public string Name { get; set; } = "";
         public string Date { get; set; } = "";
+        /// <summary>Stern: bekommt immer einen eigenen Ring neben der Island.</summary>
+        public bool Important { get; set; }
+    }
+
+    /// <summary>Geburtstag oder anderer wichtiger Tag, der jedes Jahr wiederkommt (Einstellungen › Jahreszeiten & Tage). Bleibt auf dem PC.</summary>
+    public sealed class OwnDay
+    {
+        public string Name { get; set; } = "";
+        /// <summary>Eigener Geburtstag: mit Konfetti und Lichtring.</summary>
+        public bool Me { get; set; }
+        /// <summary>true = Geburtstag, false = anderer Tag.</summary>
+        public bool Birthday { get; set; } = true;
+        public int Day { get; set; }
+        public int Month { get; set; }
+        /// <summary>Geburtsjahr bzw. Jahr des Ereignisses; 0 = nicht angegeben.</summary>
+        public int Year { get; set; }
+        /// <summary>Zeichnung bei anderen Tagen: „hearts“, „confetti“, „stars“ oder „candle“ (stiller Tag).</summary>
+        public string Look { get; set; } = "hearts";
     }
 
     /// <summary>Eigenes Farbschema für Licht-Effekte und Warte-Animationen: Name und 2–5 Farben (Hex).</summary>
@@ -463,6 +481,50 @@ namespace DynamicIsland
         /// <summary>Countdowns (Seite „Countdown“), der nächste als kleiner Ring neben der Island; am Tag selbst ein Hinweis.</summary>
         public List<CountdownItem> Countdowns { get; set; } = new List<CountdownItem>();
         public bool CountdownPill { get; set; } = true;
+        /// <summary>Ab so vielen Tagen vorher bekommt auch ein weiterer Countdown einen Ring.</summary>
+        public int CountdownSoonDays { get; set; } = 3;
+        /// <summary>Jahreszeiten, Feiertage und eigene Tage an der Island zeigen (Services/Festtage.cs).</summary>
+        public bool SeasonsOn { get; set; } = true;
+        /// <summary>Einzeln abgewählte Jahreszeiten und Feiertage (Schlüssel aus Feste.All).</summary>
+        public List<string> SeasonsOff { get; set; } = new List<string>();
+        /// <summary>Wie viel sich bewegt: „dezent“, „normal“ oder „viel“.</summary>
+        public string SeasonStrength { get; set; } = "dezent";
+        /// <summary>Katzen ziehen passende Kostüme an (das eigene Zubehör bleibt gespeichert).</summary>
+        public bool SeasonCats { get; set; } = true;
+        public bool FeastsChristian { get; set; } = true;
+        public bool FeastsMuslim { get; set; } = false;
+        public bool FeastsJewish { get; set; } = false;
+        /// <summary>Muslimische Termine verschieben: −1, 0 oder +1 Tag.</summary>
+        public int MuslimShift { get; set; } = 0;
+        public List<OwnDay> OwnDays { get; set; } = new List<OwnDay>();
+        /// <summary>Verlauf der Hinweise von heute auf der Seite „Hinweise“ (nur im Arbeitsspeicher).</summary>
+        public bool HintLog { get; set; } = true;
+        /// <summary>Freie Tage: Bundesland („BY“, leer = noch nicht gewählt, dann erscheint nichts).</summary>
+        public string FreeLand { get; set; } = "";
+        /// <summary>Am Vortag als Ring und um 18 Uhr als Hinweis zeigen.</summary>
+        public bool FreeRing { get; set; } = true;
+        /// <summary>Schulferien laden (OpenHolidays, einmal im Monat). Aus, solange nicht eingeschaltet.</summary>
+        public bool FreeSchool { get; set; } = false;
+        public bool FreeBridge { get; set; } = true;
+        /// <summary>Tag, an dem „Morgen frei“ schon kam (yyyy-MM-dd).</summary>
+        public string FreeShown { get; set; } = "";
+        /// <summary>So viele Tage vorher erscheint ein eigener Tag als Ring; 0 = nie.</summary>
+        public int OwnDaySoon { get; set; } = 3;
+        /// <summary>Tag, an dem der Hinweis auf eigene Tage schon kam (yyyy-MM-dd).</summary>
+        public string OwnDayShown { get; set; } = "";
+        /// <summary>Ringe neben der Island: höchstens so viele (1–8) und auf welcher Seite („right“, „left“, „alternate“).</summary>
+        public int RingMax { get; set; } = 8;
+        public string RingSide { get; set; } = "right";
+        /// <summary>Hinweise im passenden Kreis zeigen statt in der Island; Stil „wide“, „big“ oder „light“; Arten (RingRules.Kinds), die trotzdem in die Island kommen.</summary>
+        public bool RingHints { get; set; } = true;
+        public string RingHintStyle { get; set; } = "wide";
+        public List<string> RingHintMain { get; set; } = new List<string>();
+        /// <summary>Rangfolge dessen, was gerade läuft (Schlüssel aus IslandWindow.LiveKinds, oben = am wichtigsten).</summary>
+        public List<string> LiveRank { get; set; } = new List<string> { "call", "claude", "music", "memo", "timer", "stopwatch", "focus", "github", "other", "countdown" };
+        /// <summary>Platz pro Eintrag: „auto“ (Island oder Ring), „ring“ (immer Ring), „off“. Fehlt er: Claude und Countdown Ring, sonst auto.</summary>
+        public Dictionary<string, string> LivePlace { get; set; } = new Dictionary<string, string>();
+        /// <summary>Eigene Seite pro Eintrag („left“ oder „right“); fehlt er, gilt RingSide.</summary>
+        public Dictionary<string, string> LiveSide { get; set; } = new Dictionary<string, string>();
         /// <summary>Tag, an dem der Hinweis „Heute ist …“ schon kam (yyyy-MM-dd), damit er nur einmal erscheint.</summary>
         public string CountdownShown { get; set; } = "";
         /// <summary>Warnt vor Regen oder Gewitter in den nächsten 30 Minuten (Open-Meteo, alle 15 Minuten).</summary>
@@ -494,6 +556,8 @@ namespace DynamicIsland
         public DateTime UpdateLastCheck { get; set; }
         /// <summary>„Später“ gewählt: diese Version erst am nächsten Tag wieder melden.</summary>
         public string UpdateSnoozed { get; set; } = "";
+        /// <summary>Von dieser Version ging es zurück zur vorigen: nicht von selbst wieder anbieten.</summary>
+        public string UpdateSkipped { get; set; } = "";
 #endif
 
         // ---- Ver-/Entschlüsseln mit Zwischenspeicher (Secret.Unprotect wäre bei jedem Zugriff zu teuer) ----
@@ -541,7 +605,12 @@ namespace DynamicIsland
                 try { if (File.Exists(FilePath + ".bak")) s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath + ".bak")); }
                 catch (Exception ex2) { Program.Log(ex2); }
             }
-            s ??= new Settings();
+            return Fix(s ?? new Settings());
+        }
+
+        /// <summary>Alte Fassungen anheben und Lücken füllen (nach dem Laden und beim Einspielen einer Sicherung).</summary>
+        public static Settings Fix(Settings s)
+        {
 #if LINUX
             s.MigrateLinux();
 #endif
@@ -726,6 +795,18 @@ namespace DynamicIsland
             s.WaitSchemes ??= new Dictionary<string, string>();
             s.CustomSchemes ??= new List<ColorScheme>();
             s.Countdowns ??= new List<CountdownItem>();
+            s.SeasonsOff ??= new List<string>();
+            s.OwnDays ??= new List<OwnDay>();
+            s.OwnDays.RemoveAll(o => o == null);
+            s.MuslimShift = Math.Max(-1, Math.Min(1, s.MuslimShift));
+            s.FreeLand ??= ""; s.FreeShown ??= "";
+            s.LivePlace ??= new Dictionary<string, string>();
+            s.LiveSide ??= new Dictionary<string, string>();
+            s.RingHintMain ??= new List<string>();
+            if (s.RingHintStyle is not ("wide" or "big" or "light")) s.RingHintStyle = "wide";
+            s.LiveRank ??= new List<string>();
+            foreach (var k in new Settings().LiveRank)
+                if (!s.LiveRank.Contains(k)) s.LiveRank.Add(k);
             s.RecentColors ??= new List<string>();
             s.Countdowns.RemoveAll(c => c == null || string.IsNullOrWhiteSpace(c.Name));
             s.CustomSchemes.RemoveAll(c => c == null || string.IsNullOrWhiteSpace(c.Name));

@@ -39,9 +39,9 @@
 - **Einzelinstanz:** Mutex `DynamicIsland-Einzelinstanz`, zweiter Start zeigt Hinweis und beendet sich
 - **Datenordner:** `%APPDATA%\DynamicIsland`
   - `einstellungen.json` (+ `.bak`, `.bad`)
-  - `fehler.log`
+  - `fehler.log` (ab 512 KB neu, das vorige als `fehler.alt.log`)
   - `Katzen\` (Fotos)
-- **Fehler:** globale Handler, Ausnahmen nach `fehler.log`, gleiche Meldung nur einmal
+- **Fehler:** globale Handler, Ausnahmen nach `fehler.log`, gleiche Meldung nur einmal, Verbindungsfehler höchstens eine Zeile pro Stunde (`Program.IsOffline`)
 - **Takt:** `DispatcherTimer`, 50 ms (20×/s) – Aktivitäten, Auto-Ausblenden, Abfragen; im Leerlauf 100 ms (siehe 12)
 
 ---
@@ -101,8 +101,8 @@ flowchart LR
 
 1. Abgelaufene (`ExpiresAt`) und beendete Aktivitäten entfernen (Hinweise bleiben, solange die Maus darauf liegt)
 2. **Hinweis** = neueste Aktivität mit `IsAlert`; **Live** = übrige, nach `Priority` (angepinnte zuerst)
-3. `PreferBubble` (Claude) wohnt bevorzugt im Kreis, außer angepinnt
-4. Hauptpille = Hinweis oder wichtigste Live-Aktivität; Kreis = Bubble- oder zweitwichtigste Aktivität
+3. Rangfolge (Windows, `Fenster/Ringe.cs`, Abschnitt 8.22): Was läuft, wird nach `LiveRank` sortiert; `LivePlace` „ring“ (Standard bei `PreferBubble`: Claude, Countdown) kommt nie in die Hauptpille, außer angepinnt
+4. Hauptpille = Hinweis oder wichtigste Live-Aktivität; alle weiteren werden Ringe (höchstens `RingMax`)
 5. Aufgeklappte Seite: Pille zeigt die große Island (einheitliche Seitengröße)
 
 ---
@@ -274,7 +274,9 @@ flowchart LR
   - `downloads`, `clipboard`, `messages`, `apps`, `brightness`, `shortcuts` – Panels
   - `github` – GitHub: letzte Läufe, eigene Pull Requests, Reviews, Benachrichtigungen (nur mit Token)
   - `system` – Systemmonitor: CPU, Arbeitsspeicher, GPU, Datenträger, Netzwerk, Laufzeit mit 90-Sekunden-Verlauf
-  - `terminal`, `mirror`, `prompter` – Werkzeug-Seiten (Tabelle `ToolPages` in `Werkzeuge.cs`, siehe 8.20)
+  - `hints` – Hinweise: Geschlummertes und der Verlauf von heute (siehe 8.24)
+  - `freedays` – Freie Tage: Feiertage, Schulferien, Brückentage (siehe 8.26)
+  - `terminal`, `mirror`, `prompter`, `countdown` – Werkzeug-Seiten (Tabelle `ToolPages` in `Werkzeuge.cs`, siehe 8.20)
 
 ### 7.2 Schrift und Stil
 
@@ -581,9 +583,25 @@ flowchart LR
 
 ### 8.14 Animationen
 
+- **Eine Regel für alles, was schwarz ist** (`Fenster/Bewegung.cs`): Island und Kreise benutzen denselben Code. Neue Bewegungen nehmen diese Bausteine, statt eigene Zeiten zu erfinden.
+
+  | Was | Regel | Baustein |
+  | --- | --- | --- |
+  | Größe, Standard | Feder 0,42 s mit Dämpfung 0,78; behält Position und Tempo | `ShapeMotion.To` |
+  | Größe, Hinweise und zurück auf Kreisgröße | ohne Nachfedern: Feder 0,38 s mit Dämpfung 1 | `smooth` |
+  | Größe, Clean | 460 ms, bremst weich ab (Quint) | `ShapeMotion` |
+  | Größe, Notch | erst breiter, 70 ms später tiefer; zurück erst flacher, 90 ms später schmaler | `ShapeMotion` |
+  | Inhalt wechseln | alt in 110 ms weg, neu nach 110 ms in 240 ms da | `FadeOutMs`, `FadeInMs`, `FadeWaitMs` |
+  | Hinweis tritt auf | gleitet 26 px herein (440 ms) oder fällt als Tropfen, wie gewählt | `SlideIn`, `Morph` |
+  | Symbol tritt auf | „Schieben“ und Clean: 0,7 → 1 in 380 ms; „Tropfen“: springt federnd hinein | `SpotlightActivity.PopIn` |
+  | Neben der Island erscheinen | gleitet 22 px aus ihr hervor, 0,8 → 1, verschwindet auf demselben Weg | `RingFace.Show`, `AlertStack` |
+  | Verstecken und Notch-Kreise | 340 ms in den Bildschirmrand, Auftauchen genau rückwärts | `TuckMs`, `TuckEase` |
+  | Drüberfahren | Zoom 1,04 in 250 ms (Notch 1,025 × 1,08) | `HoverZoom` |
+  | Licht und Hüpfen | nach der Wahl für das Ereignis, 320 ms nach dem Strecken | `FxStage`, `Glow`, `Bounce` |
+  | „Animationen aus“ in Windows | nur überblenden, nichts bewegt sich | `Ui.ReduceMotion` |
 - **Fluide Bewegungen (normaler Modus)** nach Apples „Fluid Interfaces“ – gelten nur im Standard-Design ohne Clean, nicht im Pro-Design, nicht bei „Animationen aus“ in Windows (`FluidSpring.On`):
   - **Echte Feder** (`Fluid.cs`, `FluidSpring`): gedämpfte harmonische Schwingung mit Wert und Tempo, im Bildtakt gerechnet (Teilschritte 4 ms), meldet sich im Ruhezustand ab; Antwortzeit 0,42 s, Dämpfung 0,78 (beim starken Schrumpfen und bei `smooth` 1,0)
-  - **Island-Größe** (`AnimateSize` → `SpringSize`): Breite und Höhe per Feder; ein neues Ziel mitten in der Bewegung übernimmt Position und Tempo (schnell drüber und weg, Auf- und gleich wieder Zuklappen ruckelt nicht). Die Notch behält ihre Abfolge (erst breiter, dann tiefer) mit `DoubleAnimation`
+  - **Island-Größe** (`AnimateSize` → `ShapeMotion`): Breite und Höhe per Feder; ein neues Ziel mitten in der Bewegung übernimmt Position und Tempo (schnell drüber und weg, Auf- und gleich wieder Zuklappen ruckelt nicht). Die Notch behält ihre Abfolge (erst breiter, dann tiefer) mit `DoubleAnimation`
   - **Wischen:** siehe 7.4 (Tempo der Hand geht in die Feder der neuen und der alten Seite, höchstens 5000 DIP/s; erneutes Greifen hält die Feder an)
   - **Herunterziehen:** siehe 5.1; Dehnung: Breite + 0,55 × Zug, Höhe + 0,2 × Zug, Zug hyperbolisch begrenzt (`FluidSpring.Rubber`, max · (1 − 1/(x/max · 0,9 + 1)))
   - **Kacheln bearbeiten** (`Activities/TileEditor.cs`): 1/3 s gedrückt halten auf einer Kachel der Startseite → alle wackeln; drei unabhängige Sinus-Bewegungen je Kachel (seitlich und hoch/runter ±1,1 DIP, Kippen ±2,2°, nach Größe kleiner), Takt je Achse 0,25 s ± 3 %, zufälliger Startpunkt – nie im Gleichtakt, etwa 4 Wackler pro Sekunde. Gezogene Kachel folgt der Maus (senkrecht höchstens ±30 DIP), die anderen weichen per Feder aus; Reihenfolge wird beim Loslassen in `DashboardTiles` gespeichert. „Mehr“ und automatisch eingefügte Kacheln (verbundene Kopfhörer) bleiben stehen. Klick neben die Kacheln oder Seitenwechsel beendet; Seitenwischen ist dabei aus (`TileEditor.Active`)
@@ -602,11 +620,11 @@ flowchart LR
   - **Testen** (`TestAnimStyle(clean)`, je Kachel, `/test?event=style&clean=1|0`): zeigt ein Beispiel im Stil, ohne die Einstellung zu ändern – Hinweis mit Lichtumlauf, Hüpfer und danach „Bildschirm verbunden“; nach gut 7 s gilt wieder die Einstellung (`cleanDemo`)
 - **Aufbau der Seite:** Stil · Licht (Effekt, Umlauf-Look, Umlauf-Ende) · Ereignisse · Laden & Laptop · Farben · Alle abspielen
   - Ereignisse, Laden & Laptop und Farben sind aufklappbare Zeilen (`Disclosure`): Symbol bzw. Farbpunkt, Name, Zusammenfassung rechts (z. B. „App + Licht“, „Bewegt · rechts oben“), ▶ spielt das Beispiel ohne Aufklappen; offen bleibt offen, solange das Fenster offen ist (`openSections`)
-- **Alle abspielen** (Einstellungen › Animationen und › Beispiele, Demo-Menü der Island, `/test?event=tour`): `PlayAllAnimations` zeigt 23 Schritte nacheinander – vier Licht-Effekte, Hüpfen, Licht + Hüpfen, Claude fertig, Gerät, Nachricht, Timer, Download, Kopiert, Aufladen, Akku voll, Akkubetrieb, Licht nach Akkustand, WLAN, Akku kritisch, Energiemodus, Energiesparen, Bildschirm, Flugmodus, Bluetooth – je mit Mindestzeit (Schrittdauer − 1,5 s, mindestens 1,2 s), danach wartet die Vorführung, bis nichts mehr läuft (`AnimBusy`: kein sichtbarer oder wartender Hinweis, kein Licht in `activeGlows`, kein Hüpfer/Tropfen) plus 0,45 s Pause, höchstens 12 s länger (rund 100 s); in der aktuellen Form (Island, Notch, Ecke) und mit den aktuellen Einstellungen; erneut drücken stoppt; Fortschritt „Schritt von Anzahl: Name“ unter dem Knopf (`AnimTourProgress`) und in `/state` als `tour`
+- **Alle abspielen** (Einstellungen › Animationen und › Beispiele, Demo-Menü der Island, `/test?event=tour`): `PlayAllAnimations` zeigt 25 Schritte nacheinander – vier Licht-Effekte, Hüpfen, Licht + Hüpfen, Claude fertig, Gerät, Nachricht, Timer, Download, Kopiert, Aufladen, Akku voll, Akkubetrieb, Licht nach Akkustand, WLAN, Akku kritisch, Energiemodus, Energiesparen, Bildschirm, Flugmodus, Bluetooth – je mit Mindestzeit (Schrittdauer − 1,5 s, mindestens 1,2 s), danach wartet die Vorführung, bis nichts mehr läuft (`AnimBusy`: kein sichtbarer oder wartender Hinweis, kein Licht in `activeGlows`, kein Hüpfer/Tropfen) plus 0,45 s Pause, höchstens 12 s länger (rund 100 s); in der aktuellen Form (Island, Notch, Ecke) und mit den aktuellen Einstellungen; erneut drücken stoppt; Fortschritt „Schritt von Anzahl: Name“ unter dem Knopf (`AnimTourProgress`) und in `/state` als `tour`
 - **Gleichzeitige Animationen** (dürfen sich nicht gegenseitig abbrechen):
   - Zoom beim Drüberfahren (`pillScale`) und Hüpfen/Tropfen (`pillFx`) sind zwei getrennte Ebenen im `TransformGroup` der Pille (auch für Schatten, Licht und Rahmen) → sie multiplizieren sich, statt sich per `BeginAnimation` zu ersetzen
-  - Hüpfen während eines Tropfens oder Hüpfers wartet, bis er fertig ist (`fxUntil`, `fxWait`); ein neuer Tropfen bricht ein wartendes Hüpfen ab und startet weich vom aktuellen Wert (40 ms) statt zu springen
-  - neues Licht blendet ein noch laufendes Licht in 180 ms aus (`activeGlows`) statt darüber zu laufen
+  - Hüpfen während eines Tropfens oder Hüpfers wartet, bis er fertig ist (`FxStage.Until`, `FxStage.Wait`); ein neuer Tropfen bricht ein wartendes Hüpfen ab und startet weich vom aktuellen Wert (40 ms) statt zu springen
+  - neues Licht blendet ein noch laufendes Licht in 180 ms aus (`FxStage.Dim`) statt darüber zu laufen
   - Lichtumlauf im Notch-Modus baut seinen Weg bei jeder Größenänderung neu (`SizeChanged`), folgt also der wachsenden Notch bzw. einem nächsten Hinweis
 - **Pro Ereignis frei kombinierbar:** App · Licht · Hüpfen (`AnimModes[evt]` = z. B. `app,glow,bounce`, `off` = aus)
   - alte Werte werden gelesen: `appglow` = App + Licht, `both` = Licht + Hüpfen
@@ -714,9 +732,9 @@ flowchart LR
 
 ### 8.20 Neu in 2.3 (nur Windows)
 
-- **Einführung** (`IntroActivity`, `Einfuehrung.cs`): 15 Kapitel nach Wichtigkeit, zusammen gut zwei Minuten (`IntroActivity.Chapters`: Schlüssel, Titel, Text, Stichpunkte, Farbe, Dauer, Übergang, Bild, optional Live-Teil).
+- **Einführung** (`IntroActivity`, `Einfuehrung.cs`): 16 Kapitel nach Wichtigkeit, zusammen gut zwei Minuten (`IntroActivity.Chapters`: Schlüssel, Titel, Text, Stichpunkte, Farbe, Dauer, Übergang, Bild, optional Live-Teil).
   - Bühne 960 × 540, als Ganzes vergrößert (`IntroK`): höchstens 92 % der Bildschirmbreite und 88 % der Höhe. Das Fenster wächst dafür auf Bildschirmgröße und kommt danach auf 1600 × 580 zurück.
-  - Kapitel: Willkommen, Bedienung, Musik, Hinweise und Animationen (live), Claude Code, Nachrichten und Anrufe (live), Discord und Teams, Kalender und Wetter, Apps und Kurzbefehle, KI-Chat, Notizen/Ablage/Zwischenablage, GitHub und System, Werkzeuge, Katzen (Finale), Los geht’s.
+  - Kapitel: Willkommen, Bedienung, Musik, Hinweise und Animationen (live), Ringe und Rangfolge (live, seit 2.6), Claude Code, Nachrichten und Anrufe (live), Discord und Teams, Kalender und Wetter, Apps und Kurzbefehle, KI-Chat, Notizen/Ablage/Zwischenablage, GitHub und System, Werkzeuge, Katzen (Finale), Los geht’s.
   - Links echte Seiten in einer leuchtenden Karte (`IntroPage`: eigene Instanzen von Player, Büro, Startseite, KI, Wetter, GitHub, System), rechts Titel und Stichpunkte, die nacheinander aufsteigen.
   - Beispieldaten: Beispielsong über `LyricsDemo`, `GitHub.FillDemo()`, vier ausgedachte Claude-Agenten. Die KI-Seite ist eine frische Instanz ohne Verlauf; Spotify- und Player-Pille sind ausgeblendet. Danach wird alles zurückgesetzt, auch beim Überspringen.
   - Die Island bleibt die ganze Zeit groß. Übergänge nur innerhalb der Bühne: `slide`, `flip`, `drop`, `zoom`, `climax` (dunkle Bühne mit atmendem Punkt, dann Lichtring, Konfetti, Katzen).
@@ -724,7 +742,7 @@ flowchart LR
   - Katzen: neben der Island ausgeblendet (`CatStrip`, `PlaceCats`). Im Finale laufen bis zu fünf eigene Katzen herein (ab drei eigenen) oder fünf Beispielkatzen mit Kostümen.
   - Steuerung: Antippen oder „Weiter“, „Zurück“, „Anhalten“, „Überspringen“. Ohne Bewegung (nur Überblenden), wenn Windows-Animationen aus sind.
   - Start: beim ersten Start statt der Begrüßung (`IntroSeen`; bestehende Einstellungsdateien gelten als gesehen), sonst über Allgemein (ganze Einführung oder ein Kapitel aus der Übersicht) und das Halte-Menü.
-  - Test: `/test?event=intro&step=0–14` (ab Kapitel), `&key=player` (Kapitel per Schlüssel), `&single=1` (nur dieses Kapitel), `&end=1` (beenden)
+  - Test: `/test?event=intro&step=0–15` (ab Kapitel), `&key=player` (Kapitel per Schlüssel), `&single=1` (nur dieses Kapitel), `&end=1` (beenden)
 - **GitHub** (Seite `github`, CI-Pille, Hinweise `gh-…`), **Fokus** (`focus`, Zusammenfassung „Verpasst“), **Systemmonitor** (Seite `system`), **Songtexte** (LRCLIB, „Der Geile Player“), **Update-Hinweis** (`AppUpdate`, nur echte Releases)
 - **Lautstärke pro App** (Seite `sound`), **Warteschlange** (Spotify, „Als Nächstes“)
 - **Werkzeuge** (Einstellungsseite `tools`): Terminal (`terminal`), Umwandeln/Teilen beim Ziehen, Schüttel-Ablage, Spiegel (`mirror`), Mauszeiger-Effekte, Teleprompter (`prompter`), App-Profile, Ruhe-Player, Last.fm, App-Bubbles (Testfunktion, aus)
@@ -737,11 +755,73 @@ flowchart LR
 - **Farbverläufe** (`Fenster/SetupVerlaeufe.cs`, Seite `gradients`): Editor für `CustomSchemes` (2–5 Farben, Balken- und Pillen-Vorschau, Umdrehen, Testen, Löschen räumt Verweise in `AnimSchemes`, `WaitSchemes`, `IslandRim`, `ChargeScheme`, `AccentScheme` auf); Liste der fertigen Verläufe mit „Als Vorlage nehmen“
 - **Verläufe in der Island** (`ApplyIslandRim` in `Extras.cs`, auch im Takt): `IslandRim` = Rand (Border über der Pille, an Breite, Höhe und Ecken gebunden, gleiche Transformationen); `ChargeScheme` → `BatteryIcon.ChargeColors` (Füllung beim Laden); `AccentScheme` → `Ui.AccentColors` (Balken von Hinweisen, deren Akzent die Akzentfarbe ist); leer = wie bisher
 - Test-Routen: `test?event=accentbar` (Balken in der Akzentfarbe), `test?event=pickersnap&path=…&color=…` (Farbwähler als Bild)
-- **Countdown** (`Activities/CountdownActivity.cs`, Werkzeug-Seite `countdown`, Kachel `countdown`): `Countdowns` (Name, Datum `yyyy-MM-dd`) in den Einstellungen; Seite zeigt die nächsten 4 (heute und später) als Karten mit Tageszahl; `CountdownPill` (Standard an) = kleiner Ring `countdown-pill` neben der Island: Tage in der Mitte, der Ring leert sich in den letzten 30 Tagen, Drüberfahren zeigt Name und Tage, Antippen öffnet die Seite; Claude, Timer und andere laufende Aktivitäten bekommen den Ring zuerst; hält die Island nicht sichtbar, wenn sie sich ausblenden soll; am Tag selbst einmal Hinweis `countdown-today` (Kategorie `reminder`) mit Ring im Regenbogen-Schema, gemerkt in `CountdownShown`; Eingabe `TT.MM.JJJJ`, `TT.MM.` = nächstes Vorkommen
+- **Countdown** (`Activities/CountdownActivity.cs`, Werkzeug-Seite `countdown`, Kachel `countdown`): `Countdowns` (Name, Datum `yyyy-MM-dd`) in den Einstellungen; Seite zeigt die nächsten 4 (heute und später) als Karten mit Tageszahl; `CountdownPill` (Standard an) = kleine Ringe `countdown-pill|…` neben der Island (`Countdowns.WithRing`: der nächste, alle mit `Important`, alle mit höchstens `CountdownSoonDays` Tagen, Standard 3): Tage in der Mitte, der Ring leert sich in den letzten 30 Tagen, Drüberfahren zeigt Name und Tage, Antippen öffnet die Seite; die Reihenfolge der Ringe folgt der Rangfolge (8.22); hält die Island nicht sichtbar, wenn sie sich ausblenden soll; am Tag selbst einmal Hinweis `countdown-today` (Kategorie `reminder`) mit Ring im Regenbogen-Schema, gemerkt in `CountdownShown`; Eingabe `TT.MM.JJJJ`, `TT.MM.` = nächstes Vorkommen
 - **Regenwarnung** (`WeatherService.RainSoonAsync`, gemeinsam mit Linux/Mac): Open-Meteo `minutely_15=precipitation,weather_code`, 4 Schritte; nass = ab 0,1 mm oder Code ≥ 51, Gewitter = Code ≥ 95; warnt nur, wenn der aktuelle Schritt trocken und einer in den nächsten 30 Minuten nass ist; Abfrage alle 15 Minuten, Hinweis `rain-soon` (Kategorie `reminder`) höchstens alle 2 Stunden; `RainAlert` (an), nur mit Wetter an
 - **Aufs Handy** (`Services/PhoneShare.cs`, `Services/QrCode.cs`, `Activities/PhoneActivity.cs`): Fläche in der Ablage beim Ziehen von Dateien (`PhoneShare`, an); kleiner HTTP-Server (`TcpListener`, freier Port) nur auf der privaten IPv4-Adresse mit Gateway; Pfad `/<Schlüssel>/` (12 Zufallsbytes, Base64-URL) = Seite mit den Dateien, `/<Schlüssel>/<Nummer>/<Name>` = Download, alles andere 404; höchstens 20 Dateien, nur lesen, endet nach 10 Minuten oder mit „Beenden“; Hinweis `phone-done` je Download; QR-Code selbst erzeugt (Byte-Modus, Korrektur M, Version 1–10, Maske nach vereinfachter Bewertung); Abfrage `/phone` (nur von diesem PC) für Tests
 - Kamera- und Mikrofon-Punkte gab es schon (`ShowPrivacy`, `PollPrivacy`); daran hat sich nichts geändert
 - Test-Routen: `countdown&demo=1` (Beispiele nur im Speicher), `countdown&today=1`, `countdown&pill=1|0`, `rain&min=10&thunder=1`, `rain&check=1`, `phone` (QR-Code mit Beispieldatei, ohne Server), `phone&file=<Pfad>`, `phone&off=1`
+
+### 8.22 Ringe und Rangfolge (nur Windows)
+
+- **Auswahl** (`Relayout`): laufende Aktivitäten ohne Hinweise und ohne `LivePlace` „off“, sortiert nach `LiveRankOf` (angetippt, Priorität ab 70, Liste `LiveRank`, geöffnete Seiten zuletzt). Der erste, der nicht „ring“ ist, bekommt die Island; ist ein Hinweis zu sehen, werden alle anderen Ringe.
+- **Schlüssel** (`LiveKinds`): `call`, `claude`, `music`, `memo`, `timer`, `stopwatch`, `focus`, `github`, `other` (Termine, Downloads, Spiele, `/show`), `countdown`
+- **Verteilung** (`SplitRings`): höchstens `RingMax` (1–8, Standard 8), Seite `RingSide` (`right`, `left`, `alternate`), pro Eintrag `LiveSide`. Der wichtigste steht direkt an der Island. Zu viele: letzter Ring `RingOverflowActivity` „+N“ (nicht bei `RingMax` 1). Notch in der Ecke: alle auf der freien Seite.
+- **Darstellung:** Der erste rechte Ring ist der bisherige Kreis (`bubble`, mit Einfließen bei „Claude ist fertig“), alle weiteren sind `RingView`. Bei „Island bleibt genau in der Mitte“ gleichen `bubbleSpacer` links und `ringEndSpacer` rechts die Breiten aus.
+- **Bedienung:** Drüberfahren macht den Ring breit (`BuildBubbleHover`), Antippen holt ihn in die Island; Countdown öffnet seine Seite, „+N“ die Übersicht.
+- **Inhalt** (`RingFace` in `Fenster/Kreise.cs`, für `bubble` und `RingView`): Der kleine Ring liegt immer links im Kreis. Breites und Hinweise blenden darüber ein und aus, während sich die Breite ändert; kommt die Maus zurück, kehrt die Bewegung um. Auf der linken Seite wandert der Ring mit der Außenkante mit.
+- **Hinweise im Kreis** (`TryRingHint`, abgefangen in `Add` vor der Warteschlange): Gehört ein Hinweis zu einem sichtbaren Kreis, spielt er dort. Zuordnung und Dauer stehen in `Services/Kreishinweise.cs` (`RingRules`), der Besitzer kommt aus `FindRingOwner`. Kein passender Kreis zu sehen (in „+N“, in der Island, Seite offen, Vollbild): wie bisher in der Island.
+  - Timer, Downloads und Läufe enden, bevor ihr Hinweis kommt: `RingHolds` hält ihren Kreis 250 ms fest und danach, bis der Hinweis vorbei ist
+  - Stil `RingHintStyle`: `wide` (36 hoch, höchstens 330 breit), `big` (58 hoch, zwei Zeilen), `light` (bleibt klein, Text beim Drüberfahren)
+  - Wichtiges (`RingRules.Important`) 12–16 s, sonst wie der Hinweis selbst; Maus drauf hält ihn; Mond zum Schlummern; Antippen = Aktion des Hinweises
+  - Aussehen: dieselbe Ansicht wie in der Island (`SpotlightActivity.View`) mit dem gewählten Hinweis-Design; `wide` eine Zeile, `big` zwei
+  - Licht und Hüpfen: dieselben Effekte wie in der Island (`FxStage`), nach der Wahl für Claude, Timer und Download; Termine, GitHub und Tage ohne Licht, wie in der Island. Bei `light` leuchtet der Kreis immer, bei Wichtigem alle 2,3 s bis zum Schluss
+  - `ClaudeWaits`: Wartet Claude, geht der Kreis mit Hinweis auf (vorher wurde er nur gelb)
+  - Geschlummertes kommt aus seinem eigenen Ring heraus (`HintAgainActivity.From`)
+  - Einstellungen: `RingHints`, `RingHintStyle`, `RingHintMain` (Arten, die trotzdem in die Island kommen)
+- **Test-Knopf „Alles testen“** (`PlayRingTour`, erneut = Stopp): acht Beispiele nacheinander mit den eigenen Einstellungen (Drüberfahren, Claude fertig, Claude wartet, Timer, GitHub-Lauf, Termin, Download, Morgen frei); steht eine Art auf „In der Insel“, kommt sie dort. Wichtiges dauert dabei nur 4 s. Beispiel-Kreise (`ringForced`) räumt `EndRingDemos` weg, echte bleiben. Die ersten beiden Schritte hängen auch an „Alle Animationen abspielen“, und das Kapitel „Ringe und Rangfolge“ der Einführung zeigt einen Hinweis im Ring.
+- **Test-Route:** `ringtour` (Test-Knopf), `rings&n=…&side=…&max=…&hover=1&corner=…`, `rings&off=1`; `ringhint&kind=claude|wait|timer|download|cal|ci|cifail` mit `&style=…`, `&on=0|1`, `&main=claude,timer`, `&hover=1|0`, `&tap=1`, `&frames=Pfad&ms=60&n=8` (Bilderfolge), `&info=Datei`
+
+### 8.23 Jahreszeiten, Feiertage und eigene Tage (nur Windows)
+
+- **Kalender** (`Services/Festtage.cs`, ohne Oberfläche und Internet): `Feste.All` mit Gruppe (`season`, `christian`, `muslim`, `jewish`), Zeichnung (`Look`), Gruß, Kostüm und Zeiträumen. Ostern nach der Formel von Butcher, muslimische Tage nach `UmAlQuraCalendar` (bis 2076, `MuslimShift` −1/0/+1 Tag), jüdische nach `HebrewCalendar`; beide beginnen am Vorabend um 18 Uhr.
+- **Rangfolge** (`Feste.Current`): eigener Geburtstag, andere eigene Tage, Feiertage, Jahreszeit. Mehrere vom selben Rang wechseln alle 10 Minuten.
+- **Stille Tage** (`Look` „candle“: Karfreitag, Allerheiligen, Aschura, Jom Kippur, eigene Tage mit „Kerze“): keine Bewegung, kein Kostüm.
+- **Zeichnen** (`Effekte/Jahreszeiten.cs`): eigenes durchsichtiges Fenster direkt über der Island, Klicks gehen hindurch. Der Takt (30 Bilder/s) läuft nur bei Bewegung oder wenn sich die Pille verändert. Große Island, Banner und Hinweise darunter blenden die Deko aus.
+- **Bewegung** (`Fenster/Jahreszeiten.cs`): 20 s alle 10 Minuten und beim Drüberfahren. Pause bei Vollbild, Fokus, Akku und wenn Windows-Animationen aus sind.
+- **Wegfahren:** Verschwindet die Island nach oben, fährt die Deko mit derselben Kurve mit (`SeasonTuck` aus `SetTucked`) und kommt auch so zurück. Dabei fallen ein paar Flocken, Blätter oder Konfetti herunter (nicht im Fokus, im Akkubetrieb und an stillen Tagen).
+- **Silvester:** ab 23:59 Hinweis „Noch … Sekunden“ (kommt auch im Fokus durch, nicht über Vollbild), um 0 Uhr „Frohes neues Jahr!“ und 30 s Feuerwerk, auch im Akkubetrieb und im Fokus.
+- **Eigene Tage** (`OwnDays`, nur auf dem PC gespeichert): Ring ab `OwnDaySoon` Tagen vorher (0 = nie), Hinweis am Tag ab 7 Uhr, sobald die Maus bewegt wird, einmal pro Tag (`OwnDayShown`). Die nächsten 30 Tage stehen auch auf der Seite „Countdown“. Der 29. Februar wird in normalen Jahren am 28. gefeiert.
+- **Katzen:** `SeasonCostume` gilt nur für gezeichnete Katzen an der Island; `Accessory` in den Einstellungen bleibt unverändert.
+- **Gruß in der Uhr-Pille** statt des Wetters; in Advent und Ramadan nur, solange sich etwas bewegt.
+- **Einstellungen:** `SeasonsOn`, `SeasonsOff`, `SeasonStrength` (`dezent`, `normal`, `viel`), `SeasonCats`, `FeastsChristian`, `FeastsMuslim`, `FeastsJewish`, `MuslimShift`, `OwnDays`, `OwnDaySoon`
+- **Test-Routen:** `season&key=…` (Fest), `&own=me|other|hearts|confetti|stars|candle` (`&alert=1` mit Hinweis), `&date=2026-12-31T23:59:50` (Uhr verstellen), `&soon=2` (Ring vorher), `&secs=…`, `&still=1`, `&tuck=1|0` (wegfahren/zurück, `&path=…` speichert 8 Bilder), `&off=1`; `set&autohide=0|1`; `seasonsnap&path=…&bg=#RRGGBB` (Bild nur der Island-Fenster), `seasoninfo&path=…`, `seasonsetup&open=muslim`
+
+### 8.24 Hinweise schlummern und Verlauf (nur Windows)
+
+- **Mond:** Mit der Maus auf einem Hinweis wächst die Pille um 40 DIP und zeigt rechts einen Mond (`UpdateSnoozeLayer` in `Fenster/Hinweise.cs`). Er liegt als eigene Ebene über dem Inhalt, der Hinweis wird dafür nicht neu aufgebaut. Antippen zeigt „10 Min · 1 Std · Morgen · ✕“; solange die Auswahl offen ist, bleibt der Hinweis stehen (ohne Maus höchstens 8 s).
+- **Was schlummern darf** (`Snooze.Allowed`): Nachrichten, Termine und eigene Tage, Downloads, GitHub, Claude. Nicht: Anrufe, Regler, Kopieren, Timer, Rückfragen von Claude, Regenwarnung.
+- **Zeiten:** „Morgen“ heißt 9 Uhr am nächsten Tag, vor 5 Uhr früh am selben Tag. Bei Terminen (`Activity.EventAt`) wird „in 15 Minuten“ beim Wiederkommen neu gerechnet, sonst steht „von 14:32“ dabei.
+- **Wiederkommen** (`HintsTick`, alle 2 s): nacheinander, nicht über Vollbild, einer großen Seite, der Einführung oder einem anderen Hinweis. Im Fokus landet er wie jeder Hinweis in der Zusammenfassung. In den letzten 10 Minuten zählt ein oranger Ring herunter; Antippen holt den Hinweis sofort.
+- **Speicher:** `geschlummert.dat` (DPAPI), überlebt den Neustart. Eigene Aktionen des Originals (Antworten, Link) gibt es danach nicht mehr, Antippen öffnet dann die passende Seite.
+- **Verlauf** (`HintLog`, an): bis zu 60 Hinweise von heute, nur im Arbeitsspeicher. Nachrichten und Anrufe nur, wenn `MessageHistory` an ist. Vorschauen, Demo-Modus und Einführung zählen nicht.
+- **Test-Routen:** `snooze&kind=cal|msg|dl|claude`, dazu `&hover=1` (Mond), `&pick=1` (Auswahl), `&choose=10|60|morgen`; `snooze&secs=…` (alle bald fällig), `&wake=1`, `&reload=1` (wie nach einem Neustart), `&clear=1`; `hints&demo=1|0`
+
+### 8.25 Einstellungen sichern und laden (nur Windows)
+
+- **Datei** (`Services/Sicherung.cs`): JSON mit Fassung, Version, Datum, den Feldern aus `Backup.Groups` und den Katzenfotos (bis 4 MB je Foto, ohne ihren Pfad). Bereiche: Aussehen und Farben, Hinweise und Animationen, Seiten/Ringe/Tastenkürzel, Katzen, Meine Tage (nur auf Wunsch, samt Religion der Feiertage).
+- **Nie dabei** (`Backup.Never`): Zugänge, Kalender-Adressen, Wetter-Ort, Verläufe, Platz und Bildschirm, Erweiterungen, Obsidian, Teleprompter-Text. Jedes Feld der Einstellungen muss in genau einer der beiden Listen stehen, sonst schlägt die automatische Prüfung an.
+- **Laden:** erst in frische Einstellungen, dann `Settings.Fix` (hebt ältere Fassungen an), dann nur die gewählten Bereiche. Unlesbare Werte werden übersprungen, Größen begrenzt, Felder außerhalb der Bereiche ignoriert.
+- **Rückgängig:** Der bisherige Stand liegt bis dahin als `vor-dem-laden.json` im Datenordner. Lässt er sich nicht sichern, wird nichts geändert.
+- **Test-Route:** `backup&save=…` (`&days=1`), `backup&file=…`, `&apply=1`, `&undo=1`
+
+### 8.26 Freie Tage (nur Windows)
+
+- **Feiertage** (`Services/FreieTage.cs`, ohne Internet): `FreeDays.Holidays(Jahr, Land)` für alle 16 Bundesländer, verglichen mit den Terminen 2027 und 2028 von OpenHolidays. Tage, die nur in einzelnen Gemeinden gelten, fehlen (Augsburger Friedensfest, Fronleichnam in Teilen Sachsens und Thüringens); Mariä Himmelfahrt steht für ganz Bayern drin.
+- **Meldung** (`FreeDays.Tomorrow`): „Morgen frei“ vor einem Feiertag unter der Woche, „Langes Wochenende“ am letzten Arbeitstag davor, nie vor einem gewöhnlichen Wochenende. Ring ab 15 Uhr, Hinweis einmal ab 18 Uhr, sobald die Maus bewegt wird (`FreeShown`).
+- **Brückentage:** einzelner Arbeitstag zwischen freien Tagen, der mindestens vier Tage am Stück ergibt; nur auf der Seite.
+- **Schulferien** (`FreeSchool`, aus): höchstens einmal im Monat von OpenHolidays, gespeichert in `ferien.json`. Nach einem Fehler neuer Versuch in einer Stunde oder sobald das Netz zurück ist.
+- **Einstellungen:** `FreeLand` (leer = nichts anzeigen), `FreeRing`, `FreeSchool`, `FreeBridge`
+- **Test-Route:** `free&at=2026-12-24T18:00&land=BY` mit `&alert=1`, `&page=1`, `&secs=…`; `&off=1`
 
 ## 9. Schnittstellen
 
@@ -800,6 +880,7 @@ flowchart LR
 - GitHub REST-API (nur lesend) und GitHub Releases (Update-Hinweis, Tag-Präfix `v`)
 - LRCLIB (Songtexte, ohne Konto)
 - Last.fm (Scrobbling mit eigenem API-Schlüssel)
+- OpenHolidays (Schulferien, ohne Konto; erfährt nur das Bundesland, höchstens einmal im Monat)
 
 ---
 
@@ -853,10 +934,11 @@ flowchart LR
 - Keine eigenen Server, keine Telemetrie
 - Lokale API nur auf `localhost`; Aufrufe aus Webseiten im Browser werden abgelehnt
 - Erweiterungen laufen nur nach Einschalten in den Einstellungen
-- **Verschlüsselt (DPAPI):** KI-Schlüssel, To-Do-Token, Kalender-Adressen
-- **Unverschlüsselt** in `einstellungen.json`: Spotify- und Discord-Tokens, Discord-Client-Secret (offener Punkt)
-- Zwischenablage-Verlauf nur im Arbeitsspeicher, passwortähnliche Einträge verdeckt
+- **Verschlüsselt (DPAPI):** KI-Schlüssel, To-Do-Token, Kalender-Adressen, Tokens und Schlüssel von Spotify, Discord, Teams, GitHub und Last.fm
+- Zwischenablage-Verlauf nur im Arbeitsspeicher (`ClipGuard`): von Passwort-Managern Markiertes wird weder gezeigt noch aufgehoben (`ExcludeClipboardContentFromMonitorProcessing`, `Clipboard Viewer Ignore`, `CanIncludeInClipboardHistory` = 0), passwortähnliche Einträge sind verdeckt
 - Nachrichten-Verlauf nur im Arbeitsspeicher; gespeichert werden nur App- und Gerätenamen für die Farblisten (`SeenApps`, `SeenDevices`)
+- Geschlummerte Hinweise verschlüsselt (DPAPI) im Datenordner, der Verlauf von heute nur im Arbeitsspeicher
+- Sicherungsdatei ohne Zugänge, Adressen, Orte und Verläufe; Namen aus „Meine Tage“ nur auf Wunsch
 - Wetter: nur Ortsname bzw. ungefähre Koordinaten an Open-Meteo
 - Demo-Modus (`/demo`) für Aufnahmen ohne private Medien-Titel
 
@@ -866,6 +948,9 @@ flowchart LR
 
 - **Vollbild-Erkennung:** maximierte Fenster ohne Titelleiste (Electron: Claude, Discord, VS Code) gelten nicht als Vollbild
 - **Einstellungen:** sicher gespeichert (Hilfsdatei → Austausch, vorige Fassung `.bak`); kaputte Datei → `.bak` laden, kaputte als `.bad`
+- **Lokale API** (`LocalApi`): jede Anfrage läuft für sich, Befehle bleiben auf dem Oberflächen-Thread. Inhalt höchstens 16 MB und 5 s Wartezeit (sonst 408); Ereignisse der Reihe nach, wer 3 s nicht liest, wird getrennt; alle 30 s ein Lebenszeichen
+- **Ohne Internet:** Wetter wartet 1, 2, 4, 8, dann 15 Minuten, Spotify 5 bis 120 Sekunden; meldet Windows das Netzwerk zurück, wird sofort gefragt
+- **Update** (`AppUpdate`): MZ-Kopf, Größe und Prüfsumme aus `SHA256SUMS.txt` müssen stimmen. Die vorige EXE bleibt 14 Tage als `.alt`; der Knopf in den Einstellungen tauscht beide, die verlassene Version wird nicht von selbst wieder angeboten (`UpdateSkipped`)
 - **Windows-Mitteilungen:** Lesefehler übersprungen; nach Fehlern Neuverbindung mit wachsendem Abstand (30 s … 10 min)
 - **Discord:** normales Trennen nicht im Fehlerprotokoll, erneuter Versuch; nur echter CLOSE-Rahmen = „abgelehnt“
 - **Claude:** Esc zählt nur als neueste Nutzer-Zeile; Prozessregel nur, wenn während der Aufgabe ein `claude`-Prozess lief; Antippen von „fertig“ pinnt 30 s
@@ -889,6 +974,7 @@ flowchart LR
   - `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none`
   - ca. 78 MB, läuft ohne .NET
   - baut der GitHub-Workflow „Windows-EXE“ (`.github/workflows/windows-release.yml`) bei einem Tag `v…` und hängt sie samt `SHA256SUMS.txt` an das Release
+- **Automatische Prüfungen:** `Skripte\Pruefen.bat` → `dotnet run` im Ordner `Tests/Pruefung`, Rückgabe 0 = in Ordnung. Eigenes Projekt ohne fremde Pakete, eigener Datenordner und Port 7896. Der Workflow „Pruefung“ (`.github/workflows/pruefung.yml`) startet sie bei jedem Push und Pull Request
 - **Autostart:** Einstellungen → System → Mit Windows starten (`HKCU\…\Run`)
 - **Releases:**
   - v1.0.0 – erste EXE
@@ -916,7 +1002,10 @@ flowchart LR
   - `laptop.gif` – Energiemodus, Bildschirm verbunden, Flugmodus (15 s)
   - `clean-modus.gif` – Stil-Test erst Standard, dann Clean (15 s)
   - `design-pro.gif` – „Pro testen“: große Island mit Icon-Leiste, Timer mit Verlaufsbalken (11 s)
-- **Verwendung:** README (Abschnitte „Notch und Stile“ und „Laden, Laptop, WLAN und Notch“) und Beispiel-Karten der Einstellungen (Allgemein: Notch, Ecke, Pro; Animationen: Licht-Effekte, Lichtring, Clean, Laden; Laptop: Laptop, Laden)
+  - `ringe.gif`, `hinweise-im-kreis.gif`, `winter.gif`, `weihnachten.gif`, `halloween.gif`, `geburtstag.gif`, `silvester.gif`, `schlummern.gif`, `hinweise-seite.gif`, `freie-tage.gif` – Neues in 2.6, nur für das README (in der `.csproj` von der EXE ausgenommen)
+- **Aufnahme-Route:** `record&file=…&secs=…&w=…&h=…&scale=…&fps=…&dx=…` (`dx` schiebt den Ausschnitt nach rechts); Schnee, Lichter und Feuerwerk aus dem Effekt-Fenster sind mit im Bild
+- **Kopf des README:** `kopf.svg`, reine SVG-Animation ohne Skript, mit derselben Feder wie die Island; bei „Bewegung verringern“ zeigt das README stattdessen `banner.png`. `vorschaubild.png` (1280 × 640) ist das Bild für geteilte Links
+- **Verwendung:** README und Einstellungen; README (Abschnitte „Licht-Effekte, Notch und Stile“ und „Laden, Laptop und WLAN“) und Beispiel-Karten der Einstellungen (Allgemein: Notch, Ecke, Pro; Animationen: Licht-Effekte, Lichtring, Clean, Laden; Laptop: Laptop, Laden)
 
 ---
 
@@ -927,7 +1016,8 @@ DynamicIsland/
 ├─ Program.cs              Einstieg, Einzelinstanz, Fehlerprotokoll
 ├─ Ui.cs                   Design-Bausteine, Farben, Federanimation, TextBoost, BatteryIcon (Lade-Animation)
 ├─ Fenster/                die beiden Fenster und ihre Teile (partial class)
-│  ├─ IslandWindow.cs      Fenster, Layout, Gesten, Takt, Menüs, Ereignisse, API-Routen
+│  ├─ IslandWindow.cs      Fenster, Layout, Gesten, Takt, Menüs, Ereignisse
+│  ├─ ApiRouten.cs         Befehle der lokalen API und Test-Routen
 │  ├─ SetupWindow.cs       Einstellungsfenster
 │  ├─ Arbeit.cs, SetupArbeit.cs  GitHub, Fokus, System (Island bzw. Einstellungen)
 │  ├─ AlertStack.cs        mehrere Hinweise gleichzeitig (Pillen unter der Island)
@@ -936,6 +1026,13 @@ DynamicIsland/
 │  ├─ GrosserPlayer.cs     Großer Player: Bühne, Songtext über die ganze Breite, Reiter
 │  ├─ Songtexte.cs         Songtexte in Player und Pille
 │  ├─ Farben.cs, SetupFarben.cs  Farbschemata: Licht im Verlauf, Leuchtrand beim Warten, Einstellungen
+│  ├─ Ringe.cs, SetupRinge.cs   Rangfolge, mehrere Ringe neben der Island, Einstellungsseite
+│  ├─ Jahreszeiten.cs, SetupJahreszeiten.cs  Takt, Silvester, eigene Tage, Einstellungsseite (Kalender: Services/Festtage.cs)
+│  ├─ Bewegung.cs               Bewegungsregeln für Island und Kreise (Größe, Hereingleiten, Zoom, Licht-Bühne)
+│  ├─ Kreise.cs                 Inhalt der Kreise, Hinweise im Kreis (Regeln: Services/Kreishinweise.cs)
+│  ├─ Hinweise.cs               Schlummern und Verlauf (Regeln und Speicher: Services/Schlummern.cs)
+│  ├─ FreieTage.cs, SetupFreieTage.cs  Ring und Hinweis „Morgen frei“, Einstellungen (Rechnung: Services/FreieTage.cs)
+│  ├─ SetupSicherung.cs         Einstellungen speichern und laden (Inhalt: Services/Sicherung.cs)
 │  ├─ Extras.cs, SetupExtras.cs  Version 2.5: Countdown, Regenwarnung, Aufs Handy, Rand im Verlauf
 │  ├─ Farbwaehler.cs, SetupVerlaeufe.cs  Freier Farbwähler und Seite „Farbverläufe“
 │  └─ Sparsam.cs           Fensterhöhe eingeklappt (sparsam zeichnen)
@@ -946,12 +1043,15 @@ DynamicIsland/
 │  ├─ GifView.cs           GIF-Player für die Beispiel-Karten der Einstellungen
 │  ├─ GifRecorder.cs       GIF-Aufnahme der Island (Test-Route record)
 │  ├─ Farbschemata.cs      Farbschemata und Warte-Animationen (Balken, Punkte, Text, Polarlicht)
+│  ├─ Jahreszeiten.cs           Schnee, Lichter, Kerzen, Feuerwerk (eigenes Fenster über der Island)
 │  └─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
 ├─ Tests/                  Vorführungen und Prüfungen über Test-Routen
 │  ├─ AppleDesignTest.cs   Apple Design Test (Regeln prüfen, Federn live messen)
-│  └─ FluidDemo.cs         Apple-Gesten vorführen (Test-Route fluid)
+│  ├─ FluidDemo.cs         Apple-Gesten vorführen (Test-Route fluid)
+│  └─ Pruefung/            automatische Prüfungen (eigenes Projekt)
 ├─ Skripte/
 │  ├─ Starten.bat          bauen (Release) und starten
+│  ├─ Pruefen.bat          automatische Prüfungen
 │  └─ Als-EXE-bauen.bat    einzelne EXE nach „Fertige App“
 ├─ Activities/
 │  ├─ Activity.cs          Basisklasse + GenericActivity
@@ -978,7 +1078,7 @@ DynamicIsland/
 │  ├─ Companions.cs        eigene Begleiter statt Katzen (Pakete, Beispiel „Wüste“)
 │  ├─ GitHubActivity.cs, FocusActivity.cs, SystemActivity.cs
 │  ├─ TerminalActivity.cs, ConvertActivity.cs, MirrorActivity.cs, PrompterActivity.cs
-│  ├─ IntroActivity.cs     Einführung (15 Kapitel, Übergänge, Finale)
+│  ├─ IntroActivity.cs     Einführung (16 Kapitel, Übergänge, Finale)
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs

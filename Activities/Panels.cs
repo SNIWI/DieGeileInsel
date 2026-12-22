@@ -481,6 +481,8 @@ namespace DynamicIsland
             new DashTile { Key = "terminal",   Label = "Terminal",      Glyph = TerminalActivity.Glyph, Tint = TerminalActivity.Tint, Run = h => h.ShowTerminal(true) },
             new DashTile { Key = "mirror",     Label = "Spiegel",       Glyph = MirrorActivity.Glyph,   Tint = MirrorActivity.Tint,   Run = h => h.ShowMirror() },
             new DashTile { Key = "countdown",  Label = "Countdown",     Glyph = Countdowns.Glyph, Tint = Countdowns.Tint, Run = h => h.ShowCountdown() },
+            new DashTile { Key = "hints",      Label = "Hinweise",      Glyph = HintsActivity.Glyph, Tint = HintsActivity.Tint, Run = h => h.ShowHints() },
+            new DashTile { Key = "freedays",   Label = "Freie Tage",    Glyph = FreeDaysActivity.Glyph, Tint = FreeDaysActivity.Tint, Run = h => h.ShowFreeDays() },
             new DashTile { Key = "prompter",   Label = "Teleprompter",  Glyph = PrompterActivity.Glyph, Tint = PrompterActivity.Tint, Run = h => h.ShowPrompter() },
             new DashTile { Key = "calendar",  Label = "Kalender",      Glyph = "\uE787", Tint = Ui.Red,    Run = h => h.ShowCalendar() },
             new DashTile { Key = "ai",         Label = "KI-Chat",        Glyph = "\uE8BD", Tint = Ui.Purple, Run = h => h.ShowAi(true) },

@@ -13,7 +13,7 @@ using System.Windows.Threading;
 namespace DynamicIsland
 {
     /// <summary>
-    /// Große Einführung: 15 Kapitel nach Wichtigkeit, die Island so groß wie der Bildschirm erlaubt.
+    /// Große Einführung: 16 Kapitel nach Wichtigkeit, die Island so groß wie der Bildschirm erlaubt.
     /// Bühnen-Kapitel zeigen echte Seiten mit Beispieldaten (links) und die Erklärung (rechts);
     /// Live-Kapitel lassen die Island zusammenschnurren und spielen echte Hinweise und Animationen ab.
     /// Spannungsbogen: ruhiger Auftakt, Wechsel von Aufklappen, Schrumpfen, Fallen, Teilen – vor dem Finale Stille,
@@ -49,6 +49,9 @@ namespace DynamicIsland
             new Chapter { Key = "alerts", Title = "Hinweise und Animationen", Sub = "Jeder Hinweis bekommt seine eigene Bewegung.",
                 Points = new[] { "Nachricht mit App-Logo", "Laden mit Akkufüllung und Blitz", "Lichtring um die Insel", "Mehrere Hinweise gleichzeitig" },
                 Tint = Ui.Orange, Seconds = 15, Enter = "flip", Visual = i => i.AlertsLive() },
+            new Chapter { Key = "rings", Title = "Ringe und Rangfolge", Sub = "Läuft mehreres gleichzeitig, bekommt alles seinen Platz.",
+                Points = new[] { "Das Wichtigste in der Insel, bis zu 8 kleine Ringe daneben", "Drüberfahren zeigt mehr, Antippen holt es nach vorn", "Hinweise gehen im passenden Ring auf", "Rangfolge, Seite und Stil stellst du selbst ein" },
+                Tint = FocusActivity.Tint, Seconds = 21, Enter = "drop", Visual = i => i.RingsLive() },
             new Chapter { Key = "claude", Title = "Claude Code", Sub = "Sieh, woran Claude gerade arbeitet – und wann es dich braucht.",
                 Points = new[] { "Laufzeit und aktuelles Werkzeug", "„Fertig“-Meldung mit Lichteffekt", "Nutzungs-Limits im Blick", "Büro: alle Agenten als Figuren" },
                 Tint = Logos.ClaudeOrange, Seconds = 8, Enter = "zoom", Visual = i => i.RealPage("office", Logos.ClaudeOrange) },
@@ -141,7 +144,7 @@ namespace DynamicIsland
             col.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             col.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            // oben: Fortschritt aus 15 Strichen + Kapitel
+            // oben: Fortschritt, ein Strich pro Kapitel, + Kapitel
             var top = new StackPanel();
             int n = single ? 1 : Chapters.Length;
             progress = new UniformGrid { Rows = 1, Columns = n, Height = 4 };
@@ -928,6 +931,194 @@ namespace DynamicIsland
             At(3.4, () => DeskShow(d, new GenericActivity { Banner = true, Glyph = "", Accent = Ui.Green, Title = "Antwort gesendet", Subtitle = "„Bin um 8 da!“" }, "Antworten direkt in der Insel"));
             At(6.0, () => DeskShow(d, new GenericActivity { Banner = true, IconFactory = s => Logos.Discord(s), Accent = Logos.DiscordBlurple, Title = "Luca · Discord", Subtitle = "Kommst du heute noch online?" }, "Jede App mit eigenem Logo"));
             At(8.6, () => { DeskShow(d, new GenericActivity { Banner = true, Glyph = "", Accent = Ui.Green, Title = "Mama", Subtitle = "Eingehender Anruf", RightFactory = CallButtons, CompactW = 380 }, "Anruf annehmen oder ablehnen"); DeskRing(d, true); });
+            return d.Root;
+        }
+
+        // ------------------------------------------------------------------ Ringe neben der Insel
+
+        /// <summary>Nachgebauter Ring auf dem kleinen Bildschirm (Aussehen wie RingView in Fenster/Ringe.cs).</summary>
+        sealed class MiniRing
+        {
+            public Border Box;
+            public Grid Content;
+            public Func<FrameworkElement> Small;
+            public FrameworkElement Icon, Text;   // der kleine Ring steht immer links, der Text blendet daneben ein und aus
+        }
+
+        MiniRing NewRing(Color color, double fill, Func<FrameworkElement> inner)
+        {
+            var r = new MiniRing
+            {
+                Content = new Grid { ClipToBounds = true },
+                Small = () =>
+                {
+                    if (fill <= 0) return Center(inner());   // „+3“ ohne Bogen
+                    var t = new TimerRing(28, 2.6, color);
+                    t.Set(fill, false);
+                    t.Children.Add(Center(inner()));
+                    return Center(t);
+                }
+            };
+            RingIcon(r, r.Small());
+            r.Box = new Border { Background = Brushes.Black, CornerRadius = new CornerRadius(18), Width = 0, Height = 36, Opacity = 0, Child = r.Content };
+            return r;
+        }
+
+        void RingSize(MiniRing r, double w, double op, Thickness margin, Action done = null)
+        {
+            // dieselben Regeln wie beim echten Kreis (Fenster/Bewegung.cs)
+            bool smooth = Ui.Clean || w <= 36;
+            IEasingFunction soft = IslandWindow.ShapeMotion.SmoothEase;
+            var a = new DoubleAnimation(w, Ms(IslandWindow.ShapeMotion.Ms(smooth))) { EasingFunction = smooth ? soft : new SpringEase() };
+            if (done != null) a.Completed += (s, e) => done();
+            r.Box.BeginAnimation(FrameworkElement.WidthProperty, a);
+            r.Box.BeginAnimation(FrameworkElement.MarginProperty, new ThicknessAnimation(margin, Ms(IslandWindow.ShapeMotion.Ms(true))) { EasingFunction = soft });
+            r.Box.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(op, Ms(220)));
+        }
+
+        /// <summary>Ring erscheint auf einer Seite; at = Platz von links in dieser Gruppe (-1 = außen rechts).</summary>
+        void RingIn(StackPanel side, MiniRing r, bool left, int at = -1)
+        {
+            if (r.Box.Parent is Panel p) p.Children.Remove(r.Box);
+            r.Box.BeginAnimation(FrameworkElement.WidthProperty, null);
+            if (at < 0) side.Children.Add(r.Box); else side.Children.Insert(at, r.Box);
+            RingSize(r, 36, 1, left ? new Thickness(0, 0, 6, 0) : new Thickness(6, 0, 0, 0));
+        }
+
+        void RingOut(MiniRing r, Action done = null) => RingSize(r, 0, 0, new Thickness(0), () =>
+        {
+            if (r.Box.Parent is Panel p) p.Children.Remove(r.Box);
+            done?.Invoke();
+        });
+
+        void FadeAway(MiniRing r, FrameworkElement el, double ms)
+        {
+            if (el == null) return;
+            var a = new DoubleAnimation(0, Ms(ms));
+            a.Completed += (s, e) => r.Content.Children.Remove(el);
+            el.BeginAnimation(UIElement.OpacityProperty, a);
+        }
+
+        /// <summary>Zeichen des Rings tauschen (steht links an fester Stelle).</summary>
+        void RingIcon(MiniRing r, FrameworkElement el)
+        {
+            var slot = new Grid { Width = 36, HorizontalAlignment = HorizontalAlignment.Left };
+            slot.Children.Add(el);
+            FadeAway(r, r.Icon, 200);
+            r.Content.Children.Add(slot);
+            if (r.Icon != null) slot.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Ms(280)));
+            r.Icon = slot;
+        }
+
+        /// <summary>Ring wird breit und zeigt seinen Text.</summary>
+        void RingOpen(MiniRing r, double w, string title, string sub)
+        {
+            var text = Ui.HStack(7, Ui.Text(title, 12.5, Ui.White), Ui.Text(sub, 12.5, Ui.Dim, false));
+            text.Margin = new Thickness(39, 0, 0, 0);
+            text.HorizontalAlignment = HorizontalAlignment.Left;
+            text.VerticalAlignment = VerticalAlignment.Center;
+            r.Text = text;
+            r.Content.Children.Add(text);
+            text.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Ms(280)));
+            RingSize(r, w, 1, new Thickness(6, 0, 0, 0));
+        }
+
+        /// <summary>Wie beim echten Kreis: Der Text blendet aus, der Ring bleibt stehen und die Pille wird schmal.</summary>
+        void RingClose(MiniRing r)
+        {
+            FadeAway(r, r.Text, 110);
+            r.Text = null;
+            r.Box.BeginAnimation(FrameworkElement.WidthProperty, new DoubleAnimation(36, Ms(IslandWindow.ShapeMotion.Ms(true))) { EasingFunction = IslandWindow.ShapeMotion.SmoothEase });
+        }
+
+        /// <summary>Licht um einen Ring, wenn ein Hinweis darin aufgeht.</summary>
+        void RingShine(MiniRing r, Color c)
+        {
+            var turn = new RotateTransform(0, 0.5, 0.5);
+            var light = new Border
+            {
+                CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1.6), IsHitTestVisible = false,
+                BorderBrush = new LinearGradientBrush(new GradientStopCollection { new GradientStop(c, 0), new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.6) }, new Point(0, 0), new Point(1, 1)) { RelativeTransform = turn }
+            };
+            r.Content.Children.Add(light);
+            if (!Calm) turn.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 720, S(2.2)));
+            var a = new DoubleAnimationUsingKeyFrames { Duration = S(2.2) };
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.15)));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.75)));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
+            a.Completed += (s, e) => r.Content.Children.Remove(light);
+            light.BeginAnimation(UIElement.OpacityProperty, a);
+        }
+
+        /// <summary>Kapitel „Ringe“: auftauchen, breit werden, Hinweis im Ring, Seite wechseln, Rangfolge tauschen, „+3“.</summary>
+        FrameworkElement RingsLive()
+        {
+            var d = MakeDesk(FocusActivity.Tint);
+            // Insel in eine Reihe setzen: links Ringe, Insel, rechts Ringe
+            var col = (StackPanel)d.Box.Parent;
+            col.Children.Remove(d.Box);
+            d.Box.Margin = new Thickness(0);
+            StackPanel Side() => new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+            var left = Side();
+            var right = Side();
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
+            row.Children.Add(left); row.Children.Add(d.Box); row.Children.Add(right);
+            col.Children.Insert(0, row);
+
+            const string music = "\uE8D6";
+            string timer = G("timer", "\uE916");
+            MiniRing GlyphRing(string glyph, Color c, double fill) => NewRing(c, fill, () => Ui.Glyph(glyph, 12, Ui.Br(c)));
+            MiniRing TextRing(string text, Color c, double fill) => NewRing(c, fill, () => Ui.Text(text, 11, Ui.White, true, true));
+            var claude = TextRing("4m", Logos.ClaudeOrange, 0.35);
+            var pizza = GlyphRing(timer, Ui.Orange, 0.6);
+            var focus = GlyphRing(FocusActivity.Glyph, FocusActivity.Tint, 0.8);
+            var holiday = TextRing("3", Countdowns.Tint, 0.12);
+            var song = GlyphRing(music, Ui.Pink, 0.45);
+            var more = TextRing("+3", Colors.White, 0);
+            void Say(string text) { d.Label.Text = text; Rise(d.Label, 0, 10); }
+
+            At(0.6, () => DeskShow(d, new GenericActivity { Glyph = music, Accent = Ui.Pink, LeftText = "Musik", RightFactory = () => Ui.Text("1:31", 13.5, Ui.Br(Ui.Pink), true, true), CompactW = 140 }, "Das Wichtigste steht in der Insel"));
+            At(2.6, () => { Say("Der Rest wird zu kleinen Ringen"); RingIn(right, claude, false); });
+            At(3.0, () => RingIn(right, pizza, false));
+            At(3.4, () => RingIn(right, focus, false));
+            At(3.8, () => RingIn(right, holiday, false));
+
+            At(6.0, () =>
+            {
+                Say("Drüberfahren zeigt mehr");
+                RingOpen(holiday, 138, "Urlaub", "3 Tage");
+            });
+            At(8.2, () => RingClose(holiday));
+
+            At(9.0, () =>
+            {
+                // Claude ist fertig: der Hinweis geht in seinem Ring auf, die Insel bleibt ruhig
+                Say("Hinweise gehen im passenden Ring auf");
+                var done = new TimerRing(28, 2.6, Logos.ClaudeOrange);
+                done.Set(1, false);
+                done.Children.Add(Center(Ui.Text("✓", 12, Ui.Br(Logos.ClaudeOrange))));
+                RingIcon(claude, Center(done));
+                RingOpen(claude, 146, "Claude ist fertig", "");
+                RingShine(claude, Logos.ClaudeOrange);
+            });
+            At(12.0, () => RingClose(claude));
+
+            At(12.8, () =>
+            {
+                Say("Rechts, links oder abwechselnd");
+                RingOut(pizza, () => RingIn(left, pizza, true));
+                At(0.35, () => RingOut(holiday, () => RingIn(left, holiday, true, 0)));
+            });
+
+            At(15.6, () =>
+            {
+                // Timer rückt in die Insel, die Musik wird zum Ring
+                DeskShow(d, new GenericActivity { Glyph = timer, Accent = Ui.Orange, LeftText = "Pizza", RightFactory = () => Ui.Text("4:12", 13.5, Ui.Br(Ui.Orange), true, true), CompactW = 140 }, "Du bestimmst die Rangfolge");
+                RingOut(pizza, () => RingIn(left, song, true));
+            });
+
+            At(18.0, () => { Say("Zu viel auf einmal? Der letzte Ring zählt den Rest"); RingIn(right, more, false); });
             return d.Root;
         }
 

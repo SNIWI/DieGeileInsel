@@ -23,7 +23,10 @@ namespace DynamicIsland
         public static readonly int Port = int.TryParse(Environment.GetEnvironmentVariable("INSEL_API_PORT"), out var p) && p > 0 ? p : 7843;
         HttpListener listener;
         readonly List<HttpListenerResponse> streams = new List<HttpListenerResponse>();
-        readonly object sendLock = new object();
+        Task sending = Task.CompletedTask;   // Ereignisse nacheinander, in der Reihenfolge, in der sie passiert sind
+        System.Threading.Timer beat;
+        const int BodyMax = 16 * 1024 * 1024;   // die Claude-Hooks schicken manchmal ganze Dateien mit
+        static readonly TimeSpan BodyWait = TimeSpan.FromSeconds(5), SendWait = TimeSpan.FromSeconds(3);
 
         public bool Running => listener != null && listener.IsListening;
 
@@ -43,6 +46,8 @@ namespace DynamicIsland
                 GeilerPlayer.Api = this;
                 GeilerPlayer.Ui = System.Threading.SynchronizationContext.Current;
                 _ = Loop(handler);
+                // Lebenszeichen: getrennte Erweiterungen fallen so auch ohne Ereignis auf
+                beat = new System.Threading.Timer(_ => Push(Encoding.UTF8.GetBytes(": da\n\n")), null, 30000, 30000);
             }
             catch (Exception ex)
             {
@@ -57,8 +62,22 @@ namespace DynamicIsland
             {
                 HttpListenerContext ctx;
                 try { ctx = await listener.GetContextAsync(); }
-                catch { return; }
+                catch (Exception ex)
+                {
+                    if (listener == null || !listener.IsListening) return;   // beendet
+                    Program.Log(ex);
+                    await Task.Delay(200);   // einzelne kaputte Verbindung: weiter zuhören
+                    continue;
+                }
+                _ = Serve(ctx, handler);   // nicht abwarten: eine hängende Verbindung hält die anderen nicht auf
+            }
+        }
 
+        /// <summary>Eine Anfrage beantworten (läuft auf dem Oberflächen-Thread; nur das Lesen wartet nebenbei).</summary>
+        async Task Serve(HttpListenerContext ctx, Action<string, NameValueCollection, string> handler)
+        {
+            try
+            {
                 // Aufrufe aus Webseiten im Browser ablehnen (sonst könnte jede Seite Pillen setzen oder mitlesen);
                 // Skripte, curl und PowerShell schicken diesen Kopf nicht
                 string site = ctx.Request.Headers["Sec-Fetch-Site"];
@@ -72,16 +91,16 @@ namespace DynamicIsland
                     if (ctx.Request.HttpMethod == "OPTIONS")
                     {
                         ctx.Response.AddHeader("Access-Control-Allow-Methods", "GET");
-                        try { ctx.Response.StatusCode = 204; ctx.Response.Close(); } catch { }
-                        continue;
+                        Refuse(ctx, 204);
+                        return;
                     }
                 }
                 else if (!string.IsNullOrEmpty(site) && site != "none")
                 {
-                    try { ctx.Response.StatusCode = 403; ctx.Response.Close(); } catch { }
-                    continue;
+                    Refuse(ctx, 403);
+                    return;
                 }
-                if (path.StartsWith("/events")) { OpenStream(ctx.Response); continue; }
+                if (path.StartsWith("/events")) { OpenStream(ctx.Response); return; }
 
                 string reply = "ok", type = "text/plain; charset=utf-8";
                 try
@@ -89,8 +108,10 @@ namespace DynamicIsland
                     // POST-Inhalt (z. B. JSON von den Claude-Code-Hooks) mitgeben
                     string body = "";
                     if (ctx.Request.HasEntityBody)
-                        using (var r = new System.IO.StreamReader(ctx.Request.InputStream, Encoding.UTF8))
-                            body = await r.ReadToEndAsync();
+                    {
+                        body = await ReadBody(ctx.Request);
+                        if (body == null) { Refuse(ctx, 408); return; }
+                    }
                     if (path == "/player") GeilerPlayer.Handle(ctx.Request.QueryString);
                     else if (path.StartsWith("/test") && ctx.Request.QueryString["event"] == "geilerplayer") GeilerPlayer.Demo(ctx.Request.QueryString["off"] == null);   // Lyrics-Zeile im Spotify-Player vorführen (off=1 beendet)
                     else
@@ -106,11 +127,35 @@ namespace DynamicIsland
                 {
                     var bytes = Encoding.UTF8.GetBytes(reply);
                     ctx.Response.ContentType = type;
-                    ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                    await ctx.Response.OutputStream.WriteAsync(bytes, 0, bytes.Length).WaitAsync(SendWait);
                     ctx.Response.Close();
                 }
-                catch { }
+                catch { try { ctx.Response.Abort(); } catch { } }
             }
+            catch (Exception ex) { Program.Log(ex); try { ctx.Response.Abort(); } catch { } }
+        }
+
+        static void Refuse(HttpListenerContext ctx, int code) { try { ctx.Response.StatusCode = code; ctx.Response.Close(); } catch { } }
+
+        /// <summary>Inhalt lesen; null = kommt nicht rechtzeitig oder ist zu groß.</summary>
+        static async Task<string> ReadBody(HttpListenerRequest req)
+        {
+            if (req.ContentLength64 > BodyMax) return null;
+            var ms = new System.IO.MemoryStream();
+            var buf = new byte[32 * 1024];
+            try
+            {
+                int n;
+                while ((n = await req.InputStream.ReadAsync(buf, 0, buf.Length).WaitAsync(BodyWait)) > 0)
+                {
+                    ms.Write(buf, 0, n);
+                    if (ms.Length > BodyMax) return null;
+                }
+            }
+            catch (TimeoutException) { return null; }
+            var data = ms.ToArray();
+            int skip = data.Length >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF ? 3 : 0;   // UTF-8-Kennung am Anfang
+            return Encoding.UTF8.GetString(data, skip, data.Length - skip);
         }
 
         void OpenStream(HttpListenerResponse res)
@@ -131,29 +176,42 @@ namespace DynamicIsland
         /// <summary>Ereignis an alle verbundenen Ströme senden: „event: typ“ und die Daten als JSON.</summary>
         public void Broadcast(string type, object data)
         {
-            HttpListenerResponse[] targets;
-            lock (streams) { if (streams.Count == 0) return; targets = streams.ToArray(); }
+            if (!HasListeners) return;
             byte[] bytes;
             try { bytes = Encoding.UTF8.GetBytes("event: " + type + "\ndata: " + JsonSerializer.Serialize(data) + "\n\n"); }
             catch (Exception ex) { Program.Log(ex); return; }
-            _ = Task.Run(() =>
+            Push(bytes);
+        }
+
+        /// <summary>An alle Ströme schicken. Wer nicht mehr liest, fliegt nach 3 Sekunden raus, statt die anderen aufzuhalten.</summary>
+        void Push(byte[] bytes)
+        {
+            lock (streams)
             {
-                lock (sendLock)   // Ereignisse nicht ineinander schreiben
-                foreach (var r in targets)
-                {
-                    try { r.OutputStream.Write(bytes, 0, bytes.Length); r.OutputStream.Flush(); }
-                    catch
-                    {
-                        lock (streams) streams.Remove(r);
-                        try { r.Abort(); } catch { }
-                    }
-                }
-            });
+                if (streams.Count == 0) return;
+                var targets = streams.ToArray();
+                sending = sending.ContinueWith(_ => Task.WhenAll(System.Linq.Enumerable.Select(targets, r => SendTo(r, bytes))), TaskScheduler.Default).Unwrap();
+            }
+        }
+
+        async Task SendTo(HttpListenerResponse r, byte[] bytes)
+        {
+            try
+            {
+                await r.OutputStream.WriteAsync(bytes, 0, bytes.Length).WaitAsync(SendWait);
+                await r.OutputStream.FlushAsync().WaitAsync(SendWait);
+            }
+            catch
+            {
+                lock (streams) streams.Remove(r);
+                try { r.Abort(); } catch { }
+            }
         }
 
         public void Stop()
         {
             if (GeilerPlayer.Api == this) GeilerPlayer.Api = null;
+            beat?.Dispose(); beat = null;
             lock (streams)
             {
                 foreach (var r in streams) { try { r.Abort(); } catch { } }

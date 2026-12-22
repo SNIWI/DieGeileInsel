@@ -732,7 +732,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         }
 
         // Steht auch in der Leerlauf-Pille: Uhrzeit links, Wetter (oder Akku/Datum) rechts
-        public override double CompactWidth => 200;
+        public override double CompactWidth => host.SeasonGreeting is string g ? Math.Max(200, 84 + g.Length * 7.4) : 200;
 
         Border wIcon;
         string wKey;
@@ -757,7 +757,12 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             var st = host.Settings;
             time.Text = ClockFormat.Time(st, now);
             var w = host.Weather;
-            if (w != null && w.HasData && st.WeatherEnabled)
+            if (host.SeasonGreeting is string hello)   // „Frohe Weihnachten“ (Jahreszeiten.cs)
+            {
+                wIcon.Visibility = Visibility.Collapsed;
+                right.Text = hello;
+            }
+            else if (w != null && w.HasData && st.WeatherEnabled)
             {
                 wIcon.Visibility = Visibility.Visible;
                 // farbiges Symbol – nur neu zeichnen, wenn sich das Wetter ändert

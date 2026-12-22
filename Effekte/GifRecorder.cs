@@ -31,9 +31,10 @@ namespace DynamicIsland
         public static bool AnyRunning;
 
         readonly Rect region;
+        readonly Action<DrawingContext> over;   // zeichnet Zusatzfenster darüber (Schnee, Feuerwerk), Ursprung = Ausschnitt
 
         /// <summary>region = aufzunehmender Ausschnitt in Einheiten von <paramref name="target"/> (DIP).</summary>
-        public GifRecorder(FrameworkElement target, double scale, Rect region) { this.target = target; this.scale = scale; this.region = region; }
+        public GifRecorder(FrameworkElement target, double scale, Rect region, Action<DrawingContext> over = null) { this.target = target; this.scale = scale; this.region = region; this.over = over; }
 
         /// <summary>Aufnahme starten; nach <paramref name="secs"/> Sekunden wird <paramref name="file"/> geschrieben.</summary>
         public void Start(double secs, string file, int fps = 20, int width = 860, Action<string> done = null)
@@ -85,6 +86,7 @@ namespace DynamicIsland
                     ViewportUnits = BrushMappingMode.Absolute, Viewport = r, Stretch = Stretch.Fill
                 };
                 dc.DrawRectangle(vb, null, r);
+                over?.Invoke(dc);
             }
             bmp.Render(dv);
             var px = new byte[w * h * 4];
@@ -132,6 +134,8 @@ namespace DynamicIsland
                         hist[(px[i + 2] >> 3) << 10 | (px[i + 1] >> 3) << 5 | (px[i] >> 3)]++;
                     }
             hist[(bgR >> 3) << 10 | (bgG >> 3) << 5 | (bgB >> 3)] += 1000;
+            // Hintergrund und Schwarz füllen fast das ganze Bild: gedämpft zählen, sonst bekommen Text, Ringe und Katzen zu wenige Farben ab
+            for (int i = 0; i < hist.Length; i++) if (hist[i] > 0) hist[i] = 1 + (int)Math.Pow(hist[i], 0.4);
             var palette = MedianCut(hist, 254);
             palette.Insert(0, Background);          // Index 0 = Hintergrund
             while (palette.Count < 256) palette.Add(Colors.Black);
