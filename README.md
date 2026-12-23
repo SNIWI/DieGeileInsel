@@ -64,7 +64,7 @@
 ## Neu in 2.6
 
 > [!NOTE]
-> Version 2.6 ist fertig gebaut, aber noch nicht veröffentlicht. Der Download enthält noch 2.5.0. Wer nicht warten will, baut sie [aus dem Quellcode](#loslegen).
+> Die Neuheiten aus 2.6 gibt es vorerst nur unter Windows. Linux, macOS und Android stehen bei 2.5.0.
 
 ### Claude-Büro in Pixel-Art
 

@@ -2,7 +2,9 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.6.0] – 23.12.2026
+
+Diese Version gibt es für Windows (Tag `v2.6.0`). Linux, macOS und Android bleiben vorerst bei 2.5.0.
 
 ### Neu
 
@@ -20,7 +22,7 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 - **Seite „Hinweise“:** oben, was noch schlummert, darunter alle Hinweise von heute. Antippen zeigt sie noch einmal. Der Verlauf steht nur im Arbeitsspeicher und lässt sich ausschalten.
 - **Einstellungen sichern** (Einstellungen › Allgemein): in eine Datei speichern und auf einem anderen PC laden, nach Bereichen wählbar, mit „Rückgängig“. Passwörter, Zugänge, Kalender-Adressen und Verläufe kommen nie hinein, eigene Tage nur auf Wunsch.
 - **Freie Tage** (Einstellungen › Freie Tage): gesetzliche Feiertage des gewählten Bundeslands, am Vortag ein grüner Ring und um 18 Uhr der Hinweis „Morgen frei · 3 Tage am Stück“. Die Seite zeigt auch mögliche Brückentage und auf Wunsch die Schulferien (OpenHolidays, aus).
-- **Einführung zum Durchklicken im Browser** (`docs/rundgang/`): dreizehn bewegte Folien, auch zum Claude-Büro, erreichbar über den Knopf „Einführung starten“ in der README, sobald GitHub Pages eingeschaltet ist. Läuft ohne fremde Dienste.
+- **Einführung zum Durchklicken im Browser** (`docs/rundgang/`): dreizehn bewegte Folien, auch zum Claude-Büro, erreichbar über den Knopf „Einführung starten“ in der README oder direkt unter [sniwi.github.io/DieGeileInsel/rundgang](https://sniwi.github.io/DieGeileInsel/rundgang/). Läuft ohne fremde Dienste.
 - **Einführung mit neuem Kapitel „Ringe und Rangfolge“** (jetzt 16 Kapitel): Ringe tauchen auf, werden breit, zeigen einen Hinweis, wechseln die Seite und tauschen den Platz mit der Insel. Auch einzeln abspielbar.
 - Test-Route: `rings&n=…&side=right|left|alternate&max=…&hover=1&corner=left|right|center`, `rings&off=1` · `season&key=xmas|nye|…`, `season&own=me|other|hearts|confetti|stars|candle`, `season&date=…`, `season&soon=2`, `season&off=1`, `seasonsnap&path=…` · `office&feast=winter|xmas|nye|halloween|off|auto`
 
