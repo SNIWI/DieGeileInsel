@@ -98,11 +98,20 @@ namespace DynamicIsland
         {
             if (layer.Fireworks == on) return;
             layer.Fireworks = on;
-            double c = Left + Width / 2;
-            Width = on ? 740 : 560; Height = on ? 420 : 250;   // Raketen brauchen Platz
-            if (!double.IsNaN(c)) { Left = c - Width / 2; seen = default; }
+            if (on) Resize(Math.Max(740, room), 420);   // Raketen brauchen Platz; zurück geht es, wenn die letzten Funken weg sind (Tick)
             layer.InvalidateVisual();
-            if (on) Run();
+            Run();
+        }
+
+        const double BaseW = 560;
+        double room = BaseW;   // breite Seiten (Büro, großer Player) brauchen mehr, sonst endet die Schneedecke vor den Ecken
+
+        void Resize(double w, double h)
+        {
+            if (Width == w && Height == h) return;
+            double c = Left + Width / 2;
+            Width = w; Height = h;
+            if (!double.IsNaN(c)) { Left = c - Width / 2; seen = default; }
         }
 
         /// <summary>Fährt die Island gerade weg oder kommt sie zurück?</summary>
@@ -143,6 +152,8 @@ namespace DynamicIsland
         {
             bool same = Same(l.Pill, seen.Pill) && l.Notch == seen.Notch && l.Deco == seen.Deco && l.Busy == seen.Busy && Math.Abs(l.LeftFree - seen.LeftFree) < 0.5;
             if (same && IsVisible && l.Screen == seen.Screen) return;
+            room = l.Pill.Width + 24 <= BaseW ? BaseW : Math.Ceiling((l.Pill.Width + 24) / 200) * 200;   // in Stufen, nicht bei jedem Bild der Bewegung
+            Resize(Height > 300 ? Math.Max(740, room) : room, Height);
             seen = l;
             double x = l.Pill.Left + l.Pill.Width / 2 - Width / 2, y = l.Pill.Top - 14;
             if (double.IsNaN(Left) || Math.Abs(Left - x) > 0.3) Left = x;
@@ -170,6 +181,7 @@ namespace DynamicIsland
             var now = DateTime.Now;
             double dt = Math.Min(0.06, Math.Max(0, (now - last).TotalSeconds));
             last = now;
+            if (!layer.Fireworks && !layer.HasParts) Resize(room, 250);
             AskIsland?.Invoke();
             bool fading = layer.StepDeco(dt);
             bool moving = Moving;

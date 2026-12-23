@@ -29,7 +29,7 @@ namespace DynamicIsland
             public Color? TitleColor;
             public Func<FrameworkElement> Icon;
             public string GlowStyle;
-            public bool Light, Hop, Important, Closing;
+            public bool Light, Hop, Important, Closing, Lit;   // Lit: schon aufgetreten, beim Umzug in einen anderen Kreis nicht noch einmal
             public DateTime Start, OpenAt, Until, CloseEnd;
             public ClaudeState? State;
         }
@@ -58,11 +58,13 @@ namespace DynamicIsland
             if (a is HintAgainActivity again) return shown.OfType<SnoozeRingActivity>().FirstOrDefault(r => r.Hint == again.From);
             switch (kind)
             {
-                case "claude": return shown.OfType<ClaudeActivity>().OrderByDescending(c => c.State != ClaudeState.Working).ThenByDescending(c => c.TaskStart).FirstOrDefault();
-                case "timer": return shown.OfType<TimerActivity>().LastOrDefault(t => t.Finished);
-                case "github": return shown.OfType<CiActivity>().OrderByDescending(c => id.EndsWith("-" + c.Id.Replace("gh-run-", ""))).FirstOrDefault(c => c.Finished);
+                case "claude": return shown.OfType<ClaudeActivity>().Where(c => !ringHints.ContainsKey(c)).OrderByDescending(c => c.State != ClaudeState.Working).ThenByDescending(c => c.TaskStart).FirstOrDefault();
+                case "timer": return shown.OfType<TimerActivity>().LastOrDefault(t => t.Finished && !ringHints.ContainsKey(t) && title.StartsWith(t.Label));
+                case "github": return shown.OfType<CiActivity>().FirstOrDefault(c => c.Finished && id.EndsWith("-" + c.Id.Replace("gh-run-", "")));
                 case "calendar": return shown.OfType<GenericActivity>().FirstOrDefault(g => g.Id.StartsWith("cal-") && g.Title == title);
-                case "download": return shown.OfType<GenericActivity>().Where(g => g.Finished && IsLoadRing(g)).OrderByDescending(g => g.Title == title).FirstOrDefault();
+                case "download":
+                    var loads = shown.OfType<GenericActivity>().Where(g => g.Finished && IsLoadRing(g) && !ringHints.ContainsKey(g)).ToList();
+                    return loads.FirstOrDefault(g => g.Title == title) ?? (loads.Count == 1 ? loads[0] : null);
                 case "days":
                     if (id == "free-tomorrow") return shown.OfType<FreeRingActivity>().FirstOrDefault();
                     string sub = (a as GenericActivity)?.Subtitle ?? "";
@@ -82,6 +84,7 @@ namespace DynamicIsland
             if (!RingKindOn(kind) || fsHidden || IntroRunning || DateTime.Now < ringBypass) return false;
             var owner = FindRingOwner(a, kind);
             if (!RingShown(owner)) return false;
+            if (snoozePick != null && ringHints.TryGetValue(owner, out var open) && open.Source == snoozePick) return false;   // dort wird gerade „10 Min · 1 Std · Morgen“ gewählt
             var look = CopyHint(a);
             if (look == null) return false;
 
@@ -179,6 +182,8 @@ namespace DynamicIsland
             RingHint For(Activity a) => a != null && ringHints.TryGetValue(a, out var h) && !h.Closing && now >= h.OpenAt ? h : null;
             if (bubbleAct != null) bubbleFace.SetHint(For(bubbleAct));
             foreach (var v in ringViews.Values.ToList()) v.Face.SetHint(For(v.Face.Act));
+            slotsR.Clear(); slotsR.AddRange(ringsRight);
+            slotsL.Clear(); slotsL.AddRange(ringsLeft);
         }
 
         /// <summary>Kreis mit Hinweis angetippt: Aktion des Hinweises, sonst wie beim normalen Kreis.</summary>
@@ -209,7 +214,7 @@ namespace DynamicIsland
             if (ringHints.TryGetValue(a, out var old) && !old.Closing && old.State == ClaudeState.Waiting) return;   // meldet sich mehrfach
             string why = a.Action ?? "Wartet auf dich";
             AddForRing(a, new SpotlightActivity(() => Logos.Claude(22, 1, Ui.Yellow), Ui.Yellow, "Claude " + char.ToLower(why[0]) + why.Substring(1), a.Project, 6,
-                () => { pinnedId = a.Id; Relayout(); return true; }) { Host = this, Category = "claudewait", Id = "spotlight-claudewait" });
+                () => { if (OfficeFor(a)) return true; pinnedId = a.Id; Relayout(); return true; }) { Host = this, Category = "claudewait", Id = "spotlight-claudewait" });
         }
 
         bool AddForRing(Activity owner, Activity hint)
@@ -242,7 +247,7 @@ namespace DynamicIsland
             readonly FxStage stage;
             FrameworkElement layer;      // was gerade gilt; ältere Ebenen blenden nur noch aus
             string mode = "min";
-            RingHint lastHint, litHint;
+            RingHint lastHint;
             double targetH = Size;
             bool gone = true, shown;
 
@@ -366,7 +371,7 @@ namespace DynamicIsland
                 Act = a;
                 if (!same)
                 {
-                    Hint = lastHint = litHint = null;
+                    Hint = lastHint = null;
                     stage.Dim();
                     bool was = mode != "min";
                     mode = "min";
@@ -431,16 +436,16 @@ namespace DynamicIsland
 
                 var part = want.Split('|');
                 var was = from.Split('|');
-                bool fresh = litHint != Hint, light = part[1] == "light";
+                bool fresh = !Hint.Lit, moved = !fresh && from == "min", light = part[1] == "light";   // moved: läuft schon, ist nur in diesen Kreis umgezogen
                 // nur der Mond kommt dazu oder geht: Der Text steht schon da und tritt nicht noch einmal auf
                 bool sameText = !fresh && was.Length > 2 && was[1] == part[1] && was[2] != "pick" && part[2] != "pick";
                 double h = part[1] == "big" ? BigH : Size, w = Size;
-                var el = light ? Lamp() : HintView(part[1] == "big", part[2], h, !sameText, out w);
+                var el = light ? Lamp() : HintView(part[1] == "big", part[2], h, !sameText && !moved, out w);
                 Put(el, sameText ? Change.Over : Change.Swap);
                 if (fresh && !light) host.SlideIn(el);
                 Resize(w, h, Ui.AlertMotion != "morph");   // wie die Island: „Tropfen“ federt, alles andere gleitet
-                if (!fresh) return;
-                litHint = Hint;
+                if (!fresh) { if (moved && light && Hint.Important) Shine(Hint, true); return; }
+                Hint.Lit = true;
                 if (!light) host.Morph(stage);
                 Shine(Hint, light);
             }
@@ -454,7 +459,7 @@ namespace DynamicIsland
                 t.Tick += (s, e) =>
                 {
                     if (Hint != h || h.Closing || again && !mode.StartsWith("hint|light")) { t.Stop(); return; }
-                    if (glow) host.Glow(stage, h.Color, h.GlowStyle, h.Cols);
+                    if (glow && !host.tucked && !host.fsHidden) host.Glow(stage, h.Color, h.GlowStyle, h.Cols);
                     if (h.Hop) host.Bounce(stage);
                     if (again) t.Interval = TimeSpan.FromMilliseconds(2300); else t.Stop();
                 };
@@ -509,7 +514,7 @@ namespace DynamicIsland
             FrameworkElement Lamp()
             {
                 var badge = Badge();
-                if (litHint != Hint && !Ui.ReduceMotion)
+                if (!Hint.Lit && !Ui.ReduceMotion)
                 {
                     var scale = new ScaleTransform(1, 1);
                     var turn = new RotateTransform(0);
@@ -602,6 +607,7 @@ namespace DynamicIsland
             if (RingRules.Styles.Contains(q["style"])) Settings.RingHintStyle = q["style"];   // gilt bis zum Neustart
             if (q["on"] != null) Settings.RingHints = q["on"] == "1";
             if (q["main"] != null) Settings.RingHintMain = q["main"].Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (q["hover"] == "1") ringHoverTest = DateTime.Now.AddSeconds(20);
             if (q["hover"] != null) (ringHints.Values.Select(h => FaceOf(h.Owner)).FirstOrDefault(f => f != null) ?? (bubbleAct != null ? bubbleFace : ringViews.Values.FirstOrDefault()?.Face))?.SetOver(q["hover"] == "1");
             if (q["frames"] is string into)
             {
@@ -657,7 +663,7 @@ namespace DynamicIsland
             void Over(double at, bool on)
             {
                 var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(at) };
-                t.Tick += (s, e) => { t.Stop(); if (run == ringDemoRun || !on) FaceOf(a)?.SetOver(on); };
+                t.Tick += (s, e) => { t.Stop(); if (run != ringDemoRun && on) return; ringHoverTest = DateTime.Now.AddSeconds(on ? 4 : 0); FaceOf(a)?.SetOver(on); };
                 t.Start();
             }
             Over(0.9, true); Over(2.4, false);

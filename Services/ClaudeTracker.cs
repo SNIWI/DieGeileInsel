@@ -27,6 +27,9 @@ namespace DynamicIsland
         readonly IslandWindow host;
         readonly Dictionary<string, ClaudeActivity> sessions = new Dictionary<string, ClaudeActivity>();
 
+        /// <summary>Buchführung fürs Büro: alle Chats und ihre Subagents (Buero.cs).</summary>
+        public readonly OfficeBook Office = new OfficeBook();
+
         public ClaudeTracker(IslandWindow host) => this.host = host;
 
         /// <summary>Alle laufenden Sitzungen (für das Büro), älteste zuerst.</summary>
@@ -149,19 +152,30 @@ namespace DynamicIsland
             string sid = Str(j, "session_id");
             if (string.IsNullOrEmpty(sid)) sid = "claude";
             string cwd = Str(j, "cwd");
+            Office.Handle(j, LastEvent);
             sessions.TryGetValue(sid, out var act);
             if (act != null && act.Removed) { sessions.Remove(sid); act = null; }
             string transcript = Str(j, "transcript_path");
+
+            // Ereignisse aus einem Subagent tragen agent_id: Sie gehören ins Büro, nicht in die Pille des Chats.
+            // Nur seine Bitte um Erlaubnis geht dich genauso an wie die des Chats.
+            bool helper = Str(j, "agent_id") != "";
+            if (helper) cwd = act != null ? "" : Office.Folder(sid);   // ein Subagent kann in einem eigenen Ordner arbeiten
+            if (helper && ev != "PermissionRequest" && ev != "Notification") { HelperEvent(sid, ev, cwd, transcript, act); return; }
+            if (transcript.Contains("subagents")) transcript = "";
             if (act != null && transcript != "") act.Transcript = transcript;
 
             switch (ev)
             {
                 case "UserPromptSubmit":
+                {
                     act = Ensure(sid, cwd, act);
                     if (transcript != "") act.Transcript = transcript;
-                    act.StartTask(Str(j, "prompt"));
+                    string prompt = Str(j, "prompt");
+                    act.StartTask(OfficeBook.IsReport(prompt) ? act.Prompt : prompt);   // ein Hintergrund-Subagent meldet sich zurück: deine Nachricht bleibt stehen
                     host.Relayout();   // nicht hervorholen – nur der Kreis erscheint
                     break;
+                }
 
                 case "PreToolUse":
                 {
@@ -169,6 +183,8 @@ namespace DynamicIsland
                     // direkt nach „Fertig“ ignorieren (sonst hinge der Kreis als „arbeitet“). Kommt es später, arbeitet
                     // Claude ohne neue Nachricht weiter (z. B. Fortsetzung in der Claude-App) → neue Aufgabe.
                     if (act != null && act.State == ClaudeState.Done && act.SinceDone.TotalSeconds < 4) break;
+                    // Auch die Frage nach der Erlaubnis kann es überholen: Dann bleibt sie stehen.
+                    if (StillAsks(sid, act)) { act.Alive(); break; }
                     bool fresh = act == null || act.State == ClaudeState.Done;
                     act = Ensure(sid, cwd, act);
                     if (transcript != "") act.Transcript = transcript;
@@ -182,7 +198,8 @@ namespace DynamicIsland
 
                 case "PostToolUse":
                 case "PostToolUseFailure":
-                    if (act != null) act.ToolDone();
+                    if (StillAsks(sid, act)) act.Alive();   // ein anderes, gleichzeitiges Werkzeug ist fertig
+                    else if (act != null) act.ToolDone();
                     break;
 
                 case "PreCompact":
@@ -191,20 +208,38 @@ namespace DynamicIsland
                     if (act != null && act.State == ClaudeState.Working) act.ToolStarted("Fasst das Gespräch zusammen");
                     break;
 
+                case "PermissionRequest":
+                {
+                    // kommt sofort, die Meldung „Notification“ dazu erst nach etwa 6 s
+                    if (Str(j, "permission_mode") == "dontAsk") break;   // fragt dich nie, lehnt von selbst ab
+                    bool shown = act != null && act.State == ClaudeState.Waiting && act.Requested && act.SinceWaiting.TotalSeconds < 2;   // mehrere auf einmal: ein Hinweis
+                    act = Ensure(sid, cwd, act);
+                    if (transcript != "") act.Transcript = transcript;
+                    if (shown) { act.Alive(); break; }
+                    act.Waiting("Braucht deine Erlaubnis", asks: true);
+                    act.Requested = true;
+                    host.ClaudeWaits(act);   // Hinweis im Kreis (Kreise.cs)
+                    host.OfficeAsks(act);
+                    break;
+                }
+
                 case "Notification":
                 {
                     string msg = Str(j, "message");
                     bool permission = msg.IndexOf("permission", StringComparison.OrdinalIgnoreCase) >= 0
-                                   || msg.IndexOf("Berechtigung", StringComparison.OrdinalIgnoreCase) >= 0;
+                                   || msg.IndexOf("Berechtigung", StringComparison.OrdinalIgnoreCase) >= 0
+                                   || Str(j, "notification_type") == "permission_prompt";
+                    // dieselbe Bitte hat „PermissionRequest“ schon gemeldet
+                    if (permission && act != null && act.State == ClaudeState.Waiting && act.Requested) { act.Alive(); break; }
                     if (act == null || act.State == ClaudeState.Done)
                     {
                         // Sitzung ist fertig oder unbekannt: kurzer Hinweis
                         act = Ensure(sid, cwd, act);
-                        act.Waiting(permission ? "Braucht deine Erlaubnis" : "Wartet auf deine Antwort", alertSeconds: permission ? 0 : 8);
+                        act.Waiting(permission ? "Braucht deine Erlaubnis" : "Wartet auf deine Antwort", alertSeconds: permission ? 0 : 8, asks: permission);
                     }
-                    else act.Waiting(permission ? "Braucht deine Erlaubnis" : "Wartet auf dich");
+                    else act.Waiting(permission ? "Braucht deine Erlaubnis" : "Wartet auf dich", asks: permission);
                     host.ClaudeWaits(act);   // Hinweis im Kreis (Kreise.cs)
-                    if (permission && host.Settings.OfficeOnPermission) host.ShowOffice();   // Büro: Agent steht auf und kommt nach vorne
+                    if (permission) host.OfficeAsks(act);   // Büro: Agent steht auf und kommt nach vorne
                     break;
                 }
 
@@ -216,6 +251,24 @@ namespace DynamicIsland
                     if (act != null) { act.Finished = true; sessions.Remove(sid); host.Relayout(); }
                     break;
             }
+        }
+
+        /// <summary>Hat der Chat selbst noch eine offene Bitte um Erlaubnis?</summary>
+        bool StillAsks(string sid, ClaudeActivity act) => act != null && act.State == ClaudeState.Waiting && act.Asking && Office.Asks(sid, false);
+
+        /// <summary>
+        /// Ein Subagent arbeitet für den Chat: Der Chat lebt, seine Anzeige bleibt („Helfer: …“ bzw. „fertig“).
+        /// Fehlt er in der Pille (Neustart der Island mitten in der Aufgabe), kommt er zurück, aber nicht, wenn er schon fertig ist.
+        /// </summary>
+        void HelperEvent(string sid, string ev, string cwd, string transcript, ClaudeActivity act)
+        {
+            if (act != null) { act.Alive(); return; }
+            if (ev != "PreToolUse" && ev != "SubagentStart" || !Office.Busy(sid)) return;
+            act = Ensure(sid, cwd, null);
+            if (!transcript.Contains("subagents")) act.Transcript = transcript;
+            act.AdoptStart(LastPromptTime(act.Transcript));
+            act.ToolStarted("Wartet auf Helfer");
+            host.Relayout();
         }
 
         /// <summary>Zeit der letzten echten Nachricht im Gesprächsverlauf (Zeitstempel sind UTC → Ortszeit). null = unbekannt.</summary>
@@ -256,13 +309,18 @@ namespace DynamicIsland
         {
             foreach (var a in sessions.Values) a.Finished = true;
             sessions.Clear();
+            Office.Clear();
         }
 
         ClaudeActivity Ensure(string sid, string cwd, ClaudeActivity act)
         {
             if (act != null) { act.SetProject(cwd); return act; }
             act = new ClaudeActivity("claude-" + (sid.Length > 12 ? sid.Substring(0, 12) : sid));
+            act.Session = sid;
             act.SetProject(cwd);
+            act.StillAsks = () => Office.Asks(sid);
+            act.StillBusy = () => Office.Busy(sid);
+            act.Lost = () => { if (Office.Busy(sid)) Office.Gone(sid); };   // Abbruch mit Esc: auch im Büro weg
             sessions[sid] = act;
             host.Add(act);
             return act;
@@ -343,10 +401,14 @@ namespace DynamicIsland
         // -------------------------------------------------------------
         //  Hooks in Claude Code eintragen (~/.claude/settings.json)
         // -------------------------------------------------------------
-        static readonly string[] HookEvents = { "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "SessionEnd", "PreCompact" };
+        static readonly string[] HookEvents = { "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "SessionEnd", "PreCompact",
+                                               "SubagentStart", "SubagentStop", "PermissionRequest" };   // fürs Büro
 
-        public static string ClaudeSettingsPath =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json");
+        /// <summary>Ordner von Claude Code. INSEL_CLAUDE nennt einen anderen (Prüfungen und Test-Instanz).</summary>
+        public static string ClaudeFolder => Environment.GetEnvironmentVariable("INSEL_CLAUDE") is string d && d.Length > 0 ? d
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+
+        public static string ClaudeSettingsPath => Path.Combine(ClaudeFolder, "settings.json");
 
         /// <summary>Ist Claude Code (oder die Claude-App) auf diesem PC installiert?</summary>
         public static bool ClaudeInstalled()
@@ -355,7 +417,7 @@ namespace DynamicIsland
             {
                 var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                return Directory.Exists(Path.Combine(home, ".claude"))
+                return Directory.Exists(ClaudeFolder)
                        || File.Exists(Path.Combine(home, ".local", "bin", "claude.exe"))
                        || Directory.Exists(Path.Combine(local, "AnthropicClaude"));
             }
@@ -369,7 +431,26 @@ namespace DynamicIsland
             catch { return false; }
         }
 
-        /// <summary>Trägt die Hooks ein (vorhandene Einstellungen und Hooks bleiben erhalten). Gibt eine Fehlermeldung oder null zurück.</summary>
+        /// <summary>Sind alle Hooks eingetragen, auch die fürs Büro? Wer schon länger verbunden ist, hat nur die alten.</summary>
+        public static bool HooksComplete()
+        {
+            try
+            {
+                if (!File.Exists(ClaudeSettingsPath)) return false;
+                var hooks = (JsonNode.Parse(File.ReadAllText(ClaudeSettingsPath), documentOptions: Lenient) as JsonObject)?["hooks"] as JsonObject;
+                return hooks != null && HookEvents.All(ev => hooks[ev] is JsonArray list && list.ToJsonString().Contains(HookUrl));
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Umlaute und Zeichen wie &gt; nicht als \u003E schreiben: Die Zeilen des Nutzers bleiben lesbar.</summary>
+        static readonly JsonSerializerOptions Pretty = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        static readonly JsonDocumentOptions Lenient = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+        /// <summary>
+        /// Trägt fehlende Hooks ein; vorhandene Einstellungen und Hooks bleiben, wie sie sind. Gibt eine Fehlermeldung oder null zurück.
+        /// Alle laufen mit async: Claude wartet nicht darauf, und eine Erlaubnis können sie so weder erteilen noch ablehnen.
+        /// </summary>
         public static string InstallHooks()
         {
             try
@@ -377,6 +458,7 @@ namespace DynamicIsland
                 var path = ClaudeSettingsPath;
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 JsonObject root = null;
+                bool changed = false;
                 if (File.Exists(path))
                 {
                     var text = File.ReadAllText(path);
@@ -384,7 +466,6 @@ namespace DynamicIsland
                     {
                         root = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject;
                         if (root == null) return "Die Datei settings.json von Claude Code ist kein gültiges JSON.";
-                        File.Copy(path, path + ".bak-dynamicisland", true);
                     }
                 }
                 root ??= new JsonObject();
@@ -402,11 +483,17 @@ namespace DynamicIsland
                     };
                     if (ev == "PreToolUse" || ev == "PostToolUse") entry["matcher"] = "*";
                     list.Add(entry);
+                    changed = true;
                 }
                 // Statuszeile für die Nutzungs-Limits – nur, wenn noch keine eigene da ist
                 if (root["statusLine"] == null)
+                {
                     root["statusLine"] = new JsonObject { ["type"] = "command", ["command"] = StatusCommand };
-                File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                    changed = true;
+                }
+                if (!changed) return null;   // alles da: Datei nicht anfassen
+                if (File.Exists(path)) File.Copy(path, path + ".bak-dynamicisland", true);
+                File.WriteAllText(path, root.ToJsonString(Pretty));
                 return null;
             }
             catch (Exception ex)
@@ -425,7 +512,7 @@ namespace DynamicIsland
                 if (!File.Exists(path)) return null;
                 var root = JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject;
                 if (root?["statusLine"] != null && root["statusLine"].ToJsonString().Contains(LimitsUrl)) root.Remove("statusLine");
-                if (!(root?["hooks"] is JsonObject hooks)) { File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true })); return null; }
+                if (!(root?["hooks"] is JsonObject hooks)) { File.WriteAllText(path, root.ToJsonString(Pretty)); return null; }
                 foreach (var ev in hooks.Select(kv => kv.Key).ToList())
                 {
                     if (!(hooks[ev] is JsonArray list)) continue;
@@ -434,7 +521,7 @@ namespace DynamicIsland
                     if (list.Count == 0) hooks.Remove(ev);
                 }
                 if (hooks.Count == 0) root.Remove("hooks");
-                File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                File.WriteAllText(path, root.ToJsonString(Pretty));
                 return null;
             }
             catch (Exception ex)
@@ -473,6 +560,31 @@ namespace DynamicIsland
         }
 
         public override void OnRemoved() => Removed = true;
+
+        // ---- Verbindung zum Büro (setzt ClaudeTracker) ----
+        /// <summary>Fragt der Chat oder einer seiner Subagents noch? Arbeitet der Chat noch? Chat ohne „Stop“ verschwunden.</summary>
+        internal Func<bool> StillAsks, StillBusy;
+        internal Action Lost;
+        /// <summary>Sitzung des Chats, im Büro die Id seines Mitarbeiters (Beispiele: leer).</summary>
+        public string Session { get; internal set; } = "";
+        /// <summary>Wartet auf eine Erlaubnis (nicht nur auf deine nächste Nachricht); Requested = sofort über „PermissionRequest“ erfahren.</summary>
+        public bool Asking { get; private set; }
+        internal bool Requested;
+        string before = "";
+        DateTime waitSince;
+        internal TimeSpan SinceWaiting => DateTime.Now - waitSince;
+
+        /// <summary>Lebenszeichen, ohne etwas an der Anzeige zu ändern.</summary>
+        internal void Alive() => lastEvent = DateTime.Now;
+
+        /// <summary>Die Erlaubnis ist geklärt, ohne dass der Chat selbst etwas gemeldet hat (z. B. fragte ein Subagent).</summary>
+        void Answered()
+        {
+            Asking = Requested = false;
+            if (StillBusy != null && !StillBusy()) { State = ClaudeState.Done; action = "Fertig"; Finished = true; return; }   // der Chat selbst war schon fertig
+            State = ClaudeState.Working;
+            action = before != "" ? before : "Denkt nach …";
+        }
 
         /// <summary>Nach dem Verschwinden wieder anzeigen (Antippen kurz danach).</summary>
         public void Revive(double seconds)
@@ -607,6 +719,8 @@ namespace DynamicIsland
 
         void Live()
         {
+            Asking = Requested = false;
+            Finished = false;   // sollte gerade verschwinden, da geht es weiter
             IsAlert = false;
             ExpiresAt = null;
             lastEvent = DateTime.Now;
@@ -653,9 +767,13 @@ namespace DynamicIsland
             if (State == ClaudeState.Waiting) State = ClaudeState.Working;
         }
 
-        public void Waiting(string why, double alertSeconds = 0)
+        public void Waiting(string why, double alertSeconds = 0, bool asks = false)
         {
+            if (State == ClaudeState.Working) before = action;
+            else if (State == ClaudeState.Done) before = "";
             Live();
+            Asking = asks;
+            waitSince = DateTime.Now;
             State = ClaudeState.Waiting;
             action = why;
             stepStart = DateTime.Now;
@@ -768,7 +886,8 @@ namespace DynamicIsland
                 stepStart = lastPost;
                 lastPre = now;
             }
-            if (State != ClaudeState.Done && StoppedWithoutHook(now)) { Finished = true; return; }
+            if (State == ClaudeState.Waiting && Asking && StillAsks != null && !StillAsks()) { Answered(); if (Finished) return; }
+            if (State != ClaudeState.Done && StoppedWithoutHook(now)) { Finished = true; Lost?.Invoke(); return; }
 
             var total = State == ClaudeState.Done ? doneAfter : now - taskStart;
             switch (State)

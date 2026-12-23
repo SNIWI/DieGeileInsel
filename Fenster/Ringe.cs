@@ -61,6 +61,7 @@ namespace DynamicIsland
 
         // ---------------- Verteilung ----------------
         readonly List<Activity> ringsRight = new List<Activity>(), ringsLeft = new List<Activity>();
+        readonly List<Activity> slotsR = new List<Activity>(), slotsL = new List<Activity>();   // so standen sie beim letzten Aufbau
         readonly RingOverflowActivity ringMore = new RingOverflowActivity();
 
         /// <summary>Verteilt die Ringe auf beide Seiten; Reihenfolge = Rang, der wichtigste direkt an der Island.</summary>
@@ -70,6 +71,14 @@ namespace DynamicIsland
             int max = Math.Max(1, Math.Min(8, Settings.RingMax));
             if (rings.Count > max)
             {
+                // ein laufender Hinweis verschwindet nicht hinter „+2“
+                int seen = max > 1 ? max - 1 : 1;
+                var late = rings.Skip(seen).Where(ringHints.ContainsKey).Take(seen).ToList();
+                if (late.Count > 0)
+                {
+                    var rest = rings.Where(a => !late.Contains(a)).ToList();
+                    rings = rest.Take(seen - late.Count).Concat(late).Concat(rest.Skip(seen - late.Count)).ToList();
+                }
                 if (max > 1)
                 {
                     ringMore.SetItems(rings.Skip(max - 1).Select(RingName).ToList());
@@ -86,6 +95,18 @@ namespace DynamicIsland
                 if (side == "alternate") side = n++ % 2 == 0 ? "right" : "left";
                 // Notch in der Ecke: nur auf der Seite, auf der Platz ist (die Reihe ist rechts gespiegelt)
                 (side == "left" && !CornerOn ? ringsLeft : ringsRight).Add(a);
+            }
+            // Kreise mit laufendem Hinweis behalten ihren Platz, auch wenn die Island gerade etwas anderes zeigt und sich alles verschiebt
+            Keep(ringsRight, slotsR);
+            Keep(ringsLeft, slotsL);
+
+            void Keep(List<Activity> now, List<Activity> before)
+            {
+                foreach (var a in before.Where(a => ringHints.ContainsKey(a) && rings.Contains(a)).ToList())
+                {
+                    ringsRight.Remove(a); ringsLeft.Remove(a);
+                    now.Insert(Math.Min(before.IndexOf(a), now.Count), a);
+                }
             }
         }
 
@@ -172,6 +193,19 @@ namespace DynamicIsland
 
         bool OverRings() => ringViews.Values.Any(v => CursorOver(v));
 
+        DateTime ringHoverTest;   // Vorführung: Maus auf einem Kreis nur gespielt
+
+        /// <summary>Liegt die Maus auf einem Kreis? Dann bleibt die Island da.</summary>
+        bool RingHovered => bubbleShown && bubbleFace.Over || ringViews.Values.Any(v => v.Face.Over);
+
+        /// <summary>Verpasstes „Maus weg“ (Kreis unter dem Zeiger verschwunden, Fenster gewechselt): Kreis wieder klein machen.</summary>
+        void ClearStuckRings()
+        {
+            if (DateTime.Now < ringHoverTest) return;
+            if (bubbleFace.Over && !CursorOver(bubble)) bubbleFace.SetOver(false);
+            foreach (var v in ringViews.Values.Where(v => v.Face.Over && !CursorOver(v)).ToList()) v.Face.SetOver(false);
+        }
+
         void RingTapped(Activity a)
         {
             if (a == null || TapRingHint(a)) return;   // Hinweis im Kreis (Kreise.cs)
@@ -179,6 +213,7 @@ namespace DynamicIsland
             if (a is CountdownPillActivity) { ShowCountdown(); return; }   // sonst wohnte er danach in der Hauptpille
             if (a is SnoozeRingActivity z) { WakeSnoozed(z.Hint); return; }
             if (a is FreeRingActivity) { ShowFreeDays(); return; }
+            if (a is ClaudeActivity chat && OfficeFor(chat)) return;   // Buero.cs
             pinnedId = a.Id;
             expandedAct = null;
             Relayout();
@@ -248,6 +283,7 @@ namespace DynamicIsland
                 }
             }
             Relayout();
+            if (q["hover"] == "1") ringHoverTest = DateTime.Now.AddSeconds(20);
             if (q["hover"] == "1") ringViews.Values.LastOrDefault()?.Face.SetOver(true);
             return true;
         }

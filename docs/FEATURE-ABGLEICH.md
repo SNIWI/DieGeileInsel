@@ -37,7 +37,7 @@ Stand: 14.12.2026, Branch `version-2.3.0`, Windows-Version. Geprüft im Code und
 | Anpinnen & Passwortschutz | 🟡 | Was wie ein Passwort aussieht, wird verdeckt angezeigt, aber trotzdem gespeichert. **Fehlt:** Einträge anpinnen; Kopien aus Passwort-Managern ganz ignorieren. |
 | Schnell-Notizblock | ✅ | Seite „Notiz“, speichert beim Tippen. Kein Handy-Sync. |
 | Webcam-Teleprompter | ❌ | – |
-| Sprache zu Text | 🟡 | Diktieren für Claude (Windows-Spracheingabe), Spracheingabe im Büro, Sprachmemos. **Fehlt:** eigene Aufnahme, die Text in beliebige Apps einfügt. |
+| Sprache zu Text | 🟡 | Diktieren für Claude (Windows-Spracheingabe), Sprachmemos. **Fehlt:** eigene Aufnahme, die Text in beliebige Apps einfügt. |
 | *(eigenes Extra)* | ✅ | Texterkennung vom Bildschirm (OCR, `Strg + Alt + T`) und KI-Chat mit 7 Anbietern. |
 
 ## 4. System-Anzeigen & Hardware
@@ -75,7 +75,7 @@ Stand: 14.12.2026, Branch `version-2.3.0`, Windows-Version. Geprüft im Code und
 
 | Funktion | Stand | Was die Insel hat |
 |---|---|---|
-| KI-Coding-Agenten überwachen | 🟡 | Claude Code über Hooks: Status pro Sitzung, Laufzeit, „fertig“-Meldung, Büro-Ansicht mit allen Agenten. Bei einer Erlaubnis-Anfrage holt die Insel das richtige Fenster nach vorn. **Fehlt:** Freigabe per Klick in der Insel; Codex und MCP-Server. |
+| KI-Coding-Agenten überwachen | 🟡 | Claude Code über Hooks: Status pro Sitzung, Laufzeit, „fertig“-Meldung, Pixel-Büro mit allen Chats und Subagents als Seite in der Insel. Bei einer Erlaubnis-Anfrage holt die Insel das richtige Fenster nach vorn. **Fehlt:** Freigabe per Klick in der Insel; Codex und MCP-Server. |
 | KI-Token- & API-Monitor | 🟡 | Claude-Limits (Pro/Max) mit Warnung bei 80 und 95 %. **Fehlt:** Guthaben bei OpenRouter und anderen Anbietern. |
 | Mini-Terminal | ❌ | – |
 | Profile je nach aktiver App | ❌ | – |
@@ -113,7 +113,7 @@ Stand: 14.12.2026, Branch `version-2.3.0`, Windows-Version. Geprüft im Code und
 
 ### Was die Insel zusätzlich hat (in der Liste nicht enthalten)
 
-- **Agenten:** Claude-Büro mit animierten Agenten und Spracheingabe
+- **Agenten:** Claude-Büro in Pixel-Art als Seite in der Insel, zu Festtagen geschmückt
 - **Dienste:** Discord- und Teams-Seiten, Obsidian-Eingang, GitHub-CI
 - **Geräte:** Akku von Logitech-Geräten ohne Zusatzsoftware, AirPods-Funktionen
 - **Laptop:** Lade-Animationen, Laptop-Hinweise (Energiemodus, Flugmodus, Bildschirm, WLAN-Name)

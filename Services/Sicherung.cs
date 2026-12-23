@@ -5,6 +5,8 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace DynamicIsland
 {
@@ -15,6 +17,8 @@ namespace DynamicIsland
         public int Format { get; set; } = 1;
         public string Version { get; set; } = "";
         public DateTime At { get; set; }
+        /// <summary>Genauer Stand für „Rückgängig“ auf diesem PC (siehe Snapshot), keine Datei zum Weitergeben.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Exact { get; set; }
         public Dictionary<string, JsonElement> Settings { get; set; } = new Dictionary<string, JsonElement>();
         /// <summary>Katzenfotos: Dateiname → Base64.</summary>
         public Dictionary<string, string> Photos { get; set; } = new Dictionary<string, string>();
@@ -42,7 +46,7 @@ namespace DynamicIsland
             new Group { Key = "look", Title = "Aussehen und Farben", Names = L(@"
                 Scale PageScale PageWide LayoutVersion NavIconsColor PageFont PageStyle PageLooks DesignPro CleanAnim IslandFixedCenter IdlePill
                 HideInFullscreen AutoHide HideWithActivities HideDelay NotchMode NotchShape NotchCorner NotchHoverOpen FollowNewMonitor
-                Material GlassTint AccentColor AccentScheme SpotifyColor RecentColors CustomSchemes IslandRim AppColors DeviceColors
+                Material GlassTint AccentColor AccentScheme SpotifyColor RecentColors CustomSchemes IslandRim AppColors
                 Clock24 ClockSeconds ClockDate ClockStyle ClockSize ClockBattery IdlePlayer IdlePlayerMinutes
                 Lyrics LyricsHome LyricsPill LyricsHomeSize PointerFx SeasonsOn SeasonsOff SeasonStrength") },
             new Group { Key = "alerts", Title = "Hinweise und Animationen", Names = L(@"
@@ -58,7 +62,7 @@ namespace DynamicIsland
                 DashboardTiles TilesVersion Pages WidgetPages PagesVersion Hotkeys Shortcuts DashPlayer KeepPlayer LastTimerSeconds WorldClocks
                 Countdowns CountdownPill CountdownSoonDays RingMax RingSide RingHints RingHintStyle RingHintMain LiveRank LivePlace LiveSide
                 WeatherEnabled CalendarEnabled CalendarWithWeather TodoShowAll ClipHistory MessageHistory ShelfDrop ShakeShelf DropTools
-                AiEnabled GeminiModel AiProvider AiModelFor AiTranslateTo AiMiddleClickOcr ClaudeEnabled OfficeAutoSend OfficeOnPermission
+                AiEnabled GeminiModel AiProvider AiModelFor AiTranslateTo AiMiddleClickOcr ClaudeEnabled OfficeOnPermission OfficeOnTap OfficeDock OfficeSize OfficeFold OfficeOpenOnAsk OfficeQueue SeasonOffice
                 DiscordEnabled TeamsEnabled GitHubEnabled AirPodsEnabled AirPodsAutoPause AirPodsAutoResume AirPodsAutoSwitch AirPodsSwitchCommunications AirPodsRssi AirPodsAap
                 TerminalShell PrompterSpeed PrompterVoice PrompterSize ProfilesOn Profiles AppBubbles FreeLand FreeSchool FreeBridge") },
             new Group { Key = "cats", Title = "Katzen und Begleiter", Names = L(@"
@@ -72,9 +76,9 @@ namespace DynamicIsland
             DiscordClientId DiscordClientSecretEnc DiscordClientSecret DiscordClientSecretOld DiscordAccessTokenEnc DiscordAccessToken DiscordAccessTokenOld DiscordRefreshTokenEnc DiscordRefreshToken DiscordRefreshTokenOld DiscordTokenExpires
             TeamsTokenEnc TeamsToken TeamsTokenOld SpotifyClientId SpotifyAccessTokenEnc SpotifyAccessToken SpotifyAccessTokenOld SpotifyRefreshTokenEnc SpotifyRefreshToken SpotifyRefreshTokenOld SpotifyTokenExpires
             GitHubTokenEnc GitHubToken LastFmOn LastFmKey LastFmUser LastFmSecretEnc LastFmSecret LastFmSessionEnc LastFmSession
-            SeenApps SeenDevices AirPodsNameFilter AirPodsImported PosX PosY MonitorName MonitorId IntroSeen Extensions ExtensionsSeen
+            SeenApps SeenDevices DeviceColors AirPodsNameFilter AirPodsImported PosX PosY MonitorName MonitorId IntroSeen Extensions ExtensionsSeen
             ObsidianEnabled ObsidianVault ObsidianTarget ObsidianFolder ObsidianNote ObsidianTime PhoneShare PrompterText
-            OwnDayShown CountdownShown FreeShown UpdateCheck UpdateMode UpdateLastCheck UpdateSnoozed UpdateSkipped");
+            OwnDayShown CountdownShown FreeShown UpdateCheck UpdateMode UpdateLastCheck UpdateSnoozed UpdateSkipped Unknown");
 
         const int PhotoMax = 4 * 1024 * 1024;
         static readonly string[] PhotoTypes = { ".jpg", ".jpeg", ".png", ".bmp", ".gif" };
@@ -89,11 +93,50 @@ namespace DynamicIsland
                 {
                     var p = Prop(name);
                     if (p == null) continue;   // gibt es auf dieser Plattform nicht
-                    var value = p.GetValue(s);
-                    if (value == null) continue;
-                    f.Settings[name] = name == "Cats" ? PackCats((List<CatConfig>)value, f.Photos) : JsonSerializer.SerializeToElement(value, p.PropertyType);
+                    var value = p.GetValue(s);   // auch leere Werte: „keine eigene Farbe“ ist eine Einstellung
+                    f.Settings[name] = name == "Cats" && value != null ? PackCats((List<CatConfig>)value, f.Photos)
+                        : JsonDocument.Parse(HidePaths(JsonSerializer.Serialize(value, p.PropertyType), Home)).RootElement.Clone();
                 }
             return JsonSerializer.Serialize(f, new JsonSerializerOptions { WriteIndented = true });
+        }
+
+        // ---------------- Pfade im Benutzerordner (enthalten den Windows-Namen) ----------------
+        const string HomeVar = "%USERPROFILE%";
+        static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        static string InJson(string text) => JsonEncodedText.Encode(text).ToString();
+
+        /// <summary>JSON-Text: „C:\Users\Name\…“ wird zu „%USERPROFILE%\…“ (auch mit Schrägstrichen).</summary>
+        public static string HidePaths(string json, string home)
+        {
+            home = home?.TrimEnd('\\', '/');
+            if (string.IsNullOrEmpty(home)) return json;
+            foreach (var h in new[] { home, home.Replace('\\', '/') })
+                json = Regex.Replace(json, Regex.Escape(InJson(h)) + @"(?=[\\/""])", HomeVar, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return json;
+        }
+
+        /// <summary>Gegenstück beim Laden: der Benutzerordner dieses PCs.</summary>
+        public static string ShowPaths(string json, string home) =>
+            string.IsNullOrEmpty(home) ? json : json.Replace(HomeVar, InJson(home.TrimEnd('\\', '/')), StringComparison.OrdinalIgnoreCase);
+
+        // ---------------- Rückgängig ----------------
+        /// <summary>Der genaue Stand aller Bereiche, nur für diesen PC: Pfade, Fotos jeder Größe und leere Werte bleiben, wie sie sind.</summary>
+        public static string Snapshot(Settings s, string version, DateTime now)
+        {
+            var f = new BackupFile { Version = version, At = now, Exact = true };
+            foreach (var name in Groups.SelectMany(g => g.Names))
+                if (Prop(name) is PropertyInfo p) f.Settings[name] = JsonSerializer.SerializeToElement(p.GetValue(s), p.PropertyType);
+            return JsonSerializer.Serialize(f, new JsonSerializerOptions { WriteIndented = true });
+        }
+
+        /// <summary>Genauen Stand zurückholen: erst alles lesen, dann setzen – bei einem Lesefehler ändert sich nichts.</summary>
+        public static void Restore(BackupFile f, Settings target)
+        {
+            var values = new List<(PropertyInfo Prop, object Value)>();
+            foreach (var name in Groups.SelectMany(g => g.Names))
+                if (Prop(name) is PropertyInfo p && p.CanWrite && f.Settings.TryGetValue(name, out var el))
+                    values.Add((p, JsonSerializer.Deserialize(el.GetRawText(), p.PropertyType)));
+            foreach (var (p, v) in values) p.SetValue(target, v);
         }
 
         /// <summary>Fotos wandern mit, der Pfad (mit dem Windows-Namen darin) nicht.</summary>
@@ -144,6 +187,7 @@ namespace DynamicIsland
             // erst in frische Einstellungen, dann wie beim Laden anheben: So passt auch eine ältere Sicherung
             var fresh = new Settings();
             var names = new List<string>();
+            var empty = new List<string>();
             foreach (var g in Groups)
                 foreach (var name in g.Names)
                 {
@@ -151,8 +195,8 @@ namespace DynamicIsland
                     if (p == null || !p.CanWrite || !f.Settings.TryGetValue(name, out var el)) continue;
                     try
                     {
-                        var v = JsonSerializer.Deserialize(el.GetRawText(), p.PropertyType);
-                        if (v == null) continue;
+                        var v = JsonSerializer.Deserialize(ShowPaths(el.GetRawText(), Home), p.PropertyType);
+                        if (v == null) { if (groups.Contains(g.Key)) empty.Add(name); continue; }
                         p.SetValue(fresh, v);
                         if (groups.Contains(g.Key)) names.Add(name);
                     }
@@ -160,6 +204,7 @@ namespace DynamicIsland
                 }
             fresh.Cats?.RemoveAll(c => c == null);
             Settings.Fix(fresh);
+            names.AddRange(empty.Where(n => Prop(n).GetValue(fresh) == null));   // leer zählt nur, wo leer erlaubt ist (z. B. ChargeColor = Grün)
             fresh.Scale = Math.Max(0.6, Math.Min(2, fresh.Scale));
             fresh.PageScale = Math.Max(0.5, Math.Min(1.5, fresh.PageScale));
             fresh.HideDelay = Math.Max(0.5, Math.Min(600, fresh.HideDelay));

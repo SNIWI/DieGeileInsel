@@ -56,7 +56,6 @@ namespace DynamicIsland
         void TestRoute(string path, NameValueCollection q)
         {
             if (q["event"] == "snap" && q["path"] is string snapPath) { SnapIsland(snapPath, q["bg"] == "none"); return; }   // nur die Island als Bild speichern (Tests, ohne Bildschirmfoto)
-            if (q["event"] == "office") { OfficeDemo(); return; }   // Büro mit Beispiel-Agenten vorführen
             if (q["event"] == "laptop")   // Laptop-Hinweise vorführen: kind=crit|mode|saver|saveroff|monitor|monoff|plane|planeoff|bt|btoff|page
             {
                 switch (q["kind"]) { case "crit": ShowBatteryCritical(true); break; case "mode": ShowPowerModeAlert("performance", "efficiency"); break; case "saver": ShowEnergySaverAlert(true); break; case "saveroff": ShowEnergySaverAlert(false); break; case "monitor": ShowMonitorAlert(true); break; case "monoff": ShowMonitorAlert(false, null, 1); break; case "plane": ShowAirplaneAlert(true); break; case "planeoff": ShowAirplaneAlert(false); break; case "bt": ShowBluetoothRadioAlert(true); break; case "btoff": ShowBluetoothRadioAlert(false); break; default: ShowBattery(); break; }
@@ -152,13 +151,14 @@ namespace DynamicIsland
                 rec.Start(secs, file, fps, pxw, msg => { try { System.IO.File.WriteAllText(file + ".txt", msg); } catch { } });
                 return;
             }
-            if (q["event"] == "set")   // Modi für Aufnahmen umschalten (?notch=0|1&autohide=0|1&corner=center|left|right&clean=0|1&pro=0|1)
+            if (q["event"] == "set")   // Modi für Aufnahmen umschalten (?notch=0|1&autohide=0|1&corner=center|left|right&clean=0|1&pro=0|1&pagescale=0.6…1)
             {
                 if (q["notch"] != null) Settings.NotchMode = q["notch"] == "1";
                 if (q["autohide"] != null) Settings.AutoHide = q["autohide"] == "1";
                 if (q["corner"] != null) Settings.NotchCorner = q["corner"];
                 if (q["clean"] != null) Settings.CleanAnim = q["clean"] == "1";
                 if (q["pro"] != null) Settings.DesignPro = q["pro"] == "1";
+                if (double.TryParse(q["pagescale"], NumberStyles.Float, CultureInfo.InvariantCulture, out var ps)) Settings.PageScale = ps;
                 ApplySettings();
                 return;
             }

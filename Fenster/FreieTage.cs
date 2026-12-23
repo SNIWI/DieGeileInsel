@@ -30,7 +30,6 @@ namespace DynamicIsland
 
         string freeNewsKey;
         FreeNews freeNews;
-        Point freeMouse;
 
         /// <summary>Alle zwei Sekunden aus ExtrasTick.</summary>
         void FreeTick()
@@ -50,11 +49,7 @@ namespace DynamicIsland
             if (news == null || FreeDemo || FreeNow.Hour < 18 || fsHidden || IntroRunning || expandedAct != null) return;
             string today = FreeToday.ToString("yyyy-MM-dd");
             if (Settings.FreeShown == today) return;
-            Native.GetCursorPos(out var c);   // erst, wenn jemand am PC ist
-            var m = new Point(c.X, c.Y);
-            bool moved = freeMouse != default && m != freeMouse;
-            freeMouse = m;
-            if (!moved) return;
+            if (!AtPc) return;
             Settings.FreeShown = today;
             Settings.Save();
             FreeAlert(news);
@@ -97,6 +92,11 @@ namespace DynamicIsland
             ApplySettings();
             RegisterHotkeys();
             RefreshCatsIfChanged();
+            PointerFxChanged();
+            BubblesChanged();
+            OfficeChanged();
+            if (Settings.DiscordEnabled) Discord.Restart(); else Discord.Stop();
+            if (Settings.TeamsEnabled) Teams.Restart(); else Teams.Stop();
         }
     }
 }

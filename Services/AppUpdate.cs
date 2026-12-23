@@ -73,16 +73,51 @@ namespace DynamicIsland
         public static bool GoBack(Settings s)
         {
             if (!CanGoBack) return false;
+            string skipped = s.UpdateSkipped;
+            bool older = OtherVersion is not Version o || o < Current;
             try
             {
-                bool older = OtherVersion is not Version o || o < Current;
-                Swap(ExePath, ExePath + ".alt");
-                s.UpdateSkipped = older ? CurrentText : "";   // ging es zurück: diese Version nicht gleich wieder anbieten
-                s.Save();
-                Restart(ExePath);
+                if (older) s.Keep(CurrentText);   // die ältere Version kennt neue Felder nicht und ließe sie beim Speichern weg
+                SwapAndStart(ExePath, ExePath + ".alt", exe =>
+                {
+                    s.UpdateSkipped = older ? CurrentText : "";   // ging es zurück: diese Version nicht gleich wieder anbieten
+                    s.Save();
+                    Restart(exe);
+                });
                 return true;
             }
-            catch (Exception ex) { Program.Log(ex); return false; }
+            catch (Exception ex)
+            {
+                Program.Log(ex);
+                if (s.UpdateSkipped != skipped) { s.UpdateSkipped = skipped; s.Save(); }
+                // der aufgehobene Stand darf liegen bleiben: Beim nächsten Start fehlt nichts, dann wird er nur weggeräumt
+                return false;
+            }
+        }
+
+        /// <summary>Tauschen und starten; startet die andere Version nicht, liegt danach alles wieder wie vorher.</summary>
+        public static void SwapAndStart(string exe, string alt, Action<string> start)
+        {
+            Swap(exe, alt);
+            try { start(exe); }
+            catch { Swap(exe, alt); throw; }
+        }
+
+        /// <summary>Neue Datei an den Platz der laufenden, die laufende als .alt daneben, neue starten. Klappt etwas nicht, bleibt die laufende an ihrem Platz.</summary>
+        public static void Replace(string exe, string neu, string alt, Action<string> start)
+        {
+            if (File.Exists(alt)) File.Delete(alt);
+            File.Move(exe, alt);
+            try { File.Move(neu, exe); }
+            catch { File.Move(alt, exe); throw; }   // zurück, falls das Austauschen scheitert
+            try { File.SetLastWriteTime(alt, DateTime.Now); } catch { }   // ab jetzt zählt die Frist fürs Aufräumen
+            try { start(exe); }
+            catch
+            {
+                Swap(exe, alt);
+                try { File.Delete(alt); } catch { }   // die neue startet nicht: nicht als „andere Version“ anbieten
+                throw;
+            }
         }
 
         /// <summary>Zwei Dateien tauschen; klappt der zweite Schritt nicht, ist alles wie vorher.</summary>
@@ -198,12 +233,7 @@ namespace DynamicIsland
                 var head = new byte[2];
                 using (var f = File.OpenRead(neu)) { if (f.Length < 1_000_000 || f.Read(head, 0, 2) != 2 || head[0] != 'M' || head[1] != 'Z') throw new IOException("Datei ist keine EXE"); }
                 if (await Task.Run(() => HashOf(neu)) != want) throw new IOException("Prüfsumme stimmt nicht");
-                if (File.Exists(alt)) File.Delete(alt);
-                File.Move(exe, alt);
-                try { File.Move(neu, exe); }
-                catch { File.Move(alt, exe); throw; }   // zurück, falls das Austauschen scheitert
-                try { File.SetLastWriteTime(alt, DateTime.Now); } catch { }   // ab jetzt zählt die Frist fürs Aufräumen
-                Restart(exe);
+                Replace(exe, neu, alt, Restart);
                 return true;
             }
             catch (Exception ex)

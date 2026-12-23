@@ -64,6 +64,7 @@ namespace DynamicIsland
         }
         string likedChecked;
 
+        const string Offline = "Keine Verbindung zu Spotify";
         public string Status { get; private set; } = "Nicht verbunden";
         public string UserName { get; private set; }
         public bool Premium { get; private set; } = true;
@@ -268,12 +269,13 @@ namespace DynamicIsland
                 int exp = r.TryGetProperty("expires_in", out var e) && e.ValueKind == JsonValueKind.Number ? e.GetInt32() : 3600;
                 settings.SpotifyTokenExpires = DateTime.UtcNow.AddSeconds(exp);
                 settings.Save();
+                if (Status == Offline && UserName != null) SetStatus(ConnectedText);   // wieder da (ohne Namen holt ihn RefreshAsync)
                 return settings.SpotifyAccessToken.Length > 0;
             }
             catch (Exception ex)
             {
                 NetFailed(ex);
-                SetStatus("Keine Verbindung zu Spotify");
+                SetStatus(Offline);
                 return false;
             }
         }
@@ -290,14 +292,16 @@ namespace DynamicIsland
             });
         }
 
+        string ConnectedText => "Verbunden als " + (UserName ?? "Spotify-Nutzer") + (Premium ? " (Premium)" : " – ohne Premium kann Spotify nur angezeigt, nicht gesteuert werden");
+
         async Task LoadUserAsync()
         {
             var (st, me) = await ApiAsync(HttpMethod.Get, "/me");
-            if (st != 200) { SetStatus("Verbunden"); return; }
+            if (st != 200) { if (Status != Offline || st != 0 && st != 401) SetStatus("Verbunden"); return; }
             UserName = Str(me, "display_name") ?? Str(me, "id");
             var product = Str(me, "product");
             Premium = product == null || product == "premium";
-            SetStatus("Verbunden als " + (UserName ?? "Spotify-Nutzer") + (Premium ? " (Premium)" : " – ohne Premium kann Spotify nur angezeigt, nicht gesteuert werden"));
+            SetStatus(ConnectedText);
         }
 
         // =================================================================
@@ -351,7 +355,7 @@ namespace DynamicIsland
             refreshing = true;
             try
             {
-                if (UserName == null && Status == "Nicht verbunden") await LoadUserAsync();
+                if (UserName == null && Status is "Nicht verbunden" or Offline) await LoadUserAsync();
                 var (st, p) = await ApiAsync(HttpMethod.Get, "/me/player?additional_types=episode");
                 if (st == 204 || (st == 200 && p.ValueKind != JsonValueKind.Object))
                 {

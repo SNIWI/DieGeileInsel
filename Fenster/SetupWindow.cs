@@ -2277,24 +2277,7 @@ namespace DynamicIsland
             root.Children.Add(Card(lc));
             root.Children.Add(Footer("Die Limits (5 Stunden und Woche, nur mit Pro/Max-Abo) schickt Claude Code über seine Statuszeile – „Verbinden“ trägt sie mit ein, falls du noch keine eigene hast. " +
                                      "Sie stehen auch in den Details der Claude-Pille und auf der Kachel „Claude-Limits“. Mit der Kachel „Claude diktieren“ sprichst du deine Nachricht an Claude (Windows-Spracheingabe, Win+H)."));
-            // ---------- Büro ----------
-            root.Children.Add(Header("Büro"));
-            var of = new StackPanel();
-            of.Children.Add(ToggleRow("Eigene Seite „Büro“", s.Pages?.Contains("office") == true, v => SetIslandPage("office", v), out _));
-            of.Children.Add(Divider());
-            of.Children.Add(ToggleRow("Büro öffnen, wenn ein Agent eine Erlaubnis braucht", s.OfficeOnPermission, v => { s.OfficeOnPermission = v; Apply(); }, out _));
-            of.Children.Add(Divider());
-            of.Children.Add(ToggleRow("Gesprochenen Text gleich abschicken (Enter)", s.OfficeAutoSend, v => { s.OfficeAutoSend = v; Apply(); }, out _));
-            of.Children.Add(Divider());
-            of.Children.Add(ButtonRow(SmallButton("Büro zeigen", host.ShowOffice),
-                                      SmallButton("Beispiel mit 4 Agenten", host.OfficeDemo),
-                                      SmallButton("Spracherkennung (Windows)", () => IslandWindow.Open("ms-settings:privacy-speech"))));
-            root.Children.Add(Card(of));
-            root.Children.Add(Footer("Im Büro sitzt jede laufende Claude-Code-Sitzung an ihrem Schreibtisch und tippt. Braucht ein Agent deine Erlaubnis, steht er auf, " +
-                                     "geht am Tisch vorbei nach vorne und meldet sich mit einer gelben Sprechblase – antippen holt sein Fenster nach vorn. Fertige Agenten lehnen sich mit einem Haken zurück. " +
-                                     "Unten sprichst du mit dem gewählten Agenten: Mikro antippen, sprechen, Senden – der Text landet in seinem Fenster. " +
-                                     "Dafür braucht Windows die Online-Spracherkennung (Datenschutz › Spracherkennung); ohne sie springt die Windows-Spracheingabe (Win+H) ein. " +
-                                     "Welches Fenster zu welcher Sitzung gehört, verrät Windows nicht – die Island sucht den Projektnamen im Fenstertitel, sonst ein Claude-Fenster."));
+            BuildOffice(root);   // SetupBuero.cs
         }
 
         // =================================================================
