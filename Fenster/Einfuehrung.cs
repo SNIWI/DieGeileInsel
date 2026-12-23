@@ -107,6 +107,14 @@ namespace DynamicIsland
             }
         }
 
+        /// <summary>Hat die Einführung die Bühne verloren (Klick daneben, Verschieben, Gedrückthalten, Vollbild, andere Seite),
+        /// ist sie zu Ende. Sonst blieben Beispieldaten an und Hinweise zurückgehalten, bis die Island neu startet.</summary>
+        void IntroTick()
+        {
+            if (introActive == null || expandedAct == introActive || mouseDown || rightDown || dragging) return;
+            introActive.Close();
+        }
+
         /// <summary>Echte Hinweise während der Einführung zurückhalten – außer in den Live-Kapiteln, die selbst welche zeigen.</summary>
         bool IntroHolds(Activity a)
         {

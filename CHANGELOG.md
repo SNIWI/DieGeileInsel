@@ -29,6 +29,7 @@ Diese Version gibt es für Windows (Tag `v2.6.0`). Linux, macOS und Android blei
 ### Behoben
 
 - **Island „schlief ein“** (schon in 2.5.0): Im Leerlauf blieb der Haupttakt manchmal auf ungeraden Zahlen stehen. Dann kamen keine gespiegelten Nachrichten, Termine, Akku-, Geräte-, Download- und Wetter-Hinweise mehr, bis man die Island benutzt hat.
+- **Einführung blieb hängen** (schon in 2.5.0): Ein Klick neben die Einführung klappte sie zu, beendete sie aber nicht. Bis zum Neustart blieben Beispieldaten an und Hinweise wurden zurückgehalten. Jetzt endet sie dabei sauber.
 - **Silvester:** Das Feuerwerk startet auch, wenn der PC erst kurz nach Mitternacht aufwacht oder die Island versteckt ist, und klingt weich aus. Der Countdown flackert nicht mehr, wenn gleichzeitig ein anderer Hinweis da ist, lässt sich wegwischen und schließt keine offene Seite.
 - **Schlummern:** Hinweise kommen nur wieder, wenn jemand am PC ist, und einer nach dem anderen. Kommt während der Auswahl eine neue Nachricht, wird trotzdem die richtige geschlummert. „Heute ist es so weit“, eigene und freie Tage warten ebenfalls, bis jemand da ist.
 - **Hinweise im Kreis** behalten ihren Platz und fangen nicht neu an, wenn die Island etwas anderes zeigt; sie verdrängen sich nicht mehr gegenseitig. Liegt die Maus auf einem Kreis, bleibt die Island da. Kreise bleiben nicht mehr breit hängen und werden nicht bei jeder Einstellung neu gebaut.

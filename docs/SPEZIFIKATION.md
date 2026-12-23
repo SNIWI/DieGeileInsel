@@ -761,7 +761,7 @@ flowchart LR
   - Die Island bleibt die ganze Zeit groß. Übergänge nur innerhalb der Bühne: `slide`, `flip`, `drop`, `zoom`, `climax` (dunkle Bühne mit atmendem Punkt, dann Lichtring, Konfetti, Katzen).
   - Hinweise und Anrufe: kleiner Bildschirm in der Bühne (`Desk`) mit echten `GenericActivity`-Pillen, die sich federnd verwandeln; dazu Lichtring und Hinweisstapel. `IntroHolds` hält echte Hinweise zurück und spielt sie nach dem Ende ab.
   - Katzen: neben der Island ausgeblendet (`CatStrip`, `PlaceCats`). Im Finale laufen bis zu fünf eigene Katzen herein (ab drei eigenen) oder fünf Beispielkatzen mit Kostümen.
-  - Steuerung: Antippen oder „Weiter“, „Zurück“, „Anhalten“, „Überspringen“. Ohne Bewegung (nur Überblenden), wenn Windows-Animationen aus sind.
+  - Steuerung: Antippen oder „Weiter“, „Zurück“, „Anhalten“, „Überspringen“. Verliert sie die Bühne auf anderem Weg (Klick daneben, Verschieben, Gedrückthalten, Vollbild, andere Seite), beendet `IntroTick` sie genauso sauber; noch einmal abspielen geht unter Einstellungen › Allgemein. Ohne Bewegung (nur Überblenden), wenn Windows-Animationen aus sind.
   - Start: beim ersten Start statt der Begrüßung (`IntroSeen`; bestehende Einstellungsdateien gelten als gesehen), sonst über Allgemein (ganze Einführung oder ein Kapitel aus der Übersicht) und das Halte-Menü.
   - Test: `/test?event=intro&step=0–15` (ab Kapitel), `&key=player` (Kapitel per Schlüssel), `&single=1` (nur dieses Kapitel), `&end=1` (beenden)
 - **GitHub** (Seite `github`, CI-Pille, Hinweise `gh-…`), **Fokus** (`focus`, Zusammenfassung „Verpasst“), **Systemmonitor** (Seite `system`), **Songtexte** (LRCLIB, „Der Geile Player“), **Update-Hinweis** (`AppUpdate`, nur echte Releases)
