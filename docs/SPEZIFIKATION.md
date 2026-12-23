@@ -754,9 +754,9 @@ flowchart LR
 
 ### 8.20 Neu in 2.3 (nur Windows)
 
-- **Einführung** (`IntroActivity`, `Einfuehrung.cs`): 16 Kapitel nach Wichtigkeit, zusammen gut zwei Minuten (`IntroActivity.Chapters`: Schlüssel, Titel, Text, Stichpunkte, Farbe, Dauer, Übergang, Bild, optional Live-Teil).
+- **Einführung** (`IntroActivity`, `Einfuehrung.cs`): 17 Kapitel nach Wichtigkeit, zusammen knapp drei Minuten (`IntroActivity.Chapters`: Schlüssel, Titel, Text, Stichpunkte, Farbe, Dauer, Übergang, Bild, optional Live-Teil).
   - Bühne 960 × 540, als Ganzes vergrößert (`IntroK`): höchstens 92 % der Bildschirmbreite und 88 % der Höhe. Das Fenster wächst dafür auf Bildschirmgröße und kommt danach auf 1600 × 580 zurück.
-  - Kapitel: Willkommen, Bedienung, Musik, Hinweise und Animationen (live), Ringe und Rangfolge (live, seit 2.6), Claude Code, Nachrichten und Anrufe (live), Discord und Teams, Kalender und Wetter, Apps und Kurzbefehle, KI-Chat, Notizen/Ablage/Zwischenablage, GitHub und System, Werkzeuge, Katzen (Finale), Los geht’s.
+  - Kapitel: Willkommen, Bedienung, Musik, Hinweise und Animationen (live), Ringe und Rangfolge (live, seit 2.6), Claude Code, Nachrichten und Anrufe (live), Discord und Teams, Kalender und Wetter, Apps und Kurzbefehle, KI-Chat, Notizen/Ablage/Zwischenablage, GitHub und System, Werkzeuge, Spiel-Stile (`IntroStile.cs`: Twilight Princess und Breath of the Wild zuerst, dann weitere Spiele), Katzen (Finale), Los geht’s.
   - Links echte Seiten in einer leuchtenden Karte (`IntroPage`: eigene Instanzen von Player, Büro, Startseite, KI, Wetter, GitHub, System), rechts Titel und Stichpunkte, die nacheinander aufsteigen.
   - Beispieldaten: Beispielsong über `LyricsDemo`, `GitHub.FillDemo()`, vier ausgedachte Claude-Agenten. Die KI-Seite ist eine frische Instanz ohne Verlauf; Spotify- und Player-Pille sind ausgeblendet. Danach wird alles zurückgesetzt, auch beim Überspringen.
   - Die Island bleibt die ganze Zeit groß. Übergänge nur innerhalb der Bühne: `slide`, `flip`, `drop`, `zoom`, `climax` (dunkle Bühne mit atmendem Punkt, dann Lichtring, Konfetti, Katzen).
@@ -764,7 +764,7 @@ flowchart LR
   - Katzen: neben der Island ausgeblendet (`CatStrip`, `PlaceCats`). Im Finale laufen bis zu fünf eigene Katzen herein (ab drei eigenen) oder fünf Beispielkatzen mit Kostümen.
   - Steuerung: Antippen oder „Weiter“, „Zurück“, „Anhalten“, „Überspringen“. Verliert sie die Bühne auf anderem Weg (Klick daneben, Verschieben, Gedrückthalten, Vollbild, andere Seite), beendet `IntroTick` sie genauso sauber; noch einmal abspielen geht unter Einstellungen › Allgemein. Ohne Bewegung (nur Überblenden), wenn Windows-Animationen aus sind.
   - Start: beim ersten Start statt der Begrüßung (`IntroSeen`; bestehende Einstellungsdateien gelten als gesehen), sonst über Allgemein (ganze Einführung oder ein Kapitel aus der Übersicht) und das Halte-Menü.
-  - Test: `/test?event=intro&step=0–15` (ab Kapitel), `&key=player` (Kapitel per Schlüssel), `&single=1` (nur dieses Kapitel), `&end=1` (beenden)
+  - Test: `/test?event=intro&step=0–16` (ab Kapitel), `&key=player` (Kapitel per Schlüssel), `&single=1` (nur dieses Kapitel), `&end=1` (beenden)
 - **GitHub** (Seite `github`, CI-Pille, Hinweise `gh-…`), **Fokus** (`focus`, Zusammenfassung „Verpasst“), **Systemmonitor** (Seite `system`), **Songtexte** (LRCLIB, „Der Geile Player“), **Update-Hinweis** (`AppUpdate`, nur echte Releases)
 - **Lautstärke pro App** (Seite `sound`), **Warteschlange** (Spotify, „Als Nächstes“)
 - **Werkzeuge** (Einstellungsseite `tools`): Terminal (`terminal`), Umwandeln/Teilen beim Ziehen, Schüttel-Ablage, Spiegel (`mirror`), Mauszeiger-Effekte, Teleprompter (`prompter`), App-Profile, Ruhe-Player, Last.fm, App-Bubbles (Testfunktion, aus)
@@ -862,12 +862,20 @@ Inoffizielle Fan-Stile, angelehnt an dreiundzwanzig Spiele: „Tears of the King
 - **Hinweis:** Zeichen und Rand leuchten auf; bei `wild` wechselt der Rand von Orange zu Blau, bei `zwie` zerfällt die Pille kurz in Quadrate, bei `hk` gehen Laternen an, bei `p5` schießen Zacken hervor, bei `okami` malt ein Pinsel den Rand neu, bei `journey` werden die Stoffbänder lang, bei `splat` tropft Farbe, bei `mc` wächst die Island Block für Block, bei `ww` rollt eine Welle durch, bei `cup` öffnet sich eine Kreisblende, bei `cyber` springt das Bild kurz in Streifen, bei `fallout` geht die Röhre an und der Text wird getippt, bei `celeste` zischt ein Dash vorbei, bei `hades` schlagen Flammen hoch, bei `mv` wachsen Bögen und Treppen, bei `ac` bringt ein Ballon ein Paket, bei `oot` laufen Töne über Notenlinien, bei `mm` schiebt sich der Mond hervor, bei `ss` fliegt ein roter Vogel vorbei, bei `alttp` wird aus der Light World die Dark World, bei `la` hüpfen Noten heraus, bei `minish` wachsen die Halme. Aufbau der Form: `GameSkin.Grows`/`GrowTime`; Effekt hinter der Island: `HintTime` und `SkinFrame.Since` (`GamePulse.Start` stößt beides an).
 - **Vorrang:** Feiertage, Silvester, Halloween und eigene Tage bestimmen Deko und Kostüme, der Rand bleibt im Spiel-Stil. Winter, Frühling, Sommer und Herbst treten zurück.
 - **Katzen** (`Activities/Kostueme.cs`): dreißig Kostüme (Zonai, Construct, Link; Guardian, Champion, Korok, Hylian Hood; Wolf Link, Midna, Link; Lumafly; Phantom Thief; Celestial Brush; Traveler; Splat Roller; Miner; Wind Waker; Inkwell; Netrunner; Wastelander; Strawberry; Underworld; Sacred Geometry; Resident; Sheik; Skull Kid; Loftwing; Bunny Link; Marin; Ezlo). Sie ersetzen `Accessory` nur in der Anzeige. Katzen mit eigenem Foto und eigene Begleiter bleiben, wie sie sind.
-- **Welten** (`Services/Spielwelten.cs`, ohne Oberfläche; Zeichnung in `Effekte/Welten/`): 29 Welten für fünf Stile, bei `mc` heißen sie Biome. Sie stehen im Untermenü des Stils. Eine Welt ändert die beiden Farben, Rand-Deko, Teilchen und Landschaft; Kostüme und Zeichen bleiben die des Spiels. Die erste Welt ist das normale Aussehen.
+- **Welten** (`Services/Spielwelten.cs`, ohne Oberfläche; Zeichnung in `Effekte/Welten/`): 51 Welten für elf Stile, bei `mc` heißen sie Biome. Sie stehen im Untermenü des Stils. Eine Welt ändert die beiden Farben, Rand-Deko, Teilchen und Landschaft; Kostüme und Zeichen bleiben die des Spiels. Die erste Welt ist das normale Aussehen.
   - `mc`: Plains, Desert, Snowy Plains, Cherry Grove, Mushroom Fields, Warm Ocean, Deep Dark, The Nether, The End
   - `wild`: Hyrule Field, Gerudo Desert, Hebra, Eldin, Zora’s Domain, Faron, Korok Forest
   - `himmel`: Sky Islands, Hyrule, The Depths, Thunderhead Isles
   - `zwie`: Twilight Realm, Faron Woods, Snowpeak, Arbiter’s Grounds, Lake Hylia
   - `ww`: Great Sea, Dragon Roost Island, Forest Haven, Forsaken Fortress
+  - `oot`: Hyrule Field, Kokiri Forest, Death Mountain, Lake Hylia
+  - `mm`: Clock Town, Woodfall, Snowhead, Great Bay, Ikana Canyon
+  - `ss`: The Sky, Faron Woods, Eldin Volcano, Lanayru Desert
+  - `alttp`: Light World, Dark World (dort wird es beim Hinweis kurz hell)
+  - `la`: Toronbo Shores, Mabe Village, Mysterious Forest
+  - `minish`: Minish Woods, Hyrule Town, Mount Crenel, Cloud Tops
+  - Eine Welt (`Place` in `Effekte/Welten/Ort.cs`) kann neben Landschaft, Boden und Teilchen auch Farben der Haut tauschen (`Tint`), etwas unter die Island hängen (`Below`) und den Hinweis umkehren (`Flip`). Himmel, Bäume und Decken reichen über den oberen Rand hinaus, damit auch hohe Seiten gefüllt sind.
+- **Vorführung:** eigenes Kapitel in der Einführung und die ersten Schritte von „Alle Animationen abspielen“ (`GameTourSteps`), beide mit Twilight Princess und Breath of the Wild zuerst. Während der Vorführung geht der Stil auch Feiertagen vor, danach gilt wieder die eigene Einstellung.
 - **Wechsel der Welt** (je Stil, `GameWorlds.Pick`): `fest` (am Anfang), `tag` (jeden Tag die nächste) oder `wetter` (nach Wettercode, Temperatur und Tageszeit aus dem Wetter der Island, `GameWorlds.Moods`). Passt keine Welt zum Wetter oder fehlen die Daten, bleibt die ausgesuchte.
 - **Akku in Zeichen:** fünf Herzen in Vierteln (bei den anderen Spielen ein eigenes Zeichen, z. B. Laternen, Blöcke, Muscheln, Kronkorken oder Fische), unter 100 % nie ganz voll, über 0 % nie ganz leer.
 - **Einstellungen:** `GameStyle` (leer = aus), `GameDark`, `GameWorld` und `GameChange` (je Stil: ausgesuchte Welt und Wechsel), `GameDeco` (`dezent`, `normal`, `viel`), `GameHearts`, `GameCats`; pro Katze `GameLook` (leer = von selbst, `0` = keins, `1`–`4`)
@@ -1136,7 +1144,8 @@ DynamicIsland/
 │  ├─ Companions.cs        eigene Begleiter statt Katzen (Pakete, Beispiel „Wüste“)
 │  ├─ GitHubActivity.cs, FocusActivity.cs, SystemActivity.cs
 │  ├─ TerminalActivity.cs, ConvertActivity.cs, MirrorActivity.cs, PrompterActivity.cs
-│  ├─ IntroActivity.cs     Einführung (16 Kapitel, Übergänge, Finale)
+│  ├─ IntroActivity.cs     Einführung (17 Kapitel, Übergänge, Finale)
+│  ├─ IntroStile.cs        Einführung: Kapitel „Spiel-Stile“
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs

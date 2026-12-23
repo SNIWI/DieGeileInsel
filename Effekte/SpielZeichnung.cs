@@ -41,6 +41,12 @@ namespace DynamicIsland
         public string Is => Style.Key;
         /// <summary>Was durch die Luft fliegt: aus der Welt, sonst aus dem Stil; null = steht in SpielTeilchen.cs.</summary>
         public Dust Dust => Place?.Dust ?? Skin?.Dust;
+        /// <summary>Zeichnen, während die Farben der Welt gelten.</summary>
+        public void Tinted(Action draw)
+        {
+            Ink.Tint = Place?.Tint;
+            try { draw(); } finally { Ink.Tint = null; }
+        }
         /// <summary>Stil und Welt, ohne Farbig/Dunkel.</summary>
         public string Site => Style.Key + (Place != null && World != null ? ":" + World.Key : "");
         public string Key => Site + (Dark ? "+dunkel" : "");
@@ -276,7 +282,8 @@ namespace DynamicIsland
             {
                 if (!details) { Fill(Br(Colors.Black)); return; }   // die Landschaft deckt alles ab
                 if (shape != null) dc.PushClip(shape);
-                skin.Fill(new Pinsel(dc), SkinFrame.Of(look, w, h, r, p, mini));
+                look.Tinted(() => skin.Fill(new Pinsel(dc), SkinFrame.Of(look, w, h, r, p, mini)));
+                if (!circle) look.Place?.Ground?.Invoke(new Pinsel(dc) { A1 = look.A, B1 = look.B }, w, h, T);   // Boden der Welt
                 if (shape != null) dc.Pop();
                 return;
             }
@@ -400,7 +407,7 @@ namespace DynamicIsland
 
             if (look.Skin is { } skin)
             {
-                skin.Rim(new Pinsel(dc), SkinFrame.Of(look, w, h, r, p, mini, corner));
+                look.Tinted(() => skin.Rim(new Pinsel(dc), SkinFrame.Of(look, w, h, r, p, mini, corner)));
                 if (look.Dark && !mini && !skin.OwnDark) Runner();
                 return;
             }
@@ -492,7 +499,7 @@ namespace DynamicIsland
             {
                 var x = new Pinsel(dc) { Alpha = paused ? 0.45 : 1 };
                 x.Save().Move(size / 2, size / 2);
-                skin.Gauge(x, look, (size - thick) / 2, thick, fraction, T);
+                look.Tinted(() => skin.Gauge(x, look, (size - thick) / 2, thick, fraction, T));
                 x.Restore();
                 return;
             }

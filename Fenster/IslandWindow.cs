@@ -3846,7 +3846,7 @@ namespace DynamicIsland
 
         /// <summary>Die Schritte der Vorführung: Name, Dauer bis zum nächsten Schritt (s), was gezeigt wird.
         /// Läuft in der aktuellen Form (Island, Notch, Ecken-Notch) und mit den aktuellen Einstellungen.</summary>
-        List<(string Name, double Secs, Action Run)> AnimTourSteps() => new List<(string, double, Action)>
+        List<(string Name, double Secs, Action Run)> AnimTourSteps() => GameTourSteps().Concat(new List<(string, double, Action)>
         {
             ("Licht: Umlauf", 3.4, () => Glow(Ui.Accent, "orbit")),
             ("Licht: Schein", 2.0, () => Glow(Ui.Accent, "halo")),
@@ -3871,7 +3871,7 @@ namespace DynamicIsland
             ("Bildschirm verbunden", 4.5, () => ShowMonitorAlert(true)),
             ("Flugmodus", 4.5, () => ShowAirplaneAlert(true)),
             ("Bluetooth aus", 4.5, () => ShowBluetoothRadioAlert(false)),
-        }.Concat(RingTourSteps(false)).ToList();
+        }).Concat(RingTourSteps(false)).ToList();
 
         // ---- Test für den Clean-Modus (Einstellungen › Animationen › Stil) ----
         DispatcherTimer cleanDemo;
@@ -3937,7 +3937,10 @@ namespace DynamicIsland
                 lastActive = DateTime.Now;
                 if (tucked) SetTucked(false);
                 EndRingDemos();
+                var style = gameDemo;
+                gameDemo = null;
                 try { run(); } catch (Exception ex) { Program.Log(ex); }
+                GameTourDone(style);
                 AnimTourProgress?.Invoke(animTourStep, steps.Count, name);
                 // Mindestzeit, danach warten, bis Hinweis, Licht und Hüpfer wirklich fertig sind (höchstens 12 s länger) –
                 // sonst schieben sich die Schritte ineinander und brechen sich gegenseitig ab
@@ -3975,6 +3978,9 @@ namespace DynamicIsland
             if (animTour == null) return;
             animTour.Stop();
             animTour = null;
+            var style = gameDemo;
+            gameDemo = null;
+            GameTourDone(style);
             EndRingDemos();
             if (ringTour) TestApi("/test?event=free&off=1");   // „Morgen frei“ endet mit
             AnimTourProgress?.Invoke(0, AnimTourSteps().Count, null);

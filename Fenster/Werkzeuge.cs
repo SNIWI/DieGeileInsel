@@ -107,7 +107,7 @@ namespace DynamicIsland
                     if (q["q"] != null) bigPlayer?.TestSearch(q["q"]);
                     if (q["playlist"] == "1") bigPlayer?.TestPlaylist();
                     return true;
-                case "intro":   // Einführung abspielen (&step=0–15 ab Kapitel, &key=player Kapitel per Name, &single=1 nur dieses, &end=1 beenden)
+                case "intro":   // Einführung abspielen (&step=0–16 ab Kapitel, &key=player Kapitel per Name, &single=1 nur dieses, &end=1 beenden)
                     if (q["end"] == "1") { if (Intro is IntroActivity ia) ia.Close(); return true; }
                     int st = 0;
                     if (!int.TryParse(q["step"], out st) && q["key"] != null) st = Math.Max(0, IntroActivity.IndexOf(q["key"]));

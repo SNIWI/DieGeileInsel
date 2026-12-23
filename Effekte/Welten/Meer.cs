@@ -88,7 +88,7 @@ namespace DynamicIsland
                 foreach (var a in new[] { 220, 360, 470 })
                 {
                     x.FillWith = "#ffffff30";
-                    x.Begin().M(a, -4).L(a + 50, -4).L(a - 30 + 14 * Math.Sin(t * .3 + a), 256).L(a - 130, 256).Fill();
+                    x.Begin().M(a + 130, -264).L(a - 30 + 14 * Math.Sin(t * .3 + a), 256).L(a - 130, 256).Fill();
                 }
             }
             Still(x, "ww:haven/1", x =>

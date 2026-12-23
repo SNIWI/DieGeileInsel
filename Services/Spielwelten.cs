@@ -65,6 +65,46 @@ namespace DynamicIsland
                 new GameWorld { Key = "deepdark", Title = "Deep Dark", A = "#35E8E4", B = "#D7DDB8" },
                 new GameWorld { Key = "nether", Title = "The Nether", A = "#FF8A3C", B = "#E0454F", When = "storm" },
                 new GameWorld { Key = "end", Title = "The End", A = "#E0A8FF", B = "#EDF0A6", When = "night" }
+            },
+            ["oot"] = new[]
+            {
+                new GameWorld { Key = "field", Title = "Hyrule Field", When = "clear" },
+                new GameWorld { Key = "kokiri", Title = "Kokiri Forest", A = "#9BE86A", B = "#F2CE6B", When = "cloud fog" },
+                new GameWorld { Key = "death", Title = "Death Mountain", A = "#FF8A3C", B = "#F2CE6B", When = "hot" },
+                new GameWorld { Key = "hylia", Title = "Lake Hylia", A = "#7FE4F2", B = "#F2CE6B", When = "rain" }
+            },
+            ["mm"] = new[]
+            {
+                new GameWorld { Key = "clock", Title = "Clock Town", When = "clear cloud" },
+                new GameWorld { Key = "woodfall", Title = "Woodfall", A = "#A6E84A", B = "#C86AE0", When = "rain storm" },
+                new GameWorld { Key = "snowhead", Title = "Snowhead", A = "#8FE0FF", B = "#B79CFF", When = "snow" },
+                new GameWorld { Key = "bay", Title = "Great Bay", A = "#5AD8F0", B = "#FFB35A", When = "hot" },
+                new GameWorld { Key = "ikana", Title = "Ikana Canyon", A = "#FFB25A", B = "#9A8CF0", When = "night fog" }
+            },
+            ["ss"] = new[]
+            {
+                new GameWorld { Key = "sky", Title = "The Sky", When = "clear" },
+                new GameWorld { Key = "faron", Title = "Faron Woods", A = "#9BE86A", B = "#FFF0A8", When = "cloud rain" },
+                new GameWorld { Key = "eldin", Title = "Eldin Volcano", A = "#FF7A3C", B = "#FFD36B", When = "evening" },
+                new GameWorld { Key = "lanayru", Title = "Lanayru Desert", A = "#C08CFF", B = "#FFD27A", When = "hot" }
+            },
+            ["alttp"] = new[]
+            {
+                new GameWorld { Key = "light", Title = "Light World", When = "clear cloud" },
+                new GameWorld { Key = "dark", Title = "Dark World", A = "#C77DFF", B = "#5FE08A", When = "night storm rain" }
+            },
+            ["la"] = new[]
+            {
+                new GameWorld { Key = "shores", Title = "Toronbo Shores", When = "clear hot" },
+                new GameWorld { Key = "mabe", Title = "Mabe Village", A = "#FFE3A0", B = "#E08A4A", When = "evening cloud" },
+                new GameWorld { Key = "forest", Title = "Mysterious Forest", A = "#B8F0DC", B = "#3FA08C", When = "night fog" }
+            },
+            ["minish"] = new[]
+            {
+                new GameWorld { Key = "woods", Title = "Minish Woods", When = "clear" },
+                new GameWorld { Key = "town", Title = "Hyrule Town", A = "#FFC46B", B = "#FF7F6E", When = "cloud" },
+                new GameWorld { Key = "crenel", Title = "Mount Crenel", A = "#F0C98A", B = "#8FE36A", When = "hot" },
+                new GameWorld { Key = "clouds", Title = "Cloud Tops", A = "#CFEFFF", B = "#FFB7DA", When = "fog snow" }
             }
         };
 
@@ -119,6 +159,12 @@ namespace DynamicIsland
             "himmel" => "Bei Regen und Gewitter kommt Thunderhead Isles, nachts The Depths.",
             "zwie" => "Bei Schnee kommt Snowpeak, abends und nachts Twilight Realm.",
             "ww" => "Bei Sonne kommt Great Sea, nachts Forsaken Fortress.",
+            "oot" => "Bei Regen kommt Lake Hylia, bei Hitze Death Mountain.",
+            "mm" => "Bei Schnee kommt Snowhead, bei Regen Woodfall, nachts Ikana Canyon.",
+            "ss" => "Bei Hitze kommt Lanayru Desert, abends Eldin Volcano.",
+            "alttp" => "Bei Regen und nachts kommt Dark World.",
+            "la" => "Abends kommt Mabe Village, nachts Mysterious Forest.",
+            "minish" => "Bei Wolken kommt Hyrule Town, bei Hitze Mount Crenel.",
             _ => ""
         };
     }

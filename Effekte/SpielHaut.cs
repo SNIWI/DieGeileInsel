@@ -236,7 +236,7 @@ namespace DynamicIsland
             (f.LeftOpen, f.RightOpen) = Open();
             dc.PushTransform(GameBack.half);
             var x = new Pinsel(dc) { Alpha = pulse.Deco };
-            skin.Behind(x, f);
+            look.Tinted(() => skin.Behind(x, f));
             dc.Pop();
         }
     }

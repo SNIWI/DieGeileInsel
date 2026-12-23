@@ -176,8 +176,12 @@ namespace DynamicIsland
             x.Join = PenLineJoin.Miter;
             Land.Still(x, key + "/" + top, y =>
             {
-                if (!y.Dark)
-                    for (int j = (int)Math.Floor(top / c); j < 32; j++) y.Rect(-4, j * c, 576, c + .3, e.Sky[Math.Max(0, Math.Min(e.Sky.Length - 1, (int)Math.Floor(j / 26.0 * e.Sky.Length)))]);
+                int last = -1;
+                for (int j = (int)Math.Floor(top / c); j < 32 && !y.Dark; j++)   // jedes Band bis nach unten, sonst blitzen Fugen durch
+                {
+                    int at = Math.Max(0, Math.Min(e.Sky.Length - 1, (int)Math.Floor(j / 26.0 * e.Sky.Length)));
+                    if (at != last) y.Rect(-4, j * c, 576, 32 * c + .3 - j * c, e.Sky[last = at]);
+                }
                 if (e.Sun == null) return;
                 if (y.Dark) Land.Stamp(y, Land.Blocks(56, 11, 4, 4, ""));
                 else y.Rect(448, 88, 32, 32, e.Sun[0]).Rect(456, 96, 16, 16, e.Sun[1]);

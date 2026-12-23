@@ -90,12 +90,12 @@ namespace DynamicIsland
         });
 
         // ---------------- Pixel-Bilder ----------------
-        static readonly string[] Bush = { "..xxxx..", ".xhhggx.", "xhhggggx", "xhgggdgx", "xggdgggx", "xgggggdx", ".xddddx.", "..xxxx.." };
-        static readonly string[] Oak = { "...xxxxxx...", "..xhhhgggx..", ".xhhggggggx.", "xhhgghgggggx", "xhggggggdggx", "xgggdgggggdx", "xggggggdgggx", ".xgdgggggdx.", "..xddddddx..", "...xsbbsx...", "...xsbbsx...", "..xssbbssx.." };
+        public static readonly string[] Bush = { "..xxxx..", ".xhhggx.", "xhhggggx", "xhgggdgx", "xggdgggx", "xgggggdx", ".xddddx.", "..xxxx.." };
+        public static readonly string[] Oak = { "...xxxxxx...", "..xhhhgggx..", ".xhhggggggx.", "xhhgghgggggx", "xhggggggdggx", "xgggdgggggdx", "xggggggdgggx", ".xgdgggggdx.", "..xddddddx..", "...xsbbsx...", "...xsbbsx...", "..xssbbssx.." };
         static readonly string[] Palms = { "..xxx.xxx..", ".xhhhxhhhx.", "xhxxhhhxxhx", "xx..xhx..xx", "....xsx....", "....xsx....", "...xsx.....", "...xsx.....", "...xsx....." };
         static readonly string[] Hut = { ".xxxxxx.", "xhhhhhhx", "xhhhhhhx", "xxxxxxxx", "xhxhhxhx", "xhxhhhhx" }, Sail = { "..x.", ".xhx", "xhhx", "xxxx" };
         /// <summary>Farben von Busch und Baum in der Light World und in der Dark World (Umriss, hell, Grün, dunkel, Stamm, Stamm hell).</summary>
-        static readonly string[] Bright = { "#123018", "#A6E86A", "#4FA83E", "#2f7a2c", "#5a3a1c", "#8a5a2c" }, Gloom = { "#1c0a26", "#C98AE8", "#8A4AB0", "#5a2a7a", "#3a2038", "#5a3450" };
+        public static readonly string[] Bright = { "#123018", "#A6E86A", "#4FA83E", "#2f7a2c", "#5a3a1c", "#8a5a2c" }, Gloom = { "#1c0a26", "#C98AE8", "#8A4AB0", "#5a2a7a", "#3a2038", "#5a3450" };
         /// <summary>Die vier Töne von Link’s Awakening, dunkel bis hell.</summary>
         public static readonly string[] Greens = { "#10220F", "#33632E", "#74B23C", "#DDF08C" };
 

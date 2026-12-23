@@ -39,6 +39,14 @@ namespace DynamicIsland
         /// <summary>Landschaft: Oberkante, Zeit. Der Boden liegt bei 256.</summary>
         public Action<Pinsel, double, double> Scene;
         public Dust Dust;
+        /// <summary>Andere Farben für Rand, Fläche, Ring und Deko des Stils (alt → neu, sechsstellig).</summary>
+        public Dictionary<string, string> Tint;
+        /// <summary>Deko unter der Island statt der Halme (The Minish Cap).</summary>
+        public Action<Pinsel, SkinFrame> Below;
+        /// <summary>Hell und dunkel vertauscht: Die Dark World ist der Normalfall, beim Hinweis wird es hell (A Link to the Past).</summary>
+        public bool Flip;
+        /// <summary>Höhen am unteren Rand statt der Wellen, sie stehen still (Link’s Awakening).</summary>
+        public int[] Near, Far;
         /// <summary>Nur Minecraft: woraus die Blöcke sind.</summary>
         public Biome Biome;
     }
@@ -61,7 +69,11 @@ namespace DynamicIsland
         /// <summary>Zeichnung zu Stil und Welt; null = das normale Aussehen des Stils.</summary>
         public static GamePlace Of(string style, string world)
         {
-            var all = style switch { "wild" => WildPlaces.All, "himmel" => SkyPlaces.All, "zwie" => DuskPlaces.All, "ww" => SeaPlaces.All, "mc" => BlockPlaces.All, _ => null };
+            var all = style switch
+            {
+                "wild" => WildPlaces.All, "himmel" => SkyPlaces.All, "zwie" => DuskPlaces.All, "ww" => SeaPlaces.All, "mc" => BlockPlaces.All,
+                "oot" => TimePlaces.All, "mm" => MaskPlaces.All, "ss" => CloudPlaces.All, "alttp" => PixelPlaces.Past, "la" => PixelPlaces.Island, "minish" => TinyPlaces.All, _ => null
+            };
             return all != null && world != null && all.TryGetValue(world, out var p) ? p : null;
         }
     }

@@ -42,7 +42,9 @@ namespace DynamicIsland
             string[] q = Greens;
             x.Rect(0, 0, g.W, g.H, g.Dark || g.Notch ? "#000000" : q[0]);
             if (g.H > 260) return;   // Seite geht auf: gleich liegt die Landschaft darüber
-            int nx = Pixel.Cols(g, c), ny = Pixel.Rows(g, c), s = (int)Math.Floor(g.T * 3);
+            var place = g.Look.Place;
+            int[] near = place?.Near ?? LinksAwakeningSkin.near, far = place?.Far ?? LinksAwakeningSkin.far;
+            int nx = Pixel.Cols(g, c), ny = Pixel.Rows(g, c), s = place?.Near != null ? 0 : (int)Math.Floor(g.T * 3);
             double x0 = g.W / 2 - nx * c / 2, y0 = Pixel.Top(g, c);
             if (!g.Dark)
             {

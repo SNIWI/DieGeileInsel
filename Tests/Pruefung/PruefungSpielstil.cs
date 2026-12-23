@@ -140,11 +140,21 @@ namespace DynamicIsland.Pruefung
             Ok("Weniger Bewegung: kein halber Effekt bleibt stehen", quick.At == 99 && !quick.Busy);
         }
 
+        /// <summary>Farben einer Welt gelten nur, solange der Stil zeichnet.</summary>
+        static bool Swapped()
+        {
+            var look = new GameLook(GameStyles.Find("oot"), false, GameWorlds.Find("oot", "kokiri"));
+            Color inside = default, faint = default;
+            look.Tinted(() => { inside = ((Ink)"#6FA8FF").C; faint = ((Ink)"#6fa8ff80").C; });
+            Color to = (Color)ColorConverter.ConvertFromString("#9BE86A");
+            return inside == to && faint == Color.FromArgb(0x80, to.R, to.G, to.B) && ((Ink)"#6fa8ff").C == (Color)ColorConverter.ConvertFromString("#6fa8ff");
+        }
+
         /// <summary>Welten der Stile: Tabelle, Wahl, täglicher Wechsel und Wechsel nach Wetter.</summary>
         static void WorldTest()
         {
             var with = GameStyles.All.Where(g => GameWorlds.Of(g.Key).Length > 0).ToList();
-            Same("Welten insgesamt", 29, with.Sum(g => GameWorlds.Of(g.Key).Length));
+            Same("Welten insgesamt", 51, with.Sum(g => GameWorlds.Of(g.Key).Length));
             foreach (var g in with)
             {
                 var w = GameWorlds.Of(g.Key);
@@ -153,6 +163,12 @@ namespace DynamicIsland.Pruefung
                 Ok(g.Title + ": jede weitere Welt hat eine Zeichnung", w.Skip(1).All(o => GamePlaces.Of(g.Key, o.Key) != null));
                 Ok(g.Title + ": Hinweis zum Wetter", GameWorlds.Hint(g.Key) != "");
             }
+            // Einführung und Vorführung: Jeder gezeigte Stil und jede Welt muss es geben, die beiden Hauptspiele zuerst
+            Same("Einführung: Kapitel", 17, IntroActivity.Chapters.Length);
+            Ok("Einführung: Spiel-Stile vor den Katzen", IntroActivity.IndexOf("styles") == IntroActivity.IndexOf("cats") - 1);
+            Ok("Vorführung beginnt mit Twilight Princess und Breath of the Wild", IntroActivity.StyleHighlights.Select(o => o.Style).Distinct().SequenceEqual(new[] { "zwie", "wild" }));
+            foreach (var o in IntroActivity.StyleHighlights) Ok("Vorführung: " + IntroActivity.StyleName(o), GameStyles.Find(o.Style) != null && GameWorlds.Find(o.Style, o.World)?.Key == o.World);
+            Ok("Farbtausch: alte Farbe wird neu, Deckkraft bleibt", Swapped());
             Ok("Stil ohne Welten", GameWorlds.Of("hk").Length == 0 && GameWorlds.Of(null).Length == 0 && GameWorlds.Pick("hk", "nether", "tag", DateTime.Now, null) == null);
 
             string At(string style, string wish, string change, DateTime day, params string[] moods) => GameWorlds.Pick(style, wish, change, day, moods)?.Key;

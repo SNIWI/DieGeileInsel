@@ -13,13 +13,13 @@ using System.Windows.Threading;
 namespace DynamicIsland
 {
     /// <summary>
-    /// Große Einführung: 16 Kapitel nach Wichtigkeit, die Island so groß wie der Bildschirm erlaubt.
+    /// Große Einführung: 17 Kapitel nach Wichtigkeit, die Island so groß wie der Bildschirm erlaubt.
     /// Bühnen-Kapitel zeigen echte Seiten mit Beispieldaten (links) und die Erklärung (rechts);
     /// Live-Kapitel lassen die Island zusammenschnurren und spielen echte Hinweise und Animationen ab.
     /// Spannungsbogen: ruhiger Auftakt, Wechsel von Aufklappen, Schrumpfen, Fallen, Teilen – vor dem Finale Stille,
     /// dann der Höhepunkt mit Lichtring, Konfetti und den Katzen.
     /// </summary>
-    public sealed class IntroActivity : Activity
+    public sealed partial class IntroActivity : Activity
     {
         public const string Glyph = "";   // Stern
 
@@ -79,6 +79,8 @@ namespace DynamicIsland
             new Chapter { Key = "tools", Title = "Werkzeuge", Sub = "Kleine Helfer für jeden Tag.",
                 Points = new[] { "Terminal, Teleprompter, Spiegel", "Fokus hält Hinweise zurück", "Dateien umwandeln beim Ziehen" },
                 Tint = Ui.Orange, Seconds = 7, Enter = "slide", Visual = i => i.ToolsArt() },
+            new Chapter { Key = "styles", Title = "Spiel-Stile", Sub = "Die Insel im Look deiner Lieblingsspiele, von Twilight Princess bis Breath of the Wild.",
+                Points = StylePoints, Tint = Ui.Teal, Seconds = StyleSeconds, Enter = "zoom", Visual = i => i.StylesLive() },
             new Chapter { Key = "cats", Title = "Und dann … die Katzen", Sub = "Sie sitzen neben der Insel, schlafen ein, spielen und wippen zur Musik.",
                 Points = new[] { "Fell, Augen, Muster oder ein eigenes Foto", "Kostüme: Krone, Kopfhörer, Wüstenmantel …", "Wippen im Takt der Musik", "Eigene Begleiter als Erweiterung" },
                 Tint = Ui.Yellow, Seconds = 10, Enter = "climax", Visual = i => i.CatsArt() },
@@ -454,7 +456,7 @@ namespace DynamicIsland
             sub.TextAlignment = TextAlignment.Center;
             sub.TextWrapping = TextWrapping.Wrap;
             sub.MaxWidth = 640;
-            var go = Ui.Text("Lehn dich zurück – das hier dauert gut zwei Minuten.", 14, Ui.Br(Ui.Yellow), false);
+            var go = Ui.Text("Lehn dich zurück – das hier dauert knapp drei Minuten.", 14, Ui.Br(Ui.Yellow), false);
             go.HorizontalAlignment = HorizontalAlignment.Center;
             var col = Ui.VStack(10, title, sub, go);
             col.VerticalAlignment = VerticalAlignment.Center;

@@ -20,6 +20,9 @@ namespace DynamicIsland
         /// <summary>So weit (0 bis 1) ist die Dark World von links schon da.</summary>
         static double Front(SkinFrame g) => g.Mini ? -1 : g.Act * 1.25 - .1;
 
+        /// <summary>In der Dark World ist es umgekehrt. Im Dark Mode tauschen dort schon die beiden Farben.</summary>
+        static bool Flip(SkinFrame g) => !g.Dark && g.Look.Place?.Flip == true;
+
         static readonly Dust dots = new Dust { Way = 'v', Kind = 'k', Colors = new[] { "#F2CE6B", "#5FE08A", "#C77DFF" }, Rate = 3.4, Size = 1.6 };
         public override Dust Dust => dots;
         public override bool Quiet => true;
@@ -29,7 +32,7 @@ namespace DynamicIsland
             if (g.Page > .99 || g.Mini) return;
             (x.Dark, x.A1, x.B1) = (g.Dark, g.A, g.B);
             x.Save(); x.Alpha *= 1 - g.Page;
-            void Bushes(double a, bool low) => Shrub(x, a, g.H - (low ? 16 : 22), 3.4, a / g.W < Front(g));
+            void Bushes(double a, bool low) => Shrub(x, a, g.H - (low ? 16 : 22), 3.4, a / g.W < Front(g) != Flip(g));
             if (g.LeftOpen) Bushes(-17, true);
             if (g.RightOpen) Bushes(g.W - 10, true);
             Bushes(Math.Round(g.W * .16), true); Bushes(Math.Round(g.W * .76), true);
@@ -74,7 +77,7 @@ namespace DynamicIsland
                 else Cloth(x, "light", g.W, rows, "#1a4226", "#205030", false);
                 x.Restore();
             }
-            Part(0, f, true); Part(f, g.W, false);
+            Part(0, f, !Flip(g)); Part(f, g.W, Flip(g));
             if (!g.Dark && g.Act > .02 && g.Act < .96) x.Rect(f - 4, 0, 12, g.H, "#FFF6D0");
         }
 
@@ -82,12 +85,13 @@ namespace DynamicIsland
         {
             string a = ((Ink)g.A).Hex, b = ((Ink)g.B).Hex;
             double f = Front(g);
+            bool flip = Flip(g);
             if (g.Page < .99)
             {
                 x.Save(); x.Alpha *= 1 - g.Page;
                 Pixel.Edge(x, g, 4, (q, u) =>
                 {
-                    bool gloom = u < f;
+                    bool gloom = u < f != flip;
                     if (g.Dark) return q.N == 0 ? gloom || g.Circle ? b : a : "#000000";
                     if (g.Act > .02 && g.Act < .96 && Math.Abs(u - f) < .018) return "#FFF6D0";
                     return gloom ? q.N == 0 ? "#160a20" : q.N == 1 ? "#C77DFF" : "#6a3a92" : q.N == 0 ? "#1a1408" : q.N == 1 ? "#F2CE6B" : "#8a6420";
@@ -96,13 +100,14 @@ namespace DynamicIsland
             }
             if (g.Page < .01) return;
             x.Save(); x.Alpha *= g.Page;
-            Pixel.Edge(x, g, 6, (q, u) => g.Dark ? q.N == 0 ? a : "#000000" : q.N == 0 ? "#1a1408" : q.N == 1 ? (q.I + q.J + 500) % 5 == 0 ? "#FFF1B0" : "#F2CE6B" : "#8a6420");
+            Pixel.Edge(x, g, 6, (q, u) => g.Dark ? q.N == 0 ? a : "#000000" : flip ? q.N == 0 ? "#160a20" : q.N == 1 ? (q.I + q.J + 500) % 5 == 0 ? "#E8C8FF" : "#C77DFF" : "#6a3a92" : q.N == 0 ? "#1a1408" : q.N == 1 ? (q.I + q.J + 500) % 5 == 0 ? "#FFF1B0" : "#F2CE6B" : "#8a6420");
             x.Restore();
         }
 
         public override void Gauge(Pinsel x, GameLook k, double m, double w, double p, double t)
         {
             if (k.Dark) Pixel.Ring(x, m + w * .8, p, ((Ink)k.B).Fade(.5).Hex, (i, j) => ((Ink)k.A).Hex, "#141418");
+            else if (k.Place?.Flip == true) Pixel.Ring(x, m + w * .8, p, "#160a20", (i, j) => (i + j) % 4 != 0 ? "#C77DFF" : "#E8C8FF", "#2c2440");
             else Pixel.Ring(x, m + w * .8, p, "#1a1408", (i, j) => (i + j) % 4 != 0 ? "#5FE08A" : "#A6F0B8", "#3a2a4a");
         }
 

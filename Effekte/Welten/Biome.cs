@@ -404,7 +404,7 @@ namespace DynamicIsland
                 for (int i = 0; i < 71; i++)
                 {
                     var d = (int)Math.Round(6 + 3 * Math.Sin(i * .4) + 3 * Rnd(i, 3));
-                    for (int j = 0; j < d; j++) o.Add((i, j, Pick(new[] { "#1c1c21", "#212127", "#18181c" }, Rnd(i, j + 40))));
+                    for (int j = -22; j < d; j++) o.Add((i, j, Pick(new[] { "#1c1c21", "#212127", "#18181c" }, Rnd(i, j + 40))));
                 }
                 if (!x.Dark) Stamp(x, o);
             });
@@ -459,7 +459,7 @@ namespace DynamicIsland
                 for (int i = 0; i < 71; i++)
                 {
                     var d = (int)Math.Round(4 + 3 * Math.Sin(i * .33 + 1) + 3 * Rnd(i, 3));
-                    for (int j = 0; j < d; j++) o.Add((i, j, Pick(new[] { "#4f1d1d", "#5a2222", "#431818" }, Rnd(i, j + 40))));
+                    for (int j = -22; j < d; j++) o.Add((i, j, Pick(new[] { "#4f1d1d", "#5a2222", "#431818" }, Rnd(i, j + 40))));
                 }
                 if (!x.Dark) Stamp(x, o);
             });

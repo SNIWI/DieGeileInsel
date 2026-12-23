@@ -11,11 +11,14 @@ namespace DynamicIsland
         public readonly Color C;
         Ink(Color c) { C = c; }
         static readonly Dictionary<string, Color> known = new Dictionary<string, Color>();
+        /// <summary>Solange ein Stil in einer Welt mit anderen Farben zeichnet: alte Farbe → neue (GameLook.Tinted).</summary>
+        internal static Dictionary<string, string> Tint;
 
         public static implicit operator Ink(Color c) => new Ink(c);
         public static implicit operator Ink(string hex)
         {
             if (string.IsNullOrEmpty(hex)) return new Ink(Colors.Transparent);
+            if (Tint != null && hex.Length >= 7 && Tint.TryGetValue(hex.Length == 7 ? hex : hex.Substring(0, 7), out var other)) hex = other + hex.Substring(7);
             if (!known.TryGetValue(hex, out var c))
             {
                 byte B(int i) => Convert.ToByte(hex.Substring(i, 2), 16);

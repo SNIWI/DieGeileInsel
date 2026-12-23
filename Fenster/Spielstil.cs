@@ -28,7 +28,8 @@ namespace DynamicIsland
         bool gameDeco;               // die Deko um die Island gehört gerade dem Stil (kein Fest)
         Activity gameHint, gamePage;
 
-        GameLook GameWanted => IntroRunning || !(GameStyles.Find(Settings.GameStyle) is { } g) ? null : new GameLook(g, Settings.GameDark, GameWorldNow(g.Key));
+        GameLook gameDemo;           // Vorführung: dieser Stil, ohne die Einstellung zu ändern
+        GameLook GameWanted => IntroRunning ? null : gameDemo ?? (GameStyles.Find(Settings.GameStyle) is { } g ? new GameLook(g, Settings.GameDark, GameWorldNow(g.Key)) : null);
 
         /// <summary>Welt des Stils: die ausgesuchte, die des Tages oder die zum Wetter (Services/Spielwelten.cs).</summary>
         internal GameWorld GameWorldNow(string style)
@@ -221,13 +222,13 @@ namespace DynamicIsland
         DayTheme GameTheme(DayTheme today)
         {
             ApplyGame();
-            gameDeco = game != null && GameStyles.OwnsDeco(today);
+            gameDeco = game != null && (gameDemo != null || GameStyles.OwnsDeco(today));   // Vorführung: Der Stil geht vor
             GameDecoNow();
             return gameDeco ? new DayTheme { Key = "game|" + game.Key, Look = "game", Rank = 3 } : today;
         }
 
         /// <summary>Kostüm für alle Katzen: das des Festes oder „game|…“ (dann wählt SeasonCat je Katze).</summary>
-        string GameCats(string feast) => game != null && Settings.GameCats && (gameDeco || !Settings.SeasonCats) ? "game|" + game.Key : feast;
+        string GameCats(string feast) => game != null && Settings.GameCats && (gameDemo != null || gameDeco || !Settings.SeasonCats) ? "game|" + game.Key : feast;
 
         /// <summary>„game:wolf:1“ für diese Katze, null = ihr eigenes Zubehör.</summary>
         string GameCostume(CatConfig cfg)
@@ -237,6 +238,25 @@ namespace DynamicIsland
         }
 
         // ---------------- Vorschau und Test ----------------
+        /// <summary>Schritte in „Alle Animationen abspielen“: Twilight Princess und Breath of the Wild mit Welten und Dark Mode, je mit einem Hinweis.</summary>
+        IEnumerable<(string Name, double Secs, Action Run)> GameTourSteps() => IntroActivity.StyleHighlights.Select(s => (IntroActivity.StyleName(s), 6.5, (Action)(() =>
+        {
+            gameDemo = IntroActivity.StyleLook(s);
+            gamePreview = DateTime.Now.AddSeconds(12);   // die Vorschau darf auch im Fokus und im Akkubetrieb
+            ApplyGame();
+            SeasonSecond();
+            GameMove(7);
+            PreviewAlert("claude");
+        })));
+
+        /// <summary>Nach jedem Schritt der Vorführung: Zeigt er keinen Spiel-Stil, gilt wieder der eigene.</summary>
+        void GameTourDone(GameLook was)
+        {
+            if (was == null || gameDemo != null) return;
+            ApplyGame();
+            SeasonSecond();
+        }
+
         /// <summary>
         /// Test: game&amp;key=himmel|wild|zwie|hk|p5|okami|journey|splat|mc|ww|cup|cyber|fallout|celeste|hades|mv|ac|off · &amp;world=Welt (desert, hebra …) · &amp;change=fest|tag|wetter · &amp;mood=snow|rain|night … · &amp;dark=0|1 · &amp;hearts=0|1 · &amp;cats=0|1 · &amp;deco=dezent|normal|viel (gilt bis zum Neustart)
         /// · &amp;move=Sekunden Bewegung · &amp;alert=1 Beispiel-Hinweis · &amp;low=35 Beispiel für die Herzen · &amp;t=Zeit fester Moment

@@ -101,9 +101,9 @@ namespace DynamicIsland
             }
             Still(x, $"himmel:depths/0/{top}", x =>
             {
-                Heaven(x, top, "#050308", "#0d0812", "#1a1020", "#2a1626"); x.Begin().M(-9, -9);
+                Heaven(x, top, "#050308", "#0d0812", "#1a1020", "#2a1626"); x.Begin().M(-9, -400);
                 for (int i = 0; i <= 26; i++) x.L(i * 22, 14 + 30 * Rnd(i, 5) * (i % 2 != 0 ? 1 : .35));
-                x.L(577, -9).Z(); Put(x, "#120c18", 1); Ridge(x, 190, 60, 80, 12, "#1c1326");
+                x.L(577, -400).Z(); Put(x, "#120c18", 1); Ridge(x, 190, 60, 80, 12, "#1c1326");
             });
             baum(x, 74, 226, 1.1);
             baum(x, 168, 214, .7);

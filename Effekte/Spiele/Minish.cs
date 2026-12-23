@@ -27,8 +27,10 @@ namespace DynamicIsland
             }
             if (g.LeftOpen) Leaves(0, (16, 54, 2.72, "#4FA040", 0), (22, 46, 2.2, "#6cbc50", 1), (20, 44, -2.86, "#5aae46", 0));
             if (g.RightOpen) Leaves(w, (-16, 54, .42, "#4FA040", 0), (-22, 46, .94, "#6cbc50", 1), (-20, 44, -.28, "#5aae46", 0));
+            var below = g.Look.Place?.Below;
+            below?.Invoke(x, g);
             int n = Math.Max(4, (int)Math.Floor(w / 11));
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < n && below == null; i++)
             {
                 double a = 24 + (i + .5) / n * (w - 48), l = (8 + 12 * Rnd(i, 2)) * (1 + 1.5 * g.Act), sway = Math.Sin(g.T * 1.5 + i) * 4;
                 Put(x.Begin().M(a - 3.4, h - 4).Q(a - 2, h + l * .6, a + sway, h + l).Q(a + 4, h + l * .5, a + 3.4, h - 4).Z(), Land.Of(i % 3, "#5aae46", "#79c85a", "#3f8a36"), i % 3 == 1 ? 1 : 0, 1.2);

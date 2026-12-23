@@ -250,7 +250,7 @@ namespace DynamicIsland
                 if (look == null) dc.DrawGeometry(Brushes.Black, null, shape);
                 else
                 {
-                    look.Skin?.Behind(new Pinsel(dc), SkinFrame.Of(look, w, h, r, pulse, false));
+                    look.Tinted(() => look.Skin?.Behind(new Pinsel(dc), SkinFrame.Of(look, w, h, r, pulse, false)));
                     GameArt.Body(dc, look, w, h, r, pulse, false, shape);
                     GameArt.Edge(dc, look, w, h, r, pulse, false, "center");
                 }

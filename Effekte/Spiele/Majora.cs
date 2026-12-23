@@ -24,7 +24,10 @@ namespace DynamicIsland
             if (g.Page > .99 || g.Mini) return;
             (x.Dark, x.A1, x.B1) = (g.Dark, g.A, g.B);
             x.Save(); x.Alpha *= 1 - g.Page;
+            var tint = Ink.Tint;
+            Ink.Tint = null;   // der Mond sieht überall gleich aus
             if (g.Act > .02) HeroScenes.Moon(x, g.W * .5, g.H - 34 + 52 * Pinsel.Ease(Cl(g.Act * 1.05)), 54, g.T, g.Act);
+            Ink.Tint = tint;
             int n = Math.Max(10, (int)Math.Round((g.W + g.H) / 30));
             var p = g.Rim(0, n * 2);
             for (int i = 0; i < n; i++)
