@@ -102,7 +102,7 @@ namespace DynamicIsland
 
         public override bool CanExpand => Expandable;
         // Banner (Nachrichten, Geräte …): bei „klein“ flacher und schmaler
-        public override double CompactWidth => Banner ? (Ui.CompactAlerts ? Math.Min(Math.Max(CompactW, 300), 360) : Math.Max(CompactW, 350)) : CompactW;
+        public override double CompactWidth => (Banner ? (Ui.CompactAlerts ? Math.Min(Math.Max(CompactW, 300), 360) : Math.Max(CompactW, 350)) : CompactW) * GameLook.Wider;
         public override double CompactHeight => Banner ? AlertLook.BannerHeight : 36;
 
         public override Size ExpandedSize

@@ -366,7 +366,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         {
             if (Ui.Pro) return BuildCompactPro();
             cFill = null;
-            cRing = new TimerRing(20, 2.6, Color) { VerticalAlignment = VerticalAlignment.Center };
+            cRing = new TimerRing(20, 2.6, Color, true) { VerticalAlignment = VerticalAlignment.Center };
             cTime = Digits(15, Ui.Br(Color));
             var label = Ui.Text(Label, 12.5, Ui.Dim, false, true);
             label.Margin = new Thickness(8, 0, 0, 0);
@@ -378,7 +378,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
 
         public override FrameworkElement BuildMinimal()
         {
-            mRing = new TimerRing(28, 2.6, Color);
+            mRing = new TimerRing(28, 2.6, Color, true);
             mText = Digits(10, Ui.Br(Color));
             mText.HorizontalAlignment = HorizontalAlignment.Center;
             mText.VerticalAlignment = VerticalAlignment.Center;
@@ -390,7 +390,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         public override FrameworkElement BuildExpanded()
         {
             // links: großer Ring mit der Restzeit, rechts: Name, Endzeit, Knöpfe
-            eRing = new TimerRing(132, 7, Color) { VerticalAlignment = VerticalAlignment.Center };
+            eRing = new TimerRing(132, 7, Color, true) { VerticalAlignment = VerticalAlignment.Center };
             eTime = Digits(30, Ui.White);
             eTime.HorizontalAlignment = HorizontalAlignment.Center;
             eTime.VerticalAlignment = VerticalAlignment.Center;
@@ -487,15 +487,18 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         readonly System.Windows.Shapes.Path arc;
         readonly System.Windows.Shapes.Ellipse track;
         readonly Color color;
+        readonly GameGauge gauge;   // Aussehen im Spiel-Stil
         double shown = -1;
         bool shownPaused;
 
-        public TimerRing(double size, double thickness, Color color)
+        /// <param name="drains">Läuft ab (Timer): In „Breath of the Wild“ wird das Ausdauerrad kurz vor Schluss rot.</param>
+        public TimerRing(double size, double thickness, Color color, bool drains = false)
         {
             this.size = size; thick = thickness; this.color = color;
             Width = size; Height = size;
             track = new System.Windows.Shapes.Ellipse { Stroke = Ui.Br(color, 50), StrokeThickness = thickness };
             arc = new System.Windows.Shapes.Path { Stroke = Ui.Br(color), StrokeThickness = thickness, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+            if (GameLook.Now != null) { Children.Add(gauge = new GameGauge(size, thickness, drains)); return; }
             Children.Add(track);
             Children.Add(arc);
         }
@@ -504,6 +507,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         {
             if (Math.Abs(fraction - shown) < 0.0015 && paused == shownPaused) return;
             shown = fraction; shownPaused = paused;
+            if (gauge != null) { gauge.Set(fraction, paused); return; }
             arc.Opacity = paused ? 0.45 : 1;
             double r = (size - thick) / 2, c = size / 2;
             if (fraction >= 0.999) { arc.Data = new EllipseGeometry(new Point(c, c), r, r); return; }
@@ -732,7 +736,10 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         }
 
         // Steht auch in der Leerlauf-Pille: Uhrzeit links, Wetter (oder Akku/Datum) rechts
-        public override double CompactWidth => host.SeasonGreeting is string g ? Math.Max(200, 84 + g.Length * 7.4) : 200;
+        public override double CompactWidth => (host.SeasonGreeting is string g ? Math.Max(200, 84 + g.Length * 7.4) : 200) + (HeartsOn ? host.SeasonGreeting == null ? 34 : 72 : 0);
+        /// <summary>Spiel-Stil: der Akku als Herzen neben der Uhrzeit.</summary>
+        bool HeartsOn => GameLook.Hearts && GameLook.Now != null && host.HasBattery && host.BatteryPct >= 0;
+        HeartsView hearts;
 
         Border wIcon;
         string wKey;
@@ -745,7 +752,8 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             wKey = null;
             wIcon.Margin = new Thickness(0, 0, 5, 0);
             wIcon.VerticalAlignment = VerticalAlignment.Center;
-            var g = Ui.Row3(time, null, Ui.HStack(0, wIcon, right), new Thickness(16, 0, 16, 0));
+            hearts = HeartsOn ? new HeartsView { Margin = new Thickness(12, 0, 0, 0) } : null;
+            var g = Ui.Row3(hearts == null ? time : Ui.HStack(0, time, hearts), null, Ui.HStack(0, wIcon, right), new Thickness(16, 0, 16, 0));
             Update();
             return g;
         }
@@ -756,6 +764,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             var now = DateTime.Now;
             var st = host.Settings;
             time.Text = ClockFormat.Time(st, now);
+            hearts?.Set(host.BatteryPct, host.OnAc);
             var w = host.Weather;
             if (host.SeasonGreeting is string hello)   // „Frohe Weihnachten“ (Jahreszeiten.cs)
             {
@@ -773,7 +782,8 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             else
             {
                 wIcon.Visibility = Visibility.Collapsed;
-                right.Text = st.ClockBattery && host.HasBattery && host.BatteryPct >= 0
+                right.Text = hearts != null ? (st.ClockDate == "off" ? "" : now.ToString("d. MMM", Ui.De))   // die Herzen zeigen den Akku schon, daneben passt nur ein kurzes Datum
+                    : st.ClockBattery && host.HasBattery && host.BatteryPct >= 0
                     ? $"{host.BatteryPct} %{(host.OnAc ? " ⚡" : "")}"
                     : ClockFormat.Date(st, now);
             }

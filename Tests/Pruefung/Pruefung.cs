@@ -49,6 +49,7 @@ namespace DynamicIsland.Pruefung
                 Run("Eigene Tage", OwnDays);
                 Run("Einstellungen", SettingsFile);
                 Run("Zurück zur vorigen Version", WayBack);
+                Run("Spiel-Stile", GameTest);
                 Run("Freie Tage", FreeDaysTest);
                 Run("Hinweise im Kreis", RingHintTest);
                 Run("Schlummern", SnoozeTest);
@@ -339,6 +340,30 @@ TH 2028 0101 0414 0417 0501 0525 0605 0920 1003 1031 1225 1226";
             Same("Dauer normal", 5.0, RingRules.Seconds(5, false));
             Same("Dauer wichtig", 16.0, RingRules.Seconds(8, true));
             Same("Dauer wichtig, mindestens", 12.0, RingRules.Seconds(3, true));
+            // Platz neben der Island: nichts ragt über den Rand
+            Same("Full HD: acht Kreise neben drei Katzen", 8, Math.Min(8, RingFit.Cap(712, 712, 44, 294)));
+            Same("kleiner Laptop: rechts weniger, damit einer aufgehen kann", 3, RingFit.Cap(435, 435, 44, 294));
+            Same("breiter Hinweis in der Island: Kreise bleiben", 9, RingFit.Cap(500, 712, 44, 294));
+            Same("breiter Hinweis, wirklich kein Platz", 4, RingFit.Cap(190, 712, 44, 294));
+            Same("ein Kreis geht immer", 1, RingFit.Cap(60, 60, 44, 294));
+            Same("gar kein Platz", 0, RingFit.Cap(30, 30, 44, 294));
+            var t0 = new DateTime(2026, 12, 23, 12, 0, 0);
+            RingFit.Need N(double extra, bool over = false, bool imp = false, bool isOpen = false, int s = 0) => new RingFit.Need(extra, over, imp, isOpen, t0.AddSeconds(s));
+            string O(double free, params RingFit.Need[] h) => string.Concat(RingFit.Open(free, h).Select(b => b ? "1" : "0"));
+            Same("alle passen", "111", O(700, N(200), N(200), N(200)));
+            Same("Platz für zwei: die ältesten", "110", O(450, N(200, s: 1), N(200, s: 2), N(200, s: 3)));
+            Same("Wichtiges zuerst", "011", O(450, N(200, s: 1), N(200, imp: true, s: 2), N(200, imp: true, s: 3)));
+            Same("Maus darauf geht vor", "001", O(250, N(200, imp: true), N(200, isOpen: true), N(200, over: true, s: 9)));
+            Same("Offenes bleibt offen", "01", O(250, N(200, s: 1), N(200, isOpen: true, s: 2)));
+            Same("Lücke für einen schmalen", "101", O(300, N(200, s: 1), N(200, s: 2), N(90, s: 3)));
+            for (int i = 0; i < 200; i++)   // Summe der offenen nie größer als der Platz
+            {
+                var rnd = new Random(i);
+                var h = Enumerable.Range(0, 8).Select(x => N(rnd.Next(0, 295), rnd.Next(8) == 0, rnd.Next(3) == 0, rnd.Next(2) == 0, x)).ToList();
+                double free = rnd.Next(0, 1500);
+                var open = RingFit.Open(free, h);
+                if (h.Where((x, j) => open[j]).Sum(x => x.Extra) > free + 0.5) Ok("offene Kreise passen immer (Lauf " + i + ")", false);
+            }
             Same("Untertitel ohne Tippen", "Download fertig · 24 MB", RingRules.ShortSub("Download fertig · 24 MB · Tippen zum Öffnen"));
             Same("leerer Untertitel", "", RingRules.ShortSub(null));
             var s = new Settings { RingHintStyle = "bunt", RingHintMain = null };

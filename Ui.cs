@@ -23,7 +23,11 @@ namespace DynamicIsland
         static readonly FontFamily BodyFont = new FontFamily("Segoe UI Variable Text, Segoe UI");
 
         /// <summary>Passende optische Größe der Systemschrift für eine Schriftgröße.</summary>
-        public static FontFamily FontFor(double size) => size < 12 ? SmallFont : size < 19 ? BodyFont : TextFont;
+        public static FontFamily FontFor(double size) => StyleFont ?? (size < 12 ? SmallFont : size < 19 ? BodyFont : TextFont);
+        /// <summary>Schrift eines Spiel-Stils; gilt nur, solange die Island ihren Inhalt baut (IslandWindow.GameFont).</summary>
+        public static FontFamily StyleFont;
+        /// <summary>Breite Stil-Schriften werden etwas kleiner gesetzt, damit nichts abgeschnitten wird.</summary>
+        public static double StyleScale = 1;
         public static readonly FontFamily EmojiFont = new FontFamily("Segoe UI Emoji, Segoe UI Symbol");
         public static readonly FontFamily SymbolFont = new FontFamily("Segoe UI Symbol, Segoe UI");
 
@@ -139,7 +143,7 @@ namespace DynamicIsland
 
         public static TextBlock Text(string s, double size, Brush fg = null, bool bold = true, bool mono = false)
         {
-            size *= TextBoost;
+            size *= TextBoost * (StyleFont != null ? StyleScale : 1);
             var t = new TextBlock
             {
                 Text = s ?? "",
@@ -152,6 +156,7 @@ namespace DynamicIsland
                 TextWrapping = TextWrapping.NoWrap
             };
             if (mono) Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
+            if (StyleFont != null) Typography.SetNumeralStyle(t, FontNumeralStyle.Lining);   // Ziffern gleich hoch, auch in Buchschriften
             return t;
         }
 
@@ -159,6 +164,7 @@ namespace DynamicIsland
         {
             Text = g ?? "",
             FontFamily = font ?? IconFont,
+            FontStyle = FontStyles.Normal,   // Symbole bleiben gerade, auch wenn der Spiel-Stil schräg schreibt
             FontSize = size * GlyphBoost,
             Foreground = fg ?? White,
             VerticalAlignment = VerticalAlignment.Center,
@@ -860,6 +866,7 @@ namespace DynamicIsland
         readonly TextBlock bolt;
         readonly ScaleTransform boltScale = new ScaleTransform(1, 1);
         readonly double innerW;
+        readonly HeartsView hearts;   // Spiel-Stil: Herzen statt Akku
 
         public BatteryIcon(double w = 26, double h = 13)
         {
@@ -908,6 +915,9 @@ namespace DynamicIsland
                 VerticalAlignment = VerticalAlignment.Center
             });
             innerW = w - 4.4;
+            if (GameLook.Now == null || !GameLook.Hearts) return;
+            Children.Clear();
+            Children.Add(hearts = new HeartsView(h * 0.76));
         }
 
         /// <param name="anim">Beim Laden: Teile der Animation, kommagetrennt – fill (Füllung läuft hoch), bolt (Blitz springt auf),
@@ -918,6 +928,7 @@ namespace DynamicIsland
         {
             StopAnimations();
             pct = Math.Max(0, Math.Min(100, pct));
+            if (hearts != null) { hearts.Set(pct, charging); return; }
             double target = Math.Max(1.5, innerW * pct / 100.0);
             fill.Width = target;
             fill.Background = charging ? (ChargeColors != null && ChargeColors.Length >= 2 ? Schemes.Gradient(ChargeColors) : (Brush)Ui.Br(chargeColor ?? Ui.Green)) : pct <= 20 ? Ui.Br(Ui.Red) : Ui.White;

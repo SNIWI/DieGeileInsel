@@ -77,6 +77,7 @@ namespace DynamicIsland
             new Page { Group = "Hinweise & Effekte", Key = "anim",     Title = "Animationen",  Glyph = "\uE945", Tint = Ui.Orange, Subtitle = "Licht-Effekt und was pro Ereignis passiert" },
             new Page { Group = "Persönlich",        Key = "cats",      Title = "Katzen",       Glyph = "\U0001F431", Emoji = true, Subtitle = "Deine Begleiter neben der Island" },
             new Page { Group = "Persönlich",        Key = "seasons",   Title = "Jahreszeiten & Tage", Glyph = "\uEC92", Tint = Ui.Pink, Subtitle = "Schnee, Feuerwerk, Geburtstage und Feiertage an der Island" },
+            new Page { Group = "Persönlich",        Key = "game",      Title = "Spiel-Stile",  Glyph = "\uE7FC", Tint = Ui.Teal, Subtitle = "Island und Katzen im Look von Spielen, mit Welten und Dark Mode" },
             new Page { Group = "Persönlich",        Key = "obsidian",  Title = "Obsidian",     Glyph = "", Tint = Obsidian.Purple, Subtitle = "Texte, Links und Dateien auf die Island ziehen – landen in deiner Notiz" },
             new Page { Group = "Persönlich",        Key = "shortcuts", Title = "Kurzbefehle",  Glyph = "\uE8A9", Tint = Ui.Purple, Subtitle = "Programme, Ordner und Webseiten mit einem Klick" },
             new Page { Group = "Medien & Geräte",   Key = "spotify",   Title = "Spotify",      Glyph = "\uE8D6", Tint = Color.FromRgb(0x1D, 0xB9, 0x54), Subtitle = "Eingebauter Player mit deinem Spotify-Konto" },
@@ -199,6 +200,7 @@ namespace DynamicIsland
             if (page == "spotify") SaveSpotifyId();
             CancelHotkeyRecording();
             bool same = key == page;
+            if (!same) gameSub = null;
             double offset = same ? content.VerticalOffset : 0;
             page = VisiblePages.Any(p => p.Key == key) ? key : "general";
             BuildNav();
@@ -404,6 +406,7 @@ namespace DynamicIsland
                 case "rings": BuildRings(root); break;   // SetupRinge.cs
                 case "cats": BuildCats(root); break;
                 case "seasons": BuildSeasons(root); break;   // SetupJahreszeiten.cs
+                case "game": BuildGame(root); break;   // SetupSpielstil.cs
                 case "shortcuts": BuildShortcuts(root); break;
                 case "spotify": BuildSpotify(root); break;
                 case "discord": BuildDiscord(root); break;

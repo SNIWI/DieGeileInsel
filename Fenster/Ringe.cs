@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Threading;
 
 namespace DynamicIsland
 {
@@ -68,7 +69,7 @@ namespace DynamicIsland
         void SplitRings(List<Activity> rings)
         {
             ringsRight.Clear(); ringsLeft.Clear();
-            int max = Math.Max(1, Math.Min(8, Settings.RingMax));
+            var (capRight, capLeft, max) = RingCaps();   // RingPlatz.cs
             if (rings.Count > max)
             {
                 // ein laufender Hinweis verschwindet nicht hinter „+2“
@@ -99,6 +100,7 @@ namespace DynamicIsland
             // Kreise mit laufendem Hinweis behalten ihren Platz, auch wenn die Island gerade etwas anderes zeigt und sich alles verschiebt
             Keep(ringsRight, slotsR);
             Keep(ringsLeft, slotsL);
+            BalanceRings(capRight, capLeft);
 
             void Keep(List<Activity> now, List<Activity> before)
             {
@@ -123,14 +125,12 @@ namespace DynamicIsland
 
         // ---------------- Zeichnen ----------------
         StackPanel ringPanelR, ringPanelL;
-        Border ringEndSpacer;   // Gegenstück zum Platzhalter links, wenn links mehr Ringe stehen als rechts
         readonly Dictionary<Activity, RingView> ringViews = new Dictionary<Activity, RingView>();
 
         void InitRings()
         {
             ringPanelR = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
             ringPanelL = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
-            ringEndSpacer = new Border { Width = 0, IsHitTestVisible = false };
             Panel.SetZIndex(ringPanelR, -2);
             Panel.SetZIndex(ringPanelL, -2);
         }
@@ -140,7 +140,6 @@ namespace DynamicIsland
         {
             if (ringPanelR == null) return;
             var r = right.ToList(); var l = left.ToList();
-            bool changed = false;
             foreach (var kv in ringViews.ToList())
             {
                 bool stay = kv.Value.Left ? l.Contains(kv.Key) : r.Contains(kv.Key);
@@ -148,15 +147,12 @@ namespace DynamicIsland
                 ringViews.Remove(kv.Key);
                 var v = kv.Value;
                 v.Hide(() => (v.Parent as Panel)?.Children.Remove(v));
-                changed = true;
             }
-            changed |= Fill(ringPanelR, r, false);
-            changed |= Fill(ringPanelL, l, true);
-            if (changed) SyncSpacerFor(900);
+            Fill(ringPanelR, r, false);
+            Fill(ringPanelL, l, true);
 
-            bool Fill(StackPanel panel, List<Activity> want, bool leftSide)
+            void Fill(StackPanel panel, List<Activity> want, bool leftSide)
             {
-                bool added = false;
                 foreach (var a in want)
                     if (!ringViews.ContainsKey(a))
                     {
@@ -164,7 +160,6 @@ namespace DynamicIsland
                         ringViews[a] = v;
                         panel.Children.Add(v);
                         v.Show();
-                        added = true;
                     }
                 // Reihenfolge: links steht der wichtigste ganz rechts, also an der Island. Ausblendende Ringe bleiben, wo sie sind.
                 var order = want.Select(a => ringViews[a]).ToList();
@@ -175,7 +170,6 @@ namespace DynamicIsland
                     foreach (var v in order) panel.Children.Remove(v);
                     foreach (var v in order) panel.Children.Add(v);
                 }
-                return added;
             }
         }
 
@@ -222,9 +216,9 @@ namespace DynamicIsland
         void RingWidthChanged()
         {
             lastInteraction = DateTime.Now;
-            SyncSpacerFor(900);   // bis die Feder ruht
             rowWidth = ComputeRowWidth(targetW, bubbleAct != null);
             UpdateNudge(true);
+            ShareAgain();   // RingPlatz.cs
         }
 
         // ---------------- Vorführen ----------------
@@ -261,6 +255,8 @@ namespace DynamicIsland
         bool RingsTest(string evt, NameValueCollection q)
         {
             if (evt != "rings") return false;
+            if (q["fit"] is string fitLog) { RingFitReport(fitLog, q["shot"]); return true; }
+            if (q["steady"] is string calmLog) { RingSteadyReport(calmLog, int.TryParse(q["s"], out var secs) ? secs : 8); return true; }
             if (!string.IsNullOrEmpty(q["side"])) Settings.RingSide = q["side"];
             if (int.TryParse(q["max"], out int max)) Settings.RingMax = max;
             if (!string.IsNullOrEmpty(q["corner"])) PreviewNotchCorner(q["corner"]);   // 6 s als Notch in der Ecke (oder center)
@@ -286,6 +282,82 @@ namespace DynamicIsland
             if (q["hover"] == "1") ringHoverTest = DateTime.Now.AddSeconds(20);
             if (q["hover"] == "1") ringViews.Values.LastOrDefault()?.Face.SetOver(true);
             return true;
+        }
+
+        /// <summary>
+        /// /test?event=rings&amp;steady=Datei.txt[&amp;s=8]: Bewegt sich die Island, während die Kreise auf- und zugehen?
+        /// Misst jedes gezeichnete Bild und schreibt die größte Abweichung der Mitte und das, was am weitesten hinausragte.
+        /// </summary>
+        void RingSteadyReport(string log, int secs)
+        {
+            double min = double.MaxValue, max = double.MinValue, outside = 0;
+            int frames = 0;
+            var end = DateTime.Now.AddSeconds(secs);
+            // nach dem Anordnen messen, also genau das, was gleich gezeichnet wird
+            void Frame(object s, EventArgs e) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (DateTime.Now > end) return;
+                double x = Left + pill.TranslatePoint(new Point(pill.ActualWidth / 2, 0), this).X;
+                min = Math.Min(min, x); max = Math.Max(max, x);
+                foreach (var v in ringViews.Values.Cast<FrameworkElement>().Append(bubble).Where(v => v.ActualWidth > 1 && v.Opacity > 0.3))
+                {
+                    double l = Left + v.TranslatePoint(new Point(0, 0), this).X, r = Left + v.TranslatePoint(new Point(v.ActualWidth, 0), this).X;
+                    outside = Math.Max(outside, Math.Max(MonRect.Left - l, r - MonRect.Right));
+                }
+                frames++;
+            }), DispatcherPriority.Loaded);
+            CompositionTarget.Rendering += Frame;
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(secs) };
+            t.Tick += (s, e) =>
+            {
+                t.Stop();
+                CompositionTarget.Rendering -= Frame;
+                System.IO.File.AppendAllText(log, $"{frames} Bilder · Island-Mitte {min:0.0} bis {max:0.0} (bewegt sich um {max - min:0.0}) · Kreise höchstens {outside:0.0} über dem Rand\n");
+            };
+            t.Start();
+        }
+
+        /// <summary>
+        /// /test?event=rings&amp;fit=Datei.txt[&amp;shot=Bild.png]: Ragt etwas aus dem Fenster oder über den Bildschirmrand?
+        /// Das Bild zeigt den oberen Streifen des Bildschirms genau so, wie das Fenster ihn beschneidet (ohne fremde Fenster).
+        /// </summary>
+        void RingFitReport(string log, string shot)
+        {
+            var scr = MonRect;
+            var win = new Rect(Left, Top, Width, rootGrid.ActualHeight * Scale);
+            var lines = new List<string>();
+            int bad = 0;
+            void Check(string name, FrameworkElement el)
+            {
+                if (el == null || el.ActualWidth < 1 || !el.IsVisible || el.Opacity < 0.05) return;
+                var a = el.TranslatePoint(new Point(0, 0), this);
+                var b = el.TranslatePoint(new Point(el.ActualWidth, el.ActualHeight), this);
+                double l = Left + a.X, r = Left + b.X;
+                bool cut = l < Math.Max(win.Left, scr.Left) - 0.5 || r > Math.Min(win.Right, scr.Right) + 0.5;
+                if (cut) bad++;
+                lines.Add($"  {(cut ? "ABGESCHNITTEN" : "ok")} {name}: {l:0} bis {r:0}");
+            }
+            Check("Island", pill);
+            if (bubbleShown) Check("Kreis 1 " + bubbleAct?.Id, bubble);
+            foreach (var v in ringViews.Values) Check((v.Left ? "links " : "rechts ") + v.Face.Act?.Id, v);
+            if (catViews.Count > 0) Check("Katzen", catsPanel);
+            foreach (var p in stackViews.Values) Check("Hinweis daneben", p.View);
+            var mid = pill.TranslatePoint(new Point(pill.ActualWidth / 2, 0), this);
+            lines.Add($"  Island-Mitte: {Left + mid.X:0.0}");
+            System.IO.File.AppendAllText(log, $"{(bad == 0 ? "PASST" : bad + " ABGESCHNITTEN")} · Bildschirm {scr.Left:0} bis {scr.Right:0} · Fenster {win.Left:0} bis {win.Right:0} · offen {ringHints.Count}\n" + string.Join("\n", lines) + "\n");
+            if (string.IsNullOrEmpty(shot)) return;
+            double h = Math.Min(130 * Scale, rootGrid.ActualHeight * Scale);
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x58, 0x68, 0x80)), null, new Rect(0, 0, scr.Width, h));
+                dc.PushClip(new RectangleGeometry(new Rect(win.Left - scr.Left, 0, win.Width, h)));   // so weit reicht das Fenster wirklich
+                dc.DrawRectangle(new VisualBrush(rootGrid) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, win.Width, h), ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(win.Left - scr.Left, 0, win.Width, h) }, null, new Rect(win.Left - scr.Left, 0, win.Width, h));
+                dc.Pop();
+            }
+            var rt = new System.Windows.Media.Imaging.RenderTargetBitmap((int)scr.Width, (int)h, 96, 96, PixelFormats.Pbgra32);
+            rt.Render(dv);
+            Shelf.SavePng(rt, shot);
         }
 
         // =====================================================================

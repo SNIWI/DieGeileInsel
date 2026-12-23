@@ -128,7 +128,7 @@ flowchart LR
 
 ### 4.3 Mitte und Schatten
 
-- **Genau in der Mitte** (`IslandFixedCenter`, Standard an): unsichtbarer Platzhalter links, so breit wie Kreis + Kamera-/Mikro-Punkte rechts – Pille rutscht nicht zur Seite
+- **Genau in der Mitte** (`IslandFixedCenter`, Standard an): `SteadyRow` (`Fenster/RingPlatz.cs`) setzt die Pille im selben Layout-Durchgang genau in die Fenstermitte. Kreise, Hinweise und Punkte verschieben sie nie, auch nicht für ein einzelnes Bild
 - Aus: Pille und Kreis werden zusammen zentriert
 - Schatten auf eigener Fläche hinter der Pille, damit Wischen und Animationen flüssig bleiben
 
@@ -617,6 +617,7 @@ flowchart LR
   | Symbol tritt auf | „Schieben“ und Clean: 0,7 → 1 in 380 ms; „Tropfen“: springt federnd hinein | `SpotlightActivity.PopIn` |
   | Neben der Island erscheinen | gleitet 22 px aus ihr hervor, 0,8 → 1, verschwindet auf demselben Weg | `RingFace.Show`, `AlertStack` |
   | Verstecken und Notch-Kreise | 340 ms in den Bildschirmrand, Auftauchen genau rückwärts | `TuckMs`, `TuckEase` |
+  | Kreise gehen auf oder zu | die Island bleibt stehen, die Kreise teilen sich den Platz bis zum Rand | `SteadyRow`, `ShareRingRoom` |
   | Drüberfahren | Zoom 1,04 in 250 ms (Notch 1,025 × 1,08) | `HoverZoom` |
   | Licht und Hüpfen | nach der Wahl für das Ereignis, 320 ms nach dem Strecken | `FxStage`, `Glow`, `Bounce` |
   | „Animationen aus“ in Windows | nur überblenden, nichts bewegt sich | `Ui.ReduceMotion` |
@@ -787,7 +788,12 @@ flowchart LR
 - **Auswahl** (`Relayout`): laufende Aktivitäten ohne Hinweise und ohne `LivePlace` „off“, sortiert nach `LiveRankOf` (angetippt, Priorität ab 70, Liste `LiveRank`, geöffnete Seiten zuletzt). Der erste, der nicht „ring“ ist, bekommt die Island; ist ein Hinweis zu sehen, werden alle anderen Ringe.
 - **Schlüssel** (`LiveKinds`): `call`, `claude`, `music`, `memo`, `timer`, `stopwatch`, `focus`, `github`, `other` (Termine, Downloads, Spiele, `/show`), `countdown`
 - **Verteilung** (`SplitRings`): höchstens `RingMax` (1–8, Standard 8), Seite `RingSide` (`right`, `left`, `alternate`), pro Eintrag `LiveSide`. Der wichtigste steht direkt an der Island. Ein Kreis mit laufendem Hinweis behält seinen Platz vom letzten Aufbau (`slotsR`, `slotsL`) und rutscht nie in „+N“. Zu viele: letzter Ring `RingOverflowActivity` „+N“ (nicht bei `RingMax` 1). Notch in der Ecke: alle auf der freien Seite.
-- **Darstellung:** Der erste rechte Ring ist der bisherige Kreis (`bubble`, mit Einfließen bei „Claude ist fertig“), alle weiteren sind `RingView`. Bei „Island bleibt genau in der Mitte“ gleichen `bubbleSpacer` links und `ringEndSpacer` rechts die Breiten aus.
+- **Darstellung:** Der erste rechte Ring ist der bisherige Kreis (`bubble`, mit Einfließen bei „Claude ist fertig“), alle weiteren sind `RingView`. Die Pille hält `SteadyRow` an ihrem Platz (siehe 4.3), Platzhalter gibt es nicht mehr.
+- **Platz am Bildschirmrand** (`Fenster/RingPlatz.cs`, Rechnung ohne Oberfläche in `RingFit`, `Services/Kreishinweise.cs`): Nichts wird abgeschnitten, und die Island weicht dafür nie aus.
+  - Jede Seite hat ihren eigenen Platz (`SideRoom`), 8 px Abstand zum Rand. `RingCaps` rechnet aus, wie viele Ringe passen; ist eine Seite voll, nimmt `BalanceRings` die andere, der Rest steckt in „+N“ ganz außen
+  - Aufgeklappte Hinweise teilen sich den freien Platz (`ShareRingRoom`): zuerst der unter der Maus, dann Wichtiges, dann schon offene, dann der älteste. Wer keinen Platz hat, leuchtet nur und geht auf, sobald etwas frei wird (höchstens 40 s)
+  - Passt ein Hinweis auch allein nicht neben die Island (`RingCanOpen`), kommt er in der Island. Drüberfahren macht einen Ring nur breit, wenn der Platz reicht
+  - Fenster so breit wie nötig (`WantedW`: 1600 bis 1920)
 - **Bedienung:** Drüberfahren macht den Ring breit (`BuildBubbleHover`), Antippen holt ihn in die Island; Countdown öffnet seine Seite, „+N“ die Übersicht.
 - **Inhalt** (`RingFace` in `Fenster/Kreise.cs`, für `bubble` und `RingView`): Der kleine Ring liegt immer links im Kreis. Breites und Hinweise blenden darüber ein und aus, während sich die Breite ändert; kommt die Maus zurück, kehrt die Bewegung um. Auf der linken Seite wandert der Ring mit der Außenkante mit.
 - **Hinweise im Kreis** (`TryRingHint`, abgefangen in `Add` vor der Warteschlange): Gehört ein Hinweis zu einem sichtbaren Kreis, spielt er dort. Zuordnung und Dauer stehen in `Services/Kreishinweise.cs` (`RingRules`), der Besitzer kommt aus `FindRingOwner`. Kein passender Kreis zu sehen (in „+N“, in der Island, Seite offen, Vollbild): wie bisher in der Island.
@@ -800,7 +806,7 @@ flowchart LR
   - Geschlummertes kommt aus seinem eigenen Ring heraus (`HintAgainActivity.From`)
   - Einstellungen: `RingHints`, `RingHintStyle`, `RingHintMain` (Arten, die trotzdem in die Island kommen)
 - **Test-Knopf „Alles testen“** (`PlayRingTour`, erneut = Stopp): acht Beispiele nacheinander mit den eigenen Einstellungen (Drüberfahren, Claude fertig, Claude wartet, Timer, GitHub-Lauf, Termin, Download, Morgen frei); steht eine Art auf „In der Insel“, kommt sie dort. Wichtiges dauert dabei nur 4 s. Beispiel-Kreise (`ringForced`) räumt `EndRingDemos` weg, echte bleiben. Die ersten beiden Schritte hängen auch an „Alle Animationen abspielen“, und das Kapitel „Ringe und Rangfolge“ der Einführung zeigt einen Hinweis im Ring.
-- **Test-Route:** `ringtour` (Test-Knopf), `rings&n=…&side=…&max=…&hover=1&corner=…`, `rings&off=1`; `ringhint&kind=claude|wait|timer|download|cal|ci|cifail` mit `&style=…`, `&on=0|1`, `&main=claude,timer`, `&hover=1|0`, `&tap=1`, `&frames=Pfad&ms=60&n=8` (Bilderfolge), `&info=Datei`
+- **Test-Route:** `ringtour` (Test-Knopf), `rings&n=…&side=…&max=…&hover=1&corner=…`, `rings&off=1`, `rings&fit=Datei[&shot=Bild]` (misst, ob etwas über den Rand ragt), `rings&steady=Datei[&s=8]` (misst Bild für Bild, ob die Island stehen bleibt); `ringhint&kind=claude|wait|timer|download|cal|ci|cifail` mit `&style=…`, `&on=0|1`, `&main=claude,timer`, `&hover=1|0`, `&tap=1`, `&frames=Pfad&ms=60&n=8` (Bilderfolge), `&info=Datei`
 
 ### 8.23 Jahreszeiten, Feiertage und eigene Tage (nur Windows)
 
@@ -843,6 +849,29 @@ flowchart LR
 - **Schulferien** (`FreeSchool`, aus): höchstens einmal im Monat von OpenHolidays, gespeichert in `ferien.json`. Nach einem Fehler neuer Versuch in einer Stunde oder sobald das Netz zurück ist.
 - **Einstellungen:** `FreeLand` (leer = nichts anzeigen), `FreeRing`, `FreeSchool`, `FreeBridge`
 - **Test-Route:** `free&at=2026-12-24T18:00&land=BY` mit `&alert=1`, `&page=1`, `&secs=…`; `&off=1`
+
+### 8.27 Spiel-Stile (nur Windows)
+
+Inoffizielle Fan-Stile, angelehnt an dreiundzwanzig Spiele: „Tears of the Kingdom“ (`himmel`), „Breath of the Wild“ (`wild`), „Twilight Princess“ (`zwie`), „Hollow Knight“ (`hk`), „Persona 5“ (`p5`), „Ōkami“ (`okami`), „Journey“ (`journey`), „Splatoon“ (`splat`), „Minecraft“ (`mc`), „The Wind Waker“ (`ww`), „Cuphead“ (`cup`), „Cyberpunk 2077“ (`cyber`), „Fallout“ (`fallout`), „Celeste“ (`celeste`), „Hades“ (`hades`), „Monument Valley“ (`mv`), „Animal Crossing“ (`ac`), „Ocarina of Time“ (`oot`), „Majora’s Mask“ (`mm`), „Skyward Sword“ (`ss`), „A Link to the Past“ (`alttp`), „Link’s Awakening“ (`la`) und „The Minish Cap“ (`minish`). Alles ist selbst gezeichnet: keine Logos, Bilder, Schriften oder Zeichen aus den Spielen. Namen von Spielen, Figuren, Welten und Biomen bleiben im Original.
+
+- **Tabelle** (`Services/Spielstile.cs`, ohne Oberfläche): `GameStyles.All` mit Titel, zwei Farben (A Licht, B Rand), sechs eigenen Zeichen auf 10 × 10, der Akku-Anzeige (`Battery`) und den Kostümen. Regeln dort: Vorrang vor Jahreszeiten, Kostüm je Katze, Herzen in Vierteln, Pausen.
+- **Umfang:** Island, Kreise, Hinweise und große Seiten. Die Einstellungen bleiben normal. Eigene Rand- und Lichtfarben ruhen, solange ein Stil an ist, und kommen beim Ausschalten zurück.
+- **Dark Mode** (`GameDark`): schwarzer Grund, Rand und Zeichen nur in den beiden Farben des Spiels.
+- **Zeichnen:** `Effekte/SpielZeichnung.cs` (Grund `GameBack`, Rand `GameEdge`, Fortschritt `GameGauge`, Herzen `HeartsView`), `SpielLandschaft.cs` (Bild hinter den großen Seiten, abgedunkelt für lesbaren Text), `SpielTeilchen.cs` (Fels, Ranken und Teilchen im Fenster der Jahreszeiten). Die ersten drei Zelda-Stile stecken direkt darin, jeder andere hat eine eigene Haut in `Effekte/Spiele/` (Basis `GameSkin` in `SpielHaut.cs`: Grund, Rand, Ring, Landschaft, Teilchen, Akku und was hinter der Island hervorschaut). `SpielPinsel.cs` ist der gemeinsame Pinsel, `Pixel.cs` malt die Stile aus groben Pixeln (`alttp`, `la`).
+- **Bewegung** (`Fenster/Spielstil.cs`): `dezent` alle 10, `normal` alle 5, `viel` alle 2 Minuten, dazu bei Hinweisen und beim Drüberfahren. Der Takt (30 Bilder/s) läuft nur solange. Ruhe bei Vollbild, Fokus und im Akkubetrieb.
+- **Hinweis:** Zeichen und Rand leuchten auf; bei `wild` wechselt der Rand von Orange zu Blau, bei `zwie` zerfällt die Pille kurz in Quadrate, bei `hk` gehen Laternen an, bei `p5` schießen Zacken hervor, bei `okami` malt ein Pinsel den Rand neu, bei `journey` werden die Stoffbänder lang, bei `splat` tropft Farbe, bei `mc` wächst die Island Block für Block, bei `ww` rollt eine Welle durch, bei `cup` öffnet sich eine Kreisblende, bei `cyber` springt das Bild kurz in Streifen, bei `fallout` geht die Röhre an und der Text wird getippt, bei `celeste` zischt ein Dash vorbei, bei `hades` schlagen Flammen hoch, bei `mv` wachsen Bögen und Treppen, bei `ac` bringt ein Ballon ein Paket, bei `oot` laufen Töne über Notenlinien, bei `mm` schiebt sich der Mond hervor, bei `ss` fliegt ein roter Vogel vorbei, bei `alttp` wird aus der Light World die Dark World, bei `la` hüpfen Noten heraus, bei `minish` wachsen die Halme. Aufbau der Form: `GameSkin.Grows`/`GrowTime`; Effekt hinter der Island: `HintTime` und `SkinFrame.Since` (`GamePulse.Start` stößt beides an).
+- **Vorrang:** Feiertage, Silvester, Halloween und eigene Tage bestimmen Deko und Kostüme, der Rand bleibt im Spiel-Stil. Winter, Frühling, Sommer und Herbst treten zurück.
+- **Katzen** (`Activities/Kostueme.cs`): dreißig Kostüme (Zonai, Construct, Link; Guardian, Champion, Korok, Hylian Hood; Wolf Link, Midna, Link; Lumafly; Phantom Thief; Celestial Brush; Traveler; Splat Roller; Miner; Wind Waker; Inkwell; Netrunner; Wastelander; Strawberry; Underworld; Sacred Geometry; Resident; Sheik; Skull Kid; Loftwing; Bunny Link; Marin; Ezlo). Sie ersetzen `Accessory` nur in der Anzeige. Katzen mit eigenem Foto und eigene Begleiter bleiben, wie sie sind.
+- **Welten** (`Services/Spielwelten.cs`, ohne Oberfläche; Zeichnung in `Effekte/Welten/`): 29 Welten für fünf Stile, bei `mc` heißen sie Biome. Sie stehen im Untermenü des Stils. Eine Welt ändert die beiden Farben, Rand-Deko, Teilchen und Landschaft; Kostüme und Zeichen bleiben die des Spiels. Die erste Welt ist das normale Aussehen.
+  - `mc`: Plains, Desert, Snowy Plains, Cherry Grove, Mushroom Fields, Warm Ocean, Deep Dark, The Nether, The End
+  - `wild`: Hyrule Field, Gerudo Desert, Hebra, Eldin, Zora’s Domain, Faron, Korok Forest
+  - `himmel`: Sky Islands, Hyrule, The Depths, Thunderhead Isles
+  - `zwie`: Twilight Realm, Faron Woods, Snowpeak, Arbiter’s Grounds, Lake Hylia
+  - `ww`: Great Sea, Dragon Roost Island, Forest Haven, Forsaken Fortress
+- **Wechsel der Welt** (je Stil, `GameWorlds.Pick`): `fest` (am Anfang), `tag` (jeden Tag die nächste) oder `wetter` (nach Wettercode, Temperatur und Tageszeit aus dem Wetter der Island, `GameWorlds.Moods`). Passt keine Welt zum Wetter oder fehlen die Daten, bleibt die ausgesuchte.
+- **Akku in Zeichen:** fünf Herzen in Vierteln (bei den anderen Spielen ein eigenes Zeichen, z. B. Laternen, Blöcke, Muscheln, Kronkorken oder Fische), unter 100 % nie ganz voll, über 0 % nie ganz leer.
+- **Einstellungen:** `GameStyle` (leer = aus), `GameDark`, `GameWorld` und `GameChange` (je Stil: ausgesuchte Welt und Wechsel), `GameDeco` (`dezent`, `normal`, `viel`), `GameHearts`, `GameCats`; pro Katze `GameLook` (leer = von selbst, `0` = keins, `1`–`4`)
+- **Test-Routen:** `game&key=himmel|wild|zwie|hk|p5|okami|journey|splat|mc|ww|cup|cyber|fallout|celeste|hades|mv|ac|oot|mm|ss|alttp|la|minish|off&dark=0|1&hearts=0|1&cats=0|1&deco=…&move=Sekunden&alert=1&low=35` (Akkustand vortäuschen) `&world=nether&change=fest|tag|wetter&mood=snow` (Wetter vortäuschen), `gamesetup[&sub=Stil]` (Einstellungsseite und Untermenü), `gameinfo&path=…`
 
 ## 9. Schnittstellen
 
@@ -1049,6 +1078,7 @@ DynamicIsland/
 │  ├─ Farben.cs, SetupFarben.cs  Farbschemata: Licht im Verlauf, Leuchtrand beim Warten, Einstellungen
 │  ├─ Ringe.cs, SetupRinge.cs   Rangfolge, mehrere Ringe neben der Island, Einstellungsseite
 │  ├─ Jahreszeiten.cs, SetupJahreszeiten.cs  Takt, Silvester, eigene Tage, Einstellungsseite (Kalender: Services/Festtage.cs)
+│  ├─ Spielstil.cs, SetupSpielstil.cs  Spiel-Stile: Takt, Vorrang, Test-Route, Einstellungsseite mit Untermenü (Tabellen: Services/Spielstile.cs, Spielwelten.cs)
 │  ├─ Bewegung.cs               Bewegungsregeln für Island und Kreise (Größe, Hereingleiten, Zoom, Licht-Bühne)
 │  ├─ Kreise.cs                 Inhalt der Kreise, Hinweise im Kreis (Regeln: Services/Kreishinweise.cs)
 │  ├─ Hinweise.cs               Schlummern und Verlauf (Regeln und Speicher: Services/Schlummern.cs)
@@ -1066,6 +1096,9 @@ DynamicIsland/
 │  ├─ GifRecorder.cs       GIF-Aufnahme der Island (Test-Route record)
 │  ├─ Farbschemata.cs      Farbschemata und Warte-Animationen (Balken, Punkte, Text, Polarlicht)
 │  ├─ Jahreszeiten.cs           Schnee, Lichter, Kerzen, Feuerwerk (eigenes Fenster über der Island)
+│  ├─ SpielZeichnung.cs, SpielLandschaft.cs, SpielTeilchen.cs  Spiel-Stile: Grund, Rand, Landschaften, Teilchen
+│  ├─ SpielHaut.cs, SpielPinsel.cs, Spiele/  Spiel-Stile: Basis, Pinsel und je Spiel eine Haut
+│  ├─ Welten/              Spiel-Stile: Landschaft, Farben und Teilchen der Welten und Biome
 │  ├─ PixelBuero.cs, PixelDaten.cs  Zeichnung des Pixel-Büros: Räume, Wege, Figuren, Schrift
 │  ├─ BueroAnsicht.cs, BueroFenster.cs  Pixel-Büro als Steuerelement und als Fenster am Bildschirmrand
 │  └─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
@@ -1093,6 +1126,7 @@ DynamicIsland/
 │  ├─ DiscordVoice.cs, TeamsActivity.cs, ReplyActivity.cs
 │  ├─ AirPodsActivity.cs, HeadphonesActivity.cs, BluetoothActivity.cs
 │  ├─ Cats.cs              Katzen, Kratzbaum
+│  ├─ Kostueme.cs          Kostüme der Spiel-Stile
 │  ├─ ShelfActivity.cs     Seite „Ablage“
 │  ├─ BatteryActivity.cs   Seite „Akku“ (Zustand, Verlauf, Energiemodus)
 │  ├─ LaptopAnims.cs       bewegte Symbole der Laptop-Hinweise
