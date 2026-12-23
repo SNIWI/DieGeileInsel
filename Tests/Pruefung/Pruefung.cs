@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -13,11 +14,11 @@ using System.Windows;
 namespace DynamicIsland.Pruefung
 {
     /// <summary>
-    /// Automatische Prüfungen der Teile ohne Oberfläche: Feiertage, eigene Tage, freie Tage, Schlummern, Sicherung, Einstellungen, Update, Zwischenablage,
+    /// Automatische Prüfungen der Teile ohne Oberfläche: Feiertage, eigene Tage, freie Tage, Schlummern, Sicherung, Claude-Büro, Einstellungen, Update, Zwischenablage,
     /// Regenwarnung, Protokoll und lokale Schnittstelle. Alles in einem eigenen Datenordner, nie in dem der echten Island.
     /// Rückgabe 0 = alles in Ordnung, 1 = mindestens eine Prüfung falsch.
     /// </summary>
-    static class Pruefung
+    static partial class Pruefung
     {
         static int good, bad;
         static string dir;
@@ -37,21 +38,38 @@ namespace DynamicIsland.Pruefung
             dir = Path.Combine(Path.GetTempPath(), "insel-pruefung-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             Environment.SetEnvironmentVariable("INSEL_DATEN", dir);
+            Environment.SetEnvironmentVariable("INSEL_CLAUDE", Path.Combine(dir, "claude"));   // nie die echten Einstellungen von Claude Code
             Environment.SetEnvironmentVariable("INSEL_API_PORT", "7896");
             Environment.SetEnvironmentVariable("INSEL_INSTANZ", "pruefung");
             try
             {
+                Run("Haupttakt", Ticks);
                 Run("Feiertage", Holidays);
                 Run("Was gilt wann", Current);
                 Run("Eigene Tage", OwnDays);
                 Run("Einstellungen", SettingsFile);
+                Run("Zurück zur vorigen Version", WayBack);
                 Run("Freie Tage", FreeDaysTest);
                 Run("Hinweise im Kreis", RingHintTest);
                 Run("Schlummern", SnoozeTest);
                 Run("Sicherung", BackupTest);
+                Run("Büro: Ablauf", OfficeFlow);
+                Run("Büro: Hooks überholen sich", OfficeRaces);
+                Run("Büro: nur alte Hooks", OfficeOldHooks);
+                Run("Büro: Verläufe", OfficeFiles);
+                Run("Büro: Aufräumen", OfficeTidy);
+                Run("Büro: Fragen", OfficeQuestions);
+                Run("Büro: Chat öffnen", OfficeWindowPick);
+                Run("Büro: Karte beim Präsentieren", OfficeCardPoints);
+                Run("Büro: Punkte", OfficePoints);
+                Run("Büro: Hooks eintragen", OfficeHooks);
+                Run("Büro am Rand", OfficeFold);
+                Run("Büro als Seite", OfficeSize);
+                Run("Büro: Figuren", OfficeFigures);
                 Run("Update", Updates);
                 Run("Zwischenablage", Clip);
                 Run("Regenwarnung", Rain);
+                Run("Zwischenablage leihen", ClipLoans);
                 Run("Protokoll", Logging);
                 Run("Schnittstelle", () => Api().GetAwaiter().GetResult());
             }
@@ -121,6 +139,39 @@ namespace DynamicIsland.Pruefung
             Same("Weihnachten abgewählt", "winter", At("2026-12-25T12:00"));
             s.SeasonsOn = false;
             Same("alles aus", null, At("2026-12-25T12:00"));
+            OfficeFeast();
+        }
+
+        /// <summary>Womit sich das Claude-Büro schmückt: Was es nicht kennt, lässt den Winter darunter stehen.</summary>
+        static void OfficeFeast()
+        {
+            var s = new Settings { FeastsMuslim = true, FeastsJewish = true };
+            string At(string when) { Feste.Fake(D(when), 60); var t = Feste.ForOffice(s); Feste.FakeOff(); return t; }
+            void Is(string what, string want, string when) => Same("Büro, " + what, want, At(when));
+            Is("Wintertag", "winter", "2027-01-20T12:00");
+            Is("Advent", "winter", "2026-12-23T12:00");
+            Is("Heiligabend", "xmas", "2026-12-24T09:00");
+            Is("zweiter Feiertag abends", "xmas", "2026-12-26T23:00");
+            Is("nach Weihnachten", "winter", "2026-12-27T00:01");
+            Is("Silvester vor 18 Uhr", "winter", "2026-12-31T17:59");
+            Is("Silvester ab 18 Uhr", "nye", "2026-12-31T18:01");
+            Is("Neujahr 0:30", "nye", "2027-01-01T00:30");
+            Is("Neujahr 1:30", "winter", "2027-01-01T01:30");
+            Is("Halloween", "halloween", "2026-10-31T20:00");
+            Is("Sommer", null, "2027-07-01T12:00");
+            Is("Ostern", null, "2027-03-28T12:00");
+            s.OwnDays.Add(new OwnDay { Me = true, Day = 24, Month = 12 });
+            Is("Geburtstag an Heiligabend", "xmas", "2026-12-24T09:00");
+            s.OwnDays.Clear();
+            s.OwnDays.Add(new OwnDay { Name = "Stiller Tag", Birthday = false, Look = "candle", Day = 25, Month = 12 });
+            Is("stiller Tag an Weihnachten", null, "2026-12-25T09:00");
+            s.OwnDays.Clear();
+            s.SeasonsOff.Add("xmas");
+            Is("Weihnachten abgewählt", "winter", "2026-12-25T12:00");
+            s.SeasonOffice = false;
+            Is("Schalter aus", null, "2026-12-31T20:00");
+            s.SeasonOffice = true; s.SeasonsOn = false;
+            Is("Jahreszeiten aus", null, "2026-12-31T20:00");
         }
 
         static void OwnDays()
@@ -157,6 +208,52 @@ namespace DynamicIsland.Pruefung
             File.WriteAllText(file, "{\"OwnDays\":null,\"SeasonsOff\":null,\"LiveRank\":null,\"LivePlace\":null,\"GitHubAlerts\":null,\"FocusHold\":null,\"DashboardTiles\":null,\"Cats\":null}");
             var old = Settings.Load();
             Ok("leere Listen aus alten Dateien", old.OwnDays != null && old.SeasonsOff != null && old.GitHubAlerts != null && old.FocusHold != null && old.DashboardTiles != null && old.Cats != null);
+        }
+
+        // ---------------- Zurück zur vorigen Version und wieder her ----------------
+        static void WayBack()
+        {
+            string file = Path.Combine(dir, "einstellungen.json"), kept = Settings.KeptPath(AppUpdate.CurrentText), later = Settings.KeptPath("99.0.0");
+            var s = Settings.Fix(new Settings());
+            s.OwnDays.Add(new OwnDay { Name = "Mama", Day = 3, Month = 3 }); s.RingMax = 4; s.AccentColor = "#111111"; s.SpotifyRefreshToken = "test-refresh-123";
+            s.Countdowns.Add(new CountdownItem { Name = "Urlaub", Date = "2027-02-14", Important = true });
+            s.Countdowns.Add(new CountdownItem { Name = "Umzug", Date = "2027-05-01", Important = true });
+            s.Hotkeys["weg"] = "Ctrl+Alt+W";
+            s.Save();
+            s.Keep(AppUpdate.CurrentText);
+            Ok("aufgehobener Stand ohne Token im Klartext", File.Exists(kept) && !File.ReadAllText(kept).Contains("test-refresh-123"));
+
+            // die ältere Version speichert ohne die neuen Felder, danach ändert jemand etwas
+            var old = JsonNode.Parse(File.ReadAllText(file)).AsObject();
+            foreach (var n in new[] { "OwnDays", "RingMax", "UpdateSkipped" }) old.Remove(n);
+            foreach (var c in old["Countdowns"].AsArray()) c.AsObject().Remove("Important");
+            old["Countdowns"][1]["Date"] = "2027-06-01";
+            old["AccentColor"] = "#222222"; old["Hotkeys"].AsObject().Remove("weg");
+            File.WriteAllText(file, old.ToJsonString());
+            File.WriteAllText(later, "{\"Zukunft\":1}");
+            var r = Settings.Load();
+            Ok("neue Felder sind wieder da", r.OwnDays.Count == 1 && r.OwnDays[0].Name == "Mama" && r.RingMax == 4);
+            Ok("in der alten Version Geändertes gilt", r.AccentColor == "#222222" && !r.Hotkeys.ContainsKey("weg") && r.Countdowns[1].Date == "2027-06-01");
+            Ok("neues Feld in einem unveränderten Eintrag", r.Countdowns.Count == 2 && r.Countdowns[0].Important && !r.Countdowns[1].Important);
+            Same("Token bleibt", "test-refresh-123", r.SpotifyRefreshToken);
+            Ok("aufgehobener Stand ist aufgeräumt", !File.Exists(kept));
+            Ok("Stand einer neueren Version bleibt liegen", File.Exists(later) && !File.ReadAllText(file).Contains("Zukunft"));
+            r.RingMax = 5; r.Save();
+            Same("kein zweites Mal zurückgeholt", 5, Settings.Load().RingMax);
+            File.Delete(later);
+
+            r.Save(); s.Keep(AppUpdate.CurrentText); File.WriteAllText(file, "{ kaputt");
+            Settings.Load();
+            Ok("kaputte Datei: aufgehobener Stand bleibt", File.Exists(kept));
+            File.Delete(kept);
+
+            // Felder einer neueren Version
+            File.WriteAllText(file, "{\"RingMax\":6,\"NeuIn27\":{\"a\":[1,2]},\"GitHubToken\":\"klartext-1\",\"SpotifyAccessToken\":\"klartext-2\"}");
+            var u = Settings.Load(); u.RingMax = 7; u.Save();
+            var text = File.ReadAllText(file);
+            Ok("unbekannte Felder bleiben erhalten", JsonNode.Parse(text)["NeuIn27"]?["a"]?.AsArray().Count == 2 && Settings.Load().RingMax == 7);
+            Ok("dabei bleibt kein Token im Klartext stehen", !text.Contains("klartext"));
+            File.Delete(file);
         }
 
         // ---------------- Freie Tage ----------------
@@ -294,7 +391,7 @@ TH 2028 0101 0414 0417 0501 0525 0605 0920 1003 1031 1225 1226";
             Same("Felder ohne Entscheidung für die Sicherung", "", string.Join(" ", all.Except(sorted)));
             Same("Felder, die es nicht gibt", "", string.Join(" ", sorted.Except(all)));
             Same("doppelt eingeteilt", "", string.Join(" ", sorted.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key)));
-            var risky = new[] { "Token", "Secret", "Key", "Client", "Refresh", "Url", "Vault", "City", "Seen", "Session" };
+            var risky = new[] { "Token", "Secret", "Key", "Client", "Refresh", "Url", "Vault", "City", "Seen", "Session", "Device" };
             Same("nichts Verdächtiges in den Gruppen", "", string.Join(" ", Backup.Groups.SelectMany(g => g.Names).Where(n => risky.Any(r => n.Contains(r, StringComparison.Ordinal)))));
 
             string photo = Path.Combine(dir, "Mimi Geheimpfad.png");
@@ -331,6 +428,482 @@ TH 2028 0101 0414 0417 0501 0525 0605 0920 1003 1031 1225 1226";
             Backup.Apply(odd, c, Backup.Groups.Select(g => g.Key).ToList(), photos);
             Ok("verrückte Werte werden begrenzt oder übersprungen", c.Scale == 2 && c.PageWide == wide && c.Hotkeys != null, c.Scale + " " + c.PageWide);
             Ok("nur Bilder als Foto, nichts außerhalb der Liste", c.Cats.Count == 1 && !c.Cats[0].UsePhoto && c.SpotifyRefreshTokenEnc == enc && (c.Extensions == null || !c.Extensions.Contains("boese")) && !Directory.GetFiles(dir, "*.exe", SearchOption.AllDirectories).Any(x => x.Contains("boese")));
+
+            // Benutzerordner und Gerätenamen
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var p = Settings.Fix(new Settings());
+            p.Shortcuts = new List<ShortcutConfig> { new ShortcutConfig { Name = "Spiel", Target = Path.Combine(home, "Desktop", "Spiel.lnk") }, new ShortcutConfig { Name = "Ordner", Target = home }, new ShortcutConfig { Name = "Rechner", Target = "calc.exe" } };
+            p.DeviceColors["Kims Kopfhörer"] = "#FF0000";
+            string pj = Backup.Export(p, true, "2.6.0", D("2026-12-22"));
+            Ok("kein Benutzerordner, kein Gerätename in der Datei", !pj.Contains(System.Text.Json.JsonEncodedText.Encode(home).ToString(), StringComparison.OrdinalIgnoreCase) && pj.Contains("%USERPROFILE%") && !pj.Contains("Kims") && !pj.Contains("DeviceColors"));
+            var q = Settings.Fix(new Settings()); q.DeviceColors["Maus"] = "#00FF00";
+            Backup.Apply(Backup.Read(pj, out _), q, new[] { "look", "pages" }, photos);
+            Ok("Kurzbefehle gehen nach dem Laden wieder", q.Shortcuts.Count == 3 && q.Shortcuts[0].Target == Path.Combine(home, "Desktop", "Spiel.lnk") && q.Shortcuts[1].Target == home && q.Shortcuts[2].Target == "calc.exe", q.Shortcuts[0].Target);
+            Ok("Gerätefarben bleiben beim Laden", q.DeviceColors.Count == 1 && q.DeviceColors.ContainsKey("Maus"));
+            string Js(string t) => System.Text.Json.JsonSerializer.Serialize(t);
+            Same("anderer PC, anderer Name", Js(@"D:\Leute\Tom$1\Bild.png"), Backup.ShowPaths(Backup.HidePaths(Js(@"c:\users\Jörg\Bild.png"), @"C:\Users\Jörg\"), @"D:\Leute\Tom$1"));
+            Same("mit Schrägstrichen", Js("file:///%USERPROFILE%/a.html"), Backup.HidePaths(Js("file:///C:/Users/Kim/a.html"), @"C:\Users\Kim"));
+            Same("ähnlicher Ordnername bleibt", Js(@"C:\Users\Kim2\a"), Backup.HidePaths(Js(@"C:\Users\Kim2\a"), @"C:\Users\Kim"));
+
+            // Standardfarbe (leer) ist auch eine Einstellung
+            var green = Settings.Fix(new Settings()); green.ChargeColor = null;
+            var red = Settings.Fix(new Settings()); red.ChargeColor = "#FF0000";
+            Backup.Apply(Backup.Read(Backup.Export(green, false, "", D("2026-12-22")), out _), red, new[] { "look" }, photos);
+            Same("Ladefarbe bleibt ohne den Bereich", "#FF0000", red.ChargeColor);
+            Backup.Apply(Backup.Read(Backup.Export(green, false, "", D("2026-12-22")), out _), red, new[] { "alerts" }, photos);
+            Same("Standard-Ladefarbe wird übernommen", null, red.ChargeColor);
+
+            // Rückgängig: genau der alte Stand, auch große Fotos, leere Werte und eigene Schreibweisen
+            string big = Path.Combine(dir, "gross.png"); File.WriteAllBytes(big, new byte[5 * 1024 * 1024]);
+            var u = Settings.Fix(new Settings());
+            u.ChargeColor = null; u.PageScale = 0.4; u.OwnDays.Add(new OwnDay { Name = "Oma", Day = 5, Month = 5 });
+            u.Shortcuts = new List<ShortcutConfig> { new ShortcutConfig { Name = "A", Target = @"%USERPROFILE%\a.txt" }, new ShortcutConfig { Name = "B", Target = Path.Combine(home, "b.txt") } };
+            u.Cats = new List<CatConfig> { new CatConfig { Name = "Mimi", UsePhoto = true, PhotoPath = big } };
+            string before = System.Text.Json.JsonSerializer.Serialize(u), undo = Backup.Snapshot(u, "2.6.0", D("2026-12-22"));
+            red.ChargeColor = "#FF0000"; red.Cats = new List<CatConfig> { new CatConfig { Name = "Tom" } };
+            Backup.Apply(Backup.Read(Backup.Export(red, true, "", D("2026-12-22")), out _), u, Backup.Groups.Select(g => g.Key).ToList(), photos);
+            Ok("Laden hat etwas geändert", u.ChargeColor == "#FF0000" && u.Cats[0].Name == "Tom" && u.OwnDays.Count == 0);
+            var uf = Backup.Read(undo, out _);
+            Backup.Restore(uf, u);
+            Ok("Rückgängig stellt alles genau wieder her", uf.Exact && System.Text.Json.JsonSerializer.Serialize(u) == before);
+            Ok("normale Sicherung ist nicht „genau“", !pj.Contains("\"Exact\"") && !Backup.Read(pj, out _).Exact);
+            uf.Settings["RingMax"] = System.Text.Json.JsonSerializer.SerializeToElement("vier"); uf.Settings["Scale"] = System.Text.Json.JsonSerializer.SerializeToElement(1.7);
+            bool refused = false; try { Backup.Restore(uf, u); } catch (System.Text.Json.JsonException) { refused = true; }
+            Ok("unlesbarer Stand ändert nichts", refused && System.Text.Json.JsonSerializer.Serialize(u) == before);
+        }
+
+        // ---------------- Claude-Büro ----------------
+        /// <summary>Hook-Ereignis zum Prüfen. more: weitere Felder, z. B. "\"prompt\":\"Hallo\"".</summary>
+        static JsonNode Hook(string ev, string sid, string more = "", string cwd = "laden") =>
+            JsonNode.Parse("{\"hook_event_name\":\"" + ev + "\",\"session_id\":\"" + sid + "\",\"cwd\":\"C:\\\\Projekte\\\\" + cwd + "\"" + (more == "" ? "" : "," + more) + "}");
+        static string Tool(string name, string id, string input = "{}") => $"\"tool_name\":\"{name}\",\"tool_use_id\":\"{id}\",\"tool_input\":{input}";
+        static string By(string agent, string kind) => $",\"agent_id\":\"{agent}\",\"agent_type\":\"{kind}\"";
+
+        /// <summary>Ein Büro mit eigener Uhr: At(Sekunden seit dem vorigen Ereignis, Ereignis, Felder, Sitzung).</summary>
+        sealed class Desk
+        {
+            public readonly OfficeBook Book = new OfficeBook { ClaudeRuns = () => true };
+            public DateTime Now = DateTime.Now;
+            public void At(double seconds, string ev, string more = "", string sid = "chat-1", string cwd = "laden") { Now = Now.AddSeconds(seconds); Book.Handle(Hook(ev, sid, more, cwd), Now); }
+            public List<OfficePerson> All => Book.People(Now);
+            public OfficePerson this[string id] => All.Find(p => p.Id == id);
+            public string Who => string.Join(" ", All.Select(p => p.Id + ":" + p.State));
+        }
+
+        static void OfficeFlow()
+        {
+            var d = new Desk();
+            Same("leeres Büro", 0, d.All.Count);
+            Same("nichts passiert, nichts geändert", 0, d.Book.Version);
+            d.At(0, "UserPromptSubmit", "\"prompt\":\"<system-reminder>intern</system-reminder>Preise prüfen\"");
+            var c = d["chat-1"];
+            Ok("Chat erscheint mit der Nachricht", c != null && c.State == OfficeState.Working && !c.IsWorker && c.Name == "laden" && c.Project == "laden", d.Who);
+            Same("Nachricht ohne Zusätze", "Preise prüfen", c.Prompt);
+            int v = d.Book.Version;
+            d.All.Clear(); d["chat-1"].Name = "verändert";
+            Ok("Stand ist eine Kopie, Nachsehen ändert nichts", d.Book.Version == v && d["chat-1"].Name == "laden");
+            d.At(2, "PreToolUse", Tool("Edit", "t1", "{\"file_path\":\"C:\\\\Projekte\\\\laden\\\\preise.html\"}"));
+            Same("was er tut", "Bearbeitet preise.html", d["chat-1"].Act);
+            Ok("Änderung zählt hoch", d.Book.Version > v);
+            d.At(1, "PostToolUse", Tool("Edit", "t1"));
+            d.Now = d.Now.AddSeconds(2);
+            Same("zwischen zwei Werkzeugen", "Denkt nach …", d["chat-1"].Act);
+
+            // zwei Subagents gleichzeitig
+            d.At(1, "PreToolUse", Tool("Agent", "a1", "{\"description\":\"Texte lesen\",\"subagent_type\":\"Explore\"}"));
+            d.At(0.1, "PreToolUse", Tool("Agent", "a2", "{\"description\":\"Zahlen rechnen\",\"subagent_type\":\"general-purpose\"}"));
+            d.At(0.1, "SubagentStart", "\"x\":0" + By("w2", "general-purpose"));
+            d.At(0.1, "SubagentStart", "\"x\":0" + By("agent-w1", "Explore"));
+            Ok("Subagents mit Auftrag als Name", d["w1"]?.Name == "Texte lesen" && d["w2"]?.Name == "Zahlen rechnen" && d["w1"].BossId == "chat-1" && d["w1"].IsWorker, d.Who);
+            Ok("erst Chats, dann Subagents", d.All[0].Id == "chat-1" && d.All.Count == 3);
+            Same("zwei Helfer", 2, d["chat-1"].Helpers);
+            string boss = d["chat-1"].Act;
+            d.At(1, "PreToolUse", Tool("Read", "r1", "{\"file_path\":\"/x/liste.txt\"}") + By("w1", "Explore"));
+            Ok("Werkzeug des Subagents gehört zu ihm", d["w1"].Act == "Liest liste.txt" && d["chat-1"].Act == boss, d["chat-1"].Act);
+
+            // Erlaubnis für einen Subagent
+            d.At(1, "PreToolUse", Tool("Bash", "b1", "{\"command\":\"npm test\"}") + By("w2", "general-purpose"));
+            d.At(0.1, "PermissionRequest", "\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"npm test\"}" + By("w2", "general-purpose"));
+            Ok("Subagent kommt nach vorne", d["w2"].State == OfficeState.Asking && d["w2"].Ask == "Darf ich „npm test“ ausführen?" && d["chat-1"].State == OfficeState.Working, d.Who);
+            Ok("Asks und Busy", d.Book.Asks("chat-1") && !d.Book.Asks("chat-1", false) && d.Book.Busy("chat-1") && !d.Book.Busy("fremd"));
+            d.At(6, "Notification", "\"message\":\"Claude needs your permission\",\"notification_type\":\"permission_prompt\"");
+            Ok("Meldung dazu fragt nicht doppelt", d["chat-1"].State == OfficeState.Working && d["w2"].State == OfficeState.Asking, d.Who);
+            d.At(1, "PostToolUse", Tool("Read", "r1") + By("w1", "Explore"));
+            Same("anderer Subagent löscht die Frage nicht", OfficeState.Asking, d["w2"].State);
+            d.At(3, "PostToolUse", Tool("Bash", "b1", "{\"command\":\"npm test\"}") + By("w2", "general-purpose"));
+            Ok("Erlaubnis erteilt: weiter", d["w2"].State == OfficeState.Working && d["w2"].Ask == "");
+
+            // Subagents gehen, der Chat wird fertig
+            d.At(1, "SubagentStop", "\"last_assistant_message\":\"ok\"" + By("w1", "Explore"));
+            d.At(0.1, "PostToolUse", Tool("Read", "r9") + By("w1", "Explore"));
+            d.At(0.1, "PreToolUse", Tool("Read", "r9") + By("w1", "Explore"));
+            Ok("Subagent geht, Nachzügler holen ihn nicht zurück", d["w1"] == null && d["w2"] != null, d.Who);
+            d.At(1, "Stop", "\"last_assistant_message\":\"- Preise in der Tabelle angepasst\\n- Tests laufen durch\",\"background_tasks\":[{\"id\":\"w2\",\"type\":\"subagent\",\"status\":\"running\"}]");
+            c = d["chat-1"];
+            Ok("fertig: steht an, mit Dauer und Punkten", c.State == OfficeState.Queued && c.Took.TotalSeconds > 15 && c.Took.TotalSeconds < 40 && string.Join("|", c.Done) == "Preise in der Tabelle angepasst|Tests laufen durch", c.Took + " " + string.Join("|", c.Done));
+            Ok("Hintergrund-Subagent bleibt", d["w2"] != null && c.Helpers == 2);
+            d.At(1, "PreToolUse", Tool("Read", "r2"));
+            Same("verspätetes Werkzeug direkt nach „Fertig“", OfficeState.Queued, d["chat-1"].State);
+            d.At(60, "Notification", "\"message\":\"Claude is waiting for your input\",\"notification_type\":\"idle_prompt\"");
+            Same("„wartet auf Eingabe“ ist keine Erlaubnis", OfficeState.Queued, d["chat-1"].State);
+            d.At(1, "PreToolUse", Tool("Read", "r3") + By("w2", "general-purpose"));
+            Same("Werkzeug des Subagents holt den Chat nicht zurück", OfficeState.Queued, d["chat-1"].State);
+            v = d.Book.Version;
+            d.Book.Seen("chat-1");
+            Ok("angesehen: Pause", d["chat-1"].State == OfficeState.Resting && d["chat-1"].Done.Count == 2 && d.Book.Version > v);
+
+            // der Hintergrund-Subagent meldet sich zurück
+            d.At(5, "SubagentStop", "\"last_assistant_message\":\"\"" + By("w2", "general-purpose"));
+            d.At(0.2, "UserPromptSubmit", "\"prompt\":\"<task-notification>\\n<task-id>w2</task-id><status>completed</status></task-notification>\"");
+            c = d["chat-1"];
+            Ok("Bericht des Subagents ist keine Nachricht von dir", c.State == OfficeState.Working && c.Prompt == "Preise prüfen" && c.Helpers == 2 && d.All.Count == 1, d.Who + " " + c.Prompt);
+            d.At(5, "Stop", "\"last_assistant_message\":\"Alles zusammengefasst.\"");
+            d.At(9, "UserPromptSubmit", "\"prompt\":\"Und jetzt die Bilder\"");
+            c = d["chat-1"];
+            Ok("neue Nachricht: neue Aufgabe", c.State == OfficeState.Working && c.Helpers == 0 && c.Done.Count == 0 && c.Prompt == "Und jetzt die Bilder" && c.Since == d.Now);
+            d.At(1, "SessionEnd", "\"reason\":\"prompt_input_exit\"");
+            Same("Sitzung beendet", 0, d.All.Count);
+        }
+
+        static void OfficeRaces()
+        {
+            // Frage vor „Werkzeug startet“
+            var d = new Desk();
+            d.At(0, "UserPromptSubmit", "\"prompt\":\"Los\",\"prompt_id\":\"p1\"");
+            d.At(2, "PermissionRequest", "\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git push\"}");
+            d.At(0.2, "PreToolUse", Tool("Bash", "t1", "{\"command\":\"git push\"}"));
+            Same("überholtes „startet“ löscht die Frage nicht", OfficeState.Asking, d["chat-1"].State);
+            d.At(0.1, "PreToolUse", Tool("Read", "t2", "{\"file_path\":\"a.txt\"}"));
+            d.At(0.1, "PostToolUse", Tool("Read", "t2", "{\"file_path\":\"a.txt\"}"));
+            Ok("gleichzeitiges Werkzeug auch nicht", d["chat-1"].State == OfficeState.Asking && d["chat-1"].Ask == "Darf ich „git push“ ausführen?", d["chat-1"].Ask);
+            d.At(8, "PostToolUse", Tool("Bash", "t1", "{\"command\":\"git push\"}"));
+            Same("erlaubt und fertig", OfficeState.Working, d["chat-1"].State);
+
+            // zwei Fragen auf einmal
+            foreach (var u in new[] { "eins", "zwei" }) d.At(0.1, "PreToolUse", Tool("WebFetch", u, "{\"url\":\"https://www." + u + ".example/x\"}"));
+            foreach (var u in new[] { "eins", "zwei" }) d.At(0.1, "PermissionRequest", "\"tool_name\":\"WebFetch\",\"tool_input\":{\"url\":\"https://www." + u + ".example/x\"}");
+            Same("erste Frage", "Darf ich eins.example öffnen?", d["chat-1"].Ask);
+            d.At(4, "PostToolUse", Tool("WebFetch", "eins", "{\"url\":\"https://www.eins.example/x\"}"));
+            Ok("dann die zweite", d["chat-1"].State == OfficeState.Asking && d["chat-1"].Ask == "Darf ich zwei.example öffnen?", d["chat-1"].Ask);
+            d.At(5, "PreToolUse", Tool("Read", "t5"));
+            Same("abgelehnt, Claude macht anders weiter", OfficeState.Working, d["chat-1"].State);
+            d.At(1, "PermissionRequest", "\"permission_mode\":\"dontAsk\",\"tool_name\":\"Bash\",\"tool_input\":{}");
+            Same("„dontAsk“ fragt dich nicht", OfficeState.Working, d["chat-1"].State);
+            d.At(1, "PreToolUse", Tool("AskUserQuestion", "q1", "{\"questions\":[{\"question\":\"Welche **Farbe** soll es sein?\",\"options\":[]}]}"));
+            Ok("Frage an dich, auch ohne PermissionRequest", d["chat-1"].State == OfficeState.Asking && d["chat-1"].Ask == "Welche Farbe soll es sein?", d["chat-1"].Ask);
+            d.At(0.1, "PermissionRequest", "\"tool_name\":\"AskUserQuestion\",\"tool_input\":{\"questions\":[{\"question\":\"Welche **Farbe** soll es sein?\",\"options\":[]}]}");
+            d.At(9, "PostToolUse", Tool("AskUserQuestion", "q1"));
+            Same("beantwortet", OfficeState.Working, d["chat-1"].State);
+
+            // „Fertig“ der alten Aufgabe kommt nach der neuen Nachricht
+            d.At(3, "UserPromptSubmit", "\"prompt\":\"Weiter\",\"prompt_id\":\"p2\"");
+            d.At(0.2, "Stop", "\"prompt_id\":\"p1\",\"last_assistant_message\":\"alt\"");
+            Same("altes „Fertig“ zählt nicht", OfficeState.Working, d["chat-1"].State);
+            d.At(3, "Stop", "\"prompt_id\":\"p2\",\"last_assistant_message\":\"\"");
+            Ok("leere Antwort", d["chat-1"].State == OfficeState.Queued && d["chat-1"].Done[0] == OfficeBook.Finished);
+            d.At(10, "PreToolUse", Tool("Read", "t7"));
+            Ok("arbeitet ohne neue Nachricht weiter", d["chat-1"].State == OfficeState.Working && d["chat-1"].Took == TimeSpan.Zero && d["chat-1"].Prompt == "Weiter");
+
+            // Ende eines Subagents vor seinem Start
+            d.At(1, "SubagentStop", "\"x\":0" + By("flink", "Explore"));
+            d.At(0.2, "SubagentStart", "\"x\":0" + By("flink", "Explore"));
+            Same("Start nach dem Ende", 1, d.All.Count);
+            d.At(9, "SubagentStart", "\"x\":0" + By("flink", "Explore"));
+            Ok("später fortgesetzt, Name aus der Art", d["flink"]?.Name == "Suche", d.Who);
+            d.At(1, "SubagentStop", "\"x\":0" + By("intern", ""));
+            d.At(5, "PreToolUse", Tool("Read", "t8") + By("intern", ""));
+            Same("interne Helfer bleiben unsichtbar", 2, d.All.Count);
+
+            // Abbruch mit Esc
+            d.Book.Gone("chat-1");
+            d.At(0.5, "PreToolUse", Tool("Read", "t9"));
+            Same("weg samt Subagents, Nachzügler ändern nichts", 0, d.All.Count);
+            d.At(9, "PreToolUse", Tool("Read", "t10") + By("bg", "Plan"));
+            Ok("Subagent läuft nach dem Abbruch weiter: der Chat pausiert nur", d["chat-1"]?.State == OfficeState.Resting && d["bg"]?.Name == "Planung", d.Who);
+            d.Book.Gone("bg");
+            Same("einzelnen Subagent entfernen", 1, d.All.Count);
+            d.Book.Clear();
+            Same("alles leer", 0, d.All.Count);
+            foreach (var odd in new[] { "[]", "\"x\"", "{}", "{\"hook_event_name\":5}", "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":[1],\"tool_input\":\"x\"}", "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":\"x\"}", "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Agent\",\"tool_response\":\"x\"}", "{\"hook_event_name\":\"Stop\",\"background_tasks\":7}" })
+                d.Book.Handle(JsonNode.Parse(odd), d.Now);
+            d.Book.Handle(null, d.Now);
+            Ok("seltsame Ereignisse stürzen nicht ab", true);
+        }
+
+        static void OfficeOldHooks()
+        {
+            // nur die sieben alten Hooks
+            var d = new Desk();
+            d.At(0, "PreToolUse", Tool("Bash", "t1", "{\"command\":\"npm install\"}"));
+            Same("erscheint mit dem ersten Werkzeug", OfficeState.Working, d["chat-1"].State);
+            d.At(6, "Notification", "\"message\":\"Claude needs your permission to use Bash\"");
+            Ok("Erlaubnis über die Meldung", d["chat-1"].State == OfficeState.Asking && d["chat-1"].Ask == "Darf ich „npm install“ ausführen?", d["chat-1"].Ask);
+            d.At(0.2, "PostToolUse", Tool("Bash", "t1"));
+            Same("erteilt", OfficeState.Working, d["chat-1"].State);
+            d.At(1, "PreToolUse", Tool("Task", "a1", "{\"description\":\"Bilder suchen\",\"subagent_type\":\"Explore\"}"));
+            d.At(2, "PreToolUse", Tool("Grep", "g1", "{\"pattern\":\"x\"}") + By("w1", "Explore"));
+            Ok("Subagent am ersten Werkzeug erkannt", d["w1"]?.Name == "Bilder suchen" && d["chat-1"].Helpers == 1, d.Who);
+            d.At(1, "PreToolUse", Tool("Bash", "g2", "{\"command\":\"ls -la\"}") + By("w1", "Explore"));
+            d.At(7, "Notification", "\"message\":\"Claude needs your permission to use Bash\"");
+            Ok("Meldung dem Subagent zugeordnet", d["w1"].State == OfficeState.Asking && d["chat-1"].State == OfficeState.Working, d.Who);
+            d.At(1, "PostToolUse", Tool("Bash", "g2") + By("w1", "Explore"));
+            d.At(1, "PostToolUse", Tool("Task", "a1", "{}") + ",\"tool_response\":{\"status\":\"completed\",\"agentId\":\"w1\"}");
+            Ok("Auftrag zurück: Subagent geht", d["w1"] == null && d["chat-1"].Helpers == 1, d.Who);
+            d.At(1, "PreToolUse", Tool("Agent", "a2", "{\"description\":\"Nachts prüfen\",\"subagent_type\":\"general-purpose\"}"));
+            d.At(0.5, "PostToolUse", Tool("Agent", "a2", "{\"description\":\"Nachts prüfen\"}") + ",\"tool_response\":{\"status\":\"async_launched\",\"agentId\":\"w5\"}");
+            Same("im Hintergrund gestartet", "Nachts prüfen", d["w5"]?.Name);
+            d.At(2, "Stop");
+            Ok("Chat fertig, Subagent arbeitet weiter", d["chat-1"].State == OfficeState.Queued && d["w5"] != null, d.Who);
+            d.At(30, "UserPromptSubmit", "\"prompt\":\"<task-notification><task-id>w5</task-id></task-notification>\"");
+            Ok("Bericht beendet ihn", d["w5"] == null && d["chat-1"].State == OfficeState.Working, d.Who);
+            d.At(61, "Notification", "\"message\":\"Claude is waiting for your input\"");
+            Ok("„Fertig“ kam nie an: wartet trotzdem auf dich", d["chat-1"].State == OfficeState.Queued && d["chat-1"].Done[0] == OfficeBook.WaitsForYou);
+
+            // ganz alt: ohne agent_id und ohne Dateien der Subagents
+            string log = Path.Combine(dir, "buero-alt", "chat-2.jsonl"); Directory.CreateDirectory(Path.GetDirectoryName(log)); File.WriteAllText(log, "");
+            d.At(9, "PreToolUse", Tool("Task", "a9", "{\"description\":\"Alt\",\"subagent_type\":\"Plan\"}") + ",\"transcript_path\":" + JsonValue.Create(log).ToJsonString(), "chat-2");
+            d.Book.Refresh(d.Now);
+            Same("Auftrag ohne Kennung: erst kurz warten", null, d["a9"]);
+            d.Now = d.Now.AddSeconds(4);
+            d.Book.Refresh(d.Now);
+            Ok("dann steht der Auftrag selbst für den Subagent", d["a9"]?.Name == "Alt" && d["a9"].BossId == "chat-2", d.Who);
+            d.At(3, "PostToolUse", Tool("Task", "a9"), "chat-2");
+            Same("und geht mit ihm", null, d["a9"]);
+        }
+
+        static void OfficeFiles()
+        {
+            string home = Path.Combine(dir, "buero"), log = Path.Combine(home, "chat-1.jsonl"), sub = Path.Combine(home, "chat-1", "subagents");
+            Directory.CreateDirectory(sub);
+            string path = "\"transcript_path\":" + JsonValue.Create(log).ToJsonString();
+            string T(DateTime t) => t.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+            void Add(string line) => File.AppendAllText(log, line + "\n");
+            var d = new Desk();
+            d.Now = DateTime.Now.AddMinutes(-3);
+            Add("{\"type\":\"custom-title\",\"customTitle\":\"Alter Titel\"}");
+            Add("{\"type\":\"user\",\"message\":{\"content\":\"zitiert: {\\\"type\\\":\\\"custom-title\\\",\\\"customTitle\\\":\\\"Falsch\\\"}\"},\"timestamp\":\"" + T(d.Now) + "\"}");
+            Add("{\"type\":\"blob\",\"data\":{\"type\":\"custom-title\",\"customTitle\":\"Auch falsch\"},\"fill\":\"" + new string('x', 300_000) + "\"}");
+            d.Now = d.Now.AddMinutes(2);
+            d.At(0, "PreToolUse", path + "," + Tool("Agent", "toolu_1", "{\"description\":\"Kurz\",\"subagent_type\":\"general-purpose\"}"));
+            d.At(0, "UserPromptSubmit", "\"prompt\":\"x\"", "chat-2");
+            Ok("ohne Titel: Ordner, unterscheidbar", d["chat-1"].Name == "laden" && d["chat-2"].Name == "laden 2", d["chat-2"].Name);
+            d.Book.Refresh(d.Now);
+            Same("Titel aus dem Verlauf, auch weiter hinten", "Alter Titel", d["chat-1"].Name);
+            Ok("Beginn aus dem Verlauf", (d.Now - d["chat-1"].Since).TotalSeconds > 100, d.Now - d["chat-1"].Since);
+            Add("{\"type\":\"ai-title\",\"aiTitle\":\"Von Claude\"}");
+            Add("{\"sessionId\":\"x\",\"type\":\"custom-title\",\"customTitle\":\"Neuer Titel\"}");
+            File.AppendAllText(log, "{\"type\":\"custom-title\",\"customTitle\":\"halbe Zeile");
+            d.Book.Refresh(d.Now);
+            Same("neuer Titel, halbe Zeile wartet", "Neuer Titel", d["chat-1"].Name);
+            File.AppendAllText(log, " fertig\"}\n");
+            d.Book.Refresh(d.Now);
+            Same("jetzt vollständig", "halbe Zeile fertig", d["chat-1"].Name);
+            d.At(0, "UserPromptSubmit", "\"prompt\":\"y\",\"session_title\":\"halbe Zeile fertig\"", "chat-2");
+            Same("gleicher Titel: Nummer", "halbe Zeile fertig 2", d["chat-2"].Name);
+
+            // Beschreibung eines Subagents, ohne den Hook „SubagentStart“
+            string meta = Path.Combine(sub, "agent-abc123.meta.json"), own = Path.Combine(sub, "agent-abc123.jsonl");
+            File.WriteAllText(own, "");
+            File.WriteAllText(meta, "{\"agentType\":\"general-purpose\",\"description\":\"Kurz\",\"toolUseId\":\"toolu_1\"}");
+            d.Book.Refresh(d.Now);
+            Ok("Subagent aus der Datei", d["abc123"]?.Name == "Kurz" && d["abc123"].BossId == "chat-1", d.Who);
+            d.At(1, "SubagentStart", "\"x\":0" + By("def456", "Explore"));
+            Same("erst die Art", "Suche", d["def456"].Name);
+            File.WriteAllText(Path.Combine(sub, "agent-def456.meta.json"), "{\"agentType\":\"Explore\",\"description\":\"Quellen sammeln\",\"toolUseId\":\"toolu_2\"}");
+            d.Book.Refresh(d.Now);
+            Same("dann der Auftrag", "Quellen sammeln", d["def456"].Name);
+            File.WriteAllText(meta, "{\"agentType\":\"general-purpose\",\"description\":\"Kurz\",\"toolUseId\":\"toolu_1\",\"finished\":true}");
+            File.SetLastWriteTime(meta, DateTime.Now.AddSeconds(5));
+            d.Book.Refresh(d.Now);
+            Ok("fertig laut Datei", d["abc123"] == null && d["def456"] != null, d.Who);
+
+            // Erlaubnis erteilt, der Befehl läuft noch
+            d.Now = DateTime.Now;
+            d.At(0, "PreToolUse", Tool("Bash", "toolu_9", "{\"command\":\"npm test\"}"));
+            d.At(0, "PermissionRequest", "\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"npm test\"}");
+            Add("{\"type\":\"call-started\",\"toolUseId\":\"toolu_9\",\"timestamp\":\"" + T(d.Now.AddSeconds(-1)) + "\"}");
+            d.Book.Refresh(d.Now);
+            Same("Startzeile vor der Frage zählt nicht", OfficeState.Asking, d["chat-1"].State);
+            Add("{\"type\":\"call-started\",\"toolUseId\":\"toolu_9\",\"timestamp\":\"" + T(d.Now.AddSeconds(3)) + "\"}");
+            d.Book.Refresh(d.Now.AddSeconds(4));
+            Ok("Startzeile danach: erlaubt", d["chat-1"].State == OfficeState.Working && d["chat-1"].Act == "Führt „npm test“ aus", d["chat-1"].Act);
+
+            // „Stop“ ohne Text: Antwort aus dem Verlauf
+            Add("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Die Startseite lädt jetzt schneller.\"}]}}");
+            Add("{\"type\":\"assistant\",\"isSidechain\":true,\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Etwas ganz anderes hier.\"}]}}");
+            d.At(5, "Stop");
+            d.Book.Refresh(d.Now);
+            Same("Punkte aus dem Verlauf", "Die Startseite lädt jetzt schneller", d["chat-1"].Done[0]);
+
+            // Abbruch mit Esc steht nur im Verlauf
+            d.At(10, "UserPromptSubmit", "\"prompt\":\"noch was\"");
+            Add("{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"[Request interrupted by user]\"}]},\"timestamp\":\"" + T(d.Now.AddMinutes(-1)) + "\"}");
+            d.Book.Refresh(d.Now);
+            Ok("alter Abbruch zählt nicht", d["chat-1"] != null);
+            Add("{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"[Request interrupted by user for tool use]\"}]},\"timestamp\":\"" + T(d.Now.AddSeconds(2)) + "\"}");
+            Add("{\"type\":\"custom-title\",\"customTitle\":\"Neuer Titel\"}");
+            d.Book.Refresh(d.Now.AddSeconds(3));
+            Ok("abgebrochen: weg", d["chat-1"] == null && d["chat-2"] != null, d.Who);
+            Same("nichts in den Ordner geschrieben", 4, Directory.GetFiles(home, "*", SearchOption.AllDirectories).Length);
+
+            // gleichzeitig aus mehreren Threads
+            Add("{\"type\":\"user\",\"message\":{\"content\":\"weiter\"},\"timestamp\":\"" + T(DateTime.Now) + "\"}");
+            Parallel.For(0, 400, i =>
+            {
+                if (i % 4 == 0) d.Book.Refresh(DateTime.Now);
+                else if (i % 4 == 1) d.Book.People(DateTime.Now);
+                else d.Book.Handle(Hook(i % 3 == 0 ? "UserPromptSubmit" : i % 5 == 0 ? "Stop" : "PreToolUse", "c" + i % 7, path + "," + Tool("Read", "x" + i)), DateTime.Now);
+            });
+            Ok("mehrere Threads", d.All.Count >= 7, d.All.Count);
+        }
+
+        static void OfficeTidy()
+        {
+            var d = new Desk(); var start = d.Now;
+            foreach (var s in new[] { "pause", "schlange", "still", "befehl", "frage" }) d.At(0, "UserPromptSubmit", "\"prompt\":\"x\"", s, s);
+            d.At(1, "Stop", "\"last_assistant_message\":\"x\"", "pause"); d.At(0, "Stop", "\"last_assistant_message\":\"x\"", "schlange");
+            d.Book.Seen("pause");
+            d.At(0, "PreToolUse", Tool("Bash", "l", "{\"command\":\"make\"}"), "befehl");
+            d.At(0, "PermissionRequest", "\"tool_name\":\"Bash\",\"tool_input\":{}", "frage");
+            string After(double minutes) { d.Now = start.AddMinutes(minutes); d.Book.Refresh(d.Now); return string.Join(" ", d.All.Select(p => p.Id)); }
+            Same("nach 5 min alle da", "pause schlange still befehl frage", After(5));
+            Same("nach 7 min ist der Stille weg", "pause schlange befehl frage", After(7));
+            Same("nach 13 min auch der lange Befehl", "pause schlange frage", After(13));
+            Same("nach 32 min nur noch die Schlange", "schlange", After(32));
+            Same("nach 7 h steht er noch an", "schlange", After(420));
+            Same("nach 8 h geht er", "", After(482));
+
+            // ein arbeitender Subagent hält seinen Boss
+            d = new Desk();
+            d.At(0, "UserPromptSubmit", "\"prompt\":\"x\"");
+            d.At(1, "SubagentStart", "\"x\":0" + By("w1", "Explore"));
+            for (int i = 0; i < 6; i++) { d.At(300, "PreToolUse", Tool("Read", "r" + i) + By("w1", "Explore")); d.Book.Refresh(d.Now); }
+            Same("Boss wartet auf seinen Subagent", 2, d.All.Count);
+            d.Now = d.Now.AddMinutes(14); d.Book.Refresh(d.Now);
+            Same("beide ohne Lebenszeichen", 0, d.All.Count);
+
+            // Claude beendet
+            bool runs = true;
+            d = new Desk(); d.Book.ClaudeRuns = () => runs;
+            d.At(0, "UserPromptSubmit", "\"prompt\":\"x\"", "a"); d.At(0, "UserPromptSubmit", "\"prompt\":\"x\"", "b");
+            d.At(1, "Stop", "\"last_assistant_message\":\"x\"", "b");
+            d.Book.Refresh(d.Now); runs = false; d.Book.Refresh(d.Now);
+            Same("kein Claude mehr: nur der Fertige steht noch an", "b:Queued", d.Who);
+            d.At(9, "SessionEnd", "\"reason\":\"other\"", "b");
+            Same("Sitzung schläft ein, Ergebnis noch nicht gesehen", "b:Queued", d.Who);
+            d.Book.Seen("b"); d.At(5, "SessionEnd", "\"reason\":\"other\"", "b");
+            Same("gesehen: dann geht er", 0, d.All.Count);
+        }
+
+        static void OfficeQuestions()
+        {
+            void Q(string want, string tool, string input) => Same("Frage " + tool, want, OfficeBook.Question(tool, input == null ? null : JsonNode.Parse(input)));
+            void B(string want, string command) => Same("Befehl " + command.Split(' ')[0], want, OfficeBook.Question("Bash", new JsonObject { ["command"] = command }));
+            B("Darf ich „npm test“ ausführen?", "npm test");
+            B("Darf ich „npm run build“ ausführen?", "cd /c/x && npm run build -- --watch | tail -5");
+            B("Darf ich „git commit“ ausführen?", "git commit -m \"Text der Änderung\"");
+            B("Darf ich „rm -rf node_modules“ ausführen?", "rm -rf ./node_modules");
+            B("Darf ich „dotnet build Laden.csproj“ ausführen?", "\"C:\\Program Files\\dotnet\\dotnet.exe\" build src\\Laden.csproj -c Debug");
+            B("Darf ich „curl“ ausführen?", "curl -H \"Authorization: Bearer abc\" https://example.com");
+            B("Darf ich „node“ ausführen?", "API_KEY=abc123 node server.js");
+            B("Darf ich „mysql“ ausführen?", "mysql laden hunter2");
+            B("Darf ich „echo“ ausführen?", "echo hunter2 | docker login");
+            B("Darf ich „ssh“ ausführen?", "ssh Sommer2026 host");
+            B("Darf ich einen Befehl ausführen?", "for f in *; do cat $f; done");
+            B("Darf ich einen Befehl ausführen?", "$env:X = 'abc'");
+            B("Darf ich einen Befehl ausführen?", "");
+            Q("Darf ich preise.html ändern?", "Edit", "{\"file_path\":\"C:\\\\Projekte\\\\laden\\\\preise.html\"}");
+            Q("Darf ich preise.html ändern?", "Write", "{\"file_path\":\"/srv/preise.html\"}");
+            Q("Darf ich eine Datei ändern?", "Edit", null);
+            Q("Darf ich notizen.txt lesen?", "Read", "{\"file_path\":\"notizen.txt\"}");
+            Q("Darf ich beispiel.de öffnen?", "WebFetch", "{\"url\":\"https://nutzer:wort@www.beispiel.de/a?token=1\"}");
+            Q("Darf ich eine Webseite öffnen?", "WebFetch", "{\"url\":\"::\"}");
+            Q("Darf ich im Web suchen?", "WebSearch", "{}");
+            Q("Ich habe eine Frage an dich", "AskUserQuestion", "{}");
+            Q("Ich habe eine Frage an dich", "AskUserQuestion", "{\"questions\":[5]}");
+            Q("Passt der Plan so?", "ExitPlanMode", "{\"plan\":\"# x\"}");
+            Q("Darf ich den Browser benutzen?", "mcp__Claude_Browser__computer", "{}");
+            Q("Darf ich deinen PC benutzen?", "mcp__computer-use__key", "{}");
+            Q("Darf ich Google Drive benutzen?", "mcp__claude_ai_Google_Drive__search", "{}");
+            Q("Darf ich ein Zusatzwerkzeug benutzen?", "mcp__12345678-04da-521d-bda7-7f71b9f9e01c__batch", "{}");
+            Q("Darf ich weitermachen?", "Unbekannt", "{}");
+            Q("Darf ich weitermachen?", null, null);
+            string A(int n) => new string('a', n);
+            var longest = new[]
+            {
+                ("Edit", "{\"file_path\":\"" + A(200) + ".html\"}"), ("Bash", "{\"command\":\"" + A(200) + " b\"}"), ("Bash", "{\"command\":\"" + A(30) + " " + A(30) + "\"}"), ("Skill", "{\"skill\":\"" + A(200) + "\"}"),
+                ("WebFetch", "{\"url\":\"https://" + string.Join(".", Enumerable.Repeat("abcdefghij", 12)) + "\"}"), ("mcp__" + A(200) + "__x", "{}"),
+                ("AskUserQuestion", "{\"questions\":[{\"question\":\"" + string.Concat(Enumerable.Repeat("Soll ich das so machen ", 20)) + "\"}]}")
+            }.Select(x => OfficeBook.Question(x.Item1, JsonNode.Parse(x.Item2))).ToList();
+            Ok("alle höchstens 60 Zeichen", longest.All(x => x.Length <= 60), string.Join(" | ", longest));
+            Ok("lange Datei behält die Endung", longest[0].Contains("….html"), longest[0]);
+        }
+
+        static void OfficePoints()
+        {
+            void P(string what, string want, string answer) => Same(what, want, string.Join("|", OfficeBook.Points(answer)));
+            P("Aufzählung", "Preise in der Tabelle angepasst|Bilder verkleinert|Tests laufen durch", "Fertig!\n\n- Preise in der Tabelle angepasst.\n- Bilder verkleinert\n  - nur die großen\n* Tests laufen durch\n- Noch etwas Viertes");
+            P("fett gesetzter Anfang", "Räume: Einzelne Chats sitzen im Großraum|Neue Startseite gebaut", "**Räume:** Einzelne Chats sitzen im Großraum, Chats mit Helfern bekommen ein eigenes Büro.\n\n**Neue Startseite gebaut** – sie lädt deutlich schneller als die alte und sieht besser aus.");
+            P("Nummern und Kästchen", "Datei angelegt und geprüft|Zweiter Schritt erledigt|Dritter Schritt auch", "1. Datei angelegt und geprüft\n2) Zweiter Schritt erledigt\n- [x] Dritter Schritt auch");
+            P("Sätze", "Die Preise stehen jetzt in preise.html|Ab dem 3. Mai gilt das z. B. auch für Brot", "Erledigt. Die Preise stehen jetzt in `preise.html`. Ab dem 3. Mai gilt das z. B. auch für Brot. Alle anderen Waren bleiben, wie sie sind.");
+            P("Links, Emojis, Code, Tabelle", "Anleitung ergänzt|Seite ist online", "## Ergebnis 🎉\n\n| Datei | Zeilen |\n|---|---|\n| a.cs | 3 |\n\n```js\n- kein Punkt\nconst x = 1;\n```\n- ✅ [Anleitung](https://example.com/geheim) ergänzt\n- 🚀 Seite ist online https://example.com/x");
+            P("Pfad wird Dateiname", "Buero.cs neu angelegt|Alte Fassung gelöscht", "- `C:\\Projekte\\laden\\Services\\Buero.cs` neu angelegt\n- Alte Fassung gelöscht");
+            P("offene Punkte zuletzt", "Suche beschleunigt|Tests ergänzt", "- Suche beschleunigt\n- Tests ergänzt\n\n**Noch offen:**\n- Auf dem Mac ungeprüft");
+            P("nur eine Frage", "Welche Farbe soll der Knopf haben?", "Welche Farbe soll der Knopf haben?");
+            P("ein Punkt: erster Satz davor", "Die Suche ist jetzt schnell|Index neu gebaut", "Die Suche ist jetzt schnell. Mehr gibt es nicht.\n\n- Index neu gebaut");
+            foreach (var empty in new[] { null, "", "   \n\n", "```\ncode\n```", "🎉", "Fertig.", "---", "| a | b |\n|---|---|" }) P("nie leer: " + (empty ?? "null").Replace("\n", " "), OfficeBook.Finished, empty);
+            string key = "sk-ant-" + new string('a', 30);
+            Ok("kein Schlüssel", !string.Join("", OfficeBook.Points("- Schlüssel " + key + " eingetragen")).Contains("sk-ant"));
+            var big = new StringBuilder("Hier ist die Zusammenfassung der Änderungen:\n\n");
+            for (int i = 0; i < 300; i++) big.Append("- **Teil ").Append(i).Append(":** ").Append(string.Concat(Enumerable.Repeat("Donaudampfschifffahrt (mit „Anker“) und ", 1 + i % 5))).Append("\n    ```\n    x\n    ```\n");
+            var w = Stopwatch.StartNew();
+            var pts = OfficeBook.Points(big.ToString());
+            Ok("lange Antwort: mehrere Punkte, die zusammen auf die Karte passen", pts.Count is 2 or 3 && CardHeight(pts) <= 103 && pts.All(x => x.Length >= 8 && !x.Contains("**") && x.Contains('(') == x.Contains(')')), string.Join(" | ", pts));
+            foreach (var hard in new[] { new string('*', 20000), new string('[', 20000), string.Concat(Enumerable.Repeat("a/", 10000)), string.Concat(Enumerable.Repeat("**a", 8000)), new string('x', 60000), string.Concat(Enumerable.Repeat("<b", 9000)), string.Concat(Enumerable.Repeat("_a ", 9000)) })
+                Ok("harte Nuss " + hard.Substring(0, 3), OfficeBook.Points(hard) is var few && few.All(x => x.Length > 0) && CardHeight(few) <= 103);
+            Ok("schnell genug", w.ElapsedMilliseconds < 1500, w.ElapsedMilliseconds + " ms");
+        }
+
+        static void OfficeHooks()
+        {
+            string real = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json");
+            DateTime touched = File.Exists(real) ? File.GetLastWriteTimeUtc(real) : default;
+            string claude = Path.Combine(dir, "claude"), file = Path.Combine(claude, "settings.json");
+            Same("eigener Ordner für die Prüfung", file, ClaudeTracker.ClaudeSettingsPath);
+            if (ClaudeTracker.ClaudeSettingsPath != file) return;   // nie die echte Datei beschreiben
+            Ok("nichts eingetragen", !ClaudeTracker.HooksComplete() && !ClaudeTracker.HooksInstalled());
+            Same("eintragen ohne Datei", null, ClaudeTracker.InstallHooks());
+            Ok("alles da", ClaudeTracker.HooksComplete() && ClaudeTracker.HooksInstalled());
+
+            // nur die alten sieben, dazu Eigenes des Nutzers
+            string ours = JsonValue.Create(ClaudeTracker.HookCommand).ToJsonString();
+            string Entry(string cmd) => "{\"hooks\":[{\"type\":\"command\",\"command\":" + cmd + ",\"timeout\":5,\"async\":true}]}";
+            string old = "{\n// Kommentar\n\"model\":\"größer > kleiner\",\"statusLine\":{\"type\":\"command\",\"command\":\"meins\"},\"hooks\":{" +
+                string.Join(",", new[] { "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "SessionEnd", "PreCompact" }.Select(e => "\"" + e + "\":[" + Entry(ours) + "]")) +
+                ",\"Stop\":[" + Entry("\"mein-skript\"") + "," + Entry(ours) + "],\"SubagentStop\":[" + Entry("\"mein-anderes\"") + "],}}";
+            File.WriteAllText(file, old);
+            Ok("nur die alten: verbunden, aber nicht vollständig", ClaudeTracker.HooksInstalled() && !ClaudeTracker.HooksComplete());
+            Same("nachtragen", null, ClaudeTracker.InstallHooks());
+            string text = File.ReadAllText(file);
+            var root = JsonNode.Parse(text); var hooks = root["hooks"].AsObject();
+            Ok("jetzt vollständig, zehn Ereignisse", ClaudeTracker.HooksComplete() && hooks.Count == 10, hooks.Count);
+            Ok("jedes genau einmal", hooks.All(h => h.Value.AsArray().Count(e => e.ToJsonString().Contains("7843/claude")) == 1));
+            Ok("Eigenes bleibt", hooks["Stop"].AsArray().Count == 2 && hooks["SubagentStop"].AsArray().Count == 2 && hooks["SubagentStop"][0]["hooks"][0]["command"].ToString() == "mein-anderes" && root["statusLine"]["command"].ToString() == "meins" && text.Contains("größer > kleiner"));
+            foreach (var ev in new[] { "SubagentStart", "SubagentStop", "PermissionRequest" })
+            {
+                var h = hooks[ev].AsArray().Last()["hooks"][0];
+                Ok(ev + " läuft im Hintergrund und gibt nichts aus", h["async"].GetValue<bool>() && h["command"].ToString().Contains(">/dev/null 2>&1") && hooks[ev].AsArray().Last()["matcher"] == null);
+            }
+            File.SetLastWriteTimeUtc(file, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            Same("noch einmal", null, ClaudeTracker.InstallHooks());
+            Ok("nichts zu tun: Datei bleibt unberührt", File.GetLastWriteTimeUtc(file) == new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) && File.ReadAllText(file) == text);
+            Same("Sicherung daneben", old, File.ReadAllText(file + ".bak-dynamicisland"));
+            Same("trennen", null, ClaudeTracker.RemoveHooks());
+            hooks = JsonNode.Parse(File.ReadAllText(file))["hooks"].AsObject();
+            Ok("nur Eigenes übrig", !ClaudeTracker.HooksInstalled() && hooks.Count == 2 && hooks["Stop"].AsArray().Count == 1, hooks.Count);
+            File.WriteAllText(file, "[1]");
+            Ok("fremder Inhalt: Meldung statt Schaden", ClaudeTracker.InstallHooks() != null && File.ReadAllText(file) == "[1]" && !ClaudeTracker.HooksComplete());
+            Same("echte Datei nicht angefasst", touched, File.Exists(real) ? File.GetLastWriteTimeUtc(real) : default);
         }
 
         // ---------------- Update ----------------
@@ -351,12 +924,27 @@ TH 2028 0101 0414 0417 0501 0525 0605 0920 1003 1031 1225 1226";
             bool threw = false; try { AppUpdate.Swap(exe, alt); } catch (IOException) { threw = true; }
             Ok("Tausch ohne vorige Version lässt alles stehen", threw && File.ReadAllText(exe) == "vorher");
             Ok("selbst gebaut: kein Rückweg", !AppUpdate.CanGoBack);
+
+            // die andere Version startet nicht: die laufende muss an ihrem Platz bleiben
+            string neu = exe + ".neu", ran = null;
+            void Broken(string x) { ran = File.ReadAllText(x); throw new System.ComponentModel.Win32Exception(193); }
+            bool Fails(Action a) { try { a(); return false; } catch (System.ComponentModel.Win32Exception) { return true; } }
+            File.WriteAllText(exe, "läuft"); File.WriteAllText(alt, "vorige");
+            Ok("Rückweg startet nicht: alles wie vorher", Fails(() => AppUpdate.SwapAndStart(exe, alt, Broken)) && ran == "vorige" && File.ReadAllText(exe) == "läuft" && File.ReadAllText(alt) == "vorige");
+            AppUpdate.SwapAndStart(exe, alt, x => ran = File.ReadAllText(x));
+            Ok("Rückweg startet die vorige", ran == "vorige" && File.ReadAllText(alt) == "läuft");
+            File.WriteAllText(exe, "läuft"); File.WriteAllText(neu, "neue");
+            Ok("Update startet nicht: laufende bleibt", Fails(() => AppUpdate.Replace(exe, neu, alt, Broken)) && ran == "neue" && File.ReadAllText(exe) == "läuft" && !File.Exists(alt) && !File.Exists(neu));
+            File.WriteAllText(neu, "neue");
+            AppUpdate.Replace(exe, neu, alt, x => ran = File.ReadAllText(x) + "!");
+            Ok("Update: neue am Platz, laufende als vorige", ran == "neue!" && File.ReadAllText(exe) == "neue" && File.ReadAllText(alt) == "läuft" && !File.Exists(neu));
         }
 
         // ---------------- Zwischenablage ----------------
         static void Clip()
         {
-            foreach (var t in new[] { "Sommer2026", "aB3dE5fG", "p4ss-wort!", "sk1a2b3c4d5e6f7g8h" }) Ok("sieht geheim aus: " + t, ClipGuard.LooksSecret(t));
+            foreach (var t in new[] { "Max-Mustermann", "E-Mail-Adresse", "Kreise.cs", "Fenster/IslandWindow.cs", @"%AppData%\Insel", "Max.Mustermann@example.com", "MeineListe<Text>", "Geile_Insel", "achtung!" }) Ok("bleibt sichtbar: " + t, !ClipGuard.LooksSecret(t));
+            foreach (var t in new[] { "Sommer!Regen", "Katze#Hund", "Geheim$Wort", "Sommer2026", "aB3dE5fG", "p4ss-wort!", "sk1a2b3c4d5e6f7g8h" }) Ok("sieht geheim aus: " + t, ClipGuard.LooksSecret(t));
             foreach (var t in new[] { "Hallo", "Donaudampfschifffahrt", "+49 170 1234567", "01701234567", "https://example.com/Ab12", "Treffen um 12 Uhr", "22.12.2026", "" }) Ok("nicht geheim: " + t, !ClipGuard.LooksSecret(t));
             var plain = new DataObject(DataFormats.UnicodeText, "x");
             Ok("normaler Text", !ClipGuard.Marked(plain));
@@ -368,6 +956,19 @@ TH 2028 0101 0414 0417 0501 0525 0605 0920 1003 1031 1225 1226";
         }
 
         // ---------------- Regen ----------------
+        /// <summary>Im Leerlauf zählt der Takt doppelt. Egal, ob er gerade oder ungerade beginnt: Jede regelmäßige Aufgabe muss drankommen.</summary>
+        static void Ticks()
+        {
+            foreach (int start in new[] { 201, 202 })
+                foreach (int every in new[] { 4, 10, 20, 40, 60, 100, 200, 1200, 2400 })
+                {
+                    int count = start, hits = 0, steps = 0;
+                    while (steps++ < 6000) { count = Takt.Next(count, true); if (count % every == 0) hits++; }   // 10 Minuten Leerlauf
+                    Ok($"Leerlauf ab {start}, alle {every} Takte: {hits}-mal statt {12000 / every}-mal", Math.Abs(hits - 12000 / every) <= 1);
+                }
+            Ok("Im normalen Takt zählt jeder einzeln", Takt.Next(7, false) == 8 && Takt.Next(8, false) == 9);
+        }
+
         static void Rain()
         {
             var now = D("2026-12-22T14:07");
@@ -423,6 +1024,25 @@ TH 2028 0101 0414 0417 0501 0525 0605 0920 1003 1031 1225 1226";
             {
                 web.Headers.Add("Sec-Fetch-Site", "cross-site");
                 Same("Aufruf aus einer Webseite", 403, (int)(await http.SendAsync(web)).StatusCode);
+            }
+
+            // /player: Player wechseln geht den normalen Weg, die Lyrics-Zeile nicht
+            int start = calls;
+            await http.GetStringAsync(url + "/player?app=chrome");
+            Same("/player?app=… kommt an", start + 1, calls);
+            await http.GetStringAsync(url + "/player?bye=1");
+            Same("/player ohne app bleibt bei der Lyrics-Zeile", start + 1, calls);
+            using (var spot = new HttpRequestMessage(HttpMethod.Get, url + "/player?app=chrome&bye=1"))
+            {
+                spot.Headers.Add("Origin", GeilerPlayer.SpotifyOrigin); spot.Headers.Add("Sec-Fetch-Site", "cross-site");
+                Same("Spotify-App: angenommen", 200, (int)(await http.SendAsync(spot)).StatusCode);
+                Same("Spotify-App darf den Player nicht wechseln", start + 1, calls);
+            }
+            using (var web = new HttpRequestMessage(HttpMethod.Get, url + "/player?app=chrome"))
+            {
+                web.Headers.Add("Origin", "https://example.com"); web.Headers.Add("Sec-Fetch-Site", "cross-site");
+                Same("Webseite darf den Player nicht wechseln", 403, (int)(await http.SendAsync(web)).StatusCode);
+                Same("und kommt nicht an", start + 1, calls);
             }
 
             // Ereignis-Strom: einer liest, einer verschwindet

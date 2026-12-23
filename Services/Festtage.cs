@@ -246,6 +246,19 @@ namespace DynamicIsland
             return list.OrderBy(x => x.Rank).ToList();   // stabil: Reihenfolge der Tabelle bleibt
         }
 
+        static readonly string[] officeFeasts = { "nye", "xmas", "halloween", "winter" };
+
+        /// <summary>
+        /// Schmuck im Claude-Büro (<c>PixelOffice.Feast</c>); null = keiner. Im Advent oder an einem Geburtstag bleibt der Winterschmuck darunter hängen,
+        /// an stillen Tagen (Kerze) nicht.
+        /// </summary>
+        public static string ForOffice(Settings s)
+        {
+            if (!s.SeasonOffice) return null;
+            var l = Active(s);
+            return l.Count == 0 || l[0].Look == "candle" ? null : l.Select(x => x.Key).FirstOrDefault(k => officeFeasts.Contains(k));
+        }
+
         /// <summary>Das eine Thema von jetzt: höchster Rang; bei mehreren gleichen wechselt es alle 10 Minuten (Jahreszeiten: das speziellere).</summary>
         public static DayTheme Current(Settings s)
         {

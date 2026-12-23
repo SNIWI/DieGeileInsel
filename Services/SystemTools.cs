@@ -146,6 +146,9 @@ namespace DynamicIsland
     // =====================================================================
     public static class ClipGuard
     {
+        // Bindestrich, Punkt, Unterstrich, @ und Klammern fehlen hier: Die kommen auch in Namen, Dateien und Adressen vor
+        static readonly char[] ClearSigns = "!?#$%&*+=^~".ToCharArray(), PathSigns = { '\\', '/' };
+
         /// <summary>
         /// Passwort-Manager (KeePass, Bitwarden, 1Password …) markieren Geheimes mit eigenen Formaten, damit
         /// Zwischenablage-Programme es nicht anzeigen und nicht aufheben.
@@ -162,6 +165,7 @@ namespace DynamicIsland
         /// <summary>
         /// Sieht ein kopiertes Wort nach Passwort oder Zugangsschlüssel aus? Mindestens drei von vier Zeichenarten
         /// (klein, groß, Ziffer, Sonderzeichen) mit Ziffer oder Sonderzeichen, oder lang mit Buchstaben und vielen Ziffern gemischt.
+        /// Ohne Ziffer zählen nur eindeutige Sonderzeichen: „Max-Mustermann“, „Kreise.cs“ und Pfade bleiben sichtbar.
         /// </summary>
         public static bool LooksSecret(string t)
         {
@@ -171,6 +175,7 @@ namespace DynamicIsland
             if (!low && !up) return false;                       // Telefonnummern, Datum, Beträge
             if (digit && other) return true;                     // wie bisher
             if (low && up && digit) return true;                 // „Sommer2026“, „aB3dE5fG“
+            if (low && up && t.IndexOfAny(ClearSigns) >= 0 && t.IndexOfAny(PathSigns) < 0) return true;   // „Sommer!Regen“
             return digit && t.Length >= 16 && t.Count(char.IsDigit) >= 4;   // lange Schlüssel („sk1a2b3c…“)
         }
     }

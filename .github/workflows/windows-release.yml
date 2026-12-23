@@ -23,6 +23,15 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
+      # Vergessene Versionsnummer: sonst meldet jede Island dauernd ein Update auf sich selbst
+      - name: Tag und Version vergleichen
+        shell: pwsh
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          $v = [regex]::Match((Get-Content DynamicIsland.csproj -Raw), '<Version>(.*?)</Version>').Groups[1].Value
+          if ($env:TAG -ne "v$v") { Write-Host "::error::Tag $env:TAG passt nicht zur Version $v in DynamicIsland.csproj"; exit 1 }
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'   # gleiches SDK wie der Linux-Workflow; Ziel bleibt net8.0

@@ -53,7 +53,7 @@ namespace DynamicIsland
                 Points = new[] { "Das Wichtigste in der Insel, bis zu 8 kleine Ringe daneben", "Drüberfahren zeigt mehr, Antippen holt es nach vorn", "Hinweise gehen im passenden Ring auf", "Rangfolge, Seite und Stil stellst du selbst ein" },
                 Tint = FocusActivity.Tint, Seconds = 21, Enter = "drop", Visual = i => i.RingsLive() },
             new Chapter { Key = "claude", Title = "Claude Code", Sub = "Sieh, woran Claude gerade arbeitet – und wann es dich braucht.",
-                Points = new[] { "Laufzeit und aktuelles Werkzeug", "„Fertig“-Meldung mit Lichteffekt", "Nutzungs-Limits im Blick", "Büro: alle Agenten als Figuren" },
+                Points = new[] { "Laufzeit und aktuelles Werkzeug", "„Fertig“-Meldung mit Lichteffekt", "Nutzungs-Limits im Blick", "Büro in Pixel-Art: jeder Chat ein Mitarbeiter, direkt in der Insel" },
                 Tint = Logos.ClaudeOrange, Seconds = 8, Enter = "zoom", Visual = i => i.RealPage("office", Logos.ClaudeOrange) },
             new Chapter { Key = "messages", Title = "Nachrichten und Anrufe", Sub = "Windows-Mitteilungen mit App-Logo – antworten und annehmen direkt in der Insel.",
                 Points = new[] { "WhatsApp, Teams, Discord, Telegram …", "Antworten ohne die App zu öffnen", "Anrufe annehmen oder ablehnen" },
@@ -431,7 +431,8 @@ namespace DynamicIsland
             var (el, act) = host.IntroPage(key);
             if (el == null) return Card(Ui.EmptyState(Glyph, "Diese Seite ist gerade nicht verfügbar"), tint, w, h);
             pageAct = act;
-            var box = new Grid { Width = boxW, Height = 236, IsHitTestVisible = false, ClipToBounds = true };
+            var size = act is OfficeActivity ? act.ExpandedSize : new Size(boxW, 236);   // das Büro ist so groß wie seine Räume
+            var box = new Grid { Width = size.Width, Height = size.Height, IsHitTestVisible = false, ClipToBounds = true };
             el.VerticalAlignment = VerticalAlignment.Top;
             box.Children.Add(el);
             return Card(new Viewbox { Stretch = Stretch.Uniform, Child = box }, tint, w, h);

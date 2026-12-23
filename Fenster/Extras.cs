@@ -37,12 +37,12 @@ namespace DynamicIsland
             foreach (var c in want.Where(c => !rings.Any(p => Countdowns.KeyOf(c) == Countdowns.KeyOf(p.Item)))) Add(new CountdownPillActivity(this, c) { Host = this });
 
             string today = DateTime.Today.ToString("yyyy-MM-dd");
-            if (Settings.CountdownShown == today) return;
-            var due = Countdowns.Upcoming(Settings).FirstOrDefault(c => Countdowns.DaysLeft(c) == 0);
-            if (due == null) return;
+            if (Settings.CountdownShown == today || DateTime.Now.Hour < 7 || fsHidden || seasonFull || IntroRunning || !AtPc) return;   // nicht um Mitternacht an einen leeren Stuhl
+            var due = Countdowns.Upcoming(Settings).Where(c => Countdowns.DaysLeft(c) == 0).Select(c => c.Name).ToList();
+            if (due.Count == 0) return;
             Settings.CountdownShown = today;
             Settings.Save();
-            CountdownAlert(due.Name);
+            CountdownAlert(due.Count == 1 ? due[0] : string.Join(", ", due.Take(due.Count - 1)) + " und " + due[^1]);
         }
 
         void CountdownAlert(string name)
@@ -168,13 +168,13 @@ namespace DynamicIsland
         void ExtrasTick()
         {
             if (++extrasTick % 40 != 0) return;
-            try { ApplyIslandRim(); CountdownTick(); HintsTick(); FreeTick(); RainTick(); }
+            try { ApplyIslandRim(); CountdownTick(); HintsTick(); FreeTick(); RainTick(); OfficeTick(); }
             catch (Exception ex) { Program.Log(ex); }
         }
 
         bool ExtrasTest(string evt, NameValueCollection q)
         {
-            if (SeasonTest(evt, q) || HintsTest(evt, q) || RingHintTest(evt, q) || FreeTest(evt, q)) return true;   // Jahreszeiten.cs, Hinweise.cs, FreieTage.cs
+            if (SeasonTest(evt, q) || HintsTest(evt, q) || RingHintTest(evt, q) || FreeTest(evt, q) || OfficeTest(evt, q)) return true;   // Jahreszeiten.cs, Hinweise.cs, Kreise.cs, FreieTage.cs, Buero.cs
             switch (evt)
             {
                 case "countdown":   // &demo=1 erfundene Liste (30 s, nie gespeichert), &pill=1|0, &today=1 Hinweis „Heute“

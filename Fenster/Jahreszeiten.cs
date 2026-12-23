@@ -21,9 +21,9 @@ namespace DynamicIsland
         string seasonCostume = "";
         int seasonSecond = -1;
         bool seasonHover, seasonFull;
-        DateTime seasonNext = DateTime.Now.AddMinutes(1), nyeUntil;
+        DateTime seasonNext = DateTime.Now.AddMinutes(1), nyeUntil, fireUntil;
         string nyeDone;
-        Point seasonMouse;
+        GenericActivity nyeHint;   // der laufende Countdown
 
         /// <summary>Text statt des Wetters in der Uhr-Pille („Frohe Weihnachten“); null = Wetter.</summary>
         public string SeasonGreeting { get; private set; }
@@ -47,12 +47,15 @@ namespace DynamicIsland
                 if (hovering != seasonHover)
                 {
                     seasonHover = hovering;
-                    if (hovering && !SeasonPaused && expandedAct == null) seasonWin.Move(20);   // Maus auf der Island: kurz etwas los
+                    if (hovering && !SeasonPaused && SeasonHour && expandedAct == null) seasonWin.Move(20);   // Maus auf der Island: kurz etwas los
                 }
                 SeasonFollow();
             }
             catch (Exception ex) { Program.Log(ex); }
         }
+
+        /// <summary>Glühwürmchen nur abends.</summary>
+        bool SeasonHour => seasonTheme?.Look != "summer" || Feste.Now.Hour >= 19 || Feste.Now.Hour < 5;
 
         void SeasonSecond()
         {
@@ -80,14 +83,13 @@ namespace DynamicIsland
             }
             seasonWin.SetTheme(th, SeasonStrengthFactor);
 
-            bool rockets = seasonWin.Layer.Fireworks;
-            if (rockets && DateTime.Now >= nyeUntil) seasonWin.Fireworks(false);
-            if (rockets ? Ui.ReduceMotion || seasonFull : SeasonResting) seasonWin.Calm();   // Feuerwerk: einmal im Jahr auch mit Akku und im Fokus
+            // Feuerwerk: startet, sobald das Fenster da und die Island zu sehen ist (auch wenn der PC erst nach Mitternacht aufwacht)
+            bool party = DateTime.Now < nyeUntil;
+            seasonWin.Fireworks(DateTime.Now < fireUntil && !tucked && !Ui.ReduceMotion && !seasonFull);
+            if (party ? Ui.ReduceMotion || seasonFull : SeasonResting) seasonWin.Calm();   // einmal im Jahr auch mit Akku und im Fokus
             else if (!tucked)   // weggefahren: was noch fällt, darf ausfallen
             {
-                // Glühwürmchen nur abends
-                bool time = th.Look != "summer" || Feste.Now.Hour >= 19 || Feste.Now.Hour < 5;
-                if (time && DateTime.Now >= seasonNext)
+                if (SeasonHour && DateTime.Now >= seasonNext)
                 {
                     seasonNext = DateTime.Now.AddMinutes(10);
                     seasonWin.Move(20);
@@ -102,7 +104,7 @@ namespace DynamicIsland
             if (seasonWin == null) return;
             var r = IslandScreenRect();
             bool gone = tucked && (seasonWin.TuckedAway || !seasonWin.IsVisible);
-            if (r.IsEmpty || seasonFull && !seasonWin.Tucking || gone || IntroRunning) { if (seasonWin.IsVisible) seasonWin.Hide(); return; }
+            if (r.IsEmpty || seasonFull && !(tucked && seasonWin.Tucking) || gone || IntroRunning) { if (seasonWin.IsVisible) seasonWin.Hide(); return; }
             // Lage ohne das Wegfahren (das macht die Deko selbst mit); Rundungen auf ganze Pixel nicht als Bewegung werten
             r.Offset(0, -tuckIsland.Y * Scale);
             if (tuckIsland.Y != 0 && Math.Abs(r.Y - seasonRest.Y) < 1.6) r.Y = seasonRest.Y;
@@ -129,8 +131,7 @@ namespace DynamicIsland
             try
             {
                 seasonFull = FullscreenNow;
-                bool evening = seasonTheme?.Look != "summer" || Feste.Now.Hour >= 19 || Feste.Now.Hour < 5;   // Glühwürmchen nur abends
-                seasonWin.Tuck(hide, (targetH + 40) * Scale, Ui.ReduceMotion ? 1 : TuckMs, TuckEase(hide), !SeasonResting && evening && expandedAct == null);
+                seasonWin.Tuck(hide, (targetH + 40) * Scale, Ui.ReduceMotion ? 1 : TuckMs, TuckEase(hide), !SeasonResting && SeasonHour && expandedAct == null);
             }
             catch (Exception ex) { Program.Log(ex); }
         }
@@ -150,20 +151,30 @@ namespace DynamicIsland
             var nye = Feste.Find("nye");
             bool last = now.Month == 12 && now.Day == 31 && now.Hour == 23 && now.Minute == 59;
             bool first = now.Month == 1 && now.Day == 1 && now.Hour == 0 && now.Minute == 0 && now.Second < 30;
-            if (!last && !first || !Feste.Enabled(nye, Settings) && !Feste.Faked || seasonFull || IntroRunning) return;
+            if (!last && !first) { nyeHint = null; return; }
+            if (!Feste.Enabled(nye, Settings) && !Feste.Faked || seasonFull || IntroRunning || expandedAct != null) return;   // eine offene Seite geht vor
             if (last)
             {
+                if (nyeHint?.Finished == true) return;   // weggewischt: erst um Mitternacht wieder
                 int left = 60 - now.Second;
                 nyeUntil = DateTime.Now.AddSeconds(2);
-                Alert("nye", 2.2, g => NyeLook(g, "Noch", left == 1 ? "1 Sekunde" : left + " Sekunden"));
+                void Look(GenericActivity g) => NyeLook(g, "Noch", left == 1 ? "1 Sekunde" : left + " Sekunden");
+                int i = nyeHint == null ? -1 : alertQueue.FindIndex(q => q.a == nyeHint);
+                if (i < 0) { nyeHint = Alert("nye", 2.2, Look); return; }
+                // wartet als Pille unter einem anderen Hinweis: dort weiterzählen, statt jede Sekunde neu aufzutauchen
+                Look(nyeHint);
+                nyeHint.Refresh();
+                alertQueue[i] = (nyeHint, TimeSpan.FromSeconds(2.2), DateTime.Now);
+                if (stackShownAt.ContainsKey(nyeHint)) stackShownAt[nyeHint] = DateTime.Now;
                 return;
             }
             string key = now.Year + (Feste.Faked ? "demo" : "");
             if (nyeDone == key) return;
             nyeDone = key;
+            nyeHint = null;
             nyeUntil = DateTime.Now.AddSeconds(30);
+            fireUntil = nyeUntil.AddSeconds(-2);   // die letzten Funken dürfen ausgehen
             Alert("nye", 30, g => NyeLook(g, "Frohes neues Jahr!", now.Year.ToString()));
-            if (!Ui.ReduceMotion && !tucked) seasonWin?.Fireworks(true);
         }
 
         static void NyeLook(GenericActivity g, string left, string right)
@@ -175,17 +186,13 @@ namespace DynamicIsland
         }
 
         // ---------------- Eigene Tage ----------------
-        /// <summary>Am Tag selbst ein Hinweis pro Eintrag, erst ab 7 Uhr und wenn jemand die Maus bewegt.</summary>
+        /// <summary>Am Tag selbst ein Hinweis pro Eintrag, erst ab 7 Uhr und wenn jemand am PC ist.</summary>
         void OwnDayTick()
         {
             if (Settings.OwnDays.Count == 0 || Feste.Faked) return;
             string today = DateTime.Today.ToString("yyyy-MM-dd");
             if (Settings.OwnDayShown == today || DateTime.Now.Hour < 7 || seasonFull || IntroRunning) return;
-            Native.GetCursorPos(out var c);
-            var m = new Point(c.X, c.Y);
-            bool moved = seasonMouse != default && m != seasonMouse;
-            seasonMouse = m;
-            if (!moved) return;
+            if (!AtPc) return;
             var due = Feste.OwnList(Settings).Where(o => Feste.NextDay(o, DateTime.Today) == DateTime.Today).ToList();
             if (due.Count == 0) return;
             Settings.OwnDayShown = today;
@@ -245,9 +252,9 @@ namespace DynamicIsland
                 tm.Start();
                 return true;
             }
-            if (q["off"] == "1") { Feste.FakeOff(); nyeUntil = DateTime.MinValue; seasonWin?.Fireworks(false); SeasonSecond(); return true; }
+            if (q["off"] == "1") { Feste.FakeOff(); nyeUntil = fireUntil = DateTime.MinValue; seasonWin?.Fireworks(false); SeasonSecond(); return true; }
             double secs = double.TryParse(q["secs"], NumberStyles.Any, CultureInfo.InvariantCulture, out var sv) ? sv : 16;
-            nyeDone = null;
+            nyeDone = null; nyeHint = null;
 
             if (q["date"] is string ds && DateTime.TryParse(ds, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)) Feste.Fake(at, secs);
             else if (q["soon"] is string so && int.TryParse(so, out int days))   // Ring vor dem Tag

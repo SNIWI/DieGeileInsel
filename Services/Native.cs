@@ -277,7 +277,7 @@ namespace DynamicIsland
         /// <summary>DPI des Systems (ändert sich für dieses Programm nicht, solange es läuft).</summary>
         public static uint SystemDpi { get { try { return GetDpiForSystem(); } catch { return 96; } } }
 
-        public sealed class Monitor { public string Name; public string Id = ""; public RECT Bounds; public bool Primary; }
+        public sealed class Monitor { public string Name; public string Id = ""; public RECT Bounds; /* ohne Taskleiste */ public RECT Work; public bool Primary; }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct DISPLAY_DEVICE
@@ -308,7 +308,7 @@ namespace DynamicIsland
         {
             var mi = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>() };
             if (h == IntPtr.Zero || !GetMonitorInfoEx(h, ref mi)) return null;
-            return new Monitor { Name = mi.szDevice, Id = StableId(mi.szDevice), Bounds = mi.rcMonitor, Primary = (mi.dwFlags & 1) != 0 };
+            return new Monitor { Name = mi.szDevice, Id = StableId(mi.szDevice), Bounds = mi.rcMonitor, Work = mi.rcWork, Primary = (mi.dwFlags & 1) != 0 };
         }
 
         /// <summary>Bildschirm an einem Punkt – null, wenn dort gar keiner ist (Fenster liegt im Nichts).</summary>

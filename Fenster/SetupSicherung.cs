@@ -94,7 +94,7 @@ namespace DynamicIsland
         {
             if (loaded == null) return;
             if (loadGroups.Count == 0) { backupNote = "Wähle mindestens einen Bereich aus."; Refill(); return; }
-            try { File.WriteAllText(UndoPath, Backup.Export(s, true, AppUpdate.CurrentText, DateTime.Now)); }
+            try { File.WriteAllText(UndoPath, Backup.Snapshot(s, AppUpdate.CurrentText, DateTime.Now)); }
             catch (Exception ex) { Program.Log(ex); backupNote = "Der bisherige Stand ließ sich nicht sichern, deshalb wurde nichts geändert."; Refill(); return; }
             Take(loaded, loadGroups);
             loaded = null;
@@ -110,7 +110,8 @@ namespace DynamicIsland
                 if (f == null) backupNote = error;
                 else
                 {
-                    Take(f, Backup.Groups.Select(g => g.Key).ToList());
+                    if (f.Exact) { Backup.Restore(f, s); host.SettingsReplaced(); }
+                    else Take(f, Backup.Groups.Select(g => g.Key).ToList());   // Datei aus einer Vorabversion von 2.6
                     File.Delete(UndoPath);
                     backupNote = "Der alte Stand ist zurück.";
                 }

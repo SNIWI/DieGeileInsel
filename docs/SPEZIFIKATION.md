@@ -265,7 +265,7 @@ flowchart LR
   - `shelf` – Ablage: geparkte Dateien, Bilder und Texte zum Herausziehen (siehe 8.17)
   - `worldclock` – Weltuhr: bis zu 6 Städte mit Uhrzeit, Zeitunterschied und kleinem Ziffernblatt (hell am Tag, dunkel in der Nacht); öffnet sich auch beim Antippen der Uhr in der Übersicht
   - `battery` – Akku: Stand mit Rest- bzw. Ladezeit und Leistung (W), Kachel „Zustand“ (Kapazität jetzt/neu, Ladezyklen, Wh), Verlauf der letzten 12 h als 24 Balken (je 30 min; grün = am Netz, rot = unter 20 %), Energiemodus als drei Kapseln, Hinweis „Energiesparen an“; Akku-Widget antippen öffnet sie
-  - `office` – Büro: alle laufenden Claude-Code-Sitzungen als Figuren an Schreibtischen, Sprechleiste unten (siehe 8.4a)
+  - `office` – Büro: Chats und Subagents von Claude Code als Pixel-Figuren, füllt die ganze Seite (siehe 8.4a)
   - `ai` – KI-Chat, Rechner, Text-Drop-Zone
   - `player` – Spotify- oder Medien-Player
   - `bluetooth` – Kopfhörer- oder Bluetooth-Seite (AirPods-Seite nur mit eingeschalteten AirPods-Funktionen)
@@ -404,22 +404,43 @@ flowchart LR
   - Stille: 6 min, 12 min bei laufendem Werkzeug, 30 min beim Warten
 - Einrichtung per Knopf in den Einstellungen; Seite „Claude“ nur, wenn Claude installiert ist
 
-### 8.4a Büro (Claude-Agenten)
+### 8.4a Claude-Büro in Pixel-Art
 
-- Seite `office` (`OfficeActivity`), Kachel „Büro“, Einstellungen › Claude › „Büro“; Agenten = `ClaudeTracker.Sessions` (laufende `ClaudeActivity`, älteste zuerst)
-- **Szene** (412 × 150, gezeichnet): Wand mit Fenster (Tag hell mit Wolke, Nacht mit Mond), Uhr mit aktueller Zeit, Pflanze, Dielenboden; je Agent Stuhl, Figur (Hemd-, Haut- und Haarfarbe aus dem Projektnamen), Schreibtisch, Laptop mit Licht, Namensschild
-  - Schreibtische nebeneinander (Abstand bis 78, ab 6 Agenten kleiner), federn beim Kommen und Gehen an den neuen Platz, neue Agenten blenden ein, fertige Sitzungen blenden aus
-  - **arbeitet:** Hände tippen abwechselnd, Kopf wippt, Laptop-Licht flackert in der Claude-Farbe
-  - **braucht Erlaubnis** (Notification-Hook): steht auf (260 ms), geht seitlich neben den Tisch (380 ms), tritt davor und kommt nach vorne (820 ms, wird 1,12-mal größer – kommt näher), wippt beim Gehen; gelbe Sprechblase „! Erlaubnis“ federt auf; mehrere stehen vorne nebeneinander; danach zurück an den Platz und weiter tippen
-  - **fertig:** lehnt sich zurück (−9°), grüner Haken federt auf, Laptop-Licht grün
-  - Antippen wählt den Agenten (Schein am Boden); wer wartet, dessen Fenster kommt nach vorn; Tooltip mit Projekt, Tätigkeit und Nachricht
-  - „Bewegungen reduzieren“: ohne Laufen, direkt an der Endstelle
-- **Sprechen:** Mikro antippen → `VoiceInput` (Windows.Media.SpeechRecognition, Diktat, Deutsch falls installiert, 4 s Stille beendet), Text erscheint schon beim Sprechen im Feld (auch tippbar); Senden (Enter) → `SendToAgent`: Fenster nach vorn, Zwischenablage einfügen, Enter (`OfficeAutoSend`, Standard an), alte Zwischenablage zurück
-  - Ziel: angetippter Agent, sonst der wartende, sonst der zuletzt gestartete („An Projekt:“ vor dem Feld)
-  - ohne Online-Spracherkennung (0x80045509): Windows-Spracheingabe (Win+H) tippt ins Feld, Hinweis mit Link zu Datenschutz › Spracherkennung
-- **Fenster finden** (`FocusAgent`): Fenstertitel mit dem Projektnamen, sonst ein Titel mit ✳/✻ oder „Claude…“, sonst die Claude-App – Windows verrät nicht, welches Terminal zu welcher Sitzung gehört
-- `OfficeOnPermission` (Standard aus): Büro öffnet sich bei einer Erlaubnis-Anfrage
-- Beispiel `OfficeDemo` (40 s): vier Agenten, nach 2,5 s und 8 s brauchen zwei eine Erlaubnis, einer wird fertig, danach zurück an die Arbeit; Test `/test?event=office`; `/test?event=snap&path=…` speichert nur die Island als PNG (`&bg=none` durchsichtig, für Doku-Bilder)
+- **Idee:** Jeder Chat von Claude Code ist ein Mitarbeiter. Holt er sich Subagents, bekommt er ein eigenes Büro und ist dort der Boss, jeder Subagent ein Worker. Einzelne Chats sitzen im „Großraum“, „Dein Büro“ ist immer da
+- **Daten** (`Services/BueroModell.cs`, `Services/Buero.cs`, ohne Oberfläche): `OfficeBook` macht aus den Hooks von Claude Code eine Liste von `OfficePerson` mit Zustand, Tätigkeit, Frage, Dauer und Ergebnis. Nichts davon wird gespeichert oder protokolliert
+- **Zustände:**
+  - `Working` tippt am Tisch
+  - `Asking` steht auf, kommt groß nach vorne und fragt in einer gelben Sprechblase, der Raum wird dunkler, der Rahmen blinkt
+  - `Queued` (nur Chats) fährt mit dem Aufzug in „Dein Büro“ und stellt sich an, über dem Tisch steht „n warten“
+  - `Resting` (nur Chats) Pause am Tisch, bis eine neue Nachricht kommt
+  - Subagents bringen ihr Ergebnis zum Boss und gehen nach Hause
+- **Zeichnung** (`Effekte/PixelBuero.cs`, `PixelDaten.cs`, ohne WPF): 24 Farben, eigene Pixel-Schrift, 12 Bilder pro Sekunde. `BueroAnsicht.cs` zeigt das Bild so, dass jeder Kunst-Pixel genau n × n Bildschirm-Pixel groß ist (auch bei 125 % oder 150 %). Himmel und Wanduhr folgen der echten Zeit
+- **Räume:** senkrecht bis zu vier Tische nebeneinander (Boss und drei Worker). Mehr Subagents bekommen im senkrechten Büro ein zweites Stockwerk, im waagerechten einen breiteren Raum. Passen nicht alle Räume, zeigt das Bild ganze Räume mit Pfeil und Anzahl, Mausrad oder Pfeil blättern. Waagerecht füllen die Räume jede Seite genau aus. Ein Gesicht (zehn gibt es) wiederholt sich erst, wenn alle vergeben sind
+- **Sparsam:** 12 Bilder pro Sekunde nur, wenn sich jemand bewegt oder die Maus da ist, 6, solange alle nur tippen, eingeklappt keine
+- **Bedienung:** Maus auf einer Figur zeigt, was sie macht und wie lange schon. Antippen: wer wartet, präsentiert an der Tafel (ein bis drei Punkte aus Claudes letzter Antwort, Dauer, „Chat öffnen“, „Danke“; ohne Maus nach 25 s von selbst beendet), sonst kommt der Chat nach vorn. Mausrad verschiebt die Räume, wenn nicht alle passen
+- **In der Insel** (Seite `office`, `OfficeActivity`): Hier ist das Büro zu Hause, es füllt die ganze Seite unter den Seitensymbolen, die Räume stehen nebeneinander
+  - Die Insel richtet sich nach dem Büro (`PageOf`): ein Kunst-Pixel ist so groß wie möglich, solange alle Räume auf rund 900 × 245 Einheiten passen, aber nie kleiner als 2 Einheiten. Mit mehr Räumen wird die Insel breiter (höchstens 72 % des Bildschirms und 1100 Einheiten), danach blättert das Büro. Zum Präsentieren wird sie so hoch, dass der Kasten passt; der Boden reicht dafür weiter nach unten
+  - Beim Wachsen wird die Seite nur gestreckt, nicht neu gebaut, sonst fingen alle Figuren von vorn an
+  - Die Seite gibt es, wenn Claude Code verbunden ist oder gerade jemand da ist (`OfficeReady`). Dann entfallen die einzelnen Claude-Seiten
+  - `OfficeOnTap` (Standard an): Claude in Pille, Kreis oder Hinweis antippen öffnet das Büro. War der Chat gerade fertig, präsentiert er gleich. Aus: Antippen holt wie früher das Fenster nach vorn
+  - `OfficeQueue` aus: Fertige bleiben am Tisch. Solange das Büro offen ist, kommt für Fertige kein eigener Hinweis
+- **Zusätzlich am Bildschirmrand** (`Effekte/BueroFenster.cs`, `OfficeDock` „off“ (Standard), „left“, „right“, „bottom“): eigenes Fenster auf dem Bildschirm der Island, über der Taskleiste, nur solange Chats laufen, nie über Vollbild und nicht während der Einführung. Gleitet mit derselben Dauer und Kurve in den Rand wie die Island (8.14)
+  - eingeklappt schauen die Köpfe der Chats heraus (höchstens 8, dann „+n“), Punkt orange = arbeitet, gelb = braucht dich, grün = fertig
+  - `OfficeFolding` (`Services/BueroKlappe.cs`): auf nach 0,15 s Maus, bei einer neuen Frage (`OfficeOpenOnAsk`) für höchstens 20 s und während jemand präsentiert; zu 0,7 s nach der Maus (`OfficeFold`). Unbeantwortete Fragen blinken danach an der Leiste weiter
+  - Rechtsklick: ein- und ausklappen, Seite wechseln, Einstellungen, ausschalten. `OfficeSize` 2/3/4 = Kantenlänge eines Kunst-Pixels bei 100 %
+- **Festtage** (`PixelOffice.Feast`: `winter`, `xmas`, `nye`, `halloween` oder nichts): Deko und Kleidung liegen über der normalen Zeichnung, Wege und Plätze ändern sich nicht
+  - `winter`: Schnee vor den Fenstern, Schals und Mützen
+  - `xmas`: Baum und Geschenke in „Dein Büro“, Lichterketten, kleiner Baum beim Boss, Nikolausmützen, auch auf dem Bild der Präsentation
+  - `nye`: Partyhüte, Wimpel, Sekt, ab Mitternacht Raketen in den Fenstern und Konfetti auf dem Boden
+  - `halloween`: Kürbis, Spinnweben, lila und orange Lichter, Hexenhüte
+  - Welche Deko gilt, sagt `Feste.ForOffice` nach demselben Kalender wie die Island (8.23): das erste von Silvester, Weihnachten, Halloween und Winter, das gerade läuft. Weihnachten gibt es deshalb nur mit eingeschalteten christlichen Feiertagen, sonst gilt der Winter. An stillen Tagen (Kerze) und ohne `SeasonsOn` oder `SeasonOffice` keine Deko
+  - Neu berechnet wird höchstens einmal pro Sekunde (`OfficeFeast` in `Fenster/Buero.cs`)
+- **Signale:** `SubagentStart`, `SubagentStop` und `PermissionRequest` kamen dazu. Wer schon verbunden war, trägt sie mit dem Knopf „Signale eintragen“ nach. Ohne sie läuft das Büro weiter, erkennt Subagents und Fragen aber ungenauer
+- **Fenster finden** (`FocusAgent`, `Services/BueroFensterwahl.cs`): Fenstertitel mit dem Chat-Titel oder Ordnernamen, sonst ein Titel mit ✳/✻ oder „Claude…“, sonst die Claude-App. Windows verrät nicht, welches Terminal zu welcher Sitzung gehört. `OfficeWindows.Pick` sagt deshalb „sicher“ (Titel passt genau, nur ein Fenster kommt infrage, kein anderer Chat heißt so) oder „geraten“. Geraten: Fenster kommt nach vorn, dazu „Ist das der richtige Chat?“ (nicht bei der Claude-App, sie heißt immer nur „Claude“)
+- **Punkte beim Präsentieren** (`OfficeBook.Points`): zuerst das Ergebnis, dann Einschränkungen und Aufzählungen vom Anfang, dann der Rest. Alle zusammen höchstens vier Zeilen, gemessen mit der Pixel-Schrift. „aber …“, „nicht …“ und „wenn …“ fallen nicht still weg. Einschränkungen („noch nicht getestet“, `OfficeCaveat`) bekommen ein gelbes „!“ statt eines Hakens
+- `OfficeOnPermission` (Standard aus): Seite „Büro“ öffnet sich bei einer Erlaubnis-Anfrage
+- Beispiel `OfficeDemo` (75 s, Knopf „Beispiel ansehen“): zehn ausgedachte Leute, zwei Fragen, drei Subagents melden sich ab, drei Chats werden fertig
+- Test: `/test?event=office` (Beispiel), `&still=1` ohne Ablauf, `&many=1` viele Leute, `&who=web&set=ask|work|queue|rest|home|new`, `&dock=…&size=…` (nicht gespeichert), `&open=1|0`, `&over=1|0|auto`, `&hover=web`, `&click=web`, `&button=0|1`, `&page=1` (`&to=web` lässt sie präsentieren, `&hold=20` hält sie offen), `&tap=1` Claude antippen, `&swipe=1|-1`, `&in=page`, `&clock=22.5`, `&feast=winter|xmas|nye|halloween|off|auto` (`auto` = Kalender), `&path=…` (nur das Büro-Fenster als PNG), `&info=…` (Stand aller Figuren an diese Datei anhängen), `&end=1`. `/test?event=snap&path=…` speichert nur die Island (`&bg=none` durchsichtig)
 
 ### 8.5 Claude: Limits und Spracheingabe
 
@@ -765,7 +786,7 @@ flowchart LR
 
 - **Auswahl** (`Relayout`): laufende Aktivitäten ohne Hinweise und ohne `LivePlace` „off“, sortiert nach `LiveRankOf` (angetippt, Priorität ab 70, Liste `LiveRank`, geöffnete Seiten zuletzt). Der erste, der nicht „ring“ ist, bekommt die Island; ist ein Hinweis zu sehen, werden alle anderen Ringe.
 - **Schlüssel** (`LiveKinds`): `call`, `claude`, `music`, `memo`, `timer`, `stopwatch`, `focus`, `github`, `other` (Termine, Downloads, Spiele, `/show`), `countdown`
-- **Verteilung** (`SplitRings`): höchstens `RingMax` (1–8, Standard 8), Seite `RingSide` (`right`, `left`, `alternate`), pro Eintrag `LiveSide`. Der wichtigste steht direkt an der Island. Zu viele: letzter Ring `RingOverflowActivity` „+N“ (nicht bei `RingMax` 1). Notch in der Ecke: alle auf der freien Seite.
+- **Verteilung** (`SplitRings`): höchstens `RingMax` (1–8, Standard 8), Seite `RingSide` (`right`, `left`, `alternate`), pro Eintrag `LiveSide`. Der wichtigste steht direkt an der Island. Ein Kreis mit laufendem Hinweis behält seinen Platz vom letzten Aufbau (`slotsR`, `slotsL`) und rutscht nie in „+N“. Zu viele: letzter Ring `RingOverflowActivity` „+N“ (nicht bei `RingMax` 1). Notch in der Ecke: alle auf der freien Seite.
 - **Darstellung:** Der erste rechte Ring ist der bisherige Kreis (`bubble`, mit Einfließen bei „Claude ist fertig“), alle weiteren sind `RingView`. Bei „Island bleibt genau in der Mitte“ gleichen `bubbleSpacer` links und `ringEndSpacer` rechts die Breiten aus.
 - **Bedienung:** Drüberfahren macht den Ring breit (`BuildBubbleHover`), Antippen holt ihn in die Island; Countdown öffnet seine Seite, „+N“ die Übersicht.
 - **Inhalt** (`RingFace` in `Fenster/Kreise.cs`, für `bubble` und `RingView`): Der kleine Ring liegt immer links im Kreis. Breites und Hinweise blenden darüber ein und aus, während sich die Breite ändert; kommt die Maus zurück, kehrt die Bewegung um. Auf der linken Seite wandert der Ring mit der Außenkante mit.
@@ -786,32 +807,32 @@ flowchart LR
 - **Kalender** (`Services/Festtage.cs`, ohne Oberfläche und Internet): `Feste.All` mit Gruppe (`season`, `christian`, `muslim`, `jewish`), Zeichnung (`Look`), Gruß, Kostüm und Zeiträumen. Ostern nach der Formel von Butcher, muslimische Tage nach `UmAlQuraCalendar` (bis 2076, `MuslimShift` −1/0/+1 Tag), jüdische nach `HebrewCalendar`; beide beginnen am Vorabend um 18 Uhr.
 - **Rangfolge** (`Feste.Current`): eigener Geburtstag, andere eigene Tage, Feiertage, Jahreszeit. Mehrere vom selben Rang wechseln alle 10 Minuten.
 - **Stille Tage** (`Look` „candle“: Karfreitag, Allerheiligen, Aschura, Jom Kippur, eigene Tage mit „Kerze“): keine Bewegung, kein Kostüm.
-- **Zeichnen** (`Effekte/Jahreszeiten.cs`): eigenes durchsichtiges Fenster direkt über der Island, Klicks gehen hindurch. Der Takt (30 Bilder/s) läuft nur bei Bewegung oder wenn sich die Pille verändert. Große Island, Banner und Hinweise darunter blenden die Deko aus.
+- **Zeichnen** (`Effekte/Jahreszeiten.cs`): eigenes durchsichtiges Fenster direkt über der Island, Klicks gehen hindurch. Der Takt (30 Bilder/s) läuft nur bei Bewegung oder wenn sich die Pille verändert. Große Island, Banner und Hinweise darunter blenden die Deko aus. Das Fenster ist 560 Einheiten breit und wächst bei breiten Seiten in 200er-Stufen mit, damit die Schneedecke bis in die Ecken reicht.
 - **Bewegung** (`Fenster/Jahreszeiten.cs`): 20 s alle 10 Minuten und beim Drüberfahren. Pause bei Vollbild, Fokus, Akku und wenn Windows-Animationen aus sind.
 - **Wegfahren:** Verschwindet die Island nach oben, fährt die Deko mit derselben Kurve mit (`SeasonTuck` aus `SetTucked`) und kommt auch so zurück. Dabei fallen ein paar Flocken, Blätter oder Konfetti herunter (nicht im Fokus, im Akkubetrieb und an stillen Tagen).
-- **Silvester:** ab 23:59 Hinweis „Noch … Sekunden“ (kommt auch im Fokus durch, nicht über Vollbild), um 0 Uhr „Frohes neues Jahr!“ und 30 s Feuerwerk, auch im Akkubetrieb und im Fokus.
-- **Eigene Tage** (`OwnDays`, nur auf dem PC gespeichert): Ring ab `OwnDaySoon` Tagen vorher (0 = nie), Hinweis am Tag ab 7 Uhr, sobald die Maus bewegt wird, einmal pro Tag (`OwnDayShown`). Die nächsten 30 Tage stehen auch auf der Seite „Countdown“. Der 29. Februar wird in normalen Jahren am 28. gefeiert.
+- **Silvester:** ab 23:59 Hinweis „Noch … Sekunden“ (kommt auch im Fokus durch, nicht über Vollbild), um 0 Uhr „Frohes neues Jahr!“ und 28 s Feuerwerk (`fireUntil`), auch im Akkubetrieb und im Fokus. Es startet, sobald die Island zu sehen ist. Wartet der Countdown unter einem anderen Hinweis, zählt er dort weiter; eine offene Seite geht vor, weggewischt kommt er erst um 0 Uhr wieder.
+- **Eigene Tage** (`OwnDays`, nur auf dem PC gespeichert): Ring ab `OwnDaySoon` Tagen vorher (0 = nie), Hinweis am Tag ab 7 Uhr, sobald jemand am PC ist (`AtPc`: Eingabe in den letzten 2 Minuten), einmal pro Tag (`OwnDayShown`). Die nächsten 30 Tage stehen auch auf der Seite „Countdown“. Der 29. Februar wird in normalen Jahren am 28. gefeiert.
 - **Katzen:** `SeasonCostume` gilt nur für gezeichnete Katzen an der Island; `Accessory` in den Einstellungen bleibt unverändert.
 - **Gruß in der Uhr-Pille** statt des Wetters; in Advent und Ramadan nur, solange sich etwas bewegt.
-- **Einstellungen:** `SeasonsOn`, `SeasonsOff`, `SeasonStrength` (`dezent`, `normal`, `viel`), `SeasonCats`, `FeastsChristian`, `FeastsMuslim`, `FeastsJewish`, `MuslimShift`, `OwnDays`, `OwnDaySoon`
+- **Einstellungen:** `SeasonsOn`, `SeasonsOff`, `SeasonStrength` (`dezent`, `normal`, `viel`), `SeasonCats`, `SeasonOffice` (Büro schmückt sich mit, Standard an), `FeastsChristian`, `FeastsMuslim`, `FeastsJewish`, `MuslimShift`, `OwnDays`, `OwnDaySoon`
 - **Test-Routen:** `season&key=…` (Fest), `&own=me|other|hearts|confetti|stars|candle` (`&alert=1` mit Hinweis), `&date=2026-12-31T23:59:50` (Uhr verstellen), `&soon=2` (Ring vorher), `&secs=…`, `&still=1`, `&tuck=1|0` (wegfahren/zurück, `&path=…` speichert 8 Bilder), `&off=1`; `set&autohide=0|1`; `seasonsnap&path=…&bg=#RRGGBB` (Bild nur der Island-Fenster), `seasoninfo&path=…`, `seasonsetup&open=muslim`
 
 ### 8.24 Hinweise schlummern und Verlauf (nur Windows)
 
-- **Mond:** Mit der Maus auf einem Hinweis wächst die Pille um 40 DIP und zeigt rechts einen Mond (`UpdateSnoozeLayer` in `Fenster/Hinweise.cs`). Er liegt als eigene Ebene über dem Inhalt, der Hinweis wird dafür nicht neu aufgebaut. Antippen zeigt „10 Min · 1 Std · Morgen · ✕“; solange die Auswahl offen ist, bleibt der Hinweis stehen (ohne Maus höchstens 8 s).
+- **Mond:** Mit der Maus auf einem Hinweis wächst die Pille um 40 DIP und zeigt rechts einen Mond (`UpdateSnoozeLayer` in `Fenster/Hinweise.cs`). Er liegt als eigene Ebene über dem Inhalt, der Hinweis wird dafür nicht neu aufgebaut. Antippen zeigt „10 Min · 1 Std · Morgen · ✕“; solange die Auswahl offen ist, bleibt der Hinweis stehen (ohne Maus höchstens 8 s). Geschlummert wird der Stand beim Antippen des Mondes (`snoozePickCopy`), auch wenn inzwischen eine neue Nachricht da ist.
 - **Was schlummern darf** (`Snooze.Allowed`): Nachrichten, Termine und eigene Tage, Downloads, GitHub, Claude. Nicht: Anrufe, Regler, Kopieren, Timer, Rückfragen von Claude, Regenwarnung.
 - **Zeiten:** „Morgen“ heißt 9 Uhr am nächsten Tag, vor 5 Uhr früh am selben Tag. Bei Terminen (`Activity.EventAt`) wird „in 15 Minuten“ beim Wiederkommen neu gerechnet, sonst steht „von 14:32“ dabei.
-- **Wiederkommen** (`HintsTick`, alle 2 s): nacheinander, nicht über Vollbild, einer großen Seite, der Einführung oder einem anderen Hinweis. Im Fokus landet er wie jeder Hinweis in der Zusammenfassung. In den letzten 10 Minuten zählt ein oranger Ring herunter; Antippen holt den Hinweis sofort.
+- **Wiederkommen** (`HintsTick`, alle 2 s): nacheinander, nur wenn jemand am PC ist (`AtPc`), nicht über Vollbild, einer großen Seite, der Einführung oder einem anderen Hinweis. Im Fokus landet er wie jeder Hinweis in der Zusammenfassung. In den letzten 10 Minuten zählt ein oranger Ring herunter; Antippen holt den Hinweis sofort.
 - **Speicher:** `geschlummert.dat` (DPAPI), überlebt den Neustart. Eigene Aktionen des Originals (Antworten, Link) gibt es danach nicht mehr, Antippen öffnet dann die passende Seite.
 - **Verlauf** (`HintLog`, an): bis zu 60 Hinweise von heute, nur im Arbeitsspeicher. Nachrichten und Anrufe nur, wenn `MessageHistory` an ist. Vorschauen, Demo-Modus und Einführung zählen nicht.
-- **Test-Routen:** `snooze&kind=cal|msg|dl|claude`, dazu `&hover=1` (Mond), `&pick=1` (Auswahl), `&choose=10|60|morgen`; `snooze&secs=…` (alle bald fällig), `&wake=1`, `&reload=1` (wie nach einem Neustart), `&clear=1`; `hints&demo=1|0`
+- **Test-Routen:** `snooze&kind=cal|msg|dl|claude`, dazu `&hover=1` (Mond), `&pick=1` (Auswahl), `&choose=10|60|morgen`; `snooze&secs=…` (alle bald fällig), `&wake=1`, `&reload=1` (wie nach einem Neustart), `&clear=1`, `&pc=0|1|echt` („niemand am PC“ vorspielen); `hints&demo=1|0`
 
 ### 8.25 Einstellungen sichern und laden (nur Windows)
 
-- **Datei** (`Services/Sicherung.cs`): JSON mit Fassung, Version, Datum, den Feldern aus `Backup.Groups` und den Katzenfotos (bis 4 MB je Foto, ohne ihren Pfad). Bereiche: Aussehen und Farben, Hinweise und Animationen, Seiten/Ringe/Tastenkürzel, Katzen, Meine Tage (nur auf Wunsch, samt Religion der Feiertage).
-- **Nie dabei** (`Backup.Never`): Zugänge, Kalender-Adressen, Wetter-Ort, Verläufe, Platz und Bildschirm, Erweiterungen, Obsidian, Teleprompter-Text. Jedes Feld der Einstellungen muss in genau einer der beiden Listen stehen, sonst schlägt die automatische Prüfung an.
+- **Datei** (`Services/Sicherung.cs`): JSON mit Fassung, Version, Datum, den Feldern aus `Backup.Groups` und den Katzenfotos (bis 4 MB je Foto, ohne ihren Pfad). Pfade im Benutzerordner stehen als `%USERPROFILE%\…` darin, leere Werte werden mitgeschrieben. Bereiche: Aussehen und Farben, Hinweise und Animationen, Seiten/Ringe/Tastenkürzel, Katzen, Meine Tage (nur auf Wunsch, samt Religion der Feiertage).
+- **Nie dabei** (`Backup.Never`): Zugänge, Kalender-Adressen, Wetter-Ort, Verläufe, Gerätenamen, Platz und Bildschirm, Erweiterungen, Obsidian, Teleprompter-Text. Jedes Feld der Einstellungen muss in genau einer der beiden Listen stehen, sonst schlägt die automatische Prüfung an.
 - **Laden:** erst in frische Einstellungen, dann `Settings.Fix` (hebt ältere Fassungen an), dann nur die gewählten Bereiche. Unlesbare Werte werden übersprungen, Größen begrenzt, Felder außerhalb der Bereiche ignoriert.
-- **Rückgängig:** Der bisherige Stand liegt bis dahin als `vor-dem-laden.json` im Datenordner. Lässt er sich nicht sichern, wird nichts geändert.
+- **Rückgängig:** Der bisherige Stand liegt bis dahin als `vor-dem-laden.json` im Datenordner, als genaue Kopie (`Backup.Snapshot`: Fotos jeder Größe, echte Pfade, leere Werte). Lässt er sich nicht sichern, wird nichts geändert.
 - **Test-Route:** `backup&save=…` (`&days=1`), `backup&file=…`, `&apply=1`, `&undo=1`
 
 ### 8.26 Freie Tage (nur Windows)
@@ -911,7 +932,7 @@ flowchart LR
   - Geräte: `LogitechEnabled`, `LogitechWarnAt`
   - Obsidian: `ObsidianEnabled`, `ObsidianVault`, `ObsidianTarget`, `ObsidianFolder`, `ObsidianNote`, `ObsidianTime`
   - Ablage und Erweiterungen: `ShelfDrop`, `Extensions`, `ExtensionsSeen`
-  - Claude: `ClaudeEnabled`, `ClaudeLimitWarn`, `OfficeAutoSend`, `OfficeOnPermission`
+  - Claude: `ClaudeEnabled`, `ClaudeLimitWarn`, `OfficeOnTap`, `OfficeOnPermission`
   - Timer: `LastTimerSeconds`
 - **Seitenleiste:** jede Seite mit farbigem Quadrat und Symbol (`PageIcon`, leichter Verlauf von hell nach dunkel); Discord, Claude, Teams mit echtem Logo; Spotify fest grün; Gruppen in normaler Schreibweise
 - **Aussehen der Seiten:**
@@ -950,7 +971,7 @@ flowchart LR
 - **Einstellungen:** sicher gespeichert (Hilfsdatei → Austausch, vorige Fassung `.bak`); kaputte Datei → `.bak` laden, kaputte als `.bad`
 - **Lokale API** (`LocalApi`): jede Anfrage läuft für sich, Befehle bleiben auf dem Oberflächen-Thread. Inhalt höchstens 16 MB und 5 s Wartezeit (sonst 408); Ereignisse der Reihe nach, wer 3 s nicht liest, wird getrennt; alle 30 s ein Lebenszeichen
 - **Ohne Internet:** Wetter wartet 1, 2, 4, 8, dann 15 Minuten, Spotify 5 bis 120 Sekunden; meldet Windows das Netzwerk zurück, wird sofort gefragt
-- **Update** (`AppUpdate`): MZ-Kopf, Größe und Prüfsumme aus `SHA256SUMS.txt` müssen stimmen. Die vorige EXE bleibt 14 Tage als `.alt`; der Knopf in den Einstellungen tauscht beide, die verlassene Version wird nicht von selbst wieder angeboten (`UpdateSkipped`)
+- **Update** (`AppUpdate`): MZ-Kopf, Größe und Prüfsumme aus `SHA256SUMS.txt` müssen stimmen. Die vorige EXE bleibt 14 Tage als `.alt`; startet die neue nicht, wird zurückgetauscht. Der Knopf in den Einstellungen tauscht beide und hebt den Stand als `einstellungen.<Version>.json` auf: Die neuere Version ergänzt daraus später nur, was die ältere nicht kannte. Unbekannte Felder schreibt `Settings.Unknown` unverändert mit; die verlassene Version wird nicht von selbst wieder angeboten (`UpdateSkipped`)
 - **Windows-Mitteilungen:** Lesefehler übersprungen; nach Fehlern Neuverbindung mit wachsendem Abstand (30 s … 10 min)
 - **Discord:** normales Trennen nicht im Fehlerprotokoll, erneuter Versuch; nur echter CLOSE-Rahmen = „abgelehnt“
 - **Claude:** Esc zählt nur als neueste Nutzer-Zeile; Prozessregel nur, wenn während der Aufgabe ein `claude`-Prozess lief; Antippen von „fertig“ pinnt 30 s
@@ -960,7 +981,7 @@ flowchart LR
   - Hintergrund: Das Fenster ist durchsichtig, Windows setzt bei jeder Änderung die ganze Fläche neu zusammen – je kleiner, desto billiger jedes Bild
   - Musik-Balken (`Visualizer`): volle Höhe, gestreckt per `ScaleTransform`, kleinste Änderungen werden ausgelassen
   - Endlos-Animationen: `Timeline.DesiredFrameRate` 30 (Akkubetrieb 20) über `.Ambient()`; einmalige Übergänge bleiben bei der Bildrate des Bildschirms
-  - Leerlauf-Takt (`IdleNow`): Island zu, keine Maus, keine Musik, keine Hinweise, Katzen schlafen → 100 ms; `tickCount` zählt dann doppelt, damit „alle n Takte“ dieselbe Zeit bleibt
+  - Leerlauf-Takt (`IdleNow`): Island zu, keine Maus, keine Musik, keine Hinweise, Katzen schlafen → 100 ms; `Takt.Next` zählt dann doppelt, damit „alle n Takte“ dieselbe Zeit bleibt, und immer auf geraden Zahlen (alle Abstände sind gerade)
   - Akkubetrieb (`Ui.SaveEnergy`, aus `PollPower`): mit Akku und ohne Netzteil; großer Player ohne bewegten Hintergrund
   - Ausprobiert und verworfen: `BitmapCache` am verschwommenen Hintergrund des großen Players (Grafikkarte deutlich höher) und am Leuchten des Players (kein messbarer Gewinn)
 
@@ -1033,6 +1054,7 @@ DynamicIsland/
 │  ├─ Hinweise.cs               Schlummern und Verlauf (Regeln und Speicher: Services/Schlummern.cs)
 │  ├─ FreieTage.cs, SetupFreieTage.cs  Ring und Hinweis „Morgen frei“, Einstellungen (Rechnung: Services/FreieTage.cs)
 │  ├─ SetupSicherung.cs         Einstellungen speichern und laden (Inhalt: Services/Sicherung.cs)
+│  ├─ Buero.cs, SetupBuero.cs   Claude-Büro: Takt, Beispiel, Chat öffnen, Test-Route, Einstellungen
 │  ├─ Extras.cs, SetupExtras.cs  Version 2.5: Countdown, Regenwarnung, Aufs Handy, Rand im Verlauf
 │  ├─ Farbwaehler.cs, SetupVerlaeufe.cs  Freier Farbwähler und Seite „Farbverläufe“
 │  └─ Sparsam.cs           Fensterhöhe eingeklappt (sparsam zeichnen)
@@ -1044,6 +1066,8 @@ DynamicIsland/
 │  ├─ GifRecorder.cs       GIF-Aufnahme der Island (Test-Route record)
 │  ├─ Farbschemata.cs      Farbschemata und Warte-Animationen (Balken, Punkte, Text, Polarlicht)
 │  ├─ Jahreszeiten.cs           Schnee, Lichter, Kerzen, Feuerwerk (eigenes Fenster über der Island)
+│  ├─ PixelBuero.cs, PixelDaten.cs  Zeichnung des Pixel-Büros: Räume, Wege, Figuren, Schrift
+│  ├─ BueroAnsicht.cs, BueroFenster.cs  Pixel-Büro als Steuerelement und als Fenster am Bildschirmrand
 │  └─ ShakeShelf.cs, PointerFx.cs, Bubbles.cs, IdlePlayer.cs  Schüttel-Ablage, Mauszeiger-Effekte, App-Bubbles, Ruhe-Player
 ├─ Tests/                  Vorführungen und Prüfungen über Test-Routen
 │  ├─ AppleDesignTest.cs   Apple Design Test (Regeln prüfen, Federn live messen)
@@ -1072,7 +1096,7 @@ DynamicIsland/
 │  ├─ ShelfActivity.cs     Seite „Ablage“
 │  ├─ BatteryActivity.cs   Seite „Akku“ (Zustand, Verlauf, Energiemodus)
 │  ├─ LaptopAnims.cs       bewegte Symbole der Laptop-Hinweise
-│  ├─ OfficeActivity.cs    Seite „Büro“ (Claude-Agenten als Figuren, Sprechleiste)
+│  ├─ OfficeActivity.cs    Seite „Büro“ (Pixel-Büro über die ganze Seite)
 │  ├─ Logos.cs             gezeichnete Claude-/Discord-/Teams-Logos
 │  ├─ TileEditor.cs        Kacheln der Startseite: Wackeln und Umsortieren
 │  ├─ Companions.cs        eigene Begleiter statt Katzen (Pakete, Beispiel „Wüste“)
@@ -1084,20 +1108,26 @@ DynamicIsland/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs
 │  ├─ Discord.cs, DiscordUi.cs, Teams.cs, Notifications.cs, CallUi.cs
 │  ├─ ClaudeTracker.cs, LocalApi.cs, Extensions.cs, HotkeyText.cs
+│  ├─ Buero.cs, BueroTexte.cs, BueroModell.cs, BueroSeite.cs, BueroFensterwahl.cs, BueroKlappe.cs  Claude-Büro ohne Oberfläche: wer tut was, Texte, Größe der Seite, Fenster zum Chat, Auf- und Zuklappen
+│  ├─ Zwischenablage.cs    leiht sich die Zwischenablage zum Einfügen und legt alles zurück (Text, Bild, Dateien)
 │  ├─ Shelf.cs             Ablage (Liste, Bilder, Drag-Daten)
 │  ├─ PhoneShare.cs, QrCode.cs  Freigabe im WLAN (10 Minuten), QR-Code ohne fremdes Paket
 │  ├─ Weather.cs, CalendarService.cs, TodoService.cs, Gemini.cs, Obsidian.cs
 │  ├─ AirPods.cs, AirPodsAap.cs, Logitech.cs, SystemInfo.cs
 │  ├─ PowerInfo.cs        Restzeit, Akku-Zustand, Verlauf, Energiemodus
-│  ├─ VoiceInput.cs       Diktieren über die Windows-Spracherkennung
 │  ├─ Downloads.cs, GameDownloads.cs
 │  ├─ GitHub.cs, SystemMonitor.cs, Lyrics.cs, AppUpdate.cs, LastFm.cs, FileTools.cs, AppVolume.cs
 │  ├─ ScreenOcr.cs, SystemTools.cs, Native.cs, LiquidGlass.cs
+│  ├─ Takt.cs             Haupttakt im Leerlauf (langsamer, aber nie stehen bleiben)
 │  └─ Settings.cs
 ├─ README.md, CHANGELOG.md, LICENSE, CLAUDE.md
 └─ docs/                   SPEZIFIKATION.md, ERWEITERUNGEN.md (API und Erweiterungen), REGELN.md, FEATURE-ABGLEICH.md
+   ├─ index.html           leitet weiter auf rundgang/ (GitHub Pages: Zweig main, Ordner /docs)
+   ├─ rundgang/            Einführung zum Durchklicken: 13 Folien, ohne fremde Abrufe
+   │                       Quellen in quelle/, neu bauen mit „node docs/rundgang/quelle/bau.mjs“
+   │                       buero/: Bildstreifen des Pixel-Büros, 10 Bilder pro Sekunde untereinander
    └─ bilder/              README-Grafiken; die GIFs sind auch als Beispiele in die EXE eingebaut
-                           icons/: Symbole für „Auf einen Blick“ (SVG)
+                           icons/: Symbole für „Auf einen Blick“ (SVG), einfuehrung-starten.svg: Knopf zur Einführung
                            PNG: banner, player, grosser-player, claude, animationen, katzen, begleiter-wueste
                            GIF: uebersicht, seiten, wetter, teams, ereignisse, claude-fertig, licht-effekte,
                                 lichtring, kopieren, claude-limits, logitech, notch, notch-ecke, laden,

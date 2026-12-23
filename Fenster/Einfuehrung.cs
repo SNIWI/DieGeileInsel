@@ -64,15 +64,12 @@ namespace DynamicIsland
             if (!Media.Fake) { introStartedFake = true; LyricsDemo(true, "none"); }
             foreach (var mid in new[] { spotifyAct?.Id ?? "spotify", "media" })   // kein Player-Kreis neben der Bühne
                 if (!hidden.Contains(mid)) { hidden.Add(mid); introHid.Add(mid); }
-            // GitHub mit ausgedachten Läufen, Büro mit ausgedachten Agenten
+            // GitHub mit ausgedachten Läufen, Büro mit ausgedachten Leuten
             if (!GitHub.Demo) { introStartedGitHubDemo = true; try { GitHub.FillDemo(); } catch (Exception ex) { Program.Log(ex); } }
-            officeDemo = new List<OfficeAgent>
-            {
-                new OfficeAgent { Key = "demo-1", Project = "DieGeileInsel", Action = "Bearbeitet IslandWindow.cs", State = ClaudeState.Working },
-                new OfficeAgent { Key = "demo-2", Project = "website", Action = "Braucht deine Erlaubnis", State = ClaudeState.Waiting },
-                new OfficeAgent { Key = "demo-3", Project = "api-server", Action = "Führt Tests aus", State = ClaudeState.Working },
-                new OfficeAgent { Key = "demo-4", Project = "notizen", Action = "Fertig", State = ClaudeState.Done },
-            };
+            officeDemo = OfficeCast().Take(3).ToList();   // nur der Großraum, sonst wird das Bild zu klein
+            officeDemo[0].State = OfficeState.Asking;
+            officeDemo[0].Ask = "Darf ich „npm test“ ausführen?";
+            officeDemo[1].State = OfficeState.Queued;
             officeDemoUntil = DateTime.Now.AddMinutes(5);
             RePlace();
             PlaceCats();
@@ -91,6 +88,7 @@ namespace DynamicIsland
             if (introStartedFake) { introStartedFake = false; LyricsDemo(false, "none"); }
             if (introStartedGitHubDemo) { introStartedGitHubDemo = false; try { GitHub.ResetToken(); } catch (Exception ex) { Program.Log(ex); } }
             officeDemo = null;
+            officeVersion = -1;
             foreach (var id in introHid) hidden.Remove(id);
             introHid.Clear();
             Width = 1600;
@@ -182,6 +180,7 @@ namespace DynamicIsland
             };
             if (act == null) return (null, null);
             act.Host = this;
+            (act as OfficeActivity)?.Measure();
             FrameworkElement el = null;
             try { el = act.BuildExpanded(); }
             catch (Exception ex) { Program.Log(ex); }

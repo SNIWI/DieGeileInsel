@@ -261,9 +261,13 @@ namespace DynamicIsland
                 bubble.Effect = NotchOn ? null : bubbleShadow;
                 UpdateBubbleNotch();
             }
-            SyncRings(Enumerable.Empty<Activity>(), Enumerable.Empty<Activity>());   // andere Form: beim nächsten Aufbau neu
+            // Ringe: nur bei anderer Form neu bauen, sonst flogen sie bei jeder Einstellung kurz weg
+            string form = NotchOn + "|" + Settings.NotchShape + "|" + NotchCornerSide;
+            if (form != ringForm) { ringForm = form; SyncRings(Enumerable.Empty<Activity>(), Enumerable.Empty<Activity>()); }
+            else foreach (var v in ringViews.Values.ToList()) v.Refresh();
             if (IsLoaded && !dragging) MoveTo(Settings.PosX, Settings.PosY, false, true);
         }
+        string ringForm;
         Activity currentAct, bubbleAct, expandedAct;
         DateTime expandedSince;
         string currentKey = "";
@@ -327,6 +331,8 @@ namespace DynamicIsland
         /// <summary>Zusätzliche Breite der Seiten (Einstellungen → Allgemein → Breite). Der Inhalt bekommt mehr Platz, wird nicht verzerrt.</summary>
         double PageWide => Math.Max(1.0, Math.Min(1.5, Settings.PageWide));
         double PageWEff => PageW * PageWide;
+        /// <summary>Größe einer Seite: alle gleich, nur das Büro braucht mehr Platz für seine Räume.</summary>
+        Size PageOf(Activity a) => a is OfficeActivity o ? new Size(o.Wide, o.High + NavTop) : new Size(PageWEff, PageH);
         readonly List<CatView> stripCats = new List<CatView>();
         bool CatStrip => Settings.CatsMode == "expanded" && ShownCats.Count > 0 && !IntroRunning && !(expandedAct is BigPlayerActivity);
         /// <summary>Wer neben bzw. in der Island sitzt: eigene Begleiter (Erweiterung) oder die Katzen.</summary>
@@ -400,7 +406,7 @@ namespace DynamicIsland
             {
                 collapseTimer.Stop();
                 if (typing || (expandedAct is AiActivity x && x.Sticky) || expandedAct is PrompterActivity || expandedAct is IntroActivity || expandedAct is BigPlayerActivity) return; // beim Tippen / KI-Ergebnis / Teleprompter offen lassen
-                if (!hovering && !catsHover) Collapse();
+                if (!hovering && !catsHover && !OfficeHolds) Collapse();
             };
 
             SourceInitialized += OnSourceInitialized;
@@ -929,6 +935,7 @@ namespace DynamicIsland
             var c = recentClaude;
             if (c == null || (DateTime.Now - recentClaudeAt).TotalSeconds > ClaudeGraceSeconds || activities.Contains(c)) return false;
             recentClaude = null;
+            if (OfficeFor(c)) return true;
             c.Revive(30);
             Add(c);
             pinnedId = c.Id;
@@ -1014,8 +1021,9 @@ namespace DynamicIsland
             {
                 show = expandedAct;
                 expanded = true;
-                w = (PageWEff + (CatStrip ? CatColW : 0)) * PageScale; // Platz für Katzen + Kratzbaum
-                h = (PageH + NotchPagePad) * PageScale;
+                var page = PageOf(show);
+                w = (page.Width + (CatStrip ? CatColW : 0)) * PageScale; // Platz für Katzen + Kratzbaum
+                h = (page.Height + NotchPagePad) * PageScale;
                 if (show is IntroActivity) { w = IntroW * IntroK; h = (IntroH + NotchPagePad) * IntroK; }
                 else if (show is BigPlayerActivity) { w = BigW * BigK; h = (BigH + NotchPagePad) * BigK; }   // großer Player: etwa halbe Bildschirmbreite
                   // Einführung: so groß wie möglich   // Notch: oben etwas Luft unter dem Bildschirmrand
@@ -1045,8 +1053,17 @@ namespace DynamicIsland
                 : (expanded ? "E:" : "C:") + show.Id + ":" + w.ToString(CultureInfo.InvariantCulture) + "x" + h.ToString(CultureInfo.InvariantCulture);
             if (key != currentKey)
             {
+                // Das Büro wächst mit seinen Räumen: Seite nur strecken, nicht neu bauen (sonst fingen alle Figuren von vorn an)
+                bool stretch = expanded && show == currentAct && contentWasExpanded && currentContent != null && currentKey.StartsWith("E:" + show.Id + ":");
                 currentKey = key;
-                SetContent(show, expanded, w, h);
+                if (stretch && show is OfficeActivity office)
+                {
+                    currentContent.Width = w / PageScale;
+                    currentContent.Height = h / PageScale - NotchPagePad;
+                    office.Fill();
+                    UpdateCatOverlay(CatStrip, w, h, false);
+                }
+                else SetContent(show, expanded, w, h);
             }
             w += UpdateSnoozeLayer(show, expanded, w, h);   // Mond bzw. „10 Min · 1 Std · Morgen“ (Hinweise.cs)
             bool alertNow = show != null && show.IsAlert && !expanded;
@@ -1160,6 +1177,11 @@ namespace DynamicIsland
                     VerticalAlignment = expanded && NotchPagePad > 0 ? VerticalAlignment.Bottom : VerticalAlignment.Center,
                     Opacity = 0
                 };
+                if (a is OfficeActivity && expanded)   // seine Höhe ändert sich, während die Seite offen ist: oben festhalten
+                {
+                    wrap.VerticalAlignment = VerticalAlignment.Top;
+                    wrap.Margin = new Thickness(0, NotchPagePad * ps, 0, 0);
+                }
                 if (expanded && a != null && !IsStage(a))
                 {
                     // Inhalt in die einheitliche Seitengröße einpassen: Seiten oben, kleine Aktivitäten mittig,
@@ -1168,9 +1190,9 @@ namespace DynamicIsland
                     bool pageLike = a == dashboard || IsPanel(a) || a is MediaActivity || a is SpotifyActivity || a is DiscordVoiceActivity || a is TeamsActivity;
                     // Height zählt ohne Rand – sonst ragte z. B. die Kachelreihe der Startseite unten aus der Island
                     // Seiten bekommen den Platz unter den Seitensymbolen (unten keine Punkte mehr)
-                    double room = PageH - NavTop;
+                    double room = PageOf(a).Height - NavTop;
                     el.Height = Math.Max(0, Math.Min(nat.Height, room) - el.Margin.Top - el.Margin.Bottom);
-                    if (nat.Height > PageNat + 0.5)
+                    if (nat.Height > Math.Max(PageNat, room) + 0.5)
                     {
                         el = new ScrollViewer
                         {
@@ -1750,6 +1772,7 @@ namespace DynamicIsland
                 Relayout();
                 return;
             }
+            if (a is ClaudeActivity chat && OfficeFor(chat)) return;   // Buero.cs
             if (a.CanExpand) { Expand(a); return; }
             try { a.OnTap(); } catch (Exception ex) { Program.Log(ex); }
         }
@@ -2190,6 +2213,7 @@ namespace DynamicIsland
                 if (expandedAct != null && !catsHover) collapseTimer.Start();   // große Island klappt dann auch wieder zu
             }
             if (catsHover && !CursorOver(catsPanel)) catsHover = false;
+            ClearStuckRings();
         }
 
         bool prevLb, prevRb;
@@ -2202,7 +2226,7 @@ namespace DynamicIsland
             // auch ganz kurze Klicks zwischen zwei Ticks mitnehmen (Bit 0 = „seit dem letzten Abfragen gedrückt“)
             bool press = (lb && !prevLb) || (rb && !prevRb) || (!lb && (ls & 1) != 0) || (!rb && (rs & 1) != 0);
             prevLb = lb; prevRb = rb;
-            if (!press || expandedAct == null || menuOpen || tucked) return;
+            if (!press || expandedAct == null || menuOpen || tucked || OfficePinned) return;
             if ((DateTime.Now - expandedSince).TotalMilliseconds < 300) return;
             if (CursorOver(pill) || CursorOver(bubble) || CursorOver(catsPanel) || OverRings()) return;
             hovering = false;
@@ -2221,7 +2245,7 @@ namespace DynamicIsland
             if (tickCount % 10 == 0) ClearStuckFlags();
             // große Island ohne Maus darauf: nach 6 s von selbst zuklappen (sonst blieb sie z. B. nach einem Kürzel ewig offen)
             if (expandedAct != null && !hovering && !catsHover && !typing && !menuOpen && !mouseDown
-                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is PrompterActivity) && !(expandedAct is IntroActivity) && !(expandedAct is BigPlayerActivity))
+                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is PrompterActivity) && !(expandedAct is IntroActivity) && !(expandedAct is BigPlayerActivity) && !OfficeHolds)
             {
                 if (expandedIdleSince == DateTime.MinValue) expandedIdleSince = DateTime.Now;
                 else if ((DateTime.Now - expandedIdleSince).TotalSeconds > 6)
@@ -2237,7 +2261,7 @@ namespace DynamicIsland
             bool idleNotch = NotchOn && currentKey == "idle";
             bool busy = (!Settings.AutoHide && !idleNotch) || hovering || mouseDown || rightDown || menuOpen || expandedAct != null
                         || catsHover || (setupWin != null && setupWin.IsActive)   // nur solange du in den Einstellungen bist
-                        || ringHints.Count > 0 || activities.Any(a => !hidden.Contains(a.Id) && KeepsVisible(a))
+                        || ringHints.Count > 0 || RingHovered || activities.Any(a => !hidden.Contains(a.Id) && KeepsVisible(a))
                         || CursorInZone();
             if (busy) lastActive = DateTime.Now;
             SetTucked(!busy && (DateTime.Now - lastActive).TotalSeconds >= (idleNotch ? 0.6 : HideAfterSeconds));
@@ -2881,11 +2905,13 @@ namespace DynamicIsland
                 else if (k.StartsWith("w:")) { if (Settings.WidgetPages.Any(p => "w:" + p.Id == k)) keys.Add(k); }
                 else if (k == "ai") { if (Settings.AiEnabled) keys.Add(k); }
                 else if (k == "github") { if (GitHub.HasToken) keys.Add(k); }
+                else if (k == "office") { if (OfficeReady) keys.Add(k); }
                 else if (k == "dashboard" || PanelKeys.Contains(k) || ToolPage(k) != null) keys.Add(k);
             }
             if (!keys.Contains("dashboard")) keys.Insert(0, "dashboard");
             var live = activities.Where(x => !x.IsAlert && x.CanExpand && !IsPanel(x) && !hidden.Contains(x.Id)
-                                             && !(x is MediaActivity) && !(x is SpotifyActivity) && !(x is SpotifyListActivity))
+                                             && !(x is MediaActivity) && !(x is SpotifyActivity) && !(x is SpotifyListActivity)
+                                             && !(x is ClaudeActivity && Settings.OfficeOnTap && keys.Contains("office")))   // seine Chats sitzen schon im Büro
                                  .Select(a => "live:" + a.Id).ToList();
             int at = keys.Contains("player") ? keys.IndexOf("player") + 1 : keys.IndexOf("dashboard") + 1;
             keys.InsertRange(at, live);
@@ -3047,101 +3073,6 @@ namespace DynamicIsland
                 enc.Save(fs);
             }
             catch (Exception ex) { Program.Log(ex); }
-        }
-        // ---- Büro: alle Claude-Agenten ----
-        public void ShowOffice()
-        {
-            var a = activities.OfType<OfficeActivity>().FirstOrDefault() ?? new OfficeActivity(this) { Host = this };
-            a.ExpiresAt = DateTime.Now.AddSeconds(90);
-            if (activities.Contains(a)) Rebuild(a);
-            else Add(a);
-            Expand(a);
-        }
-
-        List<OfficeAgent> officeDemo;
-        DateTime officeDemoUntil;
-
-        /// <summary>Agenten fürs Büro: laufende Claude-Sitzungen, beim Beispiel ein paar ausgedachte.</summary>
-        public List<OfficeAgent> OfficeAgents()
-        {
-            if (officeDemo != null && DateTime.Now < officeDemoUntil) return officeDemo;
-            officeDemo = null;
-            return Claude.Sessions.Select(s => new OfficeAgent
-            {
-                Key = s.Id, Project = s.Project, Action = s.Action, Prompt = s.Prompt ?? "", State = s.State, Since = s.TaskStart, Session = s
-            }).ToList();
-        }
-
-        /// <summary>Beispiel: vier Agenten arbeiten, nach 2 s braucht einer eine Erlaubnis, später ein zweiter; einer wird fertig.</summary>
-        public void OfficeDemo()
-        {
-            officeDemo = new List<OfficeAgent>
-            {
-                new OfficeAgent { Key = "demo-1", Project = "DieGeileInsel", Action = "Bearbeitet OfficeActivity.cs", State = ClaudeState.Working },
-                new OfficeAgent { Key = "demo-2", Project = "website", Action = "Führt Tests aus", State = ClaudeState.Working },
-                new OfficeAgent { Key = "demo-3", Project = "api-server", Action = "Sucht „TODO“", State = ClaudeState.Working },
-                new OfficeAgent { Key = "demo-4", Project = "notizen", Action = "Liest README.md", State = ClaudeState.Working },
-            };
-            officeDemoUntil = DateTime.Now.AddSeconds(40);
-            ShowOffice();
-            void At(double s, Action act) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(s) }; t.Tick += (o, e) => { t.Stop(); if (officeDemo != null) act(); }; t.Start(); }
-            At(2.5, () => { officeDemo[1].State = ClaudeState.Waiting; officeDemo[1].Action = "Braucht deine Erlaubnis"; });
-            At(5.5, () => { officeDemo[3].State = ClaudeState.Done; officeDemo[3].Action = "Fertig"; });
-            At(8, () => { officeDemo[2].State = ClaudeState.Waiting; officeDemo[2].Action = "Braucht deine Erlaubnis"; });
-            At(13, () => { officeDemo[1].State = ClaudeState.Working; officeDemo[1].Action = "Führt Tests aus"; });
-            At(17, () => { officeDemo[2].State = ClaudeState.Working; officeDemo[2].Action = "Bearbeitet routes.ts"; });
-        }
-
-        /// <summary>Fenster eines Agenten nach vorn holen: Fenstertitel mit dem Projektnamen, sonst ein Claude-Fenster,
-        /// sonst die Claude-App. (Windows verrät nicht, welches Terminal zu welcher Sitzung gehört – darum geschätzt.)</summary>
-        public bool FocusAgent(OfficeAgent a)
-        {
-            if (a?.Session == null) return false;
-            var wins = WindowList.Open(hwnd, 40);
-            string p = a.Project ?? "";
-            var w = (p.Length > 1 ? wins.FirstOrDefault(x => x.Title.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0) : null)
-                    ?? wins.FirstOrDefault(x => x.Title.Contains("✳") || x.Title.Contains("✻") || x.Title.StartsWith("Claude", StringComparison.OrdinalIgnoreCase));
-            Collapse();
-            if (w != null) { WindowList.Activate(w.Handle); return true; }
-            return AppActivator.Activate("Claude", null);
-        }
-
-        /// <summary>Gesprochenen oder getippten Text an einen Agenten schicken: Fenster nach vorn, einfügen, Enter.</summary>
-        public async void SendToAgent(OfficeAgent a, string text)
-        {
-            if (string.IsNullOrWhiteSpace(text)) return;
-            if (a?.Session == null)
-            {
-                Alert("office-send", 2.5, g => { g.Glyph = OfficeActivity.Glyph; g.Accent = ClaudeTracker.Orange; g.LeftText = a == null ? "Kein Agent aktiv" : "Beispiel – nichts gesendet"; g.CompactW = 260; });
-                return;
-            }
-            string before = null;
-            try { if (Clipboard.ContainsText()) before = Clipboard.GetText(); } catch { }
-            if (!FocusAgent(a)) return;
-            await Task.Delay(450);
-            try { Clipboard.SetText(text); } catch { return; }
-            WindowList.SendPaste();
-            await Task.Delay(140);
-            if (Settings.OfficeAutoSend) WindowList.Key(0x0D);   // Enter
-            await Task.Delay(700);
-            try { if (before != null) Clipboard.SetText(before); } catch { }
-        }
-
-        /// <summary>Spracherkennung ging nicht: Windows-Spracheingabe (Win+H) ins Feld der Island und Hinweis, warum.</summary>
-        public async void VoiceFallback(string why)
-        {
-            await Task.Delay(150);
-            WindowList.WinKey(0x48);   // Win+H
-            if (why == "privacy")
-                Alert("office-voice", 6, g =>
-                {
-                    g.Banner = true; g.Glyph = ""; g.Accent = Ui.Orange;
-                    g.Title = "Online-Spracherkennung ist aus";
-                    g.Subtitle = "Windows-Spracheingabe springt ein · Antippen: Einstellungen";
-                    g.TapAction = () => { Open("ms-settings:privacy-speech"); return true; };
-                });
-            else if (why == "mic")
-                Alert("office-voice", 4, g => { g.Glyph = ""; g.Accent = Ui.Red; g.LeftText = "Kein Mikrofon gefunden"; g.CompactW = 250; });
         }
 
         // ---- Akku ----
@@ -3753,7 +3684,7 @@ namespace DynamicIsland
             };
             Grid.SetRowSpan(line, 2);
             if (columns > 1) Grid.SetColumnSpan(line, columns);
-            wrap.Children.Add(line);
+            if (CurrentPageKey() != "office") wrap.Children.Add(line);   // das Büro reicht bis an die Symbole, dort läge sie im Bild
             wrap.Children.Add(nav);
         }
 
@@ -3898,12 +3829,13 @@ namespace DynamicIsland
         /// <summary>Claude ist fertig: App im Vordergrund oder die gewählte Animation.</summary>
         public void ClaudeFinished(ClaudeActivity a)
         {
+            if (expandedAct is OfficeActivity) return;   // du siehst ihm gerade zu, der Hinweis würde das Büro nur zuklappen
             string sub = (string.IsNullOrEmpty(a.Project) ? "" : a.Project + " · ") + "nach " + ClaudeActivity.Dur(a.DoneAfter);
-            if (RingClaudeDone(a, sub, () => { pinnedId = a.Id; a.ExpiresAt = DateTime.Now.AddSeconds(30); Relayout(); return true; })) return;
+            bool Tapped() { if (OfficeFor(a)) return true; pinnedId = a.Id; a.ExpiresAt = DateTime.Now.AddSeconds(30); Relayout(); return true; }
+            if (RingClaudeDone(a, sub, Tapped)) return;
             if (SpotlightOn("claude"))
             {
-                SpotlightE("claude", ClaudeDoneIcon, Logos.ClaudeOrange, "Claude ist fertig", sub, 4.5,
-                          () => { pinnedId = a.Id; a.ExpiresAt = DateTime.Now.AddSeconds(30); Relayout(); return true; }, ClaudeActivity.DoneColor());
+                SpotlightE("claude", ClaudeDoneIcon, Logos.ClaudeOrange, "Claude ist fertig", sub, 4.5, Tapped, ClaudeActivity.DoneColor());
             }
             else Celebrate(Logos.ClaudeOrange, "claude");
         }
@@ -5187,8 +5119,9 @@ namespace DynamicIsland
 
             var appWinBefore = AppActivator.FindWindow(r.App, r.Aumid);
             bool appWasHidden = appWinBefore == IntPtr.Zero || BackgroundReply.Minimized(appWinBefore);
-            string oldClip = null;
-            try { if (Clipboard.ContainsText()) oldClip = Clipboard.GetText(); } catch { }
+            // Zwischenablage nur leihen: Was darin liegt (Text, Bild, Dateien), kommt danach zurück, und die Island meldet nicht „Kopiert“
+            var clip = new ClipLoan(() => ignoreClipUntil = DateTime.Now.AddMilliseconds(700));
+            void Lay(string s) { if (!clip.Put(s)) throw new InvalidOperationException("Zwischenablage ist belegt"); }   // sonst ginge der alte Inhalt an den Chat
             bool sent = false, pasted = false;
             try
             {
@@ -5207,7 +5140,7 @@ namespace DynamicIsland
                 if (wa)
                 {
                     // Chat über die Suche öffnen
-                    ClipSet(r.Sender);
+                    Lay(r.Sender);
                     WindowList.Key(0x46, true);          // Strg+F
                     await Task.Delay(350);
                     WindowList.Key(0x41, true);          // alles markieren (alte Suche ersetzen)
@@ -5222,7 +5155,7 @@ namespace DynamicIsland
                     var s = r.Sender ?? "";
                     int a = s.IndexOf("(#");
                     string chan = a >= 0 ? s.Substring(a + 1).Split(',', ')')[0].Trim() : s;
-                    ClipSet(chan);
+                    Lay(chan);
                     WindowList.Key(0x4B, true);          // Strg+K
                     await Task.Delay(400);
                     WindowList.SendPaste();
@@ -5231,7 +5164,7 @@ namespace DynamicIsland
                     await Task.Delay(600);
                 }
 
-                ClipSet(text);
+                Lay(text);
                 WindowList.SendPaste();
                 pasted = true;
                 if ((wa || dm) && Settings.ReplyAutoSend)
@@ -5245,7 +5178,7 @@ namespace DynamicIsland
             catch (Exception ex) { Program.Log(ex); }
             finally
             {
-                if (oldClip != null) ClipSet(oldClip);
+                clip.GiveBack();
             }
             // gesendet → zurück, wo du warst; App wieder minimieren, wenn sie vorher weg war
             if (sent && Settings.ReplyReturn && prevWin != IntPtr.Zero && prevWin != hwnd)
@@ -5268,15 +5201,6 @@ namespace DynamicIsland
                 g.Title = sent ? "Gesendet an " + r.Sender : pasted ? "Antwort eingefügt" : "Antwort nicht zugestellt";
                 g.Subtitle = sent ? text : pasted ? "Prüfen und mit Enter senden" : r.App;
             });
-        }
-
-        static void ClipSet(string s)
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                try { Clipboard.SetText(s ?? ""); return; }
-                catch { System.Threading.Thread.Sleep(40); }
-            }
         }
 
         /// <summary>Die App öffnen, von der eine Mitteilung kam (offenes Fenster nach vorne, sonst starten).</summary>
@@ -6096,12 +6020,11 @@ namespace DynamicIsland
 
         void OnTick()
         {
-            tickCount++;
             // Leerlauf: halb so oft – ein Takt zählt dann doppelt, damit „alle n Takte“ dieselbe Zeit bleibt
             bool idle = IdleNow();
+            tickCount = Takt.Next(tickCount, idle);
             var interval = TimeSpan.FromMilliseconds(idle ? 100 : 50);
             if (tick.Interval != interval) tick.Interval = interval;
-            if (idle) tickCount++;
             if (tickCount % 40 == 0) CheckPlacement();                       // Island noch richtig platziert?
             if (Settings.LogitechEnabled && (tickCount == 160 || tickCount % 2400 == 0)) PollLogitech();   // Logitech-Akku: nach 8 s, dann alle 2 Min
             if (tickCount % 200 == 0)                                         // Wetter für die Laune der Katzen
@@ -6762,6 +6685,7 @@ namespace DynamicIsland
         public void ClearMsgHistory()
         {
             MsgHistory.Clear();
+            if (hintLog.RemoveAll(c => c.Category is "message" or "call") > 0) hintsVersion++;   // auch auf der Seite „Hinweise“
             var panel = activities.OfType<MessagesActivity>().FirstOrDefault();
             if (panel != null) Rebuild(panel);
         }
@@ -7422,6 +7346,7 @@ namespace DynamicIsland
         // =================================================================
         public static void Open(string target)
         {
+            if (string.IsNullOrWhiteSpace(target)) return;   // Hinweis ohne Adresse
             try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
             catch (Exception ex) { Program.Log(ex); }
         }

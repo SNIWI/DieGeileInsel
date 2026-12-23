@@ -112,7 +112,8 @@ namespace DynamicIsland
                         body = await ReadBody(ctx.Request);
                         if (body == null) { Refuse(ctx, 408); return; }
                     }
-                    if (path == "/player") GeilerPlayer.Handle(ctx.Request.QueryString);
+                    // „?app=…“ wechselt den Player und geht den normalen Weg; aus der Spotify-App kommt immer nur die Lyrics-Zeile
+                    if (path == "/player" && (fromSpotify || ctx.Request.QueryString["app"] == null)) GeilerPlayer.Handle(ctx.Request.QueryString);
                     else if (path.StartsWith("/test") && ctx.Request.QueryString["event"] == "geilerplayer") GeilerPlayer.Demo(ctx.Request.QueryString["off"] == null);   // Lyrics-Zeile im Spotify-Player vorführen (off=1 beendet)
                     else
                     {

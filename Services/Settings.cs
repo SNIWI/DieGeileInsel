@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 #if !LINUX
 using Microsoft.Win32;
@@ -333,10 +335,20 @@ namespace DynamicIsland
         public bool CatsVibe { get; set; } = true;
         /// <summary>Warnen, wenn das Claude-Limit (5 Std / Woche) bei 80 % bzw. 95 % ist.</summary>
         public bool ClaudeLimitWarn { get; set; } = true;
-        /// <summary>Büro: Text nach dem Einfügen gleich mit Enter abschicken.</summary>
-        public bool OfficeAutoSend { get; set; } = true;
-        /// <summary>Büro öffnen, sobald ein Agent eine Erlaubnis braucht.</summary>
+        /// <summary>Seite „Büro“ in der Island öffnen, sobald ein Chat eine Erlaubnis braucht.</summary>
         public bool OfficeOnPermission { get; set; }
+        /// <summary>Antippen von Claude (Pille, Kreis, „ist fertig“) öffnet das Büro statt der einfachen großen Ansicht.</summary>
+        public bool OfficeOnTap { get; set; } = true;
+        /// <summary>Claude-Büro zusätzlich in einem eigenen Fenster am Bildschirmrand: „off“, „right“, „left“ oder „bottom“. Zu sehen nur, solange Chats laufen.</summary>
+        public string OfficeDock { get; set; } = "off";
+        /// <summary>Größe eines Kunst-Pixels bei 100 % Windows-Skalierung: 2 klein, 3 normal, 4 groß.</summary>
+        public int OfficeSize { get; set; } = 3;
+        /// <summary>Büro einklappen, wenn die Maus weg ist (dann schauen nur die Köpfe heraus).</summary>
+        public bool OfficeFold { get; set; } = true;
+        /// <summary>Büro ausklappen, wenn jemand eine Erlaubnis braucht.</summary>
+        public bool OfficeOpenOnAsk { get; set; } = true;
+        /// <summary>Fertige Chats stellen sich vor deinem Büro an, bis du sie antippst.</summary>
+        public bool OfficeQueue { get; set; } = true;
 
         // ---- Obsidian: auf die Island gezogene Texte / Dateien landen in einer Notiz ----
         public bool ObsidianEnabled { get; set; }
@@ -491,6 +503,8 @@ namespace DynamicIsland
         public string SeasonStrength { get; set; } = "dezent";
         /// <summary>Katzen ziehen passende Kostüme an (das eigene Zubehör bleibt gespeichert).</summary>
         public bool SeasonCats { get; set; } = true;
+        /// <summary>Das Claude-Büro schmückt sich im Winter, an Weihnachten, Silvester und Halloween.</summary>
+        public bool SeasonOffice { get; set; } = true;
         public bool FeastsChristian { get; set; } = true;
         public bool FeastsMuslim { get; set; } = false;
         public bool FeastsJewish { get; set; } = false;
@@ -560,6 +574,9 @@ namespace DynamicIsland
         public string UpdateSkipped { get; set; } = "";
 #endif
 
+        /// <summary>Felder, die diese Version nicht kennt (die Datei stammt aus einer neueren): beim Speichern unverändert wieder mitschreiben.</summary>
+        [JsonExtensionData] public Dictionary<string, JsonElement> Unknown { get; set; }
+
         // ---- Ver-/Entschlüsseln mit Zwischenspeicher (Secret.Unprotect wäre bei jedem Zugriff zu teuer) ----
         readonly string[] encSeen = new string[10], decCache = new string[10];
 
@@ -586,6 +603,9 @@ namespace DynamicIsland
         public static Settings Load()
         {
             Settings s = null;
+#if !LINUX
+            BringBack();
+#endif
             try
             {
                 if (File.Exists(FilePath))
@@ -608,6 +628,60 @@ namespace DynamicIsland
             return Fix(s ?? new Settings());
         }
 
+#if !LINUX
+        // ---- Zurück zur vorigen Version und wieder her: Versionen bis 2.5 lassen beim Speichern alles weg, was sie nicht kennen ----
+        /// <summary>Stand der Version, von der es zurück ging (z. B. einstellungen.2.6.0.json).</summary>
+        public static string KeptPath(string version) => Path.Combine(Program.DataDir, "einstellungen." + version + ".json");
+
+        /// <summary>Vor dem Wechsel zur älteren Version: den ganzen Stand aufheben. Wirft, wenn das nicht geht.</summary>
+        public void Keep(string version)
+        {
+            Directory.CreateDirectory(Program.DataDir);
+            File.WriteAllText(KeptPath(version), JsonSerializer.Serialize(this));
+        }
+
+        /// <summary>Aufgehobenen Stand dieser oder einer früheren Version einarbeiten und wegräumen.</summary>
+        static void BringBack()
+        {
+            try
+            {
+                if (!File.Exists(FilePath)) return;
+                string best = null; Version bestV = null;
+                var done = new List<string>();
+                foreach (var file in Directory.GetFiles(Program.DataDir, "einstellungen.*.json"))
+                {
+                    var name = Path.GetFileNameWithoutExtension(file);   // einstellungen.2.6.0
+                    if (!Version.TryParse(name.Substring(name.IndexOf('.') + 1), out var v) || v > AppUpdate.Current) continue;   // neuere bleibt liegen, bis es wieder vorwärts geht
+                    done.Add(file);
+                    if (bestV == null || v > bestV) { bestV = v; best = file; }
+                }
+                if (best == null) return;
+                Write(FillUnknown(File.ReadAllText(FilePath), File.ReadAllText(best)));
+                foreach (var file in done) File.Delete(file);
+            }
+            catch (Exception ex) { Program.Log(ex); }
+        }
+
+        /// <summary>Nur ergänzen, was in „now“ ganz fehlt: Was die ältere Version kannte, steht dort und gilt, auch wenn es geändert wurde.</summary>
+        public static string FillUnknown(string now, string kept)
+        {
+            var a = JsonNode.Parse(now).AsObject();
+            foreach (var (name, value) in JsonNode.Parse(kept).AsObject())
+            {
+                if (!a.ContainsKey(name)) { a[name] = value?.DeepClone(); continue; }
+                if (a[name] is not JsonArray list || value is not JsonArray old) continue;
+                // Listen mit Einträgen (z. B. Countdowns): Neues nur bei Einträgen zurückholen, die sonst gleich geblieben sind
+                foreach (var e in list.OfType<JsonObject>())
+                {
+                    var twin = old.OfType<JsonObject>().FirstOrDefault(o => e.All(p => o.ContainsKey(p.Key) && JsonNode.DeepEquals(p.Value, o[p.Key])));
+                    if (twin == null) continue;
+                    foreach (var (key, v) in twin) if (!e.ContainsKey(key)) e[key] = v?.DeepClone();
+                }
+            }
+            return a.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        }
+#endif
+
         /// <summary>Alte Fassungen anheben und Lücken füllen (nach dem Laden und beim Einspielen einer Sicherung).</summary>
         public static Settings Fix(Settings s)
         {
@@ -615,6 +689,7 @@ namespace DynamicIsland
             s.MigrateLinux();
 #endif
             s.Cats ??= new List<CatConfig>();
+            if (s.OfficeDock is not ("right" or "left" or "bottom" or "off")) s.OfficeDock = "off";
             s.CatsMode ??= s.ShowCats ? "expanded" : "off";
             s.DashboardTiles ??= DashTiles.DefaultKeys();
             if (s.TilesVersion < 2)
@@ -830,33 +905,48 @@ namespace DynamicIsland
                 }
                 s.PagesVersion = 11;
             }
+            if (s.PagesVersion < 12)
+            {
+                // Das Claude-Büro wohnt in der Insel: Seite hinter GitHub bzw. der Übersicht (erscheint nur, wenn Claude Code verbunden ist),
+                // das Fenster am Bildschirmrand gibt es nur noch auf Wunsch
+                if (!s.Pages.Contains("office"))
+                {
+                    int oi = Math.Max(s.Pages.IndexOf("github"), s.Pages.IndexOf("dashboard"));
+                    s.Pages.Insert(oi + 1, "office");
+                }
+                s.OfficeDock = "off";
+                s.PagesVersion = 12;
+            }
             return s;
         }
 
         public void Save()
         {
-            try
-            {
-                Directory.CreateDirectory(Program.DataDir);
-                // sicher speichern: erst in eine Hilfsdatei, dann austauschen (alte Fassung bleibt als .bak) –
-                // ein Absturz/Herunterfahren mitten im Schreiben zerstört so nie die Einstellungen
-                var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
-                var tmp = FilePath + ".tmp";
-                using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
-                using (var w = new StreamWriter(fs, new System.Text.UTF8Encoding(false)))
-                {
-                    w.Write(json);
-                    w.Flush();
-                    fs.Flush(true);
-                }
-                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".bak", true);
-                else File.Move(tmp, FilePath);
-#if LINUX
-                // enthält Tokens: nur für den eigenen Benutzer lesbar
-                try { File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite); File.SetUnixFileMode(FilePath + ".bak", UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch { }
-#endif
-            }
+            try { Write(JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); }
             catch (Exception ex) { Program.Log(ex); }
+        }
+
+        /// <summary>
+        /// Sicher speichern: erst in eine Hilfsdatei, dann austauschen (alte Fassung bleibt als .bak) –
+        /// ein Absturz/Herunterfahren mitten im Schreiben zerstört so nie die Einstellungen.
+        /// </summary>
+        static void Write(string json)
+        {
+            Directory.CreateDirectory(Program.DataDir);
+            var tmp = FilePath + ".tmp";
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var w = new StreamWriter(fs, new System.Text.UTF8Encoding(false)))
+            {
+                w.Write(json);
+                w.Flush();
+                fs.Flush(true);
+            }
+            if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".bak", true);
+            else File.Move(tmp, FilePath);
+#if LINUX
+            // enthält Tokens: nur für den eigenen Benutzer lesbar
+            try { File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite); File.SetUnixFileMode(FilePath + ".bak", UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch { }
+#endif
         }
     }
 

@@ -55,6 +55,7 @@ namespace DynamicIsland
         {
             if (!a.IsAlert || a is HintAgainActivity || !Settings.HintLog || Demo || IntroRunning || Transient(a) || DateTime.Now < hintMute) return;
             string cat = CategoryOf(a), id = a.Id ?? "";
+            if (id == "nye") return;   // der Countdown zählt jede Sekunde
             if (Array.IndexOf(HintKinds, cat) < 0 && Array.IndexOf(HintIds, id) < 0) return;
             if (cat is "message" or "call" && !Settings.MessageHistory) return;   // wer keinen Nachrichten-Verlauf will, bekommt hier auch keinen
             var c = CopyHint(a);
@@ -92,6 +93,7 @@ namespace DynamicIsland
         public void ShowHintAgain(HintCopy c, double seconds = 8, string sub = null, bool asked = true, SnoozedHint from = null)
         {
             if (expandedAct != null) Collapse();
+            if (sub == null && c.EventAt != null) sub = Snooze.SubText(new SnoozedHint { Category = c.Category, Title = c.Title, Sub = c.Sub, At = c.At, EventAt = c.EventAt }, DateTime.Now);   // „in 15 Minuten“ stimmt später nicht mehr
             var g = new HintAgainActivity
             {
                 Copy = c, Asked = asked, From = from, Host = this, Id = "again-" + Guid.NewGuid().ToString("N"), Category = c.Category, IsAlert = true, Expandable = false,
@@ -130,6 +132,10 @@ namespace DynamicIsland
         // ---------------- Schlummern ----------------
         List<SnoozedHint> snoozed = new List<SnoozedHint>();
         DateTime snoozeReady = DateTime.MaxValue;
+        bool? atPcTest;   // Test: „niemand da“ vorspielen
+
+        /// <summary>Sitzt jemand am PC? (Maus oder Tastatur in den letzten zwei Minuten)</summary>
+        bool AtPc => atPcTest ?? IdlePlayerWindow.IdleSeconds < 120;
 
         void InitSnooze()
         {
@@ -141,13 +147,16 @@ namespace DynamicIsland
 
         void SnoozeAlert(Activity a, string choice)
         {
-            var c = CopyHint(a);
-            snoozePick = null;
+            // gemeint ist der Hinweis, bei dem der Mond angetippt wurde: Kam inzwischen eine neue Nachricht, bleibt die stehen
+            var c = snoozePick == a && snoozePickCopy != null ? snoozePickCopy : CopyHint(a);
+            var now = CopyHint(a);
+            bool replaced = c != null && now != null && (c.Title != now.Title || c.Sub != now.Sub);
+            snoozePick = null; snoozePickCopy = null;
             if (c == null) { Relayout(); return; }
             snoozed.Add(new SnoozedHint { Category = c.Category, Title = c.Title, Sub = c.Sub ?? "", At = c.At, EventAt = c.EventAt, Due = Snooze.Due(choice, DateTime.Now), Source = c });
             Snooze.Save(snoozed);
             hintsVersion++;
-            a.Finished = true;
+            if (!replaced) a.Finished = true;
             HintsTick();
             Relayout();
         }
@@ -186,9 +195,9 @@ namespace DynamicIsland
             foreach (var r in activities.OfType<SnoozeRingActivity>().Where(r => !soon.Contains(r.Hint)).ToList()) End(r);
             foreach (var h in soon.Where(h => h.Due > now && !activities.OfType<SnoozeRingActivity>().Any(r => r.Hint == h))) Add(new SnoozeRingActivity(this, h));
 
-            if (snoozePick != null && !hovering && now > snoozePickUntil) { snoozePick = null; Relayout(); }
+            if (snoozePick != null && !hovering && now > snoozePickUntil && !ringHints.Values.Any(h => h.Source == snoozePick && FaceOf(h.Owner)?.Over == true)) { snoozePick = null; Relayout(); }
             if (Demo || now < snoozeReady || fsHidden || IntroRunning || expandedAct != null || alertQueue.Count > 0) return;
-            if (activities.Any(x => x.IsAlert && !x.Finished && !Transient(x))) return;
+            if (ringHints.Count > 0 || !AtPc || activities.Any(x => x.IsAlert && !x.Finished && !Transient(x))) return;   // einer nach dem anderen, und nur wenn jemand da ist
             var due = snoozed.Where(h => h.Due <= now).OrderBy(h => h.Due).FirstOrDefault();
             if (due != null) WakeSnoozed(due, false);
         }
@@ -198,6 +207,7 @@ namespace DynamicIsland
         Grid snoozeLayer;
         string snoozeLayerKey = "";
         Activity snoozePick;
+        HintCopy snoozePickCopy;   // Stand beim Antippen des Mondes
         DateTime snoozePickUntil, snoozeHoverTest;
 
         /// <summary>
@@ -210,7 +220,8 @@ namespace DynamicIsland
             if (snoozePick != null && !InRing(snoozePick) && (!can || snoozePick != show)) snoozePick = null;
             bool pick = can && snoozePick == show;
             bool moon = can && !pick && (hovering || DateTime.Now < snoozeHoverTest);
-            string key = pick ? "pick|" + show.Id + h : moon ? "moon|" + show.Id + h : "";
+            int one = show == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(show);   // gleiche Kennung, neuer Hinweis: die Knöpfe gehören zum neuen
+            string key = pick ? "pick|" + one + "|" + h : moon ? "moon|" + one + "|" + h : "";
             if (key != snoozeLayerKey)
             {
                 snoozeLayerKey = key;
@@ -243,6 +254,7 @@ namespace DynamicIsland
             var b = Ui.RoundButton("\uE708", box * 0.44, () =>
             {
                 snoozePick = a;
+                snoozePickCopy = CopyHint(a);
                 snoozePickUntil = DateTime.Now.AddSeconds(8);
                 Relayout();
             }, box, Ui.Br(HintsActivity.Tint, 60), Ui.Br(HintsActivity.Tint));
@@ -306,6 +318,7 @@ namespace DynamicIsland
                 return true;
             }
             if (evt != "snooze") return false;
+            if (q["pc"] is string pc) { atPcTest = pc == "1" ? true : pc == "0" ? false : null; return true; }   // pc=0 „niemand am PC“, pc=1 „jemand da“, pc=echt
             if (q["clear"] == "1") { foreach (var h in snoozed.ToList()) DropSnoozed(h); return true; }
             if (q["wake"] == "1") { var h = snoozed.OrderBy(x => x.Due).FirstOrDefault(); if (h != null) WakeSnoozed(h); return true; }
             if (q["reload"] == "1") { snoozed = Snooze.Load(); hintsVersion++; HintsTick(); return true; }   // wie nach einem Neustart
@@ -321,7 +334,7 @@ namespace DynamicIsland
             if (q["hover"] == "1") { snoozeHoverTest = DateTime.Now.AddSeconds(4); Relayout(); }
             var cur = activities.Where(a => a.IsAlert && CanSnooze(a)).OrderByDescending(a => a.CreatedAt).FirstOrDefault()
                       ?? ringHints.Values.Select(h => h.Source).LastOrDefault(CanSnooze);   // Hinweis im Kreis
-            if (cur != null && q["pick"] == "1") { snoozePick = cur; snoozePickUntil = DateTime.Now.AddSeconds(8); Relayout(); }
+            if (cur != null && q["pick"] == "1") { snoozePick = cur; snoozePickCopy = CopyHint(cur); snoozePickUntil = DateTime.Now.AddSeconds(8); Relayout(); }
             if (cur != null && q["choose"] != null) SnoozeAlert(cur, q["choose"]);
             return true;
         }

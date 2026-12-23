@@ -37,9 +37,12 @@ namespace DynamicIsland
             top.Children.Add(SegmentRow("Stärke", new[] { "Dezent", "Normal", "Viel" }, Math.Max(0, Array.IndexOf(strength, s.SeasonStrength)), i => { s.SeasonStrength = strength[i]; s.Save(); }));
             top.Children.Add(Divider());
             top.Children.Add(ToggleRow("Katzen verkleiden sich mit", s.SeasonCats, v => { s.SeasonCats = v; s.Save(); }, out _));
+            top.Children.Add(Divider());
+            top.Children.Add(ToggleRow("Claude-Büro schmückt sich mit", s.SeasonOffice, v => { s.SeasonOffice = v; s.Save(); }, out _));
             root.Children.Add(Card(top));
             root.Children.Add(Footer("Alle 10 Minuten bewegt sich etwa 20 Sekunden lang etwas, und wenn du mit der Maus auf die Island gehst. " +
-                                     "Pause bei Vollbild, im Fokus und im Akkubetrieb. Das eigene Zubehör deiner Katzen kommt danach zurück."));
+                                     "Pause bei Vollbild, im Fokus und im Akkubetrieb. Das eigene Zubehör deiner Katzen kommt danach zurück. " +
+                                     "Das Claude-Büro ist im Winter, an Weihnachten, Silvester und Halloween geschmückt."));
 
             // ---- Eigene Tage ----
             root.Children.Add(Header("Meine Tage"));

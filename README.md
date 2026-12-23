@@ -10,6 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://sniwi.github.io/DieGeileInsel/rundgang/"><img src="docs/bilder/einfuehrung-starten.svg" alt="Einführung starten: 13 Folien zum Durchklicken" width="420"></a><br>
+  <sub>Läuft direkt im Browser: die Insel anklicken und ausprobieren, ohne etwas zu laden.</sub>
+</p>
+
+<p align="center">
   <b>Musik, Claude Code, Nachrichten, Teams und Geräte live in einer schwarzen Pille oben am Bildschirm.</b><br>
   Komplett lokal, keine Telemetrie, eine einzige EXE ohne Installation.
 </p>
@@ -60,6 +65,23 @@
 
 > [!NOTE]
 > Version 2.6 ist fertig gebaut, aber noch nicht veröffentlicht. Der Download enthält noch 2.5.0. Wer nicht warten will, baut sie [aus dem Quellcode](#loslegen).
+
+### Claude-Büro in Pixel-Art
+
+<p align="center"><img src="docs/bilder/claude-buero.gif" alt="Pixel-Büro mit drei Räumen: Ein Mitarbeiter fragt um Erlaubnis, einer stellt sich an und zeigt an der Tafel sein Ergebnis" width="85%"><br><sub><b>Jeder Chat ist ein Mitarbeiter</b> · mit Subagents wird er zum Boss, wer deine Erlaubnis braucht, kommt nach vorne, wer fertig ist, stellt sich an</sub></p>
+
+Das Büro ist eine eigene Seite in der Island: Claude antippen, und sie geht auf. Kommen Chats dazu, wird die Island breiter. Alles bleibt auf deinem PC.
+
+<p align="center"><img src="docs/bilder/buero-weihnachten.gif" alt="Das Büro an Weihnachten: Baum, Lichterketten und Nikolausmützen. Ein Mitarbeiter stellt sich an und zeigt sein Ergebnis" width="100%"><br><sub><b>An Festtagen schmückt es sich</b> · an Weihnachten mit Baum, Geschenken und Nikolausmützen</sub></p>
+
+<p align="center"><img src="docs/bilder/buero-silvester.gif" alt="Das Büro an Silvester: Jemand fragt „Darf ich anstoßen?“, um Mitternacht steigen Raketen vor den Fenstern auf" width="100%"><br><sub><b>Silvester</b> · Partyhüte, Wimpel und ab Mitternacht Feuerwerk vor den Fenstern</sub></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/bilder/buero-winter.gif" alt="Das Büro im Winter: Schnee vor den Fenstern, Schals und Mützen" width="100%"><br><sub><b>Winter</b> · Schnee vor den Fenstern, Schals und Mützen</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/buero-halloween.gif" alt="Das Büro an Halloween: Kürbis, Spinnweben und Hexenhüte" width="100%"><br><sub><b>Halloween</b> · Kürbis, Spinnweben und Hexenhüte</sub></td>
+</tr>
+</table>
 
 ### Ringe neben der Island
 
@@ -196,7 +218,7 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 | Bereich | Was die Insel kann |
 | --- | --- |
 | **Medien** | Spotify mit Playlists und Geräten, jeder Windows-Player (auch YouTube Music, Deezer, TIDAL), Songtexte im Takt (LRCLIB), Lautstärke pro App, Warteschlange, Last.fm |
-| **Claude Code** | Laufzeit, aktuelles Werkzeug, Fertig-Meldung, Limits, Spracheingabe; im „Büro“ alle Agenten als Figuren, wer eine Erlaubnis braucht, kommt nach vorne |
+| **Claude Code** | Laufzeit, aktuelles Werkzeug, Fertig-Meldung, Limits, Spracheingabe; Büro in Pixel-Art direkt in der Island: wer eine Erlaubnis braucht, kommt nach vorne, wer fertig ist, zeigt sein Ergebnis |
 | **Nachrichten und Anrufe** | Windows-Mitteilungen mit App-Logo, Antworten aus der Island, WhatsApp, Teams und Discord annehmen |
 | **Wetter und Kalender** | Open-Meteo ohne Konto, Warnung vor Regen und Gewitter, iCal mit Erinnerung und „Beitreten“, Countdowns |
 | **Ringe** | bis zu 8 neben der Island, Rangfolge, Seite und Platz frei einstellbar, Hinweise direkt im Ring · *2.6* |
