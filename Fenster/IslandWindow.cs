@@ -6042,6 +6042,7 @@ namespace DynamicIsland
                 if (tickCount > 1) _ = Calendar.RefreshAsync();
             }
             UpdateAutoHide();
+            IntroTick();   // Einführung zugeklappt? Dann sauber beenden (Einfuehrung.cs)
             FitWindow();
             if (alertQueue.Count > 0 && tickCount % 4 == 0) Relayout();   // nächsten Hinweis aus der Warteschlange holen
             if (tickCount % 4 == 0) CheckWaitRim();   // Leuchtrand während Wartezeiten (Farben.cs)
