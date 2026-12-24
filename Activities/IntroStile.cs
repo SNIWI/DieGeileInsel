@@ -29,7 +29,7 @@ namespace DynamicIsland
             $"{GameStyles.All.Count()} Spiele für Insel, Kreise, Hinweise und Seiten",
             $"{GameStyles.All.Sum(g => GameWorlds.Of(g.Key).Length)} Welten, auf Wunsch jeden Tag oder nach Wetter",
             "Dark Mode mit zwei Farben und eigenen Zeichen",
-            "Passende Kostüme für die Katzen"
+            $"{GameStyles.All.Sum(g => g.Costumes.Length)} Katzenkostüme, die du selbst aussuchst"
         };
 
         /// <summary>„Twilight Princess · Snowpeak“ oder „… · Dark Mode“.</summary>
@@ -55,7 +55,8 @@ namespace DynamicIsland
             void Cat(Grid at, CatConfig cfg, GameStyle style, int index, bool dark)
             {
                 at.Children.Clear();
-                CatView.SeasonCostume = "game:" + GameStyles.CostumeFor(style, null, index) + ":" + (dark ? "1" : "0");
+                cfg.Costume = style.Costumes[index % style.Costumes.Length].Key;
+                cfg.CostumeDark = dark;
                 try
                 {
                     var v = new CatView(cfg, 78) { IsHitTestVisible = false };
@@ -63,7 +64,6 @@ namespace DynamicIsland
                     if (!Calm) At(0.5 + index * 0.25, () => { v.Wake(); v.Hop(); });
                 }
                 catch (Exception ex) { Program.Log(ex); }
-                finally { CatView.SeasonCostume = null; }
             }
             var mimi = new CatConfig { Name = "Mimi", Breed = "black", Mood = "playful" };
             var simba = new CatConfig { Name = "Simba", Breed = "orange", Mood = "playful" };
@@ -175,7 +175,7 @@ namespace DynamicIsland
             {
                 if (alpha <= 0.02) return;
                 FormattedText Line(string text, double size, Brush color, FontWeight weight) => new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                    new Typeface(look.Font ?? Ui.FontFor(size / 2), look.Slant, weight, FontStretches.Normal), size * (look.Skin?.FontScale ?? 1), color, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                    new Typeface(look.Font ?? Ui.FontFor(size / 2), look.Slant, weight, FontStretches.Normal), size * look.FontScale, color, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 dc.PushOpacity(Math.Min(1, alpha));
                 var a = Line(title, 25, Ui.White, FontWeights.SemiBold);
                 var b = sub == null ? null : Line(sub, 20, Ui.Dim, FontWeights.Normal);

@@ -354,19 +354,10 @@ namespace DynamicIsland
         /// </summary>
         public static bool OwnsDeco(DayTheme today) => today == null || plainSeasons.Contains(today.Key);
 
-        /// <summary>
-        /// Kostüm einer Katze: „“ = ihr eigenes Zubehör. wish = Wahl pro Katze („“ von selbst, „0“ keins, „1“, „2“ … ein bestimmtes),
-        /// index = wievielte Katze: so tragen nicht alle dasselbe.
-        /// </summary>
-        public static string CostumeFor(GameStyle g, string wish, int index)
-        {
-            if (g == null || wish == "0") return "";
-            int i = int.TryParse(wish, out var n) && n >= 1 && n <= g.Costumes.Length ? n - 1 : Math.Abs(index) % g.Costumes.Length;
-            return g.Costumes[i].Key;
-        }
-
-        /// <summary>Gehört das Kostüm zu diesem Stil?</summary>
-        public static GameStyle StyleOfCostume(string costume) => All.FirstOrDefault(g => g.Costumes.Any(c => c.Key == costume));
+        /// <summary>Aus welchem Spiel das Kostüm kommt; null = leer oder unbekannt.</summary>
+        public static GameStyle StyleOfCostume(string costume) => string.IsNullOrEmpty(costume) ? null : All.FirstOrDefault(g => g.Costumes.Any(c => c.Key == costume));
+        /// <summary>„Wolf Link“, leer bei einem unbekannten Kostüm.</summary>
+        public static string CostumeName(string costume) => StyleOfCostume(costume)?.Costumes.First(c => c.Key == costume).Name ?? "";
 
         // ---------------- Akku als Herzen ----------------
         public const int HeartCount = 5;

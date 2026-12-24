@@ -208,6 +208,7 @@ namespace DynamicIsland
         /// <summary>Dunkel-Modus: Schriftzeichen steigen langsam auf, hinter der Mitte schwach, an den Seiten kräftiger. Je Farbe und Stufe eine Geometrie.</summary>
         static void Signs(DrawingContext dc, Scene s, Look k, double t)
         {
+            if (!GameLook.Signs) return;
             double high = Ground - s.Top;
             int cols = Math.Max(6, (int)Math.Round(s.U / 38)), rows = Math.Max(4, (int)Math.Round(high / 51));
             var geo = new StreamGeometry[2 * (Steps + 1)];

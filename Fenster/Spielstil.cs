@@ -29,7 +29,14 @@ namespace DynamicIsland
         Activity gameHint, gamePage;
 
         GameLook gameDemo;           // Vorführung: dieser Stil, ohne die Einstellung zu ändern
-        GameLook GameWanted => IntroRunning ? null : gameDemo ?? (GameStyles.Find(Settings.GameStyle) is { } g ? new GameLook(g, Settings.GameDark, GameWorldNow(g.Key)) : null);
+        GameLook GameWanted => IntroRunning ? null : gameDemo ?? (GameStyles.Find(Settings.GameStyle) is { } g ? GameLookOf(g, GameWorldNow(g.Key)) : null);
+
+        /// <summary>Stil und Welt mit dem, was für die Island eingestellt ist: Dark Mode und eigene Leuchtfarben.</summary>
+        internal GameLook GameLookOf(GameStyle g, GameWorld world)
+        {
+            var (a, b) = RingStyles.Inks(Settings, g.Key);
+            return new GameLook(g, Settings.GameDark, world, a, b);
+        }
 
         /// <summary>Welt des Stils: die ausgesuchte, die des Tages oder die zum Wetter (Services/Spielwelten.cs).</summary>
         internal GameWorld GameWorldNow(string style)
@@ -46,15 +53,18 @@ namespace DynamicIsland
         public void ApplyGame()
         {
             if (pillInner == null || pillStackRef == null) return;
+            bool all = IntroRunning || gameDemo != null;   // Vorführung und Einführung zeigen alles
+            GameLook.Scene = all || Settings.GameScene; GameLook.Type = all || Settings.GameFont; GameLook.Signs = all || Settings.GameSigns;
+            GameLook.Notch = NotchOn;
             var want = GameWanted;
-            string key = want == null ? "" : want.Key + (Settings.GameHearts ? "+herz" : "") + (NotchOn ? "+notch" + NotchCornerSide : "");
-            if (key == gameKey) return;
+            string key = want == null ? "" : want.Key + (Settings.GameHearts ? "+herz" : "") + (NotchOn ? "+notch" + NotchCornerSide : "") +
+                         (GameLook.Scene ? "" : "+leer") + (GameLook.Type ? "" : "+schrift") + (GameLook.Signs ? "" : "+ohne");
+            if (key == gameKey) { DressRings(); return; }
             // Neue Welt erst nach dem Tippen: Der Neubau nähme das Eingabefeld weg. Eine offene Antwort holte sich dabei sogar den Fokus zurück
-            if ((typing || expandedAct is ReplyActivity) && game != null && want?.Style == game.Style) return;
+            if ((typing || expandedAct is ReplyActivity) && game != null && want?.Style == game.Style) { DressRings(); return; }
             gameKey = key;
             game = GameLook.Now = want;
             GameLook.Hearts = want != null && Settings.GameHearts;
-            GameLook.Notch = NotchOn;
 
             if (gameBack != null) pillInner.Children.Remove(gameBack);
             if (gameEdge != null) pillStackRef.Children.Remove(gameEdge);
@@ -69,9 +79,7 @@ namespace DynamicIsland
                 FollowPill(gameEdge);
             }
             ApplyIslandRim();   // eigener Verlaufsrand geht aus und kommt danach zurück
-            foreach (var f in GameFaces) f.Dress();
-            foreach (var v in ringViews.Values.ToList()) v.Refresh();
-            if (bubbleAct != null) bubbleFace.Set(bubbleAct);
+            DressRings();   // Kreisstil.cs: Nur wer der Island folgt, zieht sich um
             currentKey = "";   // Schrift, Herzen und Ringe im Inhalt neu bauen
             Relayout();
         }
@@ -119,7 +127,7 @@ namespace DynamicIsland
         }
 
         /// <summary>„using var font = GameFont();“: Solange der Inhalt gebaut wird, gilt die Schrift des Stils (die Einstellungen behalten ihre).</summary>
-        StyledFont GameFont() => new StyledFont(game?.Font, game?.Skin?.FontScale ?? 1);
+        StyledFont GameFont() => new StyledFont(game?.Font, game?.FontScale ?? 1);
         readonly struct StyledFont : IDisposable
         {
             readonly System.Windows.Media.FontFamily before;
@@ -144,7 +152,6 @@ namespace DynamicIsland
         {
             Settings.Save();
             SeasonSecond();
-            RefreshCatsIfChanged();   // anderes Kostüm für eine einzelne Katze
             if (gameDeco) seasonNext = GameStyles.NextMove(seasonNext, DateTime.Now, Settings.GameDeco);
         }
 
@@ -154,7 +161,7 @@ namespace DynamicIsland
         /// <summary>Einige Sekunden Bewegung (verlängert eine laufende).</summary>
         void GameMove(double seconds)
         {
-            if (game == null || GameResting) return;
+            if (GameResting || !GameAny) return;
             var until = DateTime.Now.AddSeconds(seconds);
             if (until > gameUntil) gameUntil = until;
             GameWake();
@@ -162,7 +169,7 @@ namespace DynamicIsland
 
         void GameWake()
         {
-            if (game == null) return;
+            if (!GameAny) return;
             if (gameTimer == null)
             {
                 gameTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
@@ -178,7 +185,7 @@ namespace DynamicIsland
             var now = DateTime.Now;
             double dt = Math.Max(0, Math.Min(0.06, (now - gameLast).TotalSeconds));
             gameLast = now;
-            bool on = game != null && now < gameUntil && !GameResting;
+            bool any = GameAny, on = any && now < gameUntil && !GameResting;
             gameSpeed = Ui.ReduceMotion ? 0 : on ? Math.Min(1, gameSpeed + dt * 2.5) : Math.Max(0, gameSpeed - dt * 1.6);
             GameArt.T += dt * gameSpeed;
             bool moving = gameSpeed > 0, busy = false;
@@ -192,7 +199,7 @@ namespace DynamicIsland
             }
             Beat(gamePulse, gameBack, gameEdge);
             foreach (var f in GameFaces) f.Beat(Beat);
-            if (!moving && !busy || game == null) { gameSpeed = 0; gameTimer.Stop(); }
+            if (!moving && !busy || !any) { gameSpeed = 0; gameTimer.Stop(); }
         }
 
         /// <summary>Am Ende jedes Neuaufbaus: Steht ein Hinweis oder eine große Seite in der Island?</summary>
@@ -233,16 +240,6 @@ namespace DynamicIsland
             return gameDeco ? new DayTheme { Key = "game|" + game.Key, Look = "game", Rank = 3 } : today;
         }
 
-        /// <summary>Kostüm für alle Katzen: das des Festes oder „game|…“ (dann wählt SeasonCat je Katze).</summary>
-        string GameCats(string feast) => game != null && Settings.GameCats && (gameDemo != null || gameDeco || !Settings.SeasonCats) ? "game|" + game.Key : feast;
-
-        /// <summary>„game:wolf:1“ für diese Katze, null = ihr eigenes Zubehör.</summary>
-        string GameCostume(CatConfig cfg)
-        {
-            string c = GameStyles.CostumeFor(game?.Style, cfg?.GameLook, Math.Max(0, ShownCats.ToList().IndexOf(cfg)));
-            return c == "" ? null : "game:" + c + ":" + (game.Dark ? "1" : "0");
-        }
-
         // ---------------- Vorschau und Test ----------------
         /// <summary>Schritte in „Alle Animationen abspielen“: Twilight Princess und Breath of the Wild mit Welten und Dark Mode, je mit einem Hinweis.</summary>
         IEnumerable<(string Name, double Secs, Action Run)> GameTourSteps() => IntroActivity.StyleHighlights.Select(s => (IntroActivity.StyleName(s), 6.5, (Action)(() =>
@@ -264,12 +261,25 @@ namespace DynamicIsland
         }
 
         /// <summary>
-        /// Test: game&amp;key=himmel|wild|zwie|hk|p5|okami|journey|splat|mc|ww|cup|cyber|fallout|celeste|hades|mv|ac|off · &amp;world=Welt (desert, hebra …) · &amp;change=fest|tag|wetter · &amp;mood=snow|rain|night … · &amp;dark=0|1 · &amp;hearts=0|1 · &amp;cats=0|1 · &amp;deco=dezent|normal|viel (gilt bis zum Neustart)
+        /// Test: game&amp;key=himmel|wild|zwie|hk|p5|okami|journey|splat|mc|ww|cup|cyber|fallout|celeste|hades|mv|ac|off · &amp;world=Welt (desert, hebra …) · &amp;change=fest|tag|wetter · &amp;mood=snow|rain|night … · &amp;dark=0|1 · &amp;hearts=0|1 · &amp;deco=dezent|normal|viel (gilt bis zum Neustart)
         /// · &amp;move=Sekunden Bewegung · &amp;alert=1 Beispiel-Hinweis · &amp;low=35 Beispiel für die Herzen · &amp;t=Zeit fester Moment
+        /// costume&amp;key=wolf,waechter zieht den Katzen reihum Kostüme an (leer = aus), &amp;dark=0|1 ihre Farben, &amp;open=1 öffnet die Auswahl
         /// gamesetup öffnet die Einstellungsseite (&amp;sub=mc gleich die Biome) · gameinfo&amp;path=… hängt den Zustand an eine Datei an. Bilder: seasonsnap.
         /// </summary>
         bool GameTest(string evt, NameValueCollection q)
         {
+            if (evt == "costume")
+            {
+                var wear = q["key"]?.Split(',');
+                for (int i = 0; i < Settings.Cats.Count; i++)
+                {
+                    if (wear != null) Settings.Cats[i].Costume = wear[i % wear.Length];
+                    if (q["dark"] != null) Settings.Cats[i].CostumeDark = q["dark"] == "1";
+                }
+                RefreshCatsIfChanged();
+                if (q["open"] == "1") { OpenSetup("cats"); setupWin?.ShowCostumes(); }
+                return true;
+            }
             if (evt == "gamesetup") { OpenSetup("game"); if (q["sub"] != null) setupWin?.ShowGame(q["sub"]); return true; }
             if (evt == "gameinfo")
             {
@@ -283,7 +293,6 @@ namespace DynamicIsland
             if (q["mood"] != null) gameMoods = q["mood"] == "" ? null : q["mood"].Split(' ');
             if (q["dark"] != null) Settings.GameDark = q["dark"] == "1";
             if (q["hearts"] != null) Settings.GameHearts = q["hearts"] == "1";
-            if (q["cats"] != null) Settings.GameCats = q["cats"] == "1";
             if (GameStyles.Amounts.Contains(q["deco"])) Settings.GameDeco = q["deco"];
             if (double.TryParse(q["t"], NumberStyles.Any, CultureInfo.InvariantCulture, out var at)) GameArt.T = at;
             double.TryParse(q["move"], NumberStyles.Any, CultureInfo.InvariantCulture, out var secs);

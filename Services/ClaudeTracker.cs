@@ -609,6 +609,7 @@ namespace DynamicIsland
         //  Drüberfahren macht ihn breit: was gerade passiert + wie lange schon. Antippen = große Ansicht.
         // ---------------------------------------------------------------
         public override bool PreferBubble => true;
+        public override bool RingWarns => State == ClaudeState.Waiting;
         public override double BubbleHoverWidth => 270;
 
         TextBlock bubbleTime, wideAction, wideTime;

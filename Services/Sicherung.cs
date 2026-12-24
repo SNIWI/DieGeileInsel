@@ -48,7 +48,7 @@ namespace DynamicIsland
                 HideInFullscreen AutoHide HideWithActivities HideDelay NotchMode NotchShape NotchCorner NotchHoverOpen FollowNewMonitor
                 Material GlassTint AccentColor AccentScheme SpotifyColor RecentColors CustomSchemes IslandRim AppColors
                 Clock24 ClockSeconds ClockDate ClockStyle ClockSize ClockBattery IdlePlayer IdlePlayerMinutes
-                Lyrics LyricsHome LyricsPill LyricsHomeSize PointerFx SeasonsOn SeasonsOff SeasonStrength GameStyle GameDark GameWorld GameChange GameHearts GameDeco") },
+                Lyrics LyricsHome LyricsPill LyricsHomeSize PointerFx SeasonsOn SeasonsOff SeasonStrength GameStyle GameDark GameWorld GameChange GameHearts GameDeco GameInk GameScene GameFont GameSigns RingLook RingLooks") },
             new Group { Key = "alerts", Title = "Hinweise und Animationen", Names = L(@"
                 ShowVolume ShowClipboard ShowCapsLock ShowBluetooth ShowPrivacy ShowScreenshots ShowDownloads ShowWifiName ShowPowerMode ShowMonitors ShowRadios ShowBatteryTime
                 DoneAnimation AnimEvents AnimModes GlowStyle GlowStyles AlertSize AlertMotion AlertPriority AlertStack AlertStackSide
@@ -66,7 +66,7 @@ namespace DynamicIsland
                 DiscordEnabled TeamsEnabled GitHubEnabled AirPodsEnabled AirPodsAutoPause AirPodsAutoResume AirPodsAutoSwitch AirPodsSwitchCommunications AirPodsRssi AirPodsAap
                 TerminalShell PrompterSpeed PrompterVoice PrompterSize ProfilesOn Profiles AppBubbles FreeLand FreeSchool FreeBridge") },
             new Group { Key = "cats", Title = "Katzen und Begleiter", Names = L(@"
-                ShowCats CatsMode CatsStayVisible CatsCurl CatsWalk CatsVibe CatsMoodAuto Cats CompanionPack SeasonCats GameCats") },
+                ShowCats CatsMode CatsStayVisible CatsCurl CatsWalk CatsVibe CatsMoodAuto Cats CompanionPack SeasonCats") },
             new Group { Key = DaysKey, Title = "Meine Tage", Names = L("OwnDays OwnDaySoon FeastsChristian FeastsMuslim FeastsJewish MuslimShift") },
         };
 

@@ -16,7 +16,9 @@ namespace DynamicIsland
         /// <summary>Die Island klebt als Notch am Bildschirmrand: Oben geht jede Fläche in Schwarz über.</summary>
         public static bool Notch;
         /// <summary>Manche Schriften laufen breiter: Hinweise bekommen etwas mehr Platz.</summary>
-        public static double Wider => Now == null ? 1 : Now.Skin?.Wider ?? (Now.Is == "zwie" ? 1.08 : 1);
+        public static double Wider => Now == null || !Type ? 1 : Now.Skin?.Wider ?? (Now.Is == "zwie" ? 1.08 : 1);
+        /// <summary>Abschaltbar: Landschaft hinter großen Seiten, Schrift des Spiels, Zeichen im Hintergrund.</summary>
+        public static bool Scene = true, Type = true, Signs = true;
 
         public readonly GameStyle Style;
         public readonly bool Dark;
@@ -29,13 +31,17 @@ namespace DynamicIsland
         /// <summary>Zeichnung der Welt (Effekte/Welten/); null = wie im Stil.</summary>
         public readonly GamePlace Place;
 
-        public GameLook(GameStyle style, bool dark, GameWorld world = null)
+        /// <param name="inkA">Eigene Leuchtfarben, nur im Dark Mode („#RRGGBB“, leer = die vom Spiel).</param>
+        public GameLook(GameStyle style, bool dark, GameWorld world = null, string inkA = null, string inkB = null)
         {
             Skin = GameSkin.Of(style.Key);
             Style = style; Dark = dark; World = world;
             Place = GamePlaces.Of(style.Key, world?.Key ?? (style.Key == "mc" ? "plains" : null));
             A = (Color)ColorConverter.ConvertFromString(world?.A ?? style.A);
             B = (Color)ColorConverter.ConvertFromString(world?.B ?? style.B);
+            if (!dark) return;
+            if (CatStyle.TryColor(inkA ?? "", out var a) && a != A) { A = a; own = true; }
+            if (CatStyle.TryColor(inkB ?? "", out var b) && b != B) { B = b; own = true; }
         }
 
         public string Is => Style.Key;
@@ -47,12 +53,14 @@ namespace DynamicIsland
             Ink.Tint = Place?.Tint;
             try { draw(); } finally { Ink.Tint = null; }
         }
-        /// <summary>Stil und Welt, ohne Farbig/Dunkel.</summary>
-        public string Site => Style.Key + (Place != null && World != null ? ":" + World.Key : "");
+        readonly bool own;   // eigene Leuchtfarben
+        /// <summary>Stil, Welt und eigene Leuchtfarben, ohne Farbig/Dunkel.</summary>
+        public string Site => Style.Key + (Place != null && World != null ? ":" + World.Key : "") + (own ? A.ToString() + B : "");
         public string Key => Site + (Dark ? "+dunkel" : "");
         /// <summary>Schrift des Stils; null = die normale.</summary>
-        public FontFamily Font => Style.Key == "zwie" ? Serif : Skin?.Font;
-        public FontStyle Slant => Skin?.Slant ?? FontStyles.Normal;
+        public FontFamily Font => !Type ? null : Style.Key == "zwie" ? Serif : Skin?.Font;
+        public FontStyle Slant => Type ? Skin?.Slant ?? FontStyles.Normal : FontStyles.Normal;
+        public double FontScale => Type ? Skin?.FontScale ?? 1 : 1;
         static readonly FontFamily Serif = new FontFamily("Sitka Text, Georgia, Segoe UI");
     }
 
@@ -216,7 +224,7 @@ namespace DynamicIsland
         /// <summary>Ein Zeichen des Stils mit Kantenlänge s, linke obere Ecke bei x, y.</summary>
         public static void Glyph(DrawingContext dc, GameStyle style, int i, double x, double y, double s, Color c, double a, double width = 1.05)
         {
-            if (a < 0.02) return;
+            if (a < 0.02 || !GameLook.Signs) return;
             int n = style.Glyphs.Length;
             var g = G(style.Glyphs[((i % n) + n) % n]);
             dc.PushTransform(new MatrixTransform(s / 10, 0, 0, s / 10, x, y));
@@ -569,11 +577,13 @@ namespace DynamicIsland
         readonly Func<CornerRadius> corners;   // nur Kreise: Die Pille beschneidet ihren Inhalt selbst
         /// <summary>Ecken der Pille (nur für Formen aus Blöcken).</summary>
         public Func<CornerRadius> Own = () => new CornerRadius(18);
+        /// <summary>Eigener Stil dieses Kreises; null = der Stil der Island.</summary>
+        public GameLook Worn;
         public GameBack(GamePulse pulse, Func<CornerRadius> corners = null) { this.pulse = pulse; this.corners = corners; IsHitTestVisible = false; }
 
         protected override void OnRender(DrawingContext dc)
         {
-            var look = GameLook.Now;
+            var look = Worn ?? GameLook.Now;
             double w = ActualWidth, h = ActualHeight;
             if (look == null || w < 2 || h < 2) return;
             var c = (corners ?? Own)();
@@ -584,6 +594,7 @@ namespace DynamicIsland
             dc.Pop();
             if (pulse.Page <= 0) return;
             dc.PushOpacity(pulse.Page);
+            if (!GameLook.Scene) { dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, w, h)); dc.Pop(); return; }   // ohne Landschaft: schwarz wie ohne Stil
             double pw = Math.Max(w, pulse.PageW), ph = Math.Max(h, pulse.PageH);
             dc.PushTransform(new TranslateTransform((w - pw) / 2, h - ph));
             GameScenes.Draw(dc, pw, ph, look, GameArt.T);
@@ -602,11 +613,13 @@ namespace DynamicIsland
         readonly bool mini;
         /// <summary>Notch in einer Bildschirmecke: „left“ oder „right“, sonst „center“.</summary>
         public Func<string> Corner = () => "center";
+        /// <summary>Eigener Stil dieses Kreises; null = der Stil der Island.</summary>
+        public GameLook Worn;
         public GameEdge(GamePulse pulse, Func<CornerRadius> corners, bool mini) { this.pulse = pulse; this.corners = corners; this.mini = mini; IsHitTestVisible = false; }
 
         protected override void OnRender(DrawingContext dc)
         {
-            var look = GameLook.Now;
+            var look = Worn ?? GameLook.Now;
             double w = ActualWidth * 2, h = ActualHeight * 2;
             if (look == null || w < 4 || h < 4) return;
             var r = corners();
@@ -621,12 +634,15 @@ namespace DynamicIsland
     public sealed class GameGauge : FrameworkElement
     {
         readonly double size, thick;
+        readonly GameLook look = GameLook.Now;   // der Stil, für den der Inhalt gebaut wurde: Ein Kreis kann einen anderen haben als die Island
+        /// <summary>So weit reicht der Platz in der Mitte (Halbmesser): Zahl oder Symbol.</summary>
+        public double Inside => size / 2 - thick - 1;
         readonly bool drains;
         double fraction;
         bool paused;
         public GameGauge(double size, double thick, bool drains) { this.size = size; this.thick = thick; this.drains = drains; Width = size; Height = size; IsHitTestVisible = false; }
         public void Set(double fraction, bool paused) { this.fraction = fraction; this.paused = paused; InvalidateVisual(); }
-        protected override void OnRender(DrawingContext dc) { if (GameLook.Now is { } look) GameArt.Gauge(dc, look, size, thick, Math.Max(0, Math.Min(1, fraction)), paused, drains); }
+        protected override void OnRender(DrawingContext dc) { if (look != null) GameArt.Gauge(dc, look, size, thick, Math.Max(0, Math.Min(1, fraction)), paused, drains); }
     }
 
     /// <summary>Der Akku als fünf Herzen, in Vierteln gefüllt; beim Laden mit kleinem Blitz.</summary>

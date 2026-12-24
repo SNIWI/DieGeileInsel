@@ -31,6 +31,8 @@ namespace DynamicIsland
 
         public abstract FrameworkElement BuildCompact();
         public virtual FrameworkElement BuildExpanded() => BuildCompact();
+        /// <summary>Der Kreis warnt gerade (z. B. „Claude wartet“): Seine Farbe bleibt, auch wenn Grund und Symbol selbst ausgesucht sind.</summary>
+        public virtual bool RingWarns => false;
         public virtual FrameworkElement BuildMinimal() => Ui.Glyph("", 14);
 
         /// <summary>Lieber als kleiner Kreis neben der Island anzeigen statt in der Hauptpille (z. B. Claude).</summary>

@@ -200,7 +200,7 @@ namespace DynamicIsland
             if (page == "spotify") SaveSpotifyId();
             CancelHotkeyRecording();
             bool same = key == page;
-            if (!same) gameSub = null;
+            if (!same) { gameSub = null; ringSub = false; ringOne = null; }
             double offset = same ? content.VerticalOffset : 0;
             page = VisiblePages.Any(p => p.Key == key) ? key : "general";
             BuildNav();
@@ -3693,9 +3693,12 @@ namespace DynamicIsland
                 if (!openCats.Remove(cfg)) openCats.Add(cfg);
                 Later(BuildCatRows);
             }));
+            bool dressing = !showsPhoto && openCostumes.Contains(cfg);
+            if (!showsPhoto) photoButtons.Insert(1, CostumeButton(cfg, dressing));   // SetupKostuem.cs
             var pr = ButtonRow(photoButtons.ToArray());
             pr.Margin = new Thickness(0, 2, 0, 0);
             root.Children.Add(pr);
+            if (dressing) root.Children.Add(CostumePicker(cfg));
             if (open) root.Children.Add(CatCustomizer(cfg, showsPhoto));
             return root;
         }
@@ -3776,6 +3779,8 @@ namespace DynamicIsland
                 {
                     cfg.FurColor = cfg.EyeColor = cfg.Pattern = "";
                     cfg.Accessory = "none";
+                    cfg.Costume = "";
+                    cfg.CostumeDark = false;
                     cfg.Fluffy = false;
                     cfg.Size = 1;
                     cfg.Mood = "calm";

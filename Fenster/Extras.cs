@@ -174,7 +174,7 @@ namespace DynamicIsland
 
         bool ExtrasTest(string evt, NameValueCollection q)
         {
-            if (SeasonTest(evt, q) || HintsTest(evt, q) || RingHintTest(evt, q) || FreeTest(evt, q) || OfficeTest(evt, q) || GameTest(evt, q)) return true;   // Jahreszeiten.cs, Hinweise.cs, Kreise.cs, FreieTage.cs, Buero.cs, Spielstil.cs
+            if (SeasonTest(evt, q) || HintsTest(evt, q) || RingHintTest(evt, q) || FreeTest(evt, q) || OfficeTest(evt, q) || GameTest(evt, q) || RingLookTest(evt, q)) return true;   // Jahreszeiten.cs, Hinweise.cs, Kreise.cs, FreieTage.cs, Buero.cs, Spielstil.cs, Kreisstil.cs
             switch (evt)
             {
                 case "countdown":   // &demo=1 erfundene Liste (30 s, nie gespeichert), &pill=1|0, &today=1 Hinweis „Heute“

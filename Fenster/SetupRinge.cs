@@ -16,6 +16,7 @@ namespace DynamicIsland
         void BuildRings(StackPanel root)
         {
             void Again() => Later(() => ShowPage("rings"));
+            if (ringSub) { BuildRingLooks(root); return; }   // SetupKreisstil.cs
 
             root.Children.Add(Header("Ringe neben der Island"));
             var top = new StackPanel();
@@ -28,6 +29,7 @@ namespace DynamicIsland
             root.Children.Add(Footer("Läuft mehreres gleichzeitig, steht das Wichtigste in der Island, der Rest als kleine Ringe daneben. " +
                                      "Passt nicht alles, zeigt der letzte Ring zum Beispiel „+2“. Sitzt die Island in einer Ecke, stehen alle Ringe auf der freien Seite."));
 
+            RingLookSection(root);
             RingHintSection(root, Again);
 
             root.Children.Add(Header("Rangfolge"));

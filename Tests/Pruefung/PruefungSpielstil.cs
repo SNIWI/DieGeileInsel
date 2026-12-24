@@ -29,15 +29,11 @@ namespace DynamicIsland.Pruefung
             foreach (var k in new[] { "winter", "spring", "summer", "autumn" }) Ok("Stil geht vor: " + k, GameStyles.OwnsDeco(new DayTheme { Key = k }));
             foreach (var k in new[] { "nye", "halloween", "xmas", "eid", "hanukkah", "own" }) Ok("Fest geht vor: " + k, !GameStyles.OwnsDeco(new DayTheme { Key = k }));
 
-            // Kostüm je Katze
-            var wild = GameStyles.Find("wild");
-            Same("Erste Katze von selbst", "waechter", GameStyles.CostumeFor(wild, "", 0));
-            Same("Zweite Katze trägt etwas anderes", "wander", GameStyles.CostumeFor(wild, null, 1));
-            Same("Fünfte Katze fängt von vorn an", "waechter", GameStyles.CostumeFor(wild, "", 4));
-            Same("Ausgesucht: das dritte", "wald", GameStyles.CostumeFor(wild, "3", 0));
-            Same("Kein Kostüm", "", GameStyles.CostumeFor(wild, "0", 0));
-            Same("Wahl aus einem Stil mit mehr Kostümen", "priester", GameStyles.CostumeFor(GameStyles.Find("himmel"), "4", 0));
-            Same("Stil aus: kein Kostüm", "", GameStyles.CostumeFor(null, "1", 0));
+            // Kostüm je Katze: selbst ausgesucht, der Spiel-Stil hat damit nichts zu tun
+            Ok("Eine neue Katze trägt kein Kostüm", new CatConfig().Costume == "" && !new CatConfig().CostumeDark);
+            Same("Name des Kostüms", "Wolf Link", GameStyles.CostumeName("wolf"));
+            Ok("Leeres oder unbekanntes Kostüm = keins", GameStyles.StyleOfCostume("") == null && GameStyles.StyleOfCostume(null) == null && GameStyles.StyleOfCostume("gibt-es-nicht") == null && GameStyles.CostumeName("x") == "");
+            Same("Dreißig Kostüme zum Aussuchen", 30, keys.Count);
 
             // Herzen in Vierteln
             string H(int pct) => string.Join("", GameStyles.Hearts(pct));
@@ -55,11 +51,11 @@ namespace DynamicIsland.Pruefung
             // Einstellungen
             var s = new Settings();
             Ok("Anfangs ist keine Welt gewählt und nichts wechselt", s.GameWorld.Count == 0 && s.GameChange.Count == 0);
-            Ok("Anfangs ist der Stil aus", s.GameStyle == "" && !s.GameDark && s.GameCats && s.GameHearts && s.GameDeco == "dezent");
-            s.GameStyle = "zwie"; s.GameDark = true; s.GameWorld["zwie"] = "snowpeak"; s.GameWorld["mc"] = "nether"; s.GameChange["mc"] = "wetter"; s.Cats.Clear(); s.Cats.Add(new CatConfig { GameLook = "2" });
+            Ok("Anfangs ist der Stil aus", s.GameStyle == "" && !s.GameDark && s.GameHearts && s.GameDeco == "dezent");
+            s.GameStyle = "zwie"; s.GameDark = true; s.GameWorld["zwie"] = "snowpeak"; s.GameWorld["mc"] = "nether"; s.GameChange["mc"] = "wetter"; s.Cats.Clear(); s.Cats.Add(new CatConfig { Costume = "wolf", CostumeDark = true });
             s.Save();
             var r = Settings.Load();
-            Ok("Stil und Kostüm-Wahl kommen zurück", r.GameStyle == "zwie" && r.GameDark && r.Cats.Count == 1 && r.Cats[0].GameLook == "2");
+            Ok("Stil und Kostüm-Wahl kommen zurück", r.GameStyle == "zwie" && r.GameDark && r.Cats.Count == 1 && r.Cats[0].Costume == "wolf" && r.Cats[0].CostumeDark);
 
             Ok("Welt und Wechsel kommen je Stil zurück", r.GameWorld.Count == 2 && r.GameWorld["zwie"] == "snowpeak" && r.GameWorld["mc"] == "nether" && r.GameChange.Count == 1 && r.GameChange["mc"] == "wetter");
 
