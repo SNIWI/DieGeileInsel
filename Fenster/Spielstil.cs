@@ -36,9 +36,11 @@ namespace DynamicIsland
         {
             Settings.GameWorld.TryGetValue(style, out var wish);
             Settings.GameChange.TryGetValue(style, out var change);
-            return GameWorlds.Pick(style, wish, change, DateTime.Now, gameMoods ?? (Weather.HasData ? GameWorlds.Moods(Weather.Code, Weather.Temp, Weather.IsDay, DateTime.Now.Hour) : null));
+            return GameWorlds.Pick(style, wish, change, DateTime.Now, gameMoods ?? (GameWeather ? GameWorlds.Moods(Weather.Code, Weather.Temp, Weather.IsDay, DateTime.Now.Hour) : null));
         }
         string[] gameMoods;   // nur Test: Wetter vorgeben
+        /// <summary>Gibt es Wetter, nach dem sich die Welt richten kann? Ausgeschaltet wird es nicht mehr geladen, der letzte Stand zählt dann nicht.</summary>
+        internal bool GameWeather => Settings.WeatherEnabled && Weather.HasData;
 
         /// <summary>Stil aus den Einstellungen übernehmen; baut nur neu, wenn sich etwas geändert hat.</summary>
         public void ApplyGame()
@@ -47,6 +49,8 @@ namespace DynamicIsland
             var want = GameWanted;
             string key = want == null ? "" : want.Key + (Settings.GameHearts ? "+herz" : "") + (NotchOn ? "+notch" + NotchCornerSide : "");
             if (key == gameKey) return;
+            // Neue Welt erst nach dem Tippen: Der Neubau nähme das Eingabefeld weg. Eine offene Antwort holte sich dabei sogar den Fokus zurück
+            if ((typing || expandedAct is ReplyActivity) && game != null && want?.Style == game.Style) return;
             gameKey = key;
             game = GameLook.Now = want;
             GameLook.Hearts = want != null && Settings.GameHearts;
@@ -140,6 +144,8 @@ namespace DynamicIsland
         {
             Settings.Save();
             SeasonSecond();
+            RefreshCatsIfChanged();   // anderes Kostüm für eine einzelne Katze
+            if (gameDeco) seasonNext = GameStyles.NextMove(seasonNext, DateTime.Now, Settings.GameDeco);
         }
 
         // ---------------- Bewegung ----------------

@@ -648,7 +648,7 @@ namespace DynamicIsland
                 };
                 row.MouseEnter += (o, e) => { if (pg.Key != page) row.Background = Ui.Br(Colors.White, 20); };
                 row.MouseLeave += (o, e) => { if (pg.Key != page) row.Background = Brushes.Transparent; };
-                row.MouseLeftButtonUp += (o, e) => ShowPage(pg.Key);
+                row.MouseLeftButtonUp += (o, e) => NavTo(pg.Key);
                 nav.Children.Add(row);
             }
         }

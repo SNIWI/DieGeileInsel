@@ -187,6 +187,16 @@ namespace DynamicIsland.Pruefung
             Same("Wetter: heiß und klar", "hot clear", string.Join(" ", GameWorlds.Moods(0, 31, true, 14)));
             Same("Wetter: Sommerabend", "evening clear", string.Join(" ", GameWorlds.Moods(1, 22, true, 20)));
             Same("Wetter: Nebel", "fog cloud", string.Join(" ", GameWorlds.Moods(45, 6, true, 8)));
+            Same("Wetter: Winterabend, es ist schon dunkel", "evening night clear", string.Join(" ", GameWorlds.Moods(0, 4, false, 18)));
+            Same("Wetter: Winternacht", "night clear", string.Join(" ", GameWorlds.Moods(0, 4, false, 20)));
+            Same("Wetter: früher Morgen ist kein Abend", "night clear", string.Join(" ", GameWorlds.Moods(0, 4, false, 6)));
+            string Dark(string style, int hour) => GameWorlds.Pick(style, null, "wetter", one, GameWorlds.Moods(0, 4, false, hour))?.Key;
+            Same("Winterabend: Link’s Awakening zeigt Mabe Village", "mabe", Dark("la", 18));
+            Same("Winterabend: Skyward Sword zeigt Eldin Volcano", "eldin", Dark("ss", 18));
+            Same("Winterabend ohne Abendwelt: Minecraft zeigt schon The End", "end", Dark("mc", 18));
+            Same("Winternacht: Link’s Awakening zeigt Mysterious Forest", "forest", Dark("la", 22));
+            Same("Mehr Deko: nächste Bewegung rückt vor", one.AddMinutes(2), GameStyles.NextMove(one.AddMinutes(9), one, "viel"));
+            Same("Weniger Deko: nächste Bewegung bleibt", one.AddMinutes(1), GameStyles.NextMove(one.AddMinutes(1), one, "dezent"));
         }
     }
 }

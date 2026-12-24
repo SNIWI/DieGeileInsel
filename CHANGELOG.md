@@ -14,6 +14,7 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 - **„Alle Animationen abspielen“ zeigt die Spiel-Stile zuerst.** Danach ist dein eigener Stil wieder da.
 
 ### Behoben
+- **Text bleibt beim Tippen erhalten:** Baut die Island eine Seite neu auf, behält das Terminal den angefangenen Befehl, und beim Antworten bleibt die Schreibmarke am Ende. Die Welt eines Spiel-Stils wechselt erst, wenn du fertig getippt hast.
 - **Ladekabel schnell ein- und ausgesteckt:** Der Hinweis zeigt rechts jetzt sofort das richtige Akku-Bild statt des alten.
 - **Kreise werden nicht mehr abgeschnitten.** Gehen viele Kreise gleichzeitig auf, bleibt jeder ganz auf dem Bildschirm: Was rechts nicht mehr passt, steht links, und Hinweise ohne Platz leuchten klein und gehen auf, sobald einer schließt. Wichtiges und der Kreis unter der Maus gehen vor.
 - **Die Island bleibt fest stehen.** Wegen der Kreise rückt sie nicht mehr zur Seite, und sie zuckt auch nicht mehr, während ein Kreis auf- oder zugeht.

@@ -144,8 +144,9 @@ namespace DynamicIsland
             else if (code >= 71 && code <= 77 || code == 85 || code == 86) o.Add("snow");
             else if (code >= 51) o.Add("rain");
             else if (code == 45 || code == 48) o.Add("fog");
+            // Abend: ab 18 Uhr, solange es hell ist, und im Winter von der Dämmerung bis 20 Uhr (hat ein Stil keine Abendwelt, gilt dann schon die Nacht)
+            if (day ? hour >= 18 : hour >= 15 && hour < 20) o.Add("evening");
             if (!day) o.Add("night");
-            else if (hour >= 18) o.Add("evening");
             if (day && temp >= 27 && code < 51) o.Add("hot");
             o.Add(code >= 3 ? "cloud" : "clear");
             return o.ToArray();

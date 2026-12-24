@@ -98,6 +98,13 @@ namespace DynamicIsland
             Dispatcher.BeginInvoke(new Action(() => content.ScrollToVerticalOffset(to)), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
+        /// <summary>Klick in der Seitenleiste: Aus den Welten eines Stils geht es zurück zur Übersicht.</summary>
+        void NavTo(string key)
+        {
+            if (key == "game" && page == key && gameSub != null) ShowGame(null);
+            else ShowPage(key);
+        }
+
         void BuildWorlds(StackPanel root, GameStyle g, Action again)
         {
             var back = Ui.Text("‹ Spiel-Stile", 14.5, BlueBrush, true);
@@ -142,7 +149,7 @@ namespace DynamicIsland
             root.Children.Add(Rows(change));
             string one = g.Key == "mc" ? "Das gewählte Biom bleibt." : "Die gewählte Welt bleibt.";
             root.Children.Add(Footer((mode == "tag" ? "Jeden Tag " + (g.Key == "mc" ? "ein anderes Biom" : "eine andere Welt") + ", der Reihe nach."
-                                     : mode == "wetter" ? GameWorlds.Hint(g.Key) + (host.Weather?.HasData == true ? "" : " Dafür muss das Wetter an sein.") : one) +
+                                     : mode == "wetter" ? GameWorlds.Hint(g.Key) + (host.GameWeather ? "" : " Dafür muss das Wetter an sein.") : one) +
                                      " Farben, Deko, Landschaft und die beiden Farben im Dark Mode gehören zur Welt, Kostüme und Zeichen bleiben die des Spiels."));
         }
 

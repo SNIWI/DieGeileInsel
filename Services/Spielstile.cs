@@ -390,5 +390,11 @@ namespace DynamicIsland
         public static double Strength(string amount) => amount switch { "viel" => 1.8, "normal" => 1.0, _ => 0.5 };
         /// <summary>So viele Minuten ist Ruhe, dann bewegt sich 20 Sekunden lang etwas.</summary>
         public static int RestMinutes(string amount) => amount switch { "viel" => 2, "normal" => 5, _ => 10 };
+        /// <summary>Menge umgestellt: Die geplante nächste Bewegung kommt höchstens eine neue Pause später, nicht erst nach der alten.</summary>
+        public static DateTime NextMove(DateTime planned, DateTime now, string amount)
+        {
+            var soon = now.AddMinutes(RestMinutes(amount));
+            return planned < soon ? planned : soon;
+        }
     }
 }

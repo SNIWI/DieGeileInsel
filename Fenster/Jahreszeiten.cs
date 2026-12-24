@@ -65,8 +65,9 @@ namespace DynamicIsland
             OwnDayTick();
 
             var th = IntroRunning ? null : DateTime.Now < nyeUntil ? new DayTheme { Key = "nye", Look = "nye", Greeting = "Frohes neues Jahr!", Costume = "party:#FFD60A", Rank = 3 } : Feste.Current(Settings);
-            string costume = GameCats(Settings.SeasonCats && th != null ? th.Costume : "");
+            string feast = Settings.SeasonCats && th != null ? th.Costume : "";
             th = GameTheme(th);   // Spiel-Stil, wenn kein Fest ist (Spielstil.cs)
+            string costume = GameCats(feast);   // erst danach: richtet sich nach dem neuen Stil
             seasonTheme = th;
 
             if (costume != seasonCostume) { seasonCostume = costume; RefreshCatsIfChanged(); }
