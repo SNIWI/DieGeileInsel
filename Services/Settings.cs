@@ -505,6 +505,18 @@ namespace DynamicIsland
         public bool SeasonCats { get; set; } = true;
         /// <summary>Das Claude-Büro schmückt sich im Winter, an Weihnachten, Silvester und Halloween.</summary>
         public bool SeasonOffice { get; set; } = true;
+        /// <summary>Spiel-Stil der Island („himmel“, „wild“, „zwie“, leer = aus) und ob er im Dark Mode läuft (Services/Spielstile.cs).</summary>
+        public string GameStyle { get; set; } = "";
+        public bool GameDark { get; set; } = false;
+        /// <summary>Welt je Spiel-Stil (Stil → Welt aus Services/Spielwelten.cs) und wie sie wechselt („fest“, „tag“, „wetter“); fehlt etwas, gilt die erste Welt und „fest“.</summary>
+        public Dictionary<string, string> GameWorld { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> GameChange { get; set; } = new Dictionary<string, string>();
+        /// <summary>Katzen tragen die Kostüme des Spiels (das eigene Zubehör bleibt gespeichert).</summary>
+        public bool GameCats { get; set; } = true;
+        /// <summary>Den Akku als fünf Herzen zeigen, solange ein Spiel-Stil an ist.</summary>
+        public bool GameHearts { get; set; } = true;
+        /// <summary>Wie viel im Spiel-Stil fliegt: „dezent“, „normal“ oder „viel“.</summary>
+        public string GameDeco { get; set; } = "dezent";
         public bool FeastsChristian { get; set; } = true;
         public bool FeastsMuslim { get; set; } = false;
         public bool FeastsJewish { get; set; } = false;
@@ -871,6 +883,9 @@ namespace DynamicIsland
             s.CustomSchemes ??= new List<ColorScheme>();
             s.Countdowns ??= new List<CountdownItem>();
             s.SeasonsOff ??= new List<string>();
+            s.GameStyle ??= ""; s.GameDeco ??= "dezent";
+            s.GameWorld ??= new Dictionary<string, string>();
+            s.GameChange ??= new Dictionary<string, string>();
             s.OwnDays ??= new List<OwnDay>();
             s.OwnDays.RemoveAll(o => o == null);
             s.MuslimShift = Math.Max(-1, Math.Min(1, s.MuslimShift));

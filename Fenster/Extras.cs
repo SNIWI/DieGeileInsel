@@ -138,9 +138,9 @@ namespace DynamicIsland
         public void ApplyIslandRim()
         {
             BatteryIcon.ChargeColors = Schemes.Colors(Settings, Settings.ChargeScheme ?? "");
-            Ui.AccentColors = Schemes.Colors(Settings, Settings.AccentScheme ?? "");
+            Ui.AccentColors = game != null ? GameArt.Accent(game) : Schemes.Colors(Settings, Settings.AccentScheme ?? "");
             if (pillStackRef == null || pill == null) return;
-            var cols = Schemes.Colors(Settings, Settings.IslandRim ?? "");
+            var cols = game != null ? null : Schemes.Colors(Settings, Settings.IslandRim ?? "");   // der Spiel-Stil bringt seinen Rand mit
             string key = cols == null ? "" : string.Join(",", cols) + (NotchOn ? "n" : "");
             if (key == islandRimKey && (cols == null || islandRim != null && pillStackRef.Children.Contains(islandRim))) return;
             islandRimKey = key;
@@ -174,7 +174,7 @@ namespace DynamicIsland
 
         bool ExtrasTest(string evt, NameValueCollection q)
         {
-            if (SeasonTest(evt, q) || HintsTest(evt, q) || RingHintTest(evt, q) || FreeTest(evt, q) || OfficeTest(evt, q)) return true;   // Jahreszeiten.cs, Hinweise.cs, Kreise.cs, FreieTage.cs, Buero.cs
+            if (SeasonTest(evt, q) || HintsTest(evt, q) || RingHintTest(evt, q) || FreeTest(evt, q) || OfficeTest(evt, q) || GameTest(evt, q)) return true;   // Jahreszeiten.cs, Hinweise.cs, Kreise.cs, FreieTage.cs, Buero.cs, Spielstil.cs
             switch (evt)
             {
                 case "countdown":   // &demo=1 erfundene Liste (30 s, nie gespeichert), &pill=1|0, &today=1 Hinweis „Heute“

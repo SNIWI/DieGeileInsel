@@ -18,6 +18,7 @@ namespace DynamicIsland
         void FitWindow()
         {
             if (bigWindow || IntroRunning || !IsLoaded) { smallSince = DateTime.MinValue; return; }
+            FitWidth();   // RingPlatz.cs
             // Unterkante der Pille im Fenster (mit Skalierung und Verschiebung) – plus Platz für Schatten und Kreis
             double bottom = 0;
             try { bottom = pill.TranslatePoint(new Point(0, pill.ActualHeight), this).Y; } catch { }

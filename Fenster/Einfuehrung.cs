@@ -91,7 +91,7 @@ namespace DynamicIsland
             officeVersion = -1;
             foreach (var id in introHid) hidden.Remove(id);
             introHid.Clear();
-            Width = 1600;
+            Width = WantedW(MonRect.Width);
             Height = 580;
             currentKey = "";
             RePlace();

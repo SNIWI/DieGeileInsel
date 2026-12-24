@@ -29,9 +29,10 @@ namespace DynamicIsland
             public Color? TitleColor;
             public Func<FrameworkElement> Icon;
             public string GlowStyle;
-            public bool Light, Hop, Important, Closing, Lit;   // Lit: schon aufgetreten, beim Umzug in einen anderen Kreis nicht noch einmal
+            public bool Light, Hop, Important, Closing, Lit, Tight;   // Tight: kein Platz, leuchtet nur (RingPlatz.cs) · Lit: schon aufgetreten, beim Umzug in einen anderen Kreis nicht noch einmal
             public DateTime Start, OpenAt, Until, CloseEnd;
             public ClaudeState? State;
+            public double Wide; public string WideAs;   // gemessene Breite und für welchen Stil
         }
 
         readonly Dictionary<Activity, RingHint> ringHints = new Dictionary<Activity, RingHint>();
@@ -114,6 +115,7 @@ namespace DynamicIsland
             else if (kind == "download") { h.Glyph = "✓"; h.GlyphFont = Ui.TextFont; }
             // Symbol wie in der Island; ohne eigenes das Zeichen des Hinweises
             h.Icon = (a as SpotlightActivity)?.Icon ?? (look.Icon != null ? () => look.Icon(22) : () => Ui.Glyph(look.Glyph, 18, Ui.Br(look.Accent), look.GlyphFont ?? Ui.IconFont));
+            if (!RingCanOpen(h)) return false;   // so schmal ist der Bildschirm: dann zeigt ihn die Island
             double secs = RingRules.Seconds(a.ExpiresAt.HasValue ? (a.ExpiresAt.Value - now).TotalSeconds : 5, important);
             if (animTour != null && ringForced.Contains(owner)) secs = Math.Min(secs, 4);   // Vorführung: Wichtiges nicht in voller Länge
             h.OpenAt = now.AddMilliseconds(tucked ? TuckMs : 0);   // Island versteckt: erst herauskommen, dann aufgehen
@@ -143,6 +145,7 @@ namespace DynamicIsland
                 if (!activities.Contains(h.Owner) || expandedAct != null) { ReleaseRingHint(h); continue; }
                 if (h.Closing) { if (now >= h.CloseEnd) ReleaseRingHint(h); continue; }
                 bool over = h.Source.Finished || h.Owner is ClaudeActivity c && c.State != h.State;
+                if (!over && h.Tight && (now - h.Start).TotalSeconds < 40 && h.Until < now.AddSeconds(1)) { h.Until = now.AddSeconds(1); continue; }   // wartet noch auf Platz
                 if (!over && now < h.Until) continue;
                 if (!over && (snoozePick == h.Source || now < snoozeHoverTest || FaceOf(h.Owner)?.Over == true)) { h.Until = now.AddSeconds(1); continue; }   // Maus drauf hält ihn
                 h.Closing = true;
@@ -180,6 +183,7 @@ namespace DynamicIsland
         {
             var now = DateTime.Now;
             RingHint For(Activity a) => a != null && ringHints.TryGetValue(a, out var h) && !h.Closing && now >= h.OpenAt ? h : null;
+            ShareRingRoom();
             if (bubbleAct != null) bubbleFace.SetHint(For(bubbleAct));
             foreach (var v in ringViews.Values.ToList()) v.Face.SetHint(For(v.Face.Act));
             slotsR.Clear(); slotsR.AddRange(ringsRight);
@@ -251,6 +255,11 @@ namespace DynamicIsland
             double targetH = Size;
             bool gone = true, shown;
 
+            // Spiel-Stil: eigener Hintergrund und Rand (Spielstil.cs)
+            readonly GamePulse pulse = new GamePulse();
+            GameBack back;
+            GameEdge edge;
+
             public Activity Act { get; private set; }
             public RingHint Hint { get; private set; }
             public bool Over { get; private set; }
@@ -266,6 +275,33 @@ namespace DynamicIsland
                 motion = new ShapeMotion(host, body, Place, m => ((left ? m.Left : m.Right) / (Size + Gap) + 1) * Gap);
                 stage = new FxStage { Layer = fx, Shape = body, Fx = scale, Ring = true, Size = () => new Size(TargetWidth, targetH) };
                 body.SizeChanged += (s, e) => Round();
+                Dress();
+            }
+
+            // ---- Spiel-Stil ----
+            /// <summary>Hintergrund und Rand anlegen oder wegnehmen.</summary>
+            public void Dress()
+            {
+                if (!(content.Parent is Grid frame)) return;
+                if (back != null) { frame.Children.Remove(back); frame.Children.Remove(edge); back = null; edge = null; }
+                System.Windows.Documents.TextElement.SetFontStyle(content, host.game?.Slant ?? FontStyles.Normal);
+                if (host.game == null) return;
+                back = new GameBack(pulse, () => body.CornerRadius);
+                edge = new GameEdge(pulse, () => body.CornerRadius, true);
+                int at = frame.Children.IndexOf(content);
+                frame.Children.Insert(at, back);
+                frame.Children.Insert(at + 2, edge);
+            }
+
+            public void Beat(Action<GamePulse, GameBack, GameEdge> step) { if (!gone) step(pulse, back, edge); }
+            public void Redraw() { back?.InvalidateVisual(); edge?.InvalidateVisual(); }
+
+            void Pulse()
+            {
+                pulse.ActTo = Hint != null ? 1 : 0;
+                if (!pulse.Busy || host.game == null) return;
+                if (Hint != null && !Hint.Lit) host.GameMove(6);
+                host.GameWake();
             }
 
             // ---- Form ----
@@ -329,7 +365,6 @@ namespace DynamicIsland
                         if (shown) return;   // inzwischen wieder gezeigt
                         body.BeginAnimation(OpacityProperty, Move(0, 0, null));
                         motion.To(Size, Size, true, 0);
-                        host.SyncSpacerFor(900);
                         End(done);
                     };
                     drop.BeginAnimation(TranslateTransform.YProperty, fall);
@@ -378,6 +413,7 @@ namespace DynamicIsland
                     if (was) Resize(Size, Size, true);
                 }
                 if (same && Hint != null) return;   // der Hinweis bleibt, wie er ist
+                using var font = host.GameFont();
                 Put(same && mode == "wide" ? Wide() : Small(false), Change.None);
             }
 
@@ -396,6 +432,7 @@ namespace DynamicIsland
             public void Leave()
             {
                 Hint = null; Over = false; Act = null;
+                Pulse();
                 stage.Dim();
                 host.HoverZoom(zoom, false);
                 TargetWidth = targetH = Size;
@@ -404,15 +441,29 @@ namespace DynamicIsland
                 foreach (FrameworkElement el in content.Children) Fade(el, 0, FadeOutMs);
             }
 
-            string Style => Hint == null ? "" : host.Settings.RingHintStyle is "big" or "light" ? host.Settings.RingHintStyle : "wide";
+            string Style => Hint == null ? "" : Hint.Tight ? "light" : Wanted;
+            string Wanted => host.Settings.RingHintStyle is "big" or "light" ? host.Settings.RingHintStyle : "wide";
+
+            /// <summary>So breit wird der Kreis mit diesem Hinweis (einmal gemessen).</summary>
+            public double OpenWidth(RingHint h, bool over)
+            {
+                if (host.snoozePick == h.Source) return SnoozePickW;
+                string st = Wanted == "light" && over ? "wide" : Wanted;
+                if (st == "light") return Size;
+                using var font = host.GameFont();
+                if (h.WideAs != st) { HintView(h, st == "big", "", st == "big" ? BigH : Size, false, out h.Wide); h.WideAs = st; }
+                return over && host.CanSnooze(h.Source) ? Math.Min(MaxW, h.Wide + MoonW) : h.Wide;   // mit der Maus darauf kommt der Mond dazu
+            }
 
             void Apply()
             {
+                Pulse();
+                using var font = host.GameFont();
                 bool testOver = DateTime.Now < host.snoozeHoverTest;
-                string want = Act.BubbleHoverWidth > 0 && Over ? "wide" : "min";
+                string want = Act.BubbleHoverWidth > 0 && Over && Act.BubbleHoverWidth <= host.RoomOf(this) + 0.5 ? "wide" : "min";
                 if (Hint != null)
                 {
-                    string st = Style == "light" && (Over || testOver) ? "wide" : Style;
+                    string st = Style == "light" && !Hint.Tight && (Over || testOver) ? "wide" : Style;
                     string extra = st == "light" ? "" : host.snoozePick == Hint.Source ? "pick" : (Over || testOver) && host.CanSnooze(Hint.Source) ? "moon" : "";
                     want = "hint|" + st + "|" + extra + "|" + Hint.Start.Ticks;
                 }
@@ -440,7 +491,7 @@ namespace DynamicIsland
                 // nur der Mond kommt dazu oder geht: Der Text steht schon da und tritt nicht noch einmal auf
                 bool sameText = !fresh && was.Length > 2 && was[1] == part[1] && was[2] != "pick" && part[2] != "pick";
                 double h = part[1] == "big" ? BigH : Size, w = Size;
-                var el = light ? Lamp() : HintView(part[1] == "big", part[2], h, !sameText && !moved, out w);
+                var el = light ? Lamp() : HintView(Hint, part[1] == "big", part[2], h, !sameText && !moved, out w);
                 Put(el, sameText ? Change.Over : Change.Swap);
                 if (fresh && !light) host.SlideIn(el);
                 Resize(w, h, Ui.AlertMotion != "morph");   // wie die Island: „Tropfen“ federt, alles andere gleitet
@@ -526,7 +577,7 @@ namespace DynamicIsland
             }
 
             /// <summary>Derselbe Hinweis wie in der Island (SpotlightActivity.View): „Breit“ ist eine Zeile, „Groß“ hat zwei.</summary>
-            FrameworkElement HintView(bool big, string extra, double h, bool enter, out double width)
+            FrameworkElement HintView(RingHint Hint, bool big, string extra, double h, bool enter, out double width)
             {
                 if (extra == "pick")
                 {

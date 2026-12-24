@@ -37,6 +37,7 @@
 
 <p align="center">
   <a href="#auf-einen-blick">Auf einen Blick</a> ·
+  <a href="#spiel-stile">Spiel-Stile</a> ·
   <a href="#neu-in-26">Neu in 2.6</a> ·
   <a href="#animationen">Animationen</a> ·
   <a href="#funktionen">Funktionen</a> ·
@@ -60,6 +61,40 @@
 <td width="33%" valign="top"><img src="docs/bilder/icons/exe.svg" alt="" width="40"><br><b>Eine Datei</b><br>EXE laden und starten. Updates kommen auf Wunsch direkt in der Island.</td>
 </tr>
 </table>
+
+## Spiel-Stile
+
+> [!NOTE]
+> Die Spiel-Stile kommen mit 2.7 und sind noch nicht im Download (aktuell 2.6.0). Wer sie jetzt schon will, baut die Island [aus dem Quellcode](#loslegen). Vorerst nur unter Windows.
+
+23 Fan-Stile verwandeln Island, Ringe, Hinweise und die großen Seiten, jeder mit eigenem Rand, eigener Bewegung und passenden Katzenkostümen. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Spiel-Stile.
+
+<p align="center"><img src="docs/bilder/stil-twilight-princess.gif" alt="Spiel-Stil Twilight Princess: Twilight Realm, Snowpeak, Faron Woods und Dark Mode" width="100%"><br><sub><b>Twilight Princess</b> · goldene Ranken, beim Hinweis zerfällt die Island kurz in Quadrate; Katzen als Wolf Link und Midna</sub></p>
+
+<p align="center"><img src="docs/bilder/stil-breath-of-the-wild.gif" alt="Spiel-Stil Breath of the Wild: Hyrule Field, Zora’s Domain, Eldin, Korok Forest und Dark Mode" width="100%"><br><sub><b>Breath of the Wild</b> · Gras im Wind, der orange Rand wird beim Hinweis blau; Katzen als Guardian und Champion</sub></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/bilder/stil-spiele.gif" alt="Zwölf weitere Spiel-Stile nacheinander" width="100%"><br><sub><b>Weitere Spiele</b> · hier zwölf davon</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/stil-dark-mode.gif" alt="Sechs Stile in Farbe und im Dark Mode" width="100%"><br><sub><b>Dark Mode</b> · schwarz, die zwei Farben des Spiels und eigene Zeichen</sub></td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/bilder/stil-katzen.gif" alt="Zwölf Katzenkostüme" width="85%"><br><sub><b>Katzenkostüme</b> · 30 Stück, pro Katze wählbar oder ganz aus</sub></p>
+
+- **51 Welten und Biome** für elf Spiele, etwa The Nether, Gerudo Desert oder Clock Town: fest, jeden Tag eine andere oder passend zum Wetter
+- **Akku als Herzen**, Laternen, Blöcke oder ein anderes Zeichen des Spiels, abschaltbar
+- **Alle Stile:** Tears of the Kingdom, Breath of the Wild, Twilight Princess, Ocarina of Time, Majora’s Mask, The Wind Waker, Skyward Sword, A Link to the Past, Link’s Awakening, The Minish Cap, Minecraft, Hollow Knight, Ōkami, Persona 5, Journey, Splatoon, Cuphead, Cyberpunk 2077, Fallout, Celeste, Hades, Monument Valley, Animal Crossing
+
+<details>
+<summary><b>Alle 51 Welten ansehen</b></summary>
+<br>
+
+<p align="center"><img src="docs/bilder/stil-welten.png" alt="Alle 51 Welten der elf Spiele auf einen Blick" width="100%"></p>
+
+</details>
+
+<sub>Inoffizielle Fan-Stile. Alles ist selbst gezeichnet, ohne Logos, Bilder oder Schriften aus den Spielen. Namen und Marken gehören den jeweiligen Herstellern, die mit diesem Projekt nichts zu tun haben.</sub>
 
 ## Neu in 2.6
 
@@ -209,7 +244,7 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 <summary><b>Einführung beim ersten Start</b></summary>
 <br>
 
-<p align="center"><img src="docs/bilder/einfuehrung.gif" alt="Einführung" width="85%"><br><sub><b>Einführung</b> · 16 Kapitel, auch einzeln abspielbar</sub></p>
+<p align="center"><img src="docs/bilder/einfuehrung.gif" alt="Einführung" width="85%"><br><sub><b>Einführung</b> · 17 Kapitel, auch einzeln abspielbar</sub></p>
 
 </details>
 
@@ -230,6 +265,7 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 | **Fokus** | Hinweise für 25, 50 oder 90 Minuten zurückhalten, am Ende sehen, was verpasst wurde; pro App eine eigene Startseite |
 | **System** | CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf |
 | **Dateien** | auf die Island ziehen zum Ablegen, Teilen, Umwandeln (JPG, PNG, PDF, ZIP) oder per QR-Code aufs Handy, ohne Cloud |
+| **Spiel-Stile** | 23 Fan-Stile mit Dark Mode, 51 Welten und 30 Katzenkostümen · *2.7* |
 | **Aussehen** | Größe, Farben, eigene Farbverläufe, Animationen, Notch, Clean-Modus, Tastenkürzel, Katzen |
 | **Erweiterungen** | eigene Skripte über die lokale Schnittstelle und eigene Begleiter ([Anleitung](docs/ERWEITERUNGEN.md)) |
 

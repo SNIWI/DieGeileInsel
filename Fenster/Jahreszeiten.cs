@@ -32,7 +32,7 @@ namespace DynamicIsland
 
         /// <summary>Keine Bewegung: Vollbild, Fokus, Akku oder Windows-Animationen aus. Die Vorschau darf trotzdem.</summary>
         bool SeasonPaused => tucked || SeasonResting;
-        bool SeasonResting => Ui.ReduceMotion || seasonFull || !Feste.Faked && (FocusOn || Ui.SaveEnergy);
+        bool SeasonResting => Ui.ReduceMotion || seasonFull || !Feste.Faked && DateTime.Now >= gamePreview && (FocusOn || Ui.SaveEnergy);
         Rect seasonScreen = Rect.Empty;   // Bildschirm der Island, einmal pro Sekunde
         Rect seasonRest;   // Lage der Pille ohne das Wegfahren
 
@@ -47,7 +47,7 @@ namespace DynamicIsland
                 if (hovering != seasonHover)
                 {
                     seasonHover = hovering;
-                    if (hovering && !SeasonPaused && SeasonHour && expandedAct == null) seasonWin.Move(20);   // Maus auf der Island: kurz etwas los
+                    if (hovering && !SeasonPaused && SeasonHour && expandedAct == null) { seasonWin.Move(20); GameMove(20); }   // Maus auf der Island: kurz etwas los
                 }
                 SeasonFollow();
             }
@@ -65,9 +65,11 @@ namespace DynamicIsland
             OwnDayTick();
 
             var th = IntroRunning ? null : DateTime.Now < nyeUntil ? new DayTheme { Key = "nye", Look = "nye", Greeting = "Frohes neues Jahr!", Costume = "party:#FFD60A", Rank = 3 } : Feste.Current(Settings);
+            string feast = Settings.SeasonCats && th != null ? th.Costume : "";
+            th = GameTheme(th);   // Spiel-Stil, wenn kein Fest ist (Spielstil.cs)
+            string costume = GameCats(feast);   // erst danach: richtet sich nach dem neuen Stil
             seasonTheme = th;
 
-            string costume = Settings.SeasonCats && th != null ? th.Costume : "";
             if (costume != seasonCostume) { seasonCostume = costume; RefreshCatsIfChanged(); }
 
             if (th == null)
@@ -81,7 +83,8 @@ namespace DynamicIsland
                 if (!IsVisible) return;
                 seasonWin = new SeasonFxWindow(this) { AskIsland = SeasonFollow };
             }
-            seasonWin.SetTheme(th, SeasonStrengthFactor);
+            seasonWin.Layer.Game = gameDeco ? game : null;
+            seasonWin.SetTheme(th, gameDeco ? GameStyles.Strength(Settings.GameDeco) : SeasonStrengthFactor);
 
             // Feuerwerk: startet, sobald das Fenster da und die Island zu sehen ist (auch wenn der PC erst nach Mitternacht aufwacht)
             bool party = DateTime.Now < nyeUntil;
@@ -91,8 +94,9 @@ namespace DynamicIsland
             {
                 if (SeasonHour && DateTime.Now >= seasonNext)
                 {
-                    seasonNext = DateTime.Now.AddMinutes(10);
+                    seasonNext = DateTime.Now.AddMinutes(gameDeco ? GameStyles.RestMinutes(Settings.GameDeco) : 10);
                     seasonWin.Move(20);
+                    GameMove(20);
                 }
             }
             // Wochenlange Zeiten (Advent, Ramadan) grüßen nur, wenn sich etwas bewegt – sonst bliebe das Wetter weg
@@ -117,7 +121,7 @@ namespace DynamicIsland
                 Screen = seasonScreen,
                 Radius = (NotchOn ? pill.CornerRadius.BottomLeft : pill.CornerRadius.TopLeft) * k,
                 Notch = NotchOn,
-                LeftFree = RingsWidth(ringPanelL),
+                LeftFree = RingsWidth(ringPanelL), RightFree = GameRightFree,
                 // große Island, Hinweise darunter oder nur der schmale Strich: Deko weg, die Schneedecke bleibt
                 Deco = expandedAct == null && stackViews.Count == 0 && r.Width >= 100 && r.Height < 60 * Scale,
                 Busy = expandedAct != null || stackViews.Count > 0
@@ -139,7 +143,7 @@ namespace DynamicIsland
         /// <summary>Katze für neben die Island oder den Kratzbaum: mit dem Kostüm der Jahreszeit, das eigene Zubehör bleibt gespeichert.</summary>
         CatView SeasonCat(CatConfig cfg, double size)
         {
-            CatView.SeasonCostume = seasonCostume;
+            CatView.SeasonCostume = seasonCostume.StartsWith("game|") ? GameCostume(cfg) : seasonCostume;
             try { return new CatView(cfg, size); }
             finally { CatView.SeasonCostume = null; }
         }

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace DynamicIsland
 {
@@ -46,6 +48,43 @@ namespace DynamicIsland
             sub ??= "";
             int i = sub.IndexOf(" · Tippen", StringComparison.Ordinal);
             return (i >= 0 ? sub.Substring(0, i) : sub).Trim();
+        }
+    }
+
+    /// <summary>Platz neben der Island (ohne Oberfläche): Nichts darf über den Bildschirmrand ragen.</summary>
+    public static class RingFit
+    {
+        /// <summary>Luft zum Bildschirmrand auf jeder Seite.</summary>
+        public const double Margin = 8;
+
+        /// <summary>
+        /// So viele kleine Kreise passen auf eine Seite. room = Platz jetzt, calm = Platz, wenn die Island nichts Breites zeigt;
+        /// dann soll neben den kleinen Kreisen noch einer aufgehen können (reserve). Einer passt immer, wenn für ihn Platz ist.
+        /// </summary>
+        public static int Cap(double room, double calm, double pitch, double reserve)
+        {
+            int N(double w) => Math.Max(0, (int)Math.Floor((w + 0.01) / pitch));
+            return Math.Max(Math.Min(1, N(room)), Math.Min(N(room), N(calm - reserve)));
+        }
+
+        public readonly struct Need
+        {
+            public readonly double Extra; public readonly bool Hovered, Important, IsOpen; public readonly DateTime Start;
+            public Need(double extra, bool hovered, bool important, bool isOpen, DateTime start) { Extra = extra; Hovered = hovered; Important = important; IsOpen = isOpen; Start = start; }
+        }
+
+        /// <summary>Welche Hinweise aufgehen dürfen, wenn free Platz übrig ist. Extra = Mehrbreite gegenüber dem kleinen Kreis.</summary>
+        public static bool[] Open(double free, IReadOnlyList<Need> hints)
+        {
+            var open = new bool[hints.Count];
+            foreach (int i in Enumerable.Range(0, hints.Count).OrderByDescending(i => hints[i].Hovered).ThenByDescending(i => hints[i].Important)
+                                         .ThenByDescending(i => hints[i].IsOpen).ThenBy(i => hints[i].Start))
+            {
+                if (hints[i].Extra > free + 0.5) continue;
+                open[i] = true;
+                free -= Math.Max(0, hints[i].Extra);
+            }
+            return open;
         }
     }
 }

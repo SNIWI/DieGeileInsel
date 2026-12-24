@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+### Neu
+- **Spiel-Stile für Island und Katzen.** Dreiundzwanzig Fan-Stile, angelehnt an „Tears of the Kingdom“, „Breath of the Wild“, „Twilight Princess“, „Hollow Knight“, „Persona 5“, „Ōkami“, „Journey“, „Splatoon“, „Minecraft“, „The Wind Waker“, „Cuphead“, „Cyberpunk 2077“, „Fallout“, „Celeste“, „Hades“, „Monument Valley“, „Animal Crossing“, „Ocarina of Time“, „Majora’s Mask“, „Skyward Sword“, „A Link to the Past“, „Link’s Awakening“ und „The Minish Cap“: eigener Rand, eigene Kreise, Landschaften hinter den großen Seiten und eine passende Bewegung bei Hinweisen. Alles ist selbst gezeichnet und nicht von den Herstellern der Spiele. Zu finden unter Einstellungen › Persönlich › Spiel-Stile, am Anfang aus.
+- **Dark Mode für jeden Stil:** schwarzer Grund, nur die beiden Farben des Spiels und eigene Zeichen.
+- **Welten und Biome:** 51 Welten für „Minecraft“ und alle zehn Zelda-Stile, zum Beispiel The Nether, Cherry Grove, Gerudo Desert, Snowpeak, Kokiri Forest oder Clock Town. Jede ändert Farben, Deko, Teilchen und Landschaft. Du wählst sie im Untermenü des Stils, fest, jeden Tag eine andere oder passend zum Wetter.
+- **Dreißig Katzenkostüme**, darunter Guardian, Korok, Wolf Link, Midna, Skull Kid, Bunny Link und Miner. Pro Katze wählbar oder ganz abschaltbar.
+- **Akku als Herzen**, Laternen, Blöcke, Muscheln, Kronkorken oder ein anderes Zeichen des Spiels, solange ein Spiel-Stil an ist. Abschaltbar.
+- **Einführung mit neuem Kapitel „Spiel-Stile“** (jetzt 17 Kapitel): Twilight Princess und Breath of the Wild wechseln durch ihre Welten und in den Dark Mode, danach kurz weitere Spiele. Auch einzeln abspielbar.
+- **„Alle Animationen abspielen“ zeigt die Spiel-Stile zuerst.** Danach ist dein eigener Stil wieder da.
+
+### Behoben
+- **Text bleibt beim Tippen erhalten:** Baut die Island eine Seite neu auf, behält das Terminal den angefangenen Befehl, und beim Antworten bleibt die Schreibmarke am Ende. Die Welt eines Spiel-Stils wechselt erst, wenn du fertig getippt hast.
+- **Ladekabel schnell ein- und ausgesteckt:** Der Hinweis zeigt rechts jetzt sofort das richtige Akku-Bild statt des alten.
+- **Kreise werden nicht mehr abgeschnitten.** Gehen viele Kreise gleichzeitig auf, bleibt jeder ganz auf dem Bildschirm: Was rechts nicht mehr passt, steht links, und Hinweise ohne Platz leuchten klein und gehen auf, sobald einer schließt. Wichtiges und der Kreis unter der Maus gehen vor.
+- **Die Island bleibt fest stehen.** Wegen der Kreise rückt sie nicht mehr zur Seite, und sie zuckt auch nicht mehr, während ein Kreis auf- oder zugeht.
+
 ## [2.6.0] – 23.12.2026
 
 Diese Version gibt es für Windows (Tag `v2.6.0`). Linux, macOS und Android bleiben vorerst bei 2.5.0.

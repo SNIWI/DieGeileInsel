@@ -28,6 +28,7 @@ namespace DynamicIsland
         static readonly List<string> history = new List<string>();
         static string cwd;
         int histPos = -1;
+        string draft = "";   // angefangener Befehl: übersteht einen Neubau der Seite
         Process running;
         TextBox input;
         TextBlock output, shellChip, busy;
@@ -104,6 +105,7 @@ namespace DynamicIsland
             // Eingabe
             input = new TextBox
             {
+                Text = draft,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Foreground = Ui.White,
@@ -118,9 +120,17 @@ namespace DynamicIsland
             var ph = Ui.Text("Befehl eingeben …", 12, Ui.Dim, false);
             ph.IsHitTestVisible = false;
             ph.VerticalAlignment = VerticalAlignment.Center;
-            input.TextChanged += (s, e) => ph.Visibility = input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ph.Visibility = draft.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            input.TextChanged += (s, e) => { draft = input.Text; ph.Visibility = draft.Length == 0 ? Visibility.Visible : Visibility.Collapsed; };
             input.PreviewMouseLeftButtonDown += (s, e) => host.BeginTyping(input);
             input.PreviewKeyDown += OnKey;
+            input.Loaded += (s, e) =>
+            {
+                if (!host.IsTyping) return;
+                input.Focus();
+                Keyboard.Focus(input);
+                input.CaretIndex = input.Text.Length;
+            };
             var inner = new Grid();
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

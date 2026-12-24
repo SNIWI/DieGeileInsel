@@ -95,9 +95,12 @@ namespace DynamicIsland
                     if (p == null) continue;
                 }
                 double tx, ty;
-                if (side)
+                int dir = NotchCornerSide == "left" ? 1 : NotchCornerSide == "right" ? -1 : idx % 2 == 0 ? 1 : -1;
+                // daneben nur, solange es dort bis zum Bildschirmrand passt – sonst auf der anderen Seite, sonst darunter
+                bool Fits(int d) => (d > 0 ? startR + accR : startL + accL) + p.W <= pw / 2 + SideRoom(CornerOn ? false : d < 0, pw);
+                bool beside = side && (Fits(dir) || !CornerOn && Fits(dir = -dir));
+                if (beside)
                 {
-                    int dir = NotchCornerSide == "left" ? 1 : NotchCornerSide == "right" ? -1 : idx % 2 == 0 ? 1 : -1;
                     if (dir > 0) { tx = startR + accR + p.W / 2; accR += p.W + SideGap; }
                     else { tx = -(startL + accL + p.W / 2); accL += p.W + SideGap; }
                     ty = (ph - p.H) / 2;
@@ -117,11 +120,11 @@ namespace DynamicIsland
                     if (!stackShownAt.ContainsKey(a)) stackShownAt[a] = now;
                     alertCanvas.Children.Add(p.View);
                     // kommt aus der Island hervor: unten von oben, seitlich von der Island weg – klein und durchsichtig
-                    double fx = side ? tx - p.Dir * 22 : tx, fy = side ? ty : ty - 14;
+                    double fx = beside ? tx - p.Dir * 22 : tx, fy = beside ? ty : ty - 14;
                     p.X = new FluidSpring(fx, v => p.Move.X = v) { Response = 0.42, Damping = 0.78 };
                     p.Y = new FluidSpring(fy, v => p.Move.Y = v) { Response = 0.42, Damping = 0.78 };
                     p.Move.X = fx; p.Move.Y = fy;
-                    p.View.RenderTransformOrigin = side ? new Point(p.Dir > 0 ? 0 : 1, 0.5) : new Point(0.5, 0);
+                    p.View.RenderTransformOrigin = beside ? new Point(p.Dir > 0 ? 0 : 1, 0.5) : new Point(0.5, 0);
                     if (Ui.ReduceMotion) { p.X.Jump(tx); p.Y.Jump(ty); p.View.Opacity = 1; }
                     else
                     {
@@ -144,6 +147,7 @@ namespace DynamicIsland
         StackPill BuildStackPill(Activity a)
         {
             FrameworkElement content;
+            using var font = GameFont();
             try { content = a.BuildCompact(); }
             catch (Exception ex) { Program.Log(ex); return null; }
             if (content == null) return null;
@@ -156,7 +160,7 @@ namespace DynamicIsland
                 Background = Brushes.Black,
                 CornerRadius = new CornerRadius(Ui.Pro && h > 60 ? Ui.ProPanelRadius : Math.Min(h / 2, 30)),
                 ClipToBounds = true,
-                Child = content,
+                Child = GameWrap(content, new CornerRadius(Ui.Pro && h > 60 ? Ui.ProPanelRadius : Math.Min(h / 2, 30))),
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Opacity = 0.35, Color = Colors.Black }
             };
             var view = new Border

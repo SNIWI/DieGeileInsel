@@ -52,7 +52,7 @@ namespace DynamicIsland
         public override bool CanExpand => false;
         static string D => AlertLook.D;
         public override double CompactHeight => AlertLook.SpotHeight;
-        public override double CompactWidth => BaseWidth + ReserveRight;
+        public override double CompactWidth => BaseWidth * (GameLook.Now?.Is is "mc" or "fallout" ? 1.08 : 1) + ReserveRight;   // Schreibmaschinenschrift läuft breiter
         double BaseWidth
         {
             get
@@ -124,7 +124,7 @@ namespace DynamicIsland
             if (oneLine)
             {
                 // eine schlichte Zeile: Titel fett · Inhalt gedimmt
-                var line = new TextBlock { FontFamily = Ui.TextFont, FontSize = D == "minimal" ? 12.5 : 13, Foreground = Ui.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+                var line = new TextBlock { FontFamily = Ui.StyleFont ?? Ui.TextFont, FontSize = (D == "minimal" ? 12.5 : 13) * (Ui.StyleFont != null ? Ui.StyleScale : 1), Foreground = Ui.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
                 line.Inlines.Add(new System.Windows.Documents.Run(title) { FontWeight = FontWeights.SemiBold, Foreground = titleBrush });
                 if (sub.Length > 0) line.Inlines.Add(new System.Windows.Documents.Run((D == "minimal" ? " · " : "  ") + sub) { Foreground = Ui.Dim });
                 texts = line;

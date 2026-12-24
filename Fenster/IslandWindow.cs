@@ -216,7 +216,6 @@ namespace DynamicIsland
         {
             if (rowPanel == null || pill == null) return;
             string side = NotchCornerSide;
-            rowPanel.HorizontalAlignment = side == "left" ? HorizontalAlignment.Left : side == "right" ? HorizontalAlignment.Right : HorizontalAlignment.Center;
             rowPanel.FlowDirection = side == "right" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             // Inhalte immer links nach rechts (sonst stünden Texte und Symbole gespiegelt)
             foreach (var el in new FrameworkElement[] { pillStackRef, bubble, dotsPanel, catsPanel })
@@ -225,8 +224,7 @@ namespace DynamicIsland
             pill.RenderTransformOrigin = origin;
             if (pillStackRef != null)
                 foreach (var child in pillStackRef.Children.OfType<FrameworkElement>()) child.RenderTransformOrigin = origin;
-            if (side != "center") { catsSpacer.Width = 0; bubbleSpacer.Width = 0; ringEndSpacer.Width = 0; }
-            else { UpdateBubbleSpacer(); UpdateCatsSpacer(); }
+            rowPanel.InvalidateArrange();
             UpdateNudge(false);
         }
 
@@ -303,8 +301,6 @@ namespace DynamicIsland
         readonly TranslateTransform tuckIsland = new TranslateTransform(), tuckCats = new TranslateTransform();
         readonly Dictionary<string, GenericActivity> dlActs = new Dictionary<string, GenericActivity>();
         StackPanel catsPanel, islandPart;
-        Border catsSpacer;
-        Border bubbleSpacer;      // links, so breit wie Kreis + Punkte rechts → die Pille bleibt genau in der Mitte
         StackPanel dotsPanel;
         bool catsHover;
         DateTime lastInteraction = DateTime.Now;
@@ -419,10 +415,10 @@ namespace DynamicIsland
         void BuildVisuals()
         {
             rootGrid = new Grid();
-            var row = new StackPanel
+            var row = new SteadyRow   // RingPlatz.cs: hält die Island fest
             {
                 Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
+                Center = RowCenter,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, Settings.NotchMode ? 0 : 6, 0, 0),   // Notch-Modus: direkt am oberen Rand
                 RenderTransform = rowMove
@@ -529,8 +525,6 @@ namespace DynamicIsland
             dots.Cursor = Cursors.Hand;
             dots.MouseLeftButtonDown += (s, e) => e.Handled = true;
             dots.MouseLeftButtonUp += (s, e) => { e.Handled = true; ShowPrivacyApps(); };
-            dots.SizeChanged += (s, e) => UpdateBubbleSpacer();
-            bubble.SizeChanged += (s, e) => UpdateBubbleSpacer();
 
             // Pille, Kreis und Punkte fahren zusammen nach oben weg …
             islandPart = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, RenderTransform = tuckIsland };
@@ -548,12 +542,7 @@ namespace DynamicIsland
             islandPart.Children.Add(ringPanelR);
             islandPart.Children.Add(dots);
 
-            // … die Katzen sitzen rechts daneben. Links hält ein unsichtbarer Platzhalter
-            // gleicher Breite die Pille in der Mitte.
-            catsSpacer = new Border { Width = 0, IsHitTestVisible = false };
-            bubbleSpacer = new Border { Width = 0, IsHitTestVisible = false };
-            // Platzhalter nachziehen: bei Größenänderungen sofort, während Kreis-Animationen jedes Bild (SyncSpacerFor) –
-            // nicht dauerhaft, sonst rendert WPF ständig mit voller Bildrate
+            // … die Katzen sitzen rechts daneben.
             catsPanel = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -567,13 +556,13 @@ namespace DynamicIsland
                 catsHover = false;
                 if (expandedAct != null && !hovering) collapseTimer.Start();
             };
-            catsPanel.SizeChanged += (s, e) => UpdateCatsSpacer();
+            catsPanel.SizeChanged += (s, e) => { if (e.WidthChanged) Relayout(); };   // mehr oder weniger Platz für die Kreise
 
-            row.Children.Add(catsSpacer);
-            row.Children.Add(bubbleSpacer);
+            row.Island = islandPart;
+            row.RingsLeft = ringPanelL;
+            row.Pill = pillStack;
             row.Children.Add(islandPart);
             row.Children.Add(catsPanel);
-            row.Children.Add(ringEndSpacer);
             rootGrid.Children.Add(row);
             Content = rootGrid;
             ApplyScale();
@@ -1002,6 +991,7 @@ namespace DynamicIsland
                               .ToList();
             Activity primary = alert ?? live.FirstOrDefault(a => !ringHints.ContainsKey(a) && !ringLinger.ContainsKey(a) && (a.Id == pinnedId || LivePlaceOf(a) != "ring"));
             var rings = live.Where(a => a != primary && !IsPanel(a)).ToList();
+            ringPillW = primary != null ? primary.CompactWidth : hovering || Settings.IdlePill ? clock.CompactWidth : 124;
             SplitRings(rings);
             // „Claude ist fertig“: einfließen kann nur der Kreis direkt rechts – steht Claude woanders, verschwindet sein Ring einfach
             if (alert?.Id == "spotlight-claude" && !(ringsRight.FirstOrDefault() is ClaudeActivity) && rings.RemoveAll(a => a is ClaudeActivity c && c.State == ClaudeState.Done) > 0)
@@ -1069,6 +1059,7 @@ namespace DynamicIsland
             bool alertNow = show != null && show.IsAlert && !expanded;
             AnimateSize(w, h, (alertNow || alertShownBefore) && Ui.AlertMotion != "morph");   // Hinweise sanft hinein- und wieder hinausschieben
             alertShownBefore = alertNow;
+            GameLayout(show, alertNow, expanded);   // Spielstil.cs
             SyncRings(ringsRight.Skip(1), ringsLeft);
             rowWidth = ComputeRowWidth(w, secondary != null);
             PlaceCats();
@@ -1111,6 +1102,7 @@ namespace DynamicIsland
             FrameworkElement el = null;
             if (a != null)
             {
+                using var font = GameFont();   // Spielstil.cs
                 try { if (expanded) Ui.TextBoost = PageFontFor(a); el = expanded ? a.BuildExpanded() : a.BuildCompact(); }
                 catch (Exception ex) { Program.Log(ex); }
                 finally { Ui.TextBoost = 1; }
@@ -1373,30 +1365,8 @@ namespace DynamicIsland
         double ComputeRowWidth(double pillW, bool hasBubble)
         {
             double circle = hasBubble ? bubbleFace.TargetWidth + 8 : 0;
-            double right = circle + RingsTarget(false), left = RingsTarget(true);
-            return pillW + (Settings.IslandFixedCenter ? 2 * Math.Max(left, right) : left + right) + 30 + 2 * (catsSpacer?.Width ?? 0);
-        }
-
-        // ---- Platzhalter links nur während Kreis-Animationen jedes Bild nachführen ----
-        DateTime spacerSyncUntil;
-        bool spacerHooked;
-
-        void SyncSpacerFor(int ms)
-        {
-            var until = DateTime.Now.AddMilliseconds(ms);
-            if (until > spacerSyncUntil) spacerSyncUntil = until;
-            UpdateBubbleSpacer();
-            if (spacerHooked) return;
-            spacerHooked = true;
-            CompositionTarget.Rendering += SpacerFrame;
-        }
-
-        void SpacerFrame(object sender, EventArgs e)
-        {
-            UpdateBubbleSpacer();
-            if (DateTime.Now <= spacerSyncUntil) return;
-            CompositionTarget.Rendering -= SpacerFrame;
-            spacerHooked = false;
+            double right = circle + RingsTarget(false) + DotsWidth, left = RingsTarget(true);
+            return pillW + (Settings.IslandFixedCenter ? 2 * Math.Max(left, right) : left + right) + 30 + (CornerOn ? 0 : 2 * CatsWidth);
         }
 
         bool bubbleMerged;   // Kreis steckt gerade in der Island (nach „Claude ist fertig“)
@@ -1421,7 +1391,6 @@ namespace DynamicIsland
         {
             if (show == bubbleShown) return;
             bubbleShown = show;
-            SyncSpacerFor(900);   // Ein-/Ausblenden, Einfließen (bis 590 ms) und Herausfedern (620 ms)
             if (!show && merge && !Ui.ReduceMotion) { bubbleFace.Hand(true); MergeBubble(); return; }
             if (show && bubbleMerged && !Ui.ReduceMotion) { bubbleFace.Hand(false); EmergeBubble(); return; }
             bubbleMerged = false;
@@ -2143,11 +2112,8 @@ namespace DynamicIsland
 
         void UpdateNudge(bool animated)
         {
-            double sw = MonRect.Width;
             double sc = Scale;
-            double lim = CornerOn ? double.MaxValue : Math.Max(0, sw / 2 - rowWidth * sc / 2 - 8);   // Ecke: Reihe sitzt schon am Rand
-            double x = CornerOn ? 0 : Settings.PosX;
-            double n = Math.Max(-lim, Math.Min(lim, x)) - x; // in Bildschirm-Pixeln
+            double n = NudgeFor(targetW);   // in Bildschirm-Pixeln, wegen der Kreise nie (RingPlatz.cs)
             if (Math.Abs(n - nudgeTarget) < 0.5 && animated) return;
             nudgeTarget = n;
             if (animated)
@@ -2337,7 +2303,6 @@ namespace DynamicIsland
             catsPanel.Visibility = catViews.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             catPlaced = false;
             PlaceCats();
-            UpdateCatsSpacer();
         }
 
         bool catPlaced, catShown;
@@ -3064,7 +3029,9 @@ namespace DynamicIsland
                 using (var dc = dv.RenderOpen())
                 {
                     if (!clear) dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x58)), null, new Rect(0, 0, rootGrid.ActualWidth, rootGrid.ActualHeight));   // ?bg=none: durchsichtig (für Doku-Bilder)
-                    dc.DrawRectangle(new VisualBrush(rootGrid), null, new Rect(0, 0, rootGrid.ActualWidth, rootGrid.ActualHeight));
+                    // fester Ausschnitt: sonst zieht WPF den Inhalt auf die Bildgröße auseinander
+                    var all = new Rect(0, 0, rootGrid.ActualWidth, rootGrid.ActualHeight);
+                    dc.DrawRectangle(new VisualBrush(rootGrid) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = all }, null, all);
                 }
                 bmp.Render(dv);
                 var enc = new PngBitmapEncoder();
@@ -3879,7 +3846,7 @@ namespace DynamicIsland
 
         /// <summary>Die Schritte der Vorführung: Name, Dauer bis zum nächsten Schritt (s), was gezeigt wird.
         /// Läuft in der aktuellen Form (Island, Notch, Ecken-Notch) und mit den aktuellen Einstellungen.</summary>
-        List<(string Name, double Secs, Action Run)> AnimTourSteps() => new List<(string, double, Action)>
+        List<(string Name, double Secs, Action Run)> AnimTourSteps() => GameTourSteps().Concat(new List<(string, double, Action)>
         {
             ("Licht: Umlauf", 3.4, () => Glow(Ui.Accent, "orbit")),
             ("Licht: Schein", 2.0, () => Glow(Ui.Accent, "halo")),
@@ -3904,7 +3871,7 @@ namespace DynamicIsland
             ("Bildschirm verbunden", 4.5, () => ShowMonitorAlert(true)),
             ("Flugmodus", 4.5, () => ShowAirplaneAlert(true)),
             ("Bluetooth aus", 4.5, () => ShowBluetoothRadioAlert(false)),
-        }.Concat(RingTourSteps(false)).ToList();
+        }).Concat(RingTourSteps(false)).ToList();
 
         // ---- Test für den Clean-Modus (Einstellungen › Animationen › Stil) ----
         DispatcherTimer cleanDemo;
@@ -3970,7 +3937,10 @@ namespace DynamicIsland
                 lastActive = DateTime.Now;
                 if (tucked) SetTucked(false);
                 EndRingDemos();
+                var style = gameDemo;
+                gameDemo = null;
                 try { run(); } catch (Exception ex) { Program.Log(ex); }
+                GameTourDone(style);
                 AnimTourProgress?.Invoke(animTourStep, steps.Count, name);
                 // Mindestzeit, danach warten, bis Hinweis, Licht und Hüpfer wirklich fertig sind (höchstens 12 s länger) –
                 // sonst schieben sich die Schritte ineinander und brechen sich gegenseitig ab
@@ -4008,6 +3978,9 @@ namespace DynamicIsland
             if (animTour == null) return;
             animTour.Stop();
             animTour = null;
+            var style = gameDemo;
+            gameDemo = null;
+            GameTourDone(style);
             EndRingDemos();
             if (ringTour) TestApi("/test?event=free&off=1");   // „Morgen frei“ endet mit
             AnimTourProgress?.Invoke(0, AnimTourSteps().Count, null);
@@ -4764,32 +4737,6 @@ namespace DynamicIsland
                 d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
             }
             return false;
-        }
-
-        /// <summary>
-        /// Island fest in der Mitte: links ein unsichtbarer Platzhalter so breit wie rechts Kreis + Kamera-/Mikro-Punkte.
-        /// Sonst wird Pille + Kreis zusammen zentriert und die Pille rutscht bei jedem Kreis ~22 px nach links.
-        /// </summary>
-        void UpdateBubbleSpacer()
-        {
-            if (bubbleSpacer == null || bubble == null || dotsPanel == null) return;
-            double w = 0, end = 0;
-            if (Settings.IslandFixedCenter && !CornerOn)   // Ecken-Notch: nichts mittig halten
-            {
-                double bw = double.IsNaN(bubble.Width) ? bubble.ActualWidth : bubble.Width;
-                w = Math.Max(0, bw + bubble.Margin.Left + bubble.Margin.Right) + RingsWidth(ringPanelR) + dotsPanel.ActualWidth + dotsPanel.Margin.Left - RingsWidth(ringPanelL);
-                if (w < 0) { end = -w; w = 0; }   // links stehen mehr Ringe als rechts
-            }
-            if (Math.Abs(ringEndSpacer.Width - end) > 0.1) ringEndSpacer.Width = end;
-            if (Math.Abs(bubbleSpacer.Width - w) > 0.1) bubbleSpacer.Width = w;
-        }
-
-        void UpdateCatsSpacer()
-        {
-            double w = catViews.Count > 0 && !CornerOn ? catsPanel.ActualWidth + catsPanel.Margin.Left : 0;   // Ecken-Notch: kein Platzhalter
-            if (Math.Abs(catsSpacer.Width - w) < 0.5) return;
-            catsSpacer.Width = w;
-            Relayout();
         }
 
         void PetCat(CatView v)
@@ -6093,6 +6040,7 @@ namespace DynamicIsland
             }
             if (tickCount % 40 == 0 && Settings.MirrorNotifications) _ = Notifications.PollAsync();
             if (tickCount % 100 == 0 && Settings.MirrorNotifications && Notifications.WantsRetry) _ = Notifications.InitAsync();   // nach Fehler neu verbinden
+            using var font = GameFont();
             foreach (var a in activities.ToArray())
             {
                 // die offene Seite baut Teile ggf. neu auf – mit ihrer Schriftgröße
@@ -6804,7 +6752,8 @@ namespace DynamicIsland
                 SideToast.Show(content, place == "right", MonRect);
                 return;
             }
-            Alert("power", 3.5, g =>
+            bool open = activities.Any(a => a.Id == "power");
+            var hint = Alert("power", 3.5, g =>
             {
                 g.Glyph = "";
                 g.Accent = charging ? color : Ui.Gray;
@@ -6812,7 +6761,7 @@ namespace DynamicIsland
                 // Lade- bzw. Restzeit kommt von Windows oft erst ein paar Sekunden nach dem Einstecken – live nachtragen
                 g.Ticker = a => a.LeftText = ChargeLabel(charging, pct);
                 g.TapAction = () => { ShowBattery(); return true; };
-                g.CompactW = 280;
+                g.CompactW = GameLook.Hearts && GameLook.Now != null ? 320 : 280;   // fünf Herzen sind breiter als das Akku-Bild
                 g.RightFactory = () =>
                 {
                     var b = new BatteryIcon();
@@ -6820,6 +6769,7 @@ namespace DynamicIsland
                     return Ui.HStack(7, Ui.Text($"{pct} %", 13.5, charging ? Ui.Br(color) : Ui.White, true, true), b);
                 };
             });
+            if (open) Rebuild(hint);   // schnell ein- und wieder ausgesteckt: auch das Akku-Bild rechts erneuern
         }
 
         /// <summary>„Lädt · voll in 45 min“ / „Akku · noch 3:20 h“ – ohne bekannte Zeit nur „Lädt“ bzw. „Akkubetrieb“.</summary>
@@ -7709,7 +7659,7 @@ namespace DynamicIsland
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
             RefreshCatsIfChanged();   // nicht bei jeder Einstellung neu aufbauen (weckte die Katzen und ließ eine hüpfen)
             if (!Settings.ClaudeEnabled) Claude.Clear();   // Claude aus: laufende Kreise sofort weg statt einzufrieren
-            UpdateBubbleSpacer();
+            rowPanel?.InvalidateArrange();   // „Island bleibt genau in der Mitte“
             pageCache.Clear();   // Größe/Seiten können sich geändert haben
             lastActive = DateTime.Now;
             currentKey = "";

@@ -74,7 +74,7 @@ namespace DynamicIsland
             bigWindow = on;
             if (IntroRunning) return;   // die Einführung kümmert sich selbst um die Fenstergröße
             var r = MonRect;
-            Width = on ? Math.Max(1600, Math.Ceiling(r.Width)) : 1600;
+            Width = on ? Math.Max(1600, Math.Ceiling(r.Width)) : WantedW(r.Width);
             Height = on ? Math.Max(580, Math.Ceiling(r.Height)) : 580;
             RePlace();
         }

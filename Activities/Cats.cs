@@ -32,6 +32,8 @@ namespace DynamicIsland
         public double Size { get; set; } = 1;
         /// <summary>playful = verspielt, calm = ruhig, sleepy = verschlafen</summary>
         public string Mood { get; set; } = "calm";
+        /// <summary>Kostüm im Spiel-Stil: leer = von selbst, „0“ = keins, „1“, „2“ … ein bestimmtes (Services/Spielstile.cs).</summary>
+        public string GameLook { get; set; } = "";
         /// <summary>Eigener Begleiter aus einem Paket (statt gezeichneter Katze) – wird nicht gespeichert.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public Companion Companion { get; set; }
     }
@@ -370,6 +372,7 @@ namespace DynamicIsland
             tail.Children.Add(Stroke(TailPath, lineB, 4.4));
             tail.Children.Add(Stroke(TailPath, tailB, 3));
             Put(tail);
+            GameCostume("back");
 
             // Körper mit Muster
             Put(new Ellipse { Width = 16, Height = 15, Fill = furB, Stroke = lineB, StrokeThickness = 0.8 }, 7, 14);
@@ -385,6 +388,7 @@ namespace DynamicIsland
             Put(bodyMarks);
             Put(new Ellipse { Width = 4.6, Height = 3, Fill = pawB, Stroke = lineB, StrokeThickness = 0.6, RenderTransform = pawL }, 9.6, 26.3);
             Put(new Ellipse { Width = 4.6, Height = 3, Fill = pawB, Stroke = lineB, StrokeThickness = 0.6, RenderTransform = pawR }, 15.8, 26.3);
+            GameCostume("mid");
 
             // Flauschig: Fellbüschel an den Wangen und an der Brust
             if (Config.Fluffy)
@@ -513,8 +517,19 @@ namespace DynamicIsland
         }
 
         /// <summary>Zubehör obendrauf: Halsband, Schleife, Hut, Krone, Brille …</summary>
+        /// <summary>Kostüm aus einem Spiel-Stil („game:wolf:1“, 1 = Dark Mode); gezeichnet in Kostueme.cs.</summary>
+        void GameCostume(string part)
+        {
+            if (SeasonCostume?.StartsWith("game:") != true) return;
+            var p = SeasonCostume.Split(':');
+            var layer = new Canvas { IsHitTestVisible = false };
+            CatCostumes.Draw(p[1], part, layer, p[2] == "1" ? GameStyles.StyleOfCostume(p[1]) : null);
+            if (layer.Children.Count > 0) Put(layer);
+        }
+
         void BuildAccessory(string season = null)
         {
+            if (season?.StartsWith("game:") == true) { GameCostume("front"); return; }
             var key = Config.Accessory ?? "none";
             var color = Config.AccessoryColor;
             if (!string.IsNullOrEmpty(season)) { var part = season.Split(':'); key = part[0]; color = part[1]; }
