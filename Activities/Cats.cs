@@ -32,8 +32,10 @@ namespace DynamicIsland
         public double Size { get; set; } = 1;
         /// <summary>playful = verspielt, calm = ruhig, sleepy = verschlafen</summary>
         public string Mood { get; set; } = "calm";
-        /// <summary>Kostüm im Spiel-Stil: leer = von selbst, „0“ = keins, „1“, „2“ … ein bestimmtes (Services/Spielstile.cs).</summary>
-        public string GameLook { get; set; } = "";
+        /// <summary>Selbst ausgesuchtes Kostüm aus einem Spiel („wolf“, „waechter“ …, leer = keins). Unabhängig vom Spiel-Stil der Island (Services/Spielstile.cs).</summary>
+        public string Costume { get; set; } = "";
+        /// <summary>Das Kostüm in den beiden Dark-Mode-Farben seines Spiels zeichnen.</summary>
+        public bool CostumeDark { get; set; }
         /// <summary>Eigener Begleiter aus einem Paket (statt gezeichneter Katze) – wird nicht gespeichert.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public Companion Companion { get; set; }
     }
@@ -264,6 +266,8 @@ namespace DynamicIsland
 
         /// <summary>Kostüm der Jahreszeit („santa:#E0303A“) für die nächste gezeichnete Katze; setzt nur die Island (Jahreszeiten.cs).</summary>
         public static string SeasonCostume;
+        /// <summary>Spiel, aus dem das selbst ausgesuchte Kostüm kommt; null = keins (auch bei eigenem Foto).</summary>
+        readonly GameStyle costumeOf;
 
         public CatView(CatConfig cfg, double size = 30)
         {
@@ -293,6 +297,7 @@ namespace DynamicIsland
             {
                 var breed = CatStyle.Resolve(Config);
                 var photo = Config.UsePhoto ? CatStyle.LoadPhoto(Config.PhotoPath) : null;
+                costumeOf = photo == null ? GameStyles.StyleOfCostume(Config.Costume) : null;
                 if (photo != null) BuildPhoto(breed, photo);
                 else { BuildDrawn(breed); BuildCurled(breed); }
                 BuildAccessory(photo == null ? SeasonCostume : null);   // eigene Fotos bleiben, wie sie sind
@@ -516,20 +521,19 @@ namespace DynamicIsland
             curled = c;
         }
 
-        /// <summary>Zubehör obendrauf: Halsband, Schleife, Hut, Krone, Brille …</summary>
-        /// <summary>Kostüm aus einem Spiel-Stil („game:wolf:1“, 1 = Dark Mode); gezeichnet in Kostueme.cs.</summary>
+        /// <summary>Ein Teil des selbst ausgesuchten Kostüms; gezeichnet in Kostueme.cs.</summary>
         void GameCostume(string part)
         {
-            if (SeasonCostume?.StartsWith("game:") != true) return;
-            var p = SeasonCostume.Split(':');
+            if (costumeOf == null) return;
             var layer = new Canvas { IsHitTestVisible = false };
-            CatCostumes.Draw(p[1], part, layer, p[2] == "1" ? GameStyles.StyleOfCostume(p[1]) : null);
+            CatCostumes.Draw(Config.Costume, part, layer, Config.CostumeDark ? costumeOf : null);
             if (layer.Children.Count > 0) Put(layer);
         }
 
+        /// <summary>Zubehör obendrauf: Halsband, Schleife, Hut, Krone, Brille … Ein ausgesuchtes Kostüm geht vor, auch an Festen.</summary>
         void BuildAccessory(string season = null)
         {
-            if (season?.StartsWith("game:") == true) { GameCostume("front"); return; }
+            if (costumeOf != null) { GameCostume("front"); return; }
             var key = Config.Accessory ?? "none";
             var color = Config.AccessoryColor;
             if (!string.IsNullOrEmpty(season)) { var part = season.Split(':'); key = part[0]; color = part[1]; }

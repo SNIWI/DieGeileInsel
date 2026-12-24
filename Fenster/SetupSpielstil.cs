@@ -34,7 +34,7 @@ namespace DynamicIsland
             root.Children.Add(Footer((now == null ? "" : now.Title + ": " + now.Text + " ") +
                                      "Island, Kreise, Hinweise und die großen Seiten bekommen das Aussehen des Spiels. " +
                                      "Deine eigenen Farben kommen zurück, sobald der Stil aus ist."));
-            if (now == null) return;
+            if (now == null) { BuildGameCats(root); return; }
 
             // ---- Aussehen ----
             root.Children.Add(Header("Aussehen"));
@@ -47,39 +47,45 @@ namespace DynamicIsland
                 look.Children.Add(Divider());
             }
             look.Children.Add(SegmentRow("Farben", new[] { "Normal", "Dark Mode" }, s.GameDark ? 1 : 0, i => { s.GameDark = i == 1; host.GameChanged(); Again(); }));
+            if (s.GameDark)
+            {
+                var (a, b) = RingStyles.Inks(s, now.Key);
+                void Ink(int which, string hex) { RingStyles.SetInk(s, now.Key, which, hex); host.GameChanged(); Again(); }
+                look.Children.Add(Divider());
+                look.Children.Add(PaintRow("Leuchtfarbe 1", "Vom Spiel", a, false, v => Ink(0, v), RingColors.Skip(2)));   // SetupKreisstil.cs
+                look.Children.Add(Divider());
+                look.Children.Add(PaintRow("Leuchtfarbe 2", "Vom Spiel", b, false, v => Ink(1, v), RingColors.Skip(2)));
+            }
             look.Children.Add(Divider());
             look.Children.Add(SegmentRow("Deko", new[] { "Dezent", "Normal", "Viel" }, Math.Max(0, Array.IndexOf(GameStyles.Amounts, s.GameDeco)), i => { s.GameDeco = GameStyles.Amounts[i]; host.GameChanged(); }));
             look.Children.Add(Divider());
             look.Children.Add(ToggleRow("Akku als " + now.Battery, s.GameHearts, v => { s.GameHearts = v; host.GameChanged(); }, out _));
             look.Children.Add(Divider());
+            look.Children.Add(ToggleRow("Landschaft auf den großen Seiten", s.GameScene, v => { s.GameScene = v; host.GameChanged(); }, out _));
+            look.Children.Add(Divider());
+            look.Children.Add(ToggleRow("Schrift des Spiels", s.GameFont, v => { s.GameFont = v; host.GameChanged(); }, out _));
+            look.Children.Add(Divider());
+            look.Children.Add(ToggleRow("Zeichen im Hintergrund", s.GameSigns, v => { s.GameSigns = v; host.GameChanged(); }, out _));
+            look.Children.Add(Divider());
             look.Children.Add(ButtonRow(
                 SmallButton("Vorschau", () => host.TestApi("/test?event=game&move=20")),
                 SmallButton("Vorschau: Hinweis", () => host.TestApi("/test?event=game&move=8&alert=1"))));
             root.Children.Add(Rows(look));
-            root.Children.Add(Footer($"Der Dark Mode ist schwarz und nimmt nur die beiden Farben des Spiels, dazu Schriftzeichen im Hintergrund. " +
+            root.Children.Add(Footer($"Der Dark Mode ist schwarz und nimmt nur die beiden Farben des Spiels, dazu Schriftzeichen im Hintergrund. Beide Leuchtfarben kannst du ändern. " +
                                      $"Bei „Dezent“ bewegt sich alle {GameStyles.RestMinutes("dezent")} Minuten etwas, bei „Normal“ alle {GameStyles.RestMinutes("normal")}, bei „Viel“ alle {GameStyles.RestMinutes("viel")}, " +
                                      "dazu bei Hinweisen und wenn du mit der Maus auf die Island gehst. Pause bei Vollbild, im Fokus und im Akkubetrieb. " +
-                                     "An Feiertagen und eigenen Tagen gehen deren Deko und Kostüme vor."));
+                                     "An Feiertagen und eigenen Tagen geht deren Deko vor."));
+            BuildGameCats(root);
+        }
 
-            // ---- Katzen ----
+        /// <summary>Der Stil ändert die Katzen nicht: nur der Weg zu ihren Kostümen (SetupKostuem.cs).</summary>
+        void BuildGameCats(StackPanel root)
+        {
+            root.Children.Add(Header("Kreise"));
+            root.Children.Add(Rows(SeasonRow("Stil und Farben der Kreise", "Wie die Island oder ganz eigene, auch pro Kreis", 16, SmallButton("Anpassen ›", () => ShowRingLooks()))));
             root.Children.Add(Header("Katzen"));
-            var cats = new StackPanel();
-            cats.Children.Add(ToggleRow("Katzen verkleiden sich mit", s.GameCats, v => { s.GameCats = v; host.GameChanged(); Again(); }, out _));
-            if (s.GameCats)
-            {
-                var options = new[] { ("", "Von selbst"), ("0", "Kein Kostüm") }.Concat(now.Costumes.Select((c, i) => ((i + 1).ToString(), c.Name))).ToArray();
-                for (int i = 0; i < s.Cats.Count; i++)
-                {
-                    var cat = s.Cats[i];
-                    cats.Children.Add(Divider());
-                    string wish = options.Any(o => o.Item1 == cat.GameLook) ? cat.GameLook ?? "" : "";
-                    if (cat.UsePhoto) cats.Children.Add(SeasonRow(cat.Name, "Mit eigenem Foto, bleibt wie sie ist", 16, GameCatView(cat, "")));
-                    else cats.Children.Add(SeasonRow(cat.Name, null, 16, GameCatView(cat, GameStyles.CostumeFor(now, wish, i)),
-                        MenuChip(options, wish, v => { cat.GameLook = v; host.GameChanged(); Again(); })));
-                }
-            }
-            root.Children.Add(Rows(cats));
-            root.Children.Add(Footer("Das eigene Zubehör deiner Katzen kommt danach zurück. Inoffizielle Fan-Stile, alles selbst gezeichnet, nicht von den Herstellern der Spiele."));
+            root.Children.Add(Rows(SeasonRow("Kostüme aus den Spielen", "Pro Katze, unabhängig vom Stil", 16, SmallButton("Aussuchen ›", ShowCostumes))));
+            root.Children.Add(Footer("Der Stil lässt deine Katzen, wie sie sind. Inoffizielle Fan-Stile, alles selbst gezeichnet, nicht von den Herstellern der Spiele."));
         }
 
         // ---------------- Untermenü: Welten eines Stils ----------------
@@ -102,6 +108,7 @@ namespace DynamicIsland
         void NavTo(string key)
         {
             if (key == "game" && page == key && gameSub != null) ShowGame(null);
+            else if (key == "rings" && page == key && ringSub) LeaveRingLooks();
             else ShowPage(key);
         }
 
@@ -150,28 +157,20 @@ namespace DynamicIsland
             string one = g.Key == "mc" ? "Das gewählte Biom bleibt." : "Die gewählte Welt bleibt.";
             root.Children.Add(Footer((mode == "tag" ? "Jeden Tag " + (g.Key == "mc" ? "ein anderes Biom" : "eine andere Welt") + ", der Reihe nach."
                                      : mode == "wetter" ? GameWorlds.Hint(g.Key) + (host.GameWeather ? "" : " Dafür muss das Wetter an sein.") : one) +
-                                     " Farben, Deko, Landschaft und die beiden Farben im Dark Mode gehören zur Welt, Kostüme und Zeichen bleiben die des Spiels."));
+                                     " Farben, Deko, Landschaft und die beiden Farben im Dark Mode gehören zur Welt, die Zeichen bleiben die des Spiels."));
         }
 
         /// <summary>Kachel einer Welt: Landschaft, davor eine kleine Island in ihren Farben.</summary>
         FrameworkElement WorldTile(GameStyle g, GameWorld w, bool on, Action pick)
         {
-            var view = new GameSample(new GameLook(g, s.GameDark, w), true) { Height = 96 };
+            var view = new GameSample(host.GameLookOf(g, w), true) { Height = 96 };
             return TileOf(view, w.Title, null, on, pick, null);
-        }
-
-        /// <summary>Kleine Katze im gewählten Kostüm.</summary>
-        FrameworkElement GameCatView(CatConfig cat, string costume)
-        {
-            CatView.SeasonCostume = costume == "" ? null : "game:" + costume + ":" + (s.GameDark ? "1" : "0");
-            try { return new CatView(cat, 34) { IsHitTestVisible = false, Margin = new Thickness(0, 4, 0, 4) }; }
-            finally { CatView.SeasonCostume = null; }
         }
 
         /// <summary>Kachel zum Auswählen eines Stils: kleine Island in seinem Aussehen und der Name. Mit der Maus drauf zeigt sie, wie ein Hinweis aussieht.</summary>
         FrameworkElement GameTile(GameStyle g, bool on, Action pick, Action worlds = null)
         {
-            var view = new GameSample(g == null ? null : new GameLook(g, s.GameDark, host.GameWorldNow(g.Key))) { Width = 128, Height = 58, HorizontalAlignment = HorizontalAlignment.Center };
+            var view = new GameSample(g == null ? null : host.GameLookOf(g, host.GameWorldNow(g.Key))) { Width = 128, Height = 58, HorizontalAlignment = HorizontalAlignment.Center };
             return TileOf(view, g?.Title ?? "Aus", worlds == null ? null : GameWorlds.Count(g.Key) + " ›", on, pick, worlds);
         }
 

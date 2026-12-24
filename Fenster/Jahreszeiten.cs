@@ -65,9 +65,8 @@ namespace DynamicIsland
             OwnDayTick();
 
             var th = IntroRunning ? null : DateTime.Now < nyeUntil ? new DayTheme { Key = "nye", Look = "nye", Greeting = "Frohes neues Jahr!", Costume = "party:#FFD60A", Rank = 3 } : Feste.Current(Settings);
-            string feast = Settings.SeasonCats && th != null ? th.Costume : "";
+            string costume = Settings.SeasonCats && th != null ? th.Costume : "";   // der Spiel-Stil lässt die Katzen in Ruhe
             th = GameTheme(th);   // Spiel-Stil, wenn kein Fest ist (Spielstil.cs)
-            string costume = GameCats(feast);   // erst danach: richtet sich nach dem neuen Stil
             seasonTheme = th;
 
             if (costume != seasonCostume) { seasonCostume = costume; RefreshCatsIfChanged(); }
@@ -140,10 +139,10 @@ namespace DynamicIsland
             catch (Exception ex) { Program.Log(ex); }
         }
 
-        /// <summary>Katze für neben die Island oder den Kratzbaum: mit dem Kostüm der Jahreszeit, das eigene Zubehör bleibt gespeichert.</summary>
+        /// <summary>Katze für neben die Island oder den Kratzbaum: mit dem Kostüm der Jahreszeit statt des Zubehörs. Wer ein eigenes Kostüm trägt, behält es.</summary>
         CatView SeasonCat(CatConfig cfg, double size)
         {
-            CatView.SeasonCostume = seasonCostume.StartsWith("game|") ? GameCostume(cfg) : seasonCostume;
+            CatView.SeasonCostume = seasonCostume;
             try { return new CatView(cfg, size); }
             finally { CatView.SeasonCostume = null; }
         }

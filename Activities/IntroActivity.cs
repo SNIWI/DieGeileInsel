@@ -50,7 +50,7 @@ namespace DynamicIsland
                 Points = new[] { "Nachricht mit App-Logo", "Laden mit Akkufüllung und Blitz", "Lichtring um die Insel", "Mehrere Hinweise gleichzeitig" },
                 Tint = Ui.Orange, Seconds = 15, Enter = "flip", Visual = i => i.AlertsLive() },
             new Chapter { Key = "rings", Title = "Ringe und Rangfolge", Sub = "Läuft mehreres gleichzeitig, bekommt alles seinen Platz.",
-                Points = new[] { "Das Wichtigste in der Insel, bis zu 8 kleine Ringe daneben", "Drüberfahren zeigt mehr, Antippen holt es nach vorn", "Hinweise gehen im passenden Ring auf", "Rangfolge, Seite und Stil stellst du selbst ein" },
+                Points = new[] { "Das Wichtigste in der Insel, bis zu 8 kleine Ringe daneben", "Drüberfahren zeigt mehr, Antippen holt es nach vorn", "Hinweise gehen im passenden Ring auf", "Rangfolge, Seite, Stil und Farben stellst du selbst ein" },
                 Tint = FocusActivity.Tint, Seconds = 21, Enter = "drop", Visual = i => i.RingsLive() },
             new Chapter { Key = "claude", Title = "Claude Code", Sub = "Sieh, woran Claude gerade arbeitet – und wann es dich braucht.",
                 Points = new[] { "Laufzeit und aktuelles Werkzeug", "„Fertig“-Meldung mit Lichteffekt", "Nutzungs-Limits im Blick", "Büro in Pixel-Art: jeder Chat ein Mitarbeiter, direkt in der Insel" },

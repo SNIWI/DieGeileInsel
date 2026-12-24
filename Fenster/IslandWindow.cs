@@ -6048,6 +6048,7 @@ namespace DynamicIsland
                 try { a.Update(); } catch (Exception ex) { Program.Log(ex); }
                 finally { Ui.TextBoost = 1; }
             }
+            foreach (var f in GameFaces) f.CheckPaint();   // Kreisstil.cs
             if (currentAct == clock) clock.Update();
             if (currentAct == dashboard)
             {

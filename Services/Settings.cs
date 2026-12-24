@@ -35,6 +35,31 @@ namespace DynamicIsland
         public bool Important { get; set; }
     }
 
+    /// <summary>Aussehen der Kreise neben der Island: für alle (Settings.RingLook) oder für eine Art (Settings.RingLooks). Regeln: Services/Kreisstile.cs.</summary>
+    public sealed class RingLook
+    {
+        /// <summary>„isle“ = wie die Island, „normal“ = ohne Spiel-Stil mit eigenen Farben, „game“ = eigener Spiel-Stil.</summary>
+        public string Mode { get; set; } = "isle";
+        /// <summary>Spiel-Stil, Welt (leer = die erste) und Dark Mode, wenn Mode „game“ ist.</summary>
+        public string Style { get; set; } = "";
+        public string World { get; set; } = "";
+        public bool Dark { get; set; }
+        /// <summary>Die beiden Leuchtfarben im Dark Mode („#RRGGBB“, leer = die vom Spiel).</summary>
+        public string InkA { get; set; } = "";
+        public string InkB { get; set; } = "";
+        /// <summary>Nur „normal“: Grund (leer = schwarz) und Rand (leer = keiner) als „#RRGGBB“ oder Farbverlauf (Schlüssel aus Schemes).</summary>
+        public string Ground { get; set; } = "";
+        public string Rim { get; set; } = "";
+        /// <summary>Farbe des Symbols („#RRGGBB“, leer = von selbst).</summary>
+        public string Symbol { get; set; } = "";
+
+        public RingLook Copy() => (RingLook)MemberwiseClone();
+        internal void Fix()
+        {
+            Mode ??= "isle"; Style ??= ""; World ??= ""; InkA ??= ""; InkB ??= ""; Ground ??= ""; Rim ??= ""; Symbol ??= "";
+        }
+    }
+
     /// <summary>Geburtstag oder anderer wichtiger Tag, der jedes Jahr wiederkommt (Einstellungen › Jahreszeiten & Tage). Bleibt auf dem PC.</summary>
     public sealed class OwnDay
     {
@@ -511,12 +536,16 @@ namespace DynamicIsland
         /// <summary>Welt je Spiel-Stil (Stil → Welt aus Services/Spielwelten.cs) und wie sie wechselt („fest“, „tag“, „wetter“); fehlt etwas, gilt die erste Welt und „fest“.</summary>
         public Dictionary<string, string> GameWorld { get; set; } = new Dictionary<string, string>();
         public Dictionary<string, string> GameChange { get; set; } = new Dictionary<string, string>();
-        /// <summary>Katzen tragen die Kostüme des Spiels (das eigene Zubehör bleibt gespeichert).</summary>
-        public bool GameCats { get; set; } = true;
         /// <summary>Den Akku als fünf Herzen zeigen, solange ein Spiel-Stil an ist.</summary>
         public bool GameHearts { get; set; } = true;
         /// <summary>Wie viel im Spiel-Stil fliegt: „dezent“, „normal“ oder „viel“.</summary>
         public string GameDeco { get; set; } = "dezent";
+        /// <summary>Eigene Leuchtfarben im Dark Mode je Stil („#RRGGBB #RRGGBB“, „-“ = die vom Spiel); fehlt der Stil, gelten seine eigenen.</summary>
+        public Dictionary<string, string> GameInk { get; set; } = new Dictionary<string, string>();
+        /// <summary>Landschaft hinter den großen Seiten, Schrift des Spiels und Zeichen im Hintergrund.</summary>
+        public bool GameScene { get; set; } = true;
+        public bool GameFont { get; set; } = true;
+        public bool GameSigns { get; set; } = true;
         public bool FeastsChristian { get; set; } = true;
         public bool FeastsMuslim { get; set; } = false;
         public bool FeastsJewish { get; set; } = false;
@@ -545,6 +574,9 @@ namespace DynamicIsland
         public bool RingHints { get; set; } = true;
         public string RingHintStyle { get; set; } = "wide";
         public List<string> RingHintMain { get; set; } = new List<string>();
+        /// <summary>Stil und Farben aller Kreise und die Ausnahmen je Art (Schlüssel aus IslandWindow.LiveKinds).</summary>
+        public RingLook RingLook { get; set; } = new RingLook();
+        public Dictionary<string, RingLook> RingLooks { get; set; } = new Dictionary<string, RingLook>();
         /// <summary>Rangfolge dessen, was gerade läuft (Schlüssel aus IslandWindow.LiveKinds, oben = am wichtigsten).</summary>
         public List<string> LiveRank { get; set; } = new List<string> { "call", "claude", "music", "memo", "timer", "stopwatch", "focus", "github", "other", "countdown" };
         /// <summary>Platz pro Eintrag: „auto“ (Island oder Ring), „ring“ (immer Ring), „off“. Fehlt er: Claude und Countdown Ring, sonst auto.</summary>
@@ -886,6 +918,12 @@ namespace DynamicIsland
             s.GameStyle ??= ""; s.GameDeco ??= "dezent";
             s.GameWorld ??= new Dictionary<string, string>();
             s.GameChange ??= new Dictionary<string, string>();
+            s.GameInk ??= new Dictionary<string, string>();
+            s.RingLook ??= new RingLook();
+            s.RingLook.Fix();
+            s.RingLooks ??= new Dictionary<string, RingLook>();
+            foreach (var kind in new List<string>(s.RingLooks.Keys))
+                if (s.RingLooks[kind] == null) s.RingLooks.Remove(kind); else s.RingLooks[kind].Fix();
             s.OwnDays ??= new List<OwnDay>();
             s.OwnDays.RemoveAll(o => o == null);
             s.MuslimShift = Math.Max(-1, Math.Min(1, s.MuslimShift));

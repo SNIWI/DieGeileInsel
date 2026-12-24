@@ -50,6 +50,7 @@ namespace DynamicIsland.Pruefung
                 Run("Einstellungen", SettingsFile);
                 Run("Zurück zur vorigen Version", WayBack);
                 Run("Spiel-Stile", GameTest);
+                Run("Aussehen der Kreise", RingLookTest);
                 Run("Freie Tage", FreeDaysTest);
                 Run("Hinweise im Kreis", RingHintTest);
                 Run("Schlummern", SnoozeTest);

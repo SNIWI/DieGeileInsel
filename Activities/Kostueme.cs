@@ -8,7 +8,7 @@ using System.Windows.Shapes;
 namespace DynamicIsland
 {
     /// <summary>
-    /// Kostüme der Katzen in den Spiel-Stilen, gezeichnet auf dem Feld der Katze (30 × 30 Einheiten). Alle Motive sind selbst entworfen.
+    /// Kostüme der Katzen aus den Spielen, pro Katze ausgesucht (CatConfig.Costume), gezeichnet auf dem Feld der Katze (30 × 30 Einheiten). Alle Motive sind selbst entworfen.
     /// Drei Teile je Kostüm: „back“ hinter dem Körper, „mid“ über Körper und Pfoten, „front“ über dem Kopf.
     /// Ruhige Formen ohne Animation und ohne Bitmap-Effekt; Leuchten sind breitere, durchscheinende Linien darunter.
     /// </summary>

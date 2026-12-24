@@ -67,7 +67,7 @@
 > [!NOTE]
 > Die Spiel-Stile kommen mit 2.7 und sind noch nicht im Download (aktuell 2.6.0). Wer sie jetzt schon will, baut die Island [aus dem Quellcode](#loslegen). Vorerst nur unter Windows.
 
-23 Fan-Stile verwandeln Island, Ringe, Hinweise und die großen Seiten, jeder mit eigenem Rand, eigener Bewegung und passenden Katzenkostümen. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Spiel-Stile.
+23 Fan-Stile verwandeln Island, Ringe, Hinweise und die großen Seiten, jeder mit eigenem Rand und eigener Bewegung. Dazu gibt es 30 Katzenkostüme, die du pro Katze aussuchst. Auch die kleinen Ringe bekommen auf Wunsch einen eigenen Stil und eigene Farben, jeder einzeln. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Spiel-Stile.
 
 <p align="center"><img src="docs/bilder/stil-twilight-princess.gif" alt="Spiel-Stil Twilight Princess: Twilight Realm, Snowpeak, Faron Woods und Dark Mode" width="100%"><br><sub><b>Twilight Princess</b> · goldene Ranken, beim Hinweis zerfällt die Island kurz in Quadrate; Katzen als Wolf Link und Midna</sub></p>
 
@@ -80,7 +80,7 @@
 </tr>
 </table>
 
-<p align="center"><img src="docs/bilder/stil-katzen.gif" alt="Zwölf Katzenkostüme" width="85%"><br><sub><b>Katzenkostüme</b> · 30 Stück, pro Katze wählbar oder ganz aus</sub></p>
+<p align="center"><img src="docs/bilder/stil-katzen.gif" alt="Zwölf Katzenkostüme" width="85%"><br><sub><b>Katzenkostüme</b> · 30 Stück, pro Katze wählbar und unabhängig vom Stil der Island</sub></p>
 
 - **51 Welten und Biome** für elf Spiele, etwa The Nether, Gerudo Desert oder Clock Town: fest, jeden Tag eine andere oder passend zum Wetter
 - **Akku als Herzen**, Laternen, Blöcke oder ein anderes Zeichen des Spiels, abschaltbar

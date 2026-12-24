@@ -255,10 +255,12 @@ namespace DynamicIsland
             double targetH = Size;
             bool gone = true, shown;
 
-            // Spiel-Stil: eigener Hintergrund und Rand (Spielstil.cs)
+            // Aussehen: Spiel-Stil oder eigene Farben, für jeden Kreis einzeln (Kreisstil.cs, Kreisfarben.cs)
             readonly GamePulse pulse = new GamePulse();
-            GameBack back;
-            GameEdge edge;
+            readonly RingDress dress;
+            bool badge, warned, pictured;   // was beim letzten Färben galt
+            /// <summary>Spiel-Stil dieses Kreises; null = keiner.</summary>
+            public GameLook Game => dress.Wear.Game;
 
             public Activity Act { get; private set; }
             public RingHint Hint { get; private set; }
@@ -275,31 +277,38 @@ namespace DynamicIsland
                 motion = new ShapeMotion(host, body, Place, m => ((left ? m.Left : m.Right) / (Size + Gap) + 1) * Gap);
                 stage = new FxStage { Layer = fx, Shape = body, Fx = scale, Ring = true, Size = () => new Size(TargetWidth, targetH) };
                 body.SizeChanged += (s, e) => Round();
-                Dress();
+                dress = new RingDress(content, pulse, () => body.CornerRadius);
             }
 
-            // ---- Spiel-Stil ----
-            /// <summary>Hintergrund und Rand anlegen oder wegnehmen.</summary>
-            public void Dress()
+            // ---- Aussehen ----
+            /// <summary>Hat sich das Aussehen geändert (Einstellung, Stil der Island), Inhalt damit neu bauen.</summary>
+            public void Rewear()
             {
-                if (!(content.Parent is Grid frame)) return;
-                if (back != null) { frame.Children.Remove(back); frame.Children.Remove(edge); back = null; edge = null; }
-                System.Windows.Documents.TextElement.SetFontStyle(content, host.game?.Slant ?? FontStyles.Normal);
-                if (host.game == null) return;
-                back = new GameBack(pulse, () => body.CornerRadius);
-                edge = new GameEdge(pulse, () => body.CornerRadius, true);
-                int at = frame.Children.IndexOf(content);
-                frame.Children.Insert(at, back);
-                frame.Children.Insert(at + 2, edge);
+                if (Act != null && dress.Change(host.WearOf(Act))) Set(Act);
             }
 
-            public void Beat(Action<GamePulse, GameBack, GameEdge> step) { if (!gone) step(pulse, back, edge); }
-            public void Redraw() { back?.InvalidateVisual(); edge?.InvalidateVisual(); }
+            /// <summary>Grund und Symbol passend zu dem färben, was gerade im Kreis steht.</summary>
+            void Paint(bool smooth)
+            {
+                warned = Act?.RingWarns == true;
+                pictured = dress.HasPicture(layer);
+                dress.Paint(mode.StartsWith("hint") || badge, warned, mode == "wide", layer, smooth);
+            }
+
+            /// <summary>Aus dem Haupttakt: Kam eine Warnung dazu oder ein Bild, gilt sofort die andere Farbe.</summary>
+            public void CheckPaint()
+            {
+                if (Act == null || dress.Wear.Symbol == null) return;
+                if (Act.RingWarns != warned || dress.HasPicture(layer) != pictured) Paint(true);
+            }
+
+            public void Beat(Action<GamePulse, GameBack, GameEdge> step) { if (!gone) step(pulse, dress.Back, dress.Edge); }
+            public void Redraw() { dress.Back?.InvalidateVisual(); dress.Edge?.InvalidateVisual(); }
 
             void Pulse()
             {
                 pulse.ActTo = Hint != null ? 1 : 0;
-                if (!pulse.Busy || host.game == null) return;
+                if (!pulse.Busy || Game == null) return;
                 if (Hint != null && !Hint.Lit) host.GameMove(6);
                 host.GameWake();
             }
@@ -412,9 +421,11 @@ namespace DynamicIsland
                     mode = "min";
                     if (was) Resize(Size, Size, true);
                 }
-                if (same && Hint != null) return;   // der Hinweis bleibt, wie er ist
-                using var font = host.GameFont();
+                if (a != null) dress.Change(host.WearOf(a));
+                if (same && Hint != null) { Paint(false); return; }   // der Hinweis bleibt, wie er ist
+                using var worn = host.WearNow(Game);
                 Put(same && mode == "wide" ? Wide() : Small(false), Change.None);
+                Paint(false);
             }
 
             public void SetOver(bool on)
@@ -422,6 +433,7 @@ namespace DynamicIsland
                 if (Over == on) return;
                 Over = on;
                 host.HoverZoom(zoom, on);
+                if (on && Game != null) host.GameMove(6);   // kurz etwas los, auch wenn die Island selbst keinen Stil hat
                 if (Act == null) return;
                 if (Hint != null) host.Relayout(); else Apply();
             }
@@ -450,7 +462,7 @@ namespace DynamicIsland
                 if (host.snoozePick == h.Source) return SnoozePickW;
                 string st = Wanted == "light" && over ? "wide" : Wanted;
                 if (st == "light") return Size;
-                using var font = host.GameFont();
+                using var worn = host.WearNow(Game);
                 if (h.WideAs != st) { HintView(h, st == "big", "", st == "big" ? BigH : Size, false, out h.Wide); h.WideAs = st; }
                 return over && host.CanSnooze(h.Source) ? Math.Min(MaxW, h.Wide + MoonW) : h.Wide;   // mit der Maus darauf kommt der Mond dazu
             }
@@ -458,7 +470,7 @@ namespace DynamicIsland
             void Apply()
             {
                 Pulse();
-                using var font = host.GameFont();
+                using var worn = host.WearNow(Game);
                 bool testOver = DateTime.Now < host.snoozeHoverTest;
                 string want = Act.BubbleHoverWidth > 0 && Over && Act.BubbleHoverWidth <= host.RoomOf(this) + 0.5 ? "wide" : "min";
                 if (Hint != null)
@@ -473,6 +485,7 @@ namespace DynamicIsland
                 if (want == "min")
                 {
                     Put(Small(lastHint != null && Act.Finished), from == "wide" ? Change.Under : Change.Swap);
+                    Paint(true);
                     stage.Dim();
                     Resize(Size, Size, true);   // zurück auf Kreisgröße immer ohne Nachfedern
                     return;
@@ -480,6 +493,7 @@ namespace DynamicIsland
                 if (want == "wide")
                 {
                     Put(Wide(), from == "min" ? Change.Over : Change.Swap);
+                    Paint(true);
                     stage.Dim();
                     Resize(Act.BubbleHoverWidth, Size, false);
                     return;
@@ -493,6 +507,7 @@ namespace DynamicIsland
                 double h = part[1] == "big" ? BigH : Size, w = Size;
                 var el = light ? Lamp() : HintView(Hint, part[1] == "big", part[2], h, !sameText && !moved, out w);
                 Put(el, sameText ? Change.Over : Change.Swap);
+                Paint(true);
                 if (fresh && !light) host.SlideIn(el);
                 Resize(w, h, Ui.AlertMotion != "morph");   // wie die Island: „Tropfen“ federt, alles andere gleitet
                 if (!fresh) { if (moved && light && Hint.Important) Shine(Hint, true); return; }
@@ -521,6 +536,7 @@ namespace DynamicIsland
             FrameworkElement Small(bool done)
             {
                 FrameworkElement m = null;
+                badge = done;
                 if (done) m = Badge();   // Timer oder Download ist vorbei: das Zeichen bleibt bis zum Schluss
                 else try { m = Act.BuildMinimal(); } catch (Exception ex) { Program.Log(ex); }
                 return Slot(m);

@@ -228,6 +228,18 @@ namespace DynamicIsland
         sealed class RingDemoActivity : Activity
         {
             readonly string glyph; readonly Color color;
+            /// <summary>Art des Kreises für sein Aussehen (Schlüssel aus LiveKinds); null = keine bestimmte.</summary>
+            public string Kind;
+            public override double BubbleHoverWidth => Kind == null ? 0 : 160;
+            public override FrameworkElement BuildBubbleHover()
+            {
+                var name = Ui.Text(Name, 12.5, Ui.White, true, true);
+                name.MaxWidth = 105;
+                name.TextTrimming = TextTrimming.CharacterEllipsis;
+                var row = Ui.HStack(7, BuildMinimal(), name);
+                row.Margin = new Thickness(4, 0, 0, 0);
+                return row;
+            }
             public RingDemoActivity(string name, string glyph, Color color, int secs)
             {
                 this.glyph = glyph; this.color = color; Name = name;
@@ -237,8 +249,13 @@ namespace DynamicIsland
             public string Name { get; }
             public override bool CanExpand => false;
             public override double CompactWidth => 210;
-            public override FrameworkElement BuildCompact() =>
-                Ui.Row3(Ui.HStack(7, Ui.Glyph(glyph, 14, Ui.Br(color)), Ui.Text(Name, 13, Ui.White)), null, Ui.Text("Beispiel", 13, Ui.Dim), new Thickness(13, 0, 15, 0));
+            public override FrameworkElement BuildCompact()
+            {
+                var name = Ui.Text(Name, 13, Ui.White);
+                name.MaxWidth = 95;   // „Anrufe & Besprechungen“ liefe sonst in „Beispiel“ hinein
+                name.TextTrimming = TextTrimming.CharacterEllipsis;
+                return Ui.Row3(Ui.HStack(7, Ui.Glyph(glyph, 14, Ui.Br(color)), name), null, Ui.Text("Beispiel", 13, Ui.Dim), new Thickness(13, 0, 15, 0));
+            }
             public override FrameworkElement BuildMinimal()
             {
                 var ring = new TimerRing(28, 2.6, color);
@@ -270,6 +287,17 @@ namespace DynamicIsland
                     ("Download", "\uE896", Ui.Blue), ("Termin", "\uE787", Ui.Red), ("Paket", "\uE7B8", Ui.Yellow), ("Backup", "\uE753", Ui.Teal),
                     ("Rendern", "\uE714", Ui.Purple), ("Upload", "\uE898", Ui.Pink),
                 };
+                if (!string.IsNullOrEmpty(q["kinds"]))   // Beispiele mit dem Aussehen ihrer Art: „claude,timer“ oder „all“
+                {
+                    foreach (var k in q["kinds"] == "all" ? LiveKinds.Select(k => k.Key) : q["kinds"].Split(','))
+                    {
+                        var a = RingExample(k);
+                        a.Host = this;
+                        ringDemo.Add(a);
+                        Add(a);
+                    }
+                    kinds = kinds.Take(0).ToArray();
+                }
                 int n = int.TryParse(q["n"], out int cnt) ? Math.Max(1, Math.Min(kinds.Length, cnt)) : 5;
                 foreach (var k in kinds.Take(n))
                 {
