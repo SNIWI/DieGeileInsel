@@ -65,7 +65,7 @@
 ## Spiel-Stile
 
 > [!NOTE]
-> Die Spiel-Stile kommen mit 2.7 und sind noch nicht im Download (aktuell 2.6.0). Wer sie jetzt schon will, baut die Island [aus dem Quellcode](#loslegen). Vorerst nur unter Windows.
+> Neu in 2.7 und vorerst nur unter Windows. Linux, macOS und Android stehen bei 2.5.0.
 
 23 Fan-Stile verwandeln Island, Ringe, Hinweise und die großen Seiten, jeder mit eigenem Rand und eigener Bewegung. Dazu gibt es 30 Katzenkostüme, die du pro Katze aussuchst. Auch die kleinen Ringe bekommen auf Wunsch einen eigenen Stil und eigene Farben, jeder einzeln. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Spiel-Stile.
 
@@ -256,7 +256,7 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 | **Claude Code** | Laufzeit, aktuelles Werkzeug, Fertig-Meldung, Limits, Spracheingabe; Büro in Pixel-Art direkt in der Island: wer eine Erlaubnis braucht, kommt nach vorne, wer fertig ist, zeigt sein Ergebnis |
 | **Nachrichten und Anrufe** | Windows-Mitteilungen mit App-Logo, Antworten aus der Island, WhatsApp, Teams und Discord annehmen |
 | **Wetter und Kalender** | Open-Meteo ohne Konto, Warnung vor Regen und Gewitter, iCal mit Erinnerung und „Beitreten“, Countdowns |
-| **Ringe** | bis zu 8 neben der Island, Rangfolge, Seite und Platz frei einstellbar, Hinweise direkt im Ring · *2.6* |
+| **Ringe** | bis zu 8 neben der Island, Rangfolge, Seite und Platz frei einstellbar, Hinweise direkt im Ring · *2.6*, eigener Stil und eigene Farben je Ring · *2.7* |
 | **Jahreszeiten und Feste** | Schnee, Lichterkette, Feuerwerk, Feiertage aus drei Religionen, eigene Tage, Katzen im passenden Kostüm · *2.6* |
 | **Freie Tage** | gesetzliche Feiertage deines Bundeslands, Brückentage, auf Wunsch Schulferien · *2.6* |
 | **Geräte** | Kopfhörer, AirPods (auf Wunsch), Logitech-Akku, USB-Sticks, Laden, WLAN, externe Bildschirme |

@@ -1,8 +1,8 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.6.0 (Windows), 2.5.0 (Linux, macOS und Android)
-- **Stand:** 21.12.2026
+- **Version:** 2.7.0 (Windows), 2.5.0 (Linux, macOS und Android)
+- **Stand:** 24.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
@@ -1054,6 +1054,7 @@ Inoffizielle Fan-Stile, angelehnt an dreiundzwanzig Spiele: „Tears of the King
   - v2.0.0 – Notiz, Weltuhr, Player-Animationen, Antworten unsichtbar senden, Licht nach Akkustand; ab hier gleiche Nummer wie Linux (Details: [CHANGELOG.md](../CHANGELOG.md))
   - v2.1.0 – Lade-Animation, Notch-Modus (auch in der Ecke), WLAN-Name, Akku-Seite, Laptop-Animationen, Clean-Modus, überarbeitete Einstellungen mit Beispiel-GIFs, Apple Design Test, eigene Tastenkürzel
   - v2.2.0 – Design „Pro“, fluide Apple-Animationen (Feder mit Schwung, Wischen, Herunterziehen, wackelnde Kacheln), mehrere Hinweise gleichzeitig (darunter oder seitlich), eigene Begleiter statt Katzen (Beispiel „Wüste“), Wüsten-Kostüme, Akku auf der Startseite, einheitliche leere Seiten
+  - ab v2.3.0 – siehe [CHANGELOG.md](../CHANGELOG.md)
 
 ### 13.1 Beispiel-GIFs aufnehmen
 

@@ -2,7 +2,9 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.7.0] – 24.12.2026
+
+Diese Version gibt es für Windows (Tag `v2.7.0`). Linux, macOS und Android bleiben vorerst bei 2.5.0.
 
 ### Neu
 - **Spiel-Stile für Island und Katzen.** Dreiundzwanzig Fan-Stile, angelehnt an „Tears of the Kingdom“, „Breath of the Wild“, „Twilight Princess“, „Hollow Knight“, „Persona 5“, „Ōkami“, „Journey“, „Splatoon“, „Minecraft“, „The Wind Waker“, „Cuphead“, „Cyberpunk 2077“, „Fallout“, „Celeste“, „Hades“, „Monument Valley“, „Animal Crossing“, „Ocarina of Time“, „Majora’s Mask“, „Skyward Sword“, „A Link to the Past“, „Link’s Awakening“ und „The Minish Cap“: eigener Rand, eigene Kreise, Landschaften hinter den großen Seiten und eine passende Bewegung bei Hinweisen. Alles ist selbst gezeichnet und nicht von den Herstellern der Spiele. Zu finden unter Einstellungen › Persönlich › Spiel-Stile, am Anfang aus.
