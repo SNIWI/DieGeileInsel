@@ -18,7 +18,7 @@ namespace DynamicIsland
     /// AirPods in der Island: Akku links / rechts / Case als Ringe (wie die Karte am iPhone),
     /// Ohrstatus und Audioausgabe. Erscheint von selbst, wenn du das Case neben dem PC öffnest.
     /// </summary>
-    public sealed class AirPodsActivity : Activity
+    public sealed partial class AirPodsActivity : Activity
     {
         const string Glyph = ""; // Kopfhörer
         readonly IslandWindow host;
@@ -86,18 +86,7 @@ namespace DynamicIsland
             sub.TextTrimming = TextTrimming.CharacterEllipsis;
             var texts = Ui.VStack(2, title, sub);
             texts.VerticalAlignment = VerticalAlignment.Center;
-            var toHere = Ui.RoundButton("\uE767", 14, async () =>
-            {
-                bool ok = eng != null && await eng.EnsureOutputAsync();
-                host.Alert("airpods-out", 2.5, g =>
-                {
-                    g.Glyph = Glyph;
-                    g.Accent = ok ? Ui.WhiteC : Ui.Orange;
-                    g.LeftText = ok ? "Ton auf den AirPods" : "AirPods nicht verbunden";
-                    g.RightText = null;
-                    g.CompactW = 280;
-                });
-            }, 34, Ui.Faint);
+            var toHere = Ui.RoundButton("\uE767", 14, TonHierher, 34, Ui.Faint);
             toHere.SetValue(ToolTip.TipProperty, "Ton auf die AirPods");
             var more = Ui.RoundButton("\uE712", 14, () => host.OpenSetup("airpods"), 34, Ui.Faint);
             more.SetValue(ToolTip.TipProperty, "Alle AirPods-Einstellungen");
@@ -190,7 +179,7 @@ namespace DynamicIsland
             else
             {
                 if (aap != null && aap.State == AapLink.LinkState.Busy)
-                    chips.Children.Add(Chip("\uE8AB", "Übernehmen", false, () => { AapLink.CloseWPodsApp(); aap.Stop(); aap.Start(); }));
+                    chips.Children.Add(Chip("\uE8AB", "Übernehmen", false, () => Verbinde(aap)));
                 chips.Children.Add(Chip("\uE8AB", "Auto-Ton", s.AirPodsAutoSwitch, () => s.AirPodsAutoSwitch = !s.AirPodsAutoSwitch));
                 if (chips.Children.Count < 6)
                     chips.Children.Add(Chip("\uE83F", "Akku-Karte", s.AirPodsPopup, () => s.AirPodsPopup = !s.AirPodsPopup));
@@ -288,12 +277,29 @@ namespace DynamicIsland
             {
                 e.Handled = true;
                 Ui.Press(scale, 1, 300, new SpringEase());
-                change();
-                host.Settings.Save();
-                host.ApplySettings();
+                Uebernimm(change);
             });
             return b;
         }
+
+        /// <summary>Ton auf die AirPods holen und das Ergebnis kurz melden.</summary>
+        async void TonHierher()
+        {
+            var eng = host.AirPods;
+            bool ok = eng != null && await eng.EnsureOutputAsync();
+            host.Alert("airpods-out", 2.5, g =>
+            {
+                g.Glyph = Glyph;
+                g.Accent = ok ? Ui.WhiteC : Ui.Orange;
+                g.LeftText = ok ? "Ton auf den AirPods" : "AirPods nicht verbunden";
+                g.RightText = null;
+                g.CompactW = 280;
+            });
+        }
+
+        /// <summary>Schalter umlegen, sofort speichern und anwenden.</summary>
+        void Uebernimm(Action change) { change(); host.Settings.Save(); host.ApplySettings(); host.LayoutNeu(); }
+        static void Verbinde(AapLink aap) { AapLink.CloseWPodsApp(); aap.Stop(); aap.Start(); }
 
         static string Pct(int? v) => v.HasValue ? v.Value + " %" : "–";
 

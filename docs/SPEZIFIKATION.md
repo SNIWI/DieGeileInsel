@@ -1,12 +1,12 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.8.0 (Windows, noch nicht veröffentlicht, Download: 2.7.0), 2.5.0 (Linux, macOS und Android)
-- **Stand:** 24.12.2026
+- **Version:** 2.8.0 (Windows und Linux, noch nicht veröffentlicht, Download: 2.7.0 und 2.5.0), 2.5.0 (macOS und Android)
+- **Stand:** 25.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
-- **Linux-Version:** deckungsgleich (übertragene Oberfläche), eigene Spezifikation mit derselben Gliederung: [Linux/SPEZIFIKATION.md](../Linux/SPEZIFIKATION.md)
+- **Linux-Version:** übertragene Oberfläche, ab 2.8 ohne Zelda-Layouts und Kostüme zum Aussuchen, eigene Spezifikation mit derselben Gliederung: [Linux/SPEZIFIKATION.md](../Linux/SPEZIFIKATION.md)
 
 ---
 
@@ -699,7 +699,7 @@ flowchart LR
   - **Farben** (`A`, `B`): leer = die Farbe vom Hinweis; eigene gelten für jeden Hinweis an dieser Stelle
   - Um einen geschlossenen Rand läuft der Kopf 1,25 Runden (Doppelt 0,75, Rahmen schließen genau eine), weich los und weich an. Zu sehen ist das Licht bei `normal` 2,4 s (`back`), 2 s (`once`) oder 2,75 s (`close`)
   - Der Weg folgt der Form: runde Ecken, Radius von „Pro“, Notch-Kante (4.4) oder Umriss des Layouts (`LayoutOutline`)
-  - Linux und macOS nutzen weiter `OrbitLook` und `OrbitEnd`
+  - Linux nutzt dieselben Einstellungen (`Linux/Port/Licht.cs`, `FreieLichter.cs`), ohne die Lichter der Zelda-Layouts
   - Test-Route: `glow&end=back|once|close|off&kind=comet|line|thread|trace|squares|sparks|double|lichtstoss|…&speed=slow|normal|fast&power=soft|normal|strong&a=…&b=…&why=message|ask|done|error` (Farben mit `%23` statt #; stellt das Licht überall gleich um)
 - **Farben:** pro Ereignis (`AnimColors`), pro App bei Nachrichten (`AppColors`), pro Gerät (`DeviceColors`); Reihenfolge: App/Gerät vor Ereignis vor Standard
 - **Farbschemata** (`Effekte/Farbschemata.cs` `Schemes`, `Fenster/Farben.cs`, Einstellungen in `Fenster/SetupFarben.cs`):
@@ -1315,7 +1315,8 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 - Wetter-Tagesansicht für andere Tage nur in 2-Stunden-Schritten
 - Nachrichten-Verlauf geht beim Beenden verloren (gewollt)
 - WLAN-Name braucht die Standortfreigabe für Desktop-Apps (Windows 11); ohne sie nur „Online“
-- Lade-Animation, Pille am Rand, WLAN-Name und Notch-Modus bisher nur unter Windows (Linux und macOS noch nicht übertragen)
-- Zelda-Layouts, Katzenkostüme und „Licht am Rand“ gibt es nur unter Windows
+- Laptop-Lade-Animation, Pille am Rand, WLAN-Name und Notch-Modus bisher nur unter Windows (Linux und macOS noch nicht übertragen)
+- Zelda-Layouts und Katzenkostüme zum Aussuchen gibt es nur unter Windows; Linux bekommt sie mit Absicht nicht
+- Linux 2.8 ist gebaut und unter Windows gestartet, aber auf keinem echten Linux-Gerät geprüft ([Testliste](../Linux/TESTLISTE.md))
 - Neu in 2.3 noch nicht mit echten Daten geprüft: Kamera (Spiegel), Teilen-Dialog, Schütteln beim echten Ziehen (erkannt am Mauszeiger), Last.fm-Anmeldung und Scrobbeln, „folgt der Stimme“, Live-Vorschau der App-Bubbles; Abstecken eines echten Bildschirms nur nachgestellt
-- Funktionen aus 2.3 außer Songtexten und mitwippenden Katzen gibt es unter Linux und macOS noch nicht
+- Was Linux aus den Versionen 2.3 bis 2.8 hat und was fehlt, steht im Anhang der [Linux-Spezifikation](../Linux/SPEZIFIKATION.md)

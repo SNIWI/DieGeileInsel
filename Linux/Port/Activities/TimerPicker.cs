@@ -18,7 +18,7 @@ namespace DynamicIsland
     /// hellem Auswahlband, darunter runde Knöpfe „Abbrechen“ und „Start“, rechts Schnellwahl.
     /// Bedienung: Mausrad oder ziehen auf einem Rad, Antippen der Zahl darüber/darunter.
     /// </summary>
-    public sealed class TimerPickerActivity : Activity
+    public sealed partial class TimerPickerActivity : Activity
     {
         readonly IslandWindow host;
         WheelColumn h, m, s;
@@ -86,11 +86,11 @@ namespace DynamicIsland
             };
             Ui.Pressable(pomo, 0.92);
             WpfEvents.LeftDown(pomo, (o, e) => e.Handled = true);
-            WpfEvents.LeftUp(pomo, (o, e) => { e.Handled = true; Finished = true; host.StartPomodoro(true, 1); });
+            WpfEvents.LeftUp(pomo, (o, e) => { e.Handled = true; Pomodoro(); });
             presets.Children.Add(pomo);
 
             // Knöpfe wie in der Uhr-App: grau links, grün rechts
-            var cancel = CircleButton("Abbrechen", Ui.Br(Colors.White, 34), Ui.White, () => { Finished = true; host.Collapse(); });
+            var cancel = CircleButton("Abbrechen", Ui.Br(Colors.White, 34), Ui.White, Cancel);
             var start = CircleButton("Start", Ui.Br(Ui.Green, 70), Ui.Br(Ui.Green), Start);
             var btns = Ui.HStack(14, cancel, start);
             btns.Margin = new Thickness(0, 8, 0, 0);
@@ -130,14 +130,18 @@ namespace DynamicIsland
             return b;
         }
 
+        void Pomodoro() { Finished = true; host.StartPomodoro(true, 1); }
+        void Cancel() { Finished = true; host.Collapse(); }
+
         void SetTo(TimeSpan t)
         {
             h.Set(t.Hours); m.Set(t.Minutes); s.Set(t.Seconds);
         }
 
-        void Start()
+        void Start() => Start(Chosen);
+
+        void Start(TimeSpan t)
         {
-            var t = Chosen;
             if (t.TotalSeconds < 1) return;
             host.Settings.LastTimerSeconds = (int)t.TotalSeconds;
             host.Settings.Save();

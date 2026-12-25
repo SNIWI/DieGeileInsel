@@ -114,6 +114,9 @@ namespace DynamicIsland
             }
         }
 
+        /// <summary>Clean-Modus (Einstellungen › Animationen): ruhige, schlichte Bewegungen ohne Federn und Wackeln.</summary>
+        public static bool Clean;
+
         /// <summary>Schrift-Faktor beim Aufbau einer Seite der großen Island (sonst 1). Symbole wachsen etwas weniger mit.</summary>
         public static double TextBoost = 1;
         public static double GlyphBoost => 1 + (TextBoost - 1) * 0.6;
@@ -155,7 +158,7 @@ namespace DynamicIsland
             s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         }
 
-        static void Fade(Control el, double to, int ms) =>
+        internal static void Fade(Control el, double to, int ms) =>
             el.BeginAnimation(Control.OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)));
 
         // ---------- Menüs im macOS-Stil (dunkles Glas, runde Ecken, blaue Auswahl) ----------

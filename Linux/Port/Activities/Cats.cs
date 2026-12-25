@@ -34,6 +34,10 @@ namespace DynamicIsland
         public double Size { get; set; } = 1;
         /// <summary>playful = verspielt, calm = ruhig, sleepy = verschlafen</summary>
         public string Mood { get; set; } = "calm";
+        /// <summary>Selbst ausgesuchtes Kostüm aus einem Spiel („wolf“, „waechter“ …, leer = keins). Unabhängig vom Layout der Island (Services/Spielstile.cs).</summary>
+        public string Costume { get; set; } = "";
+        /// <summary>Das Kostüm in den beiden Dark-Mode-Farben seines Spiels zeichnen.</summary>
+        public bool CostumeDark { get; set; }
     }
 
     public enum CatPattern { Plain, Tabby, Points, Tuxedo, Calico }
@@ -249,6 +253,11 @@ namespace DynamicIsland
         bool sleeping;
         DispatcherTimer happyTimer;
 
+        /// <summary>Kostüm der Jahreszeit („santa:#E0303A“) für die nächste gezeichnete Katze; setzt nur die Island (Jahreszeiten.cs).</summary>
+        public static string SeasonCostume;
+        /// <summary>Spiel, aus dem das selbst ausgesuchte Kostüm kommt; null = keins (auch bei eigenem Foto).</summary>
+        readonly GameStyle costumeOf;
+
         public CatView(CatConfig cfg, double size = 30)
         {
             Config = cfg ?? new CatConfig();
@@ -277,7 +286,7 @@ namespace DynamicIsland
             var photo = Config.UsePhoto ? CatStyle.LoadPhoto(Config.PhotoPath) : null;
             if (photo != null) BuildPhoto(breed, photo);
             else { BuildDrawn(breed); BuildCurled(breed); }
-            BuildAccessory();
+            BuildAccessory(photo == null ? SeasonCostume : null);   // eigene Fotos bleiben, wie sie sind
 
             zzz = new TextBlock
             {
@@ -352,6 +361,7 @@ namespace DynamicIsland
             tail.Children.Add(Stroke(TailPath, lineB, 4.4));
             tail.Children.Add(Stroke(TailPath, tailB, 3));
             Put(tail);
+            GameCostume("back");
 
             // Körper mit Muster
             Put(new Ellipse { Width = 16, Height = 15, Fill = furB, Stroke = lineB, StrokeThickness = 0.8 }, 7, 14);
@@ -367,6 +377,7 @@ namespace DynamicIsland
             Put(bodyMarks);
             Put(new Ellipse { Width = 4.6, Height = 3, Fill = pawB, Stroke = lineB, StrokeThickness = 0.6, RenderTransform = pawL }, 9.6, 26.3);
             Put(new Ellipse { Width = 4.6, Height = 3, Fill = pawB, Stroke = lineB, StrokeThickness = 0.6, RenderTransform = pawR }, 15.8, 26.3);
+            GameCostume("mid");
 
             // Flauschig: Fellbüschel an den Wangen und an der Brust
             if (Config.Fluffy)
@@ -495,12 +506,18 @@ namespace DynamicIsland
             curled = c;
         }
 
-        /// <summary>Zubehör obendrauf: Halsband, Schleife, Hut, Krone, Brille …</summary>
-        void BuildAccessory()
+        /// <summary>Kostüme zum Aussuchen gibt es nur unter Windows; die Auswahl bleibt gespeichert.</summary>
+        void GameCostume(string part) { }
+
+        /// <summary>Zubehör obendrauf: Halsband, Schleife, Hut, Krone, Brille … Ein ausgesuchtes Kostüm geht vor, auch an Festen.</summary>
+        void BuildAccessory(string season = null)
         {
+            if (costumeOf != null) { GameCostume("front"); return; }
             var key = Config.Accessory ?? "none";
+            var color = Config.AccessoryColor;
+            if (!string.IsNullOrEmpty(season)) { var part = season.Split(':'); key = part[0]; color = part[1]; }
             if (key == "none") return;
-            if (!CatStyle.TryColor(Config.AccessoryColor, out var c)) c = Color.FromRgb(0xFF, 0x45, 0x3A);
+            if (!CatStyle.TryColor(color, out var c)) c = Color.FromRgb(0xFF, 0x45, 0x3A);
             var cb = Ui.Br(c);
             var edge = Ui.Br(CatStyle.Mix(c, Colors.Black, 0.35));
             var gold = Ui.Br(Color.FromRgb(0xFF, 0xD6, 0x0A));
@@ -596,7 +613,16 @@ namespace DynamicIsland
             // im Schlaf liegt der Schwanz eingerollt am Körper
             tailRot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(sleeping ? 38 : 0,
                 TimeSpan.FromSeconds(Ui.ReduceMotion ? 0.01 : 0.7)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
-            if (sleeping && !Ui.ReduceMotion)
+            Breathe();
+        }
+
+        bool still;
+        /// <summary>Kurz ganz still sitzen: kein Atmen, kein Blinzeln. Solange kann die Katze als fertiges Bild mitfahren, während die Island aufgeht.</summary>
+        public bool Still { get => still; set { if (still == value) return; still = value; if (sleeping) Breathe(); } }
+
+        void Breathe()
+        {
+            if (sleeping && !still && !Ui.ReduceMotion)
             {
                 breathe.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, 1.05, TimeSpan.FromSeconds(1.7))
                 {

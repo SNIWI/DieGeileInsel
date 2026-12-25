@@ -100,7 +100,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Raster mit deinen Kurzbefehlen (Island antippen → Kurzbefehle oder Strg + Alt + K).</summary>
-    public sealed class ShortcutsActivity : Activity
+    public sealed partial class ShortcutsActivity : Activity
     {
         readonly IslandWindow host;
 
@@ -162,7 +162,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Die neuesten Downloads mit Symbol, Größe und Alter. Antippen öffnet die Datei.</summary>
-    public sealed class DownloadsActivity : Activity
+    public sealed partial class DownloadsActivity : Activity
     {
         readonly IslandWindow host;
         List<FileInfo> files = new List<FileInfo>();
@@ -227,7 +227,7 @@ namespace DynamicIsland
     /// Ton-Panel: Lautstärke, Ausgabegerät wechseln (Lautsprecher ↔ Kopfhörer), Mikrofon
     /// stummschalten, Mikrofon-Lautstärke mit Live-Pegel, Lautstärkemixer.
     /// </summary>
-    public sealed class SoundActivity : Activity
+    public sealed partial class SoundActivity : Activity
     {
         const int MaxDevices = 3;
         readonly IslandWindow host;
@@ -421,7 +421,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Zwischenablage-Verlauf: Antippen fügt den Eintrag direkt in die aktive App ein.</summary>
-    public sealed class ClipboardActivity : Activity
+    public sealed partial class ClipboardActivity : Activity
     {
         const int MaxRows = 5;
         readonly IslandWindow host;
@@ -494,7 +494,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Nachrichten-Verlauf: die letzten Mitteilungen mit App-Logo; Antippen öffnet die App.</summary>
-    public sealed class MessagesActivity : Activity
+    public sealed partial class MessagesActivity : Activity
     {
         const int MaxRows = 30;
         readonly IslandWindow host;
@@ -581,7 +581,7 @@ namespace DynamicIsland
     }
 
     /// <summary>App-Switcher: alle offenen Fenster als Symbole, Antippen holt das Fenster nach vorne.</summary>
-    public sealed class AppSwitcherActivity : Activity
+    public sealed partial class AppSwitcherActivity : Activity
     {
         readonly IslandWindow host;
         List<WindowInfo> windows = new List<WindowInfo>();
@@ -644,7 +644,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Helligkeit aller Bildschirme (externe Monitore per DDC/CI, Laptop per Windows).</summary>
-    public sealed class BrightnessActivity : Activity
+    public sealed partial class BrightnessActivity : Activity
     {
         readonly IslandWindow host;
         List<DisplayInfo> displays;
@@ -664,7 +664,7 @@ namespace DynamicIsland
             try { displays = await Brightness.LoadAsync(); }
             catch (Exception ex) { Program.Log(ex); displays = new List<DisplayInfo>(); }
             loading = false;
-            host.Rebuild(this);
+            host.Rebuild(this); host.LayoutNeu();
         }
 
         int Rows => Math.Max(1, displays?.Count ?? 1);

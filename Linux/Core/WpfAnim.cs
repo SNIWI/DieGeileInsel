@@ -432,6 +432,9 @@ namespace DynamicIsland
             if (c.DelayMs <= 0) Step(c, sw.Elapsed.TotalMilliseconds, out _);
         }
 
+        /// <summary>Was gerade läuft (Test-Route „last“).</summary>
+        public static string Running() => string.Join("\n", clocks.Values.Select(c => $"{c.Target.GetType().Name}.{c.Prop.Name} fps={c.Tl.MaxFps} immer={c.Tl.RepeatBehavior.IsForever}"));
+
         static readonly List<Clock> finished = new();
 
         static void Tick()

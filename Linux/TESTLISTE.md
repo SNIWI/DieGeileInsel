@@ -1,4 +1,4 @@
-# Testliste für Linux 2.5.0
+# Testliste für Linux 2.8.0
 
 Zum Abhaken auf **Bazzite** (KDE oder GNOME, Desktop-Modus) und **Ubuntu** (GNOME). Jeden Punkt einmal pro System prüfen. Klappt etwas nicht: kurz notieren, was passiert ist, und `~/.config/die-geile-insel/protokoll.txt` mitschicken.
 
@@ -159,6 +159,28 @@ Alles hier ist nur gebaut, noch nie auf einem echten Gerät gestartet worden. Di
 - [ ] Ruhe-Player: Musik an, Rechner 1 min nicht anfassen (Einstellung „1 min“) → großes Cover und Uhr; Maus bewegen blendet ihn aus (nur X11)
 - [ ] Last.fm: eigenen API-Schlüssel eintragen, im Browser anmelden, ein Titel wird gescrobbelt
 
+## Neu in 2.8 (auf Linux ungeprüft)
+
+Gebaut und unter Windows gestartet, aber noch nie auf einem echten Linux-Gerät.
+
+- [ ] Einführung: füllt fast den ganzen Bildschirm, keine Texte übereinander, Kapitel „Claude Code“ zeigt das Büro
+- [ ] Größe und Seitengröße in den Einstellungen erhöhen: Der Inhalt wächst mit, auch im großen Player
+- [ ] Mehrere Kreise neben der Insel: Die Insel bleibt stehen, kein Kreis ist abgeschnitten, der Rest steckt in „+2“
+- [ ] Maus auf einen Kreis und wieder weg: Er geht auf und fährt ruhig wieder ein
+- [ ] Einstellungen → Ringe & Rangfolge → „Alles testen“; „Aussehen der Kreise“: eigene Farben für einen Kreis
+- [ ] Maus auf die kleine Insel: Sie faltet sich etwas auf (Einstellungen → Allgemein → Aussehen)
+- [ ] Hinweis schlummern lassen, Seite „Hinweise“ zeigt ihn
+- [ ] Einstellungen → Animationen → „Alle Animationen abspielen“, darin die fünf freien Lichter
+- [ ] Einstellungen → Animationen → Hüpfen: „Aus“, „Sanft“, „Deutlich“
+- [ ] Einstellungen → Jahreszeiten & Tage: Vorschau Winter, Silvester und eigener Tag. **Klicks neben der Insel gehen weiter an die Fenster darunter**
+- [ ] Claude-Büro: Seite öffnen, Maus auf eine Figur, wartende Figur antippen (sie präsentiert)
+- [ ] Freie Tage: Bundesland wählen, „Morgen frei“ (Vorschau)
+- [ ] Countdown: Der Ring schließt sich ab dem Starttag
+- [ ] Katzen: Seite links und rechts, neben und in der Insel
+- [ ] Einstellungen sichern und wieder laden
+- [ ] Kopiertes Passwort erscheint verdeckt; nach dem Antworten liegt der alte Inhalt wieder in der Zwischenablage
+- [ ] Laptop: Beim Drüberfahren steht die Restzeit des Akkus
+
 ## Nicht verfügbar
 
 Diese Funktionen gibt es nur unter Windows. Hier nichts testen:
@@ -173,9 +195,7 @@ Diese Funktionen gibt es nur unter Windows. Hier nichts testen:
 
 ## Noch nicht übertragen
 
-- Mehrere Ringe und einstellbare Rangfolge samt Kapitel in der Einführung (bisher ein Ring, feste Reihenfolge)
-- Jahreszeiten, Feiertage, eigene Tage und Kostüme der Katzen
-- Hinweise im Kreis und das ruhigere Einfahren der Kreise
-- Hinweise schlummern samt Seite „Hinweise“, Einstellungen sichern und laden, Freie Tage
 - Warteschlange „Als Nächstes“ im kleinen Spotify-Player (im großen Player gibt es sie)
-- Claude-Büro (das Kapitel „Claude Code“ der Einführung zeigt dort einen Hinweis)
+- Notch, Laptop-Animationen, gestapelte Hinweise unter der Insel und das Büro am Bildschirmrand
+
+Mit Absicht nicht dabei: Zelda-Layouts und Kostüme zum Aussuchen, weil Figuren und Welten Nintendo und anderen gehören.

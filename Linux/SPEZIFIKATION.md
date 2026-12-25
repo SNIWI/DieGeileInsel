@@ -1,8 +1,8 @@
 # Spezifikation – Die Geile Insel für Linux
 
 - **Produkt:** Dynamic Island für den Linux-Desktop
-- **Version:** 2.5.0
-- **Stand:** 21.12.2026
+- **Version:** 2.8.0 (noch nicht veröffentlicht, Download: 2.5.0)
+- **Stand:** 25.12.2026
 - **Vorbild:** [Windows-Spezifikation](../docs/SPEZIFIKATION.md). Diese Datei folgt derselben Gliederung (gleiche Kapitel und Nummern) und beschreibt nur, was unter Linux anders läuft.
 - **Änderungen je Version:** [../CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
@@ -186,7 +186,7 @@ Spotify, Gemini, Discord, …
 
 ### 8.4 Claude Code
 
-**gleich**: Hooks, Pille, Limits und Fertig-Hinweis. Erkannt werden `~/.claude`, `claude` im Suchpfad und die Claude-App (`~/.config/Claude`).
+**gleich** (auch das Claude-Büro als Seite in der Island, mit Festtags-Schmuck; das zusätzliche Fenster am Bildschirmrand gibt es nur unter Windows): Hooks, Pille, Limits und Fertig-Hinweis. Erkannt werden `~/.claude`, `claude` im Suchpfad und die Claude-App (`~/.config/Claude`).
 
 ### 8.5 Claude: Limits und Spracheingabe
 
@@ -265,7 +265,7 @@ Spotify, Gemini, Discord, …
 
 ### 8.13 Katzen
 
-**gleich**
+**gleich**, auch die Wahl der Seite (links oder rechts) und die Verkleidung zu Jahreszeiten und Festen. **Kostüme zum Aussuchen** gibt es nur unter Windows. Eine Auswahl aus einer eingespielten Sicherung bleibt gespeichert, wird hier aber nicht gezeichnet.
 
 ### 8.14 Animationen
 
@@ -275,6 +275,12 @@ Spotify, Gemini, Discord, …
 - **Liquid Glass** (Shader-Glas der Windows-Version) gibt es nicht. Knöpfe und Regler zeigen dann die normale Fläche, wie unter Windows ohne Glas.
 - „Animationen reduzieren“ folgt der Einstellung in der App (Linux meldet keinen einheitlichen Systemwert).
 - **Farbschemata, freier Farbwähler und Farbverläufe** (Version 2.5) sind gleich: pro Ereignis ein Schema, Warte-Animationen, eigene Verläufe, Rand/Laden/Balken im Verlauf. Avalonia dreht Verläufe über `Brush.Transform` statt `RelativeTransform`.
+- **Licht am Rand** (Version 2.8): Es verlischt von hinten nach vorne, auf einmal oder gar nicht, mit Art, Stärke, Tempo und zwei eigenen Farben, getrennt für Island und Kreise und je Anlass. Die fünf freien Lichter (Lichtstoß, Blütenfest, Windstoß, Sternschnuppe, Wellenschlag) zeichnet `Port/FreieLichter.cs` auf einer eigenen Fläche (`Lichtebene`). Die Lichter der Zelda-Layouts fehlen.
+- **Hüpfen** in drei Stärken, **Clean-Stil** und „Alle Animationen abspielen“ (`Port/Vorfuehrung.cs`, ohne Notch und Laptop-Animationen).
+- **Ringe:** mehrere Kreise mit Rangfolge, Hinweise im Kreis, Schlummern und eigenes Aussehen je Kreis („Wie die Island“, „Schwarz“ oder eigene Farben). Die Island bleibt dabei stehen (`Port/RingPlatz.cs`).
+- **Drüberfahren:** Die kleine Island faltet sich etwas auf und zeigt Termin, Musik, Timer oder Claude (`Port/Drueberfahren.cs`, Daten in `Port/Angaben.cs`).
+- **Jahreszeiten, Feste und eigene Tage:** angepasst. Unter Windows liegt die Deko in einem zweiten Fenster, hier als Ebene im großen durchsichtigen Fenster der Island (`Port/JahresEffekte.cs`). Klicks gehen hindurch.
+- **Zelda-Layouts** samt Welten und runder Karte: **nicht verfügbar** (Abschnitt 15).
 - Endlos-Animationen laufen mit höchstens 30 Bildern pro Sekunde, im Akkubetrieb mit 20 (`AnimationTimeline.MaxFps` in `Core/WpfAnim.cs`).
 
 ### 8.15 Hinweise
@@ -307,7 +313,7 @@ Spotify, Gemini, Discord, …
 
 ### 8.21 Einführung
 
-**gleich**: 15 Kapitel, beim ersten Start von selbst, sonst über Einstellungen → Allgemein (auch einzelne Kapitel) und das Halte-Menü. Das Kapitel „Claude Code“ zeigt statt des Büros einen Hinweis, weil das Claude-Büro im Port fehlt.
+**angepasst**: beim ersten Start von selbst, sonst über Einstellungen → Allgemein (auch einzelne Kapitel) und das Halte-Menü. Das Kapitel „Hinweise und Animationen“ zeigt auch drei freie Lichter. Das Kapitel über die Zelda-Layouts fehlt.
 
 ---
 
@@ -377,10 +383,14 @@ Linux/
 ├─ App.cs                 Start, Infobereich, Einzelinstanz, Demo-Modus (--demo)
 ├─ Ui.cs, WeatherIcon.cs  Linux-Ergänzungen der Ui-Hilfen (Symbole, Wetter-Symbole)
 ├─ Port/                  übertragene Windows-Oberfläche
-│  ├─ IslandWindow.cs, SetupWindow.cs, Ui.cs
+│  ├─ IslandWindow.cs, SetupWindow.cs, Ui.cs und ihre Teile (Kreise, Hinweise, Buero, Jahreszeiten, Licht …)
+│  ├─ OhneLayout.cs       Antworten auf das, was es nur unter Windows gibt (Notch, Layouts)
+│  ├─ Lichtblatt.cs, FreieLichter.cs   Zeichenfläche und die fünf freien Lichter
+│  ├─ Vorfuehrung.cs      alle Animationen, Test-Routen für Bilder (snap, setupsnap, tour, light, intro, peek)
+│  ├─ MehrAngaben.cs      Drüberfahren bei Claude und Timer
 │  ├─ Activities/         alle Aktivitäten und Seiten
 │  └─ Services/           ClaudeTracker, Downloads, GameDownloads
-├─ Core/                  WPF-Brücke: WpfAnim, WpfMembers, WpfCompat, WpfMisc, WpfDialogs, PageWrap, Glyphs
+├─ Core/                  WPF-Brücke: WpfAnim, WpfMembers, WpfCompat, WpfMisc, WpfDialogs, WpfDraw (eigene Zeichnungen), PageWrap, Glyphs
 ├─ Services/              Systemzugriff für Linux
 │  ├─ WinCompat.cs        Native, Audio, Bluetooth, Fenster, Helligkeit, Hotkeys, Mitteilungen
 │  ├─ LinuxShell.cs       Öffnen von Zielen, Einstellungsseiten, Spracheingabe
@@ -388,6 +398,8 @@ Linux/
 │  ├─ AirPodsAapLinux.cs  AAP-Kanal über L2CAP
 │  ├─ InputShape.cs       Klick-Durchlass (XShape)
 │  ├─ ScreenOcr.cs        Bildschirmfoto, Bereichswahl, Tesseract
+│  ├─ Akkuzeit.cs         Restzeit des Akkus aus /sys/class/power_supply
+│  ├─ Zwischenablage.cs   Passwörter erkennen, Zwischenablage leihen und zurückgeben
 │  ├─ Media.cs, Bus.cs, Desktop.cs, Platform.cs, LogitechLinux.cs, SiteLogo.cs, Updates.cs
 ├─ tools/                 wpf2ava.ps1, wpfpost.ps1 (Übertragung WPF → Avalonia)
 ├─ packaging/             .desktop, PKGBUILD, RPM-Spec, build-packages.sh
@@ -406,7 +418,9 @@ Eingebunden aus dem Windows-Projekt (`Shared/`): `Settings`, `LocalApi`, `Gemini
 - **Liquid Glass:** nicht umgesetzt (braucht einen eigenen Shader in Skia).
 - **Teams:** nur mit einer Teams-Version, die die lokale API anbietet.
 - **Nicht verfügbar:** Schüttel-Ablage (keine systemweite Mausabfrage beim Ziehen), Mauszeiger-Effekte (kein klickdurchlässiges Fenster über allem unter Wayland/macOS), App-Bubbles (keine Live-Bilder fremder Fenster), Spiegel (Kamera-Schnittstelle), „In der Nähe teilen“ (Windows-Dialog), Lautstärke pro App (Windows-Audiositzungen), Teleprompter „folgt der Stimme“.
-- **Version 2.5 ungeprüft:** Einführung, Farben, Werkzeuge, Umwandeln, Profile, Ruhe-Player und Last.fm sind im Port gebaut (Linux und macOS mit 0 Fehlern), aber noch auf keinem Gerät gestartet.
+- **Zelda-Layouts und Kostüme zum Aussuchen:** bewusst nicht übertragen. Figuren und Welten gehören Nintendo und anderen, deshalb kommen hier nur eigene Zeichnungen hinein.
+- **Notch, Laptop-Animationen, gestapelte Hinweise unter der Island, Büro am Bildschirmrand:** nur unter Windows.
+- **Version 2.8 nur unter Windows gestartet:** Der Port baut mit 0 Fehlern und lief zum Testen auf einem Windows-Rechner (Seiten, Einstellungen, Büro, Ringe, Lichter, Winter, 150 zufällige Befehle ohne Absturz). Auf einem echten Linux-Gerät ist 2.8 noch ungeprüft, ebenso die Neuheiten aus 2.5. Was zu prüfen ist, steht in der [Testliste](TESTLISTE.md).
 - **Getestet:** Die Oberfläche ist im Demo-Modus geprüft. Systemfunktionen wie BlueZ, XShape, Hotkeys und der AAP-Kanal sind nach Spezifikation umgesetzt, aber noch nicht auf allen Desktops (GNOME, KDE, XFCE, Cinnamon) erprobt. Rückmeldungen bitte als GitHub-Issue.
 
 ---
@@ -439,4 +453,9 @@ Eingebunden aus dem Windows-Projekt (`Shared/`): `Settings`, `LocalApi`, `Gemini
 | Countdown, Regenwarnung, Aufs Handy, Last.fm | gleich (2.5, ungeprüft) |
 | Terminal, Teleprompter, Umwandeln | angepasst (2.5, ungeprüft) |
 | App-Profile, Ruhe-Player | angepasst, Linux nur X11 (2.5, ungeprüft) |
+| Ringe und Rangfolge, Hinweise im Kreis, Schlummern, Aussehen der Kreise | gleich (2.8, auf Linux ungeprüft) |
+| Claude-Büro als Seite, Freie Tage, Einstellungen sichern | gleich (2.8, auf Linux ungeprüft) |
+| Jahreszeiten, Feste, eigene Tage | angepasst: Ebene statt zweitem Fenster (2.8, auf Linux ungeprüft) |
+| Licht am Rand, freie Lichter, Hüpfen, Drüberfahren | gleich (2.8, auf Linux ungeprüft) |
+| Zelda-Layouts, Kostüme zum Aussuchen | fehlt mit Absicht |
 | Schüttel-Ablage, Mauszeiger-Effekte, Bubbles, Spiegel, Lautstärke pro App | nicht verfügbar |

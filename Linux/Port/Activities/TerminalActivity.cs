@@ -24,7 +24,7 @@ namespace DynamicIsland
     /// die letzten 20 Befehle mit Pfeil hoch/runter (nur im Arbeitsspeicher), Strg + C bricht ab, Esc beendet das Tippen.
     /// Wichtig: Es gibt keine API-Route, die Befehle ausführt – nur was hier getippt wird, läuft.
     /// </summary>
-    public sealed class TerminalActivity : Activity, IToolPage
+    public sealed partial class TerminalActivity : Activity, IToolPage
     {
         public const string Glyph = "\uE756";   // Eingabeaufforderung
         public static readonly Color Tint = Color.FromRgb(0x30, 0xD1, 0x58);
@@ -35,6 +35,7 @@ namespace DynamicIsland
         static readonly List<string> history = new List<string>();
         static string cwd;
         int histPos = -1;
+        string draft = "";   // angefangener Befehl: übersteht einen Neubau der Seite
         Process running;
         TextBox input;
         TextBlock output, shellChip, busy;
@@ -104,6 +105,7 @@ namespace DynamicIsland
             // Eingabe
             input = new TextBox
             {
+                Text = draft,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Foreground = Ui.White,
@@ -118,9 +120,17 @@ namespace DynamicIsland
             var ph = Ui.Text("Befehl eingeben …", 12, Ui.Dim, false);
             ph.IsHitTestVisible = false;
             ph.VerticalAlignment = VerticalAlignment.Center;
-            input.TextChanged += (s, e) => ph.IsVisible = input.Text.Length == 0;
+            ph.IsVisible = draft.Length == 0;
+            input.TextChanged += (s, e) => { draft = input.Text; ph.IsVisible = draft.Length == 0; };
             WpfEvents.PreviewLeftDown(input, (s, e) => host.BeginTyping(input));
             WpfEvents.PreviewKeyDown(input, OnKey);
+            input.Loaded += (s, e) =>
+            {
+                if (!host.IsTyping) return;
+                input.Focus();
+                Keyboard.Focus(input);
+                input.CaretIndex = input.Text.Length;
+            };
             var inner = new Grid();
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -191,6 +201,14 @@ namespace DynamicIsland
             foreach (var l in (line ?? "").Replace("\r", "").Split('\n')) lines.Add(l.TrimEnd());
             while (lines.Count > MaxLines) lines.RemoveAt(0);
         }
+
+        void SwitchShell()
+        {
+            host.Settings.TerminalShell = Cmd ? "powershell" : "cmd";
+            host.Settings.Save();
+            if (shellChip != null) shellChip.Text = Cmd ? "cmd" : "PowerShell";
+        }
+        void Clear() { lines.Clear(); Render(); }
 
         void Render()
         {

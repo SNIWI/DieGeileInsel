@@ -29,6 +29,8 @@ namespace DynamicIsland
         public IslandWindow Host;
         /// <summary>Art des Hinweises für die Prioritätsliste (z. B. „message“, „claude“); leer = aus der Id ermittelt.</summary>
         public string Category;
+        /// <summary>Beginn des Termins, um den es geht (fürs Schlummern: „in 15 Minuten“ wird neu gerechnet).</summary>
+        public DateTime? EventAt;
 
         public virtual bool CanExpand => true;
         public virtual double CompactWidth => 250;
@@ -37,6 +39,8 @@ namespace DynamicIsland
 
         public abstract Control BuildCompact();
         public virtual Control BuildExpanded() => BuildCompact();
+        /// <summary>Der Kreis warnt gerade (z. B. „Claude wartet“): Seine Farbe bleibt, auch wenn Grund und Symbol selbst ausgesucht sind.</summary>
+        public virtual bool RingWarns => false;
         public virtual Control BuildMinimal() => Ui.Glyph("", 14);
 
         /// <summary>Lieber als kleiner Kreis neben der Island anzeigen statt in der Hauptpille (z. B. Claude).</summary>
@@ -44,6 +48,11 @@ namespace DynamicIsland
         /// <summary>Beim Drüberfahren wird der Kreis so breit und zeigt <see cref="BuildBubbleHover"/> (0 = nie).</summary>
         public virtual double BubbleHoverWidth => 0;
         public virtual Control BuildBubbleHover() => null;
+
+        /// <summary>Die kleine Ansicht als Daten (Zeichen, Texte, Fortschritt); null = aus ihren Texten abgeleitet.</summary>
+        public virtual HinweisDaten Kurz() => null;
+        /// <summary>Was beim Drüberfahren dazukommt; null = aus der kleinen Ansicht abgeleitet. knoepfe = auch die Knöpfe liefern.</summary>
+        public virtual MehrDaten Mehr(bool knoepfe) => null;
 
         /// <summary>Wird ca. 20× pro Sekunde aufgerufen.</summary>
         public virtual void Update() { }
@@ -74,7 +83,7 @@ namespace DynamicIsland
     /// Universelle Aktivität: Symbol, Texte, Fortschritt, Buttons. Wird für Hinweise,
     /// Demos (Navigation, Flug, Uber …) und die lokale API benutzt.
     /// </summary>
-    public class GenericActivity : Activity
+    public partial class GenericActivity : Activity
     {
         public string Glyph = "";
         public FontFamily GlyphFont = Ui.IconFont;
@@ -108,7 +117,7 @@ namespace DynamicIsland
 
         public override bool CanExpand => Expandable;
         // Banner (Nachrichten, Geräte …): bei „klein“ flacher und schmaler
-        public override double CompactWidth => Banner ? (Ui.CompactAlerts ? Math.Min(Math.Max(CompactW, 300), 360) : Math.Max(CompactW, 350)) : CompactW;
+        public override double CompactWidth => (Banner ? (Ui.CompactAlerts ? Math.Min(Math.Max(CompactW, 300), 360) : Math.Max(CompactW, 350)) : CompactW);
         public override double CompactHeight => Banner ? AlertLook.BannerHeight : 36;
 
         public override Size ExpandedSize

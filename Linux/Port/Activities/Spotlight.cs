@@ -20,6 +20,14 @@ namespace DynamicIsland
     /// </summary>
     public sealed class SpotlightActivity : Activity
     {
+        /// <summary>Maße einer Kurz-Meldung. Island: aus dem gewählten Design. Kreis: Symbol genau dort, wo sonst der kleine Ring steht.</summary>
+        public sealed class Shape
+        {
+            public string Design;
+            public bool OneLine;
+            public double Icon;
+            public Thickness Pad;
+        }
         readonly Func<Control> icon;
         readonly Color color;
         readonly string title, sub;
@@ -28,6 +36,11 @@ namespace DynamicIsland
         public Color? TitleColor { get; set; }
         /// <summary>Freier Platz am rechten Rand (z. B. für das ✓ aus dem Claude-Kreis, das dort hineingleitet).</summary>
         public double ReserveRight { get; set; }
+        public string TitleText => title;
+        public string SubText => sub;
+        public Color Tint => color;
+        public Func<bool> Tap => tap;
+        public Func<Control> Icon => icon;
 
         public SpotlightActivity(Func<Control> icon, Color color, string title, string sub, double seconds, Func<bool> tap = null)
         {
@@ -64,18 +77,45 @@ namespace DynamicIsland
 
         public override Control BuildCompact()
         {
-            bool oneLine = AlertLook.OneLine;
-            double cs = AlertLook.SpotIcon;
+            Thickness pad = D switch
+            {
+                "small" => new Thickness(AlertLook.SpotPadLeft, 0, 15, 0),
+                "minimal" => new Thickness(AlertLook.SpotPadLeft, 0, 14, 0),
+                "ios" => new Thickness(AlertLook.SpotPadLeft, 0, 16, 0),
+                _ => new Thickness(AlertLook.SpotPadLeft, 0, 18, 0)
+            };
+            pad = new Thickness(pad.Left, pad.Top, pad.Right + ReserveRight, pad.Bottom);
+            return View(icon, color, title, sub, TitleColor, new Shape { Design = D, OneLine = AlertLook.OneLine, Icon = AlertLook.SpotIcon, Pad = pad }, true);
+        }
+
+        /// <summary>Symbol springt hinein. „Schieben“ und Clean: blendet ruhig ein, ohne Federn und Drehung.</summary>
+        public static void PopIn(ScaleTransform scale, RotateTransform turn)
+        {
+            bool soft = Ui.AlertMotion != "morph" || Ui.Clean;
+            var pop = soft
+                ? new DoubleAnimation(0.7, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
+                : new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(620)) { EasingFunction = new SpringEase { Damping = 0.55 } };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+            if (soft) turn.Angle = 0; else turn.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-25, 0, TimeSpan.FromMilliseconds(520)) { EasingFunction = new SpringEase { Damping = 0.7 } });
+        }
+
+        /// <summary>So sieht eine Kurz-Meldung aus, in der Island wie im Kreis. enter: mit Auftritt (Symbol, dann Text), sonst sofort fertig.</summary>
+        public static Control View(Func<Control> icon, Color color, string title, string sub, Color? titleColor, Shape look, bool enter)
+        {
+            string D = look.Design;
+            bool oneLine = look.OneLine;
+            double cs = look.Icon;
 
             // Symbol: Fläche je nach Design (Kreis, abgerundetes Quadrat, keine), dahinter ggf. ein Leuchten
-            var glow = AlertLook.GlowBehind(color, cs);
+            var glow = AlertLook.GlowBehind(color, cs, D);
             var iconEl = icon?.Invoke() ?? Ui.Glyph("", 18, Ui.Br(color));
             if (oneLine) iconEl = new LayoutTransformControl { LayoutTransform = new ScaleTransform(0.68, 0.68), Child = iconEl };   // kleineres Symbol
             else if (D == "ios") iconEl = new LayoutTransformControl { LayoutTransform = new ScaleTransform(0.92, 0.92), Child = iconEl };
             iconEl.HorizontalAlignment = HorizontalAlignment.Center;
             iconEl.VerticalAlignment = VerticalAlignment.Center;
             var box = new Border { Child = iconEl };
-            AlertLook.StyleBox(box, color, cs);
+            AlertLook.StyleBox(box, color, cs, D);
             var iconScale = new ScaleTransform(0.2, 0.2);
             var iconRot = new RotateTransform(-25);
             var itg = new TransformGroup();
@@ -85,12 +125,12 @@ namespace DynamicIsland
             if (glow != null) iconHost.Children.Add(glow);
             iconHost.Children.Add(box);
 
-            var titleBrush = AlertLook.TitleBrush(color, TitleColor);
+            var titleBrush = AlertLook.TitleBrush(color, titleColor);
             Control texts;
             if (oneLine)
             {
                 // eine schlichte Zeile: Titel fett · Inhalt gedimmt
-                var line = new TextBlock { FontFamily = Ui.TextFont, FontSize = D == "minimal" ? 12.5 : 13, Foreground = Ui.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+                var line = new TextBlock { FontFamily = Ui.TextFont, FontSize = (D == "minimal" ? 12.5 : 13), Foreground = Ui.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
                 line.Inlines.Add(new Run(title) { FontWeight = FontWeight.SemiBold, Foreground = titleBrush });
                 if (sub.Length > 0) line.Inlines.Add(new Run((D == "minimal" ? " · " : "  ") + sub) { Foreground = Ui.Dim });
                 texts = line;
@@ -133,15 +173,7 @@ namespace DynamicIsland
             var blur = new BlurEffect { Radius = 10 };   // Apple-Stil: Inhalt wird scharf gezogen statt nur eingeblendet
             texts.Effect = blur;
 
-            Thickness pad = D switch
-            {
-                "small" => new Thickness(AlertLook.SpotPadLeft, 0, 15, 0),
-                "minimal" => new Thickness(AlertLook.SpotPadLeft, 0, 14, 0),
-                "ios" => new Thickness(AlertLook.SpotPadLeft, 0, 16, 0),
-                _ => new Thickness(AlertLook.SpotPadLeft, 0, 18, 0)
-            };
-            pad = new Thickness(pad.Left, pad.Top, pad.Right + ReserveRight, pad.Bottom);
-            var g = new Grid { Margin = pad };
+            var g = new Grid { Margin = look.Pad };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             Grid.SetColumn(texts, 1);
@@ -150,18 +182,14 @@ namespace DynamicIsland
 
             g.Loaded += (s, e) =>
             {
-                if (Ui.ReduceMotion || Ui.AlertMotion == "none")
+                if (!enter || Ui.ReduceMotion || Ui.AlertMotion == "none")
                 {
                     iconScale.ScaleX = iconScale.ScaleY = 1; iconRot.Angle = 0; slide.X = 0; texts.Opacity = 1; texts.Effect = null;
+                    if (!enter && glow != null) glow.Opacity = Ui.Clean ? 0.55 : 0.35;   // wie nach dem Auftritt
                     return;
                 }
-                bool soft = Ui.AlertMotion != "morph";   // „Schieben“: Symbol blendet ruhig ein, ohne Federn und Drehung
-                var pop = soft
-                    ? new DoubleAnimation(0.7, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
-                    : new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(620)) { EasingFunction = new SpringEase { Damping = 0.55 } };
-                iconScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
-                iconScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
-                if (soft) iconRot.Angle = 0; else iconRot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-25, 0, TimeSpan.FromMilliseconds(520)) { EasingFunction = new SpringEase { Damping = 0.7 } });
+                bool soft = Ui.AlertMotion != "morph" || Ui.Clean;   // „Schieben“/Clean: Symbol blendet ruhig ein, ohne Federn und Drehung
+                PopIn(iconScale, iconRot);
                 var begin = TimeSpan.FromMilliseconds(140);
                 slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(soft ? -14 : 22, 0, TimeSpan.FromMilliseconds(420)) { BeginTime = begin, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
                 texts.BeginAnimation(Control.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)) { BeginTime = begin });

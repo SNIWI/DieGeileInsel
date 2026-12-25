@@ -33,13 +33,14 @@ namespace DynamicIsland
         static Color A(Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);
 
         /// <summary>Färbt die Symbol-Fläche passend zum Design (Kreis, abgerundetes Quadrat oder nichts).</summary>
-        public static void StyleBox(Border b, Color c, double size)
+        public static void StyleBox(Border b, Color c, double size, string d = null)
         {
+            d ??= D;
             b.Width = size;
             b.Height = size;
             b.BorderThickness = new Thickness(0);
             b.BorderBrush = null;
-            switch (D)
+            switch (d)
             {
                 case "minimal":
                     b.Background = Brushes.Transparent;
@@ -59,16 +60,17 @@ namespace DynamicIsland
                     break;
                 default:
                     b.CornerRadius = new CornerRadius(size / 2);
-                    b.Background = Ui.Br(c, (byte)(D == "normal" ? 60 : 55));
+                    b.Background = Ui.Br(c, (byte)(d == "normal" ? 60 : 55));
                     break;
             }
         }
 
         /// <summary>Weiches Leuchten hinter dem Symbol (null = keins in diesem Design).</summary>
-        public static Border GlowBehind(Color c, double size)
+        public static Border GlowBehind(Color c, double size, string d = null)
         {
+            d ??= D;
             byte a; double blur;
-            switch (D)
+            switch (d)
             {
                 case "minimal": return null;
                 case "ios": a = 55; blur = 10; break;
@@ -79,7 +81,7 @@ namespace DynamicIsland
             return new Border
             {
                 Width = size + 2, Height = size + 2,
-                CornerRadius = D == "ios" ? new CornerRadius(size * 0.3) : new CornerRadius(size / 2 + 1),
+                CornerRadius = d == "ios" ? new CornerRadius(size * 0.3) : new CornerRadius(size / 2 + 1),
                 Background = Ui.Br(c, a),
                 Effect = new BlurEffect { Radius = blur },
                 IsHitTestVisible = false

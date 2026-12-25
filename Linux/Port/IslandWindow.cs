@@ -63,6 +63,8 @@ namespace DynamicIsland
         Border pill, bubble;
         Control camDot, micDot, currentContent;
         readonly ScaleTransform pillScale = new ScaleTransform(1, 1);
+        // eigene Ebene für Hüpfen und Tropfen: so überschreiben sie den Hover-Zoom (pillScale) nicht, sondern wirken zusätzlich
+        readonly ScaleTransform pillFx = new ScaleTransform(1, 1);
         readonly TranslateTransform pillShift = new TranslateTransform();
         // verschiebt die ganze Reihe: X hält sie am Bildschirmrand sichtbar, Y fährt sie nach oben weg
         readonly TranslateTransform rowMove = new TranslateTransform();
@@ -78,6 +80,7 @@ namespace DynamicIsland
         bool hovering, mouseDown, longPressed, swiped;
         Point downPos;
         readonly DispatcherTimer tick, holdTimer, collapseTimer;
+        bool testHold;   // nur für Bilder: offene Seiten klappen nicht von selbst zu (test?event=hold&on=1)
         int tickCount;
         bool fsHidden;
 
@@ -102,8 +105,6 @@ namespace DynamicIsland
         readonly TranslateTransform tuckIsland = new TranslateTransform(), tuckCats = new TranslateTransform();
         readonly Dictionary<string, GenericActivity> dlActs = new Dictionary<string, GenericActivity>();
         StackPanel catsPanel, islandPart;
-        Border catsSpacer;
-        Border bubbleSpacer;      // links, so breit wie Kreis + Punkte rechts → die Pille bleibt genau in der Mitte
         StackPanel dotsPanel;
         bool catsHover;
         DateTime lastInteraction = DateTime.Now;
@@ -122,14 +123,16 @@ namespace DynamicIsland
         // Katzen in der großen Island (seitlich, mit Kratzbaum)
         const double CatColW = 84;
         // Alle Seiten der großen Island haben dieselbe Größe
-        const double PageW = 420, PageH = 232; // alle Seiten gleich groß – mit Luft wie bei iOS
-        const double NavTop = 8;  // oben: kleine Seitensymbole (statt Punkten unten); der Inhalt beginnt etwas tiefer
+        const double PageW = 420, PageH = 248; // alle Seiten gleich groß – mit Luft wie bei iOS (inkl. Platz unter den Seitensymbolen)
+        const double NavTop = 24; // oben: kleine Seitensymbole mit feiner Linie darunter; der Inhalt beginnt darunter
         const double PageNat = 240; // Entwurfsgröße der Seiten (ExpandedSize)
         /// <summary>Verkleinerung der großen Island (Einstellungen → Allgemein → Große Island).</summary>
         double PageScale => Math.Max(0.6, Math.Min(1.0, Settings.PageScale <= 0 ? 1 : Settings.PageScale));
         /// <summary>Zusätzliche Breite der Seiten (Einstellungen → Allgemein → Breite). Der Inhalt bekommt mehr Platz, wird nicht verzerrt.</summary>
         double PageWide => Math.Max(1.0, Math.Min(1.5, Settings.PageWide));
         double PageWEff => PageW * PageWide;
+        /// <summary>Größe einer Seite: alle gleich, nur das Büro braucht mehr Platz für seine Räume.</summary>
+        Size PageOf(Activity a) => a is OfficeActivity o ? new Size(o.Wide, o.High + NavTop) : new Size(PageWEff, PageH);
         readonly List<CatView> stripCats = new List<CatView>();
         bool CatStrip => Settings.CatsMode == "expanded" && Settings.Cats != null && Settings.Cats.Count > 0 && !IntroRunning && !(expandedAct is BigPlayerActivity);
 
@@ -182,6 +185,7 @@ namespace DynamicIsland
             CatView.Vibe = Settings.CatsVibe;   // Katzen: zur Musik mitwippen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
+            Ui.Clean = Settings.CleanAnim;
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
             BuildVisuals();
 
@@ -197,8 +201,9 @@ namespace DynamicIsland
             collapseTimer.Tick += (s, e) =>
             {
                 collapseTimer.Stop();
-                if (typing || (expandedAct is AiActivity x && x.Sticky) || expandedAct is BigPlayerActivity || expandedAct is IntroActivity || expandedAct is PrompterActivity) return; // beim Tippen / KI-Ergebnis offen lassen
-                if (!hovering && !catsHover) Collapse();
+                if (testHold) return;
+                if (typing || (expandedAct is AiActivity x && x.Sticky) || expandedAct is PrompterActivity || expandedAct is IntroActivity || expandedAct is BigPlayerActivity) return; // beim Tippen / KI-Ergebnis / Teleprompter offen lassen
+                if (!hovering && !catsHover && !OfficeHolds) Collapse();
             };
 
             Opened += OnSourceInitialized;
@@ -211,10 +216,10 @@ namespace DynamicIsland
         void BuildVisuals()
         {
             rootGrid = new Grid();
-            var row = new StackPanel
+            var row = new SteadyRow   // RingPlatz.cs: hält die Island fest
             {
                 Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
+                Center = RowCenter,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, 6, 0, 0),
                 RenderTransform = rowMove
@@ -262,6 +267,7 @@ namespace DynamicIsland
                 pill.CornerRadius = new CornerRadius(r);
                 inner.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
             };
+            pillMotion = new ShapeMotion(this, pill);   // Bewegung.cs
             targetW = 124;
             targetH = 30;
 
@@ -277,15 +283,19 @@ namespace DynamicIsland
                 Effect = new DropShadowDirectionEffect { BlurRadius = 18, ShadowDepth = 3, Direction = 270, Opacity = 0.5, Color = Colors.Black }
             };
             bubbleContent = new Grid { ClipToBounds = true };
-            bubble.Child = bubbleContent;
+            var bubbleFx = new Grid();
+            var bubbleFrame = new Grid();
+            bubbleFrame.Children.Add(bubbleContent);
+            bubbleFrame.Children.Add(bubbleFx);
+            bubbleFace = new RingFace(this, bubble, bubbleContent, bubbleFx, false);   // Kreise.cs
+            bubble.Child = bubbleFrame;
             WpfEvents.LeftDown(bubble, (s, e) => e.Handled = true);
-            bubble.PointerEntered += (s, e) => { lastInteraction = DateTime.Now; SetBubbleWide(true); };
-            bubble.PointerExited += (s, e) => SetBubbleWide(false);
+            bubble.PointerEntered += (s, e) => { lastInteraction = DateTime.Now; if (bubbleShown) bubbleFace.SetOver(true); };
+            bubble.PointerExited += (s, e) => bubbleFace.SetOver(false);
             WpfEvents.LeftUp(bubble, (s, e) =>
             {
                 e.Handled = true;
-                if (bubbleAct is CountdownPillActivity) ShowCountdown();   // sonst wohnte er danach in der Hauptpille
-                else if (bubbleAct != null) { pinnedId = bubbleAct.Id; expandedAct = null; Relayout(); }
+                RingTapped(bubbleAct);
             });
 
             camDot = Ui.Dot(Ui.Green, 8);
@@ -302,26 +312,23 @@ namespace DynamicIsland
             dots.Cursor = new Cursor(StandardCursorType.Hand);
             WpfEvents.LeftDown(dots, (s, e) => e.Handled = true);
             WpfEvents.LeftUp(dots, (s, e) => { e.Handled = true; ShowPrivacyApps(); });
-            dots.SizeChanged += (s, e) => UpdateBubbleSpacer();
-            bubble.SizeChanged += (s, e) => UpdateBubbleSpacer();
 
             // Pille, Kreis und Punkte fahren zusammen nach oben weg …
             islandPart = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, RenderTransform = tuckIsland };
+            InitRings();   // Ringe.cs: weitere Ringe links und rechts
+            islandPart.Children.Add(ringPanelL);
             var pillStack = new Grid { VerticalAlignment = VerticalAlignment.Top };
             pillStack.Children.Add(pillShadow);
             pillStack.Children.Add(pill);
             islandPart.Children.Add(pillStack);
             pillStackRef = pillStack;
+            pillStage = new FxStage { Layer = pillStack, Shape = pill, Fx = pillFx, Size = () => new Size(Math.Max(30, targetW > 0 ? targetW : pill.Bounds.Width), Math.Max(20, targetH > 0 ? targetH : pill.Bounds.Height)) };
             islandPart.Children.Add(bubble);
             bubble.ZIndex = -1;   // hinter der Pille – so kann der Kreis in sie hineingleiten
+            islandPart.Children.Add(ringPanelR);
             islandPart.Children.Add(dots);
 
-            // … die Katzen sitzen rechts daneben. Links hält ein unsichtbarer Platzhalter
-            // gleicher Breite die Pille in der Mitte.
-            catsSpacer = new Border { Width = 0, IsHitTestVisible = false };
-            bubbleSpacer = new Border { Width = 0, IsHitTestVisible = false };
-            // Platzhalter nachziehen: bei Größenänderungen sofort, während Kreis-Animationen jedes Bild (SyncSpacerFor) –
-            // nicht dauerhaft, sonst rendert WPF ständig mit voller Bildrate
+            // … die Katzen sitzen daneben, auf der Seite, die eingestellt ist (RingPlatz.cs).
             catsPanel = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -335,14 +342,18 @@ namespace DynamicIsland
                 catsHover = false;
                 if (expandedAct != null && !hovering) collapseTimer.Start();
             };
-            catsPanel.SizeChanged += (s, e) => UpdateCatsSpacer();
+            catsPanel.SizeChanged += (s, e) => { if (e.WidthChanged) Relayout(); };   // mehr oder weniger Platz für die Kreise
 
-            row.Children.Add(catsSpacer);
-            row.Children.Add(bubbleSpacer);
+            row.Island = islandPart;
+            row.RingsLeft = ringPanelL;
+            row.Pill = pillStack;
+            row.Cats = catsPanel;
+            row.CatsLeft = () => CatsRowLeft;
             row.Children.Add(islandPart);
             row.Children.Add(catsPanel);
             rootGrid.Children.Add(row);
-            Content = rootScaler = new LayoutTransformControl { Child = rootGrid };
+            rootScaler = new LayoutTransformControl { Child = rootGrid };
+            Content = new Grid { Children = { rootScaler, SeasonHost } };
             ApplyScale();
 
             // Seiten wischen wie bei iOS: Inhalt folgt der Maus 1:1, am Rand mit Gummiband-Widerstand,
@@ -416,12 +427,14 @@ namespace DynamicIsland
                 lastInteraction = DateTime.Now;
                 foreach (var c in catViews) c.Wake();
                 collapseTimer.Stop();
+                PeekHover(true);   // Drueberfahren.cs
                 UpdateHoverScale();
                 Relayout();
             };
             pill.PointerExited += (s, e) =>
             {
                 hovering = false;
+                PeekHover(false);
                 UpdateHoverScale();
                 if (expandedAct != null) collapseTimer.Start();
                 Relayout();
@@ -537,11 +550,13 @@ namespace DynamicIsland
             RefreshCats();
             HookServices();
             NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
+            School.Changed += () => Dispatcher.UIThread.BeginInvoke(new Action(() => freeVersion++));   // Ferien geladen: offene Seite „Freie Tage“ neu zeichnen
             Screens.Changed += (s, e) => OnDisplaysChanged();
             api.Query = OnApiQuery;
             api.Start(OnApi);
             StartExtensions();
             InitWork();
+            InitSnooze();   // Hinweise.cs
             tick.Start();
             Relayout();
 
@@ -651,8 +666,10 @@ namespace DynamicIsland
         public void Add(Activity a)
         {
             a.Host = this;
+            RememberHint(a);   // Verlauf (Hinweise.cs)
             if (IntroHolds(a)) return;   // Einführung: echte Hinweise warten bis danach (Einfuehrung.cs)
             if (FocusHolds(a)) { RememberMissed(a); return; }   // Fokus: Hinweis wartet bis zur Zusammenfassung
+            if (TryRingHint(a)) return;   // hat schon einen Kreis: dort zeigen statt in der Island (Kreise.cs)
             // Mehrere Hinweise gleichzeitig: nacheinander nach Prioritätsliste statt sich gegenseitig zu überdecken
             if (a.IsAlert && !Transient(a))
             {
@@ -719,6 +736,7 @@ namespace DynamicIsland
             var c = recentClaude;
             if (c == null || (DateTime.Now - recentClaudeAt).TotalSeconds > ClaudeGraceSeconds || activities.Contains(c)) return false;
             recentClaude = null;
+            if (OfficeFor(c)) return true;
             c.Revive(30);
             Add(c);
             pinnedId = c.Id;
@@ -738,19 +756,21 @@ namespace DynamicIsland
         {
             if (a == currentAct) currentKey = "";
             if (a == bubbleAct) bubbleAct = null;
+            if (a != null && ringViews.TryGetValue(a, out var ringView)) ringView.Refresh();
             Relayout();
         }
 
         /// <summary>Kurzer Hinweis. Gibt es schon einen mit derselben id, wird er aktualisiert.</summary>
         public GenericActivity Alert(string id, double seconds, Action<GenericActivity> setup)
         {
+            if (!Dispatcher.UIThread.CheckAccess()) return Dispatcher.UIThread.Invoke(() => Alert(id, seconds, setup));   // aus einem Hintergrund-Thread gerufen
             var g = activities.FirstOrDefault(x => x.Id == id) as GenericActivity;
             bool isNew = g == null || !g.IsAlert;
             if (isNew) g = new GenericActivity { Id = id, IsAlert = true, Expandable = false };
             setup(g);
             g.ExpiresAt = DateTime.Now.AddSeconds(seconds);
             if (isNew) Add(g);
-            else { g.Refresh(); Relayout(); }
+            else { RememberHint(g); g.Refresh(); Relayout(); }
             return g;
         }
 
@@ -760,10 +780,12 @@ namespace DynamicIsland
         public void Relayout()
         {
             var now = DateTime.Now;
+            UpdateRingHints(now);   // Hinweise im Kreis (Kreise.cs)
             foreach (var a in activities.ToArray())
             {
                 bool expired = a.ExpiresAt.HasValue && now >= a.ExpiresAt.Value;
-                if (expired && hovering && a == currentAct && !a.Finished)
+                if ((a.Finished || expired) && RingHolds(a, now)) continue;   // sein Hinweis läuft noch im Kreis
+                if (expired && (hovering || a == snoozePick) && a == currentAct && !a.Finished)
                 {
                     a.ExpiresAt = now.AddSeconds(1); // Hinweis bleibt, solange die Maus drauf ist
                     expired = false;
@@ -774,16 +796,19 @@ namespace DynamicIsland
 
             var visible = activities.Where(a => !hidden.Contains(a.Id)).ToList();
             var alert = visible.Where(a => a.IsAlert).OrderByDescending(a => a.CreatedAt).FirstOrDefault();
-            var live = visible.Where(a => !a.IsAlert)
-                              .OrderByDescending(a => a.Id == pinnedId ? int.MaxValue : a.Priority)
-                              .ThenBy(a => a.CreatedAt)
+            // Rangfolge aus den Einstellungen (Ringe.cs); „Immer Ring“ kommt nur in die Island, wenn du es antippst
+            var live = visible.Where(a => !a.IsAlert && LivePlaceOf(a) != "off")
+                              .OrderBy(LiveRankOf).ThenByDescending(a => a.Priority).ThenBy(a => a.CreatedAt)
                               .ToList();
-            // Manche Aktivitäten (Claude) wohnen lieber im kleinen Kreis – außer du hast sie angetippt (angepinnt)
-            var bubblePref = live.FirstOrDefault(a => a.PreferBubble && a.Id != pinnedId);
-            live.RemoveAll(a => a.PreferBubble && a.Id != pinnedId);
-            Activity primary = alert ?? live.FirstOrDefault();
-            var next = alert != null ? live.FirstOrDefault() : live.Skip(1).FirstOrDefault();
-            Activity secondary = bubblePref is CountdownPillActivity ? next ?? bubblePref : bubblePref ?? next;   // der Countdown macht Platz für Laufendes
+            Activity primary = alert ?? live.FirstOrDefault(a => !ringHints.ContainsKey(a) && !ringLinger.ContainsKey(a) && (a.Id == pinnedId || LivePlaceOf(a) != "ring"));
+            var rings = live.Where(a => a != primary && !IsPanel(a)).ToList();
+            ringPillW = primary != null ? primary.CompactWidth : hovering || Settings.IdlePill ? clock.CompactWidth : 124;
+            ringPillW = Math.Max(ringPillW, PeekReserve(primary));   // Platz fürs Ausfalten, damit sich beim Drüberfahren kein Kreis umsortiert
+            SplitRings(rings);
+            // „Claude ist fertig“: einfließen kann nur der Kreis direkt rechts – steht Claude woanders, verschwindet sein Ring einfach
+            if (alert?.Id == "spotlight-claude" && !(ringsRight.FirstOrDefault() is ClaudeActivity) && rings.RemoveAll(a => a is ClaudeActivity c && c.State == ClaudeState.Done) > 0)
+                SplitRings(rings);
+            Activity secondary = ringsRight.FirstOrDefault();
 
             if (expandedAct != null && expandedAct != dashboard &&
                 (!activities.Contains(expandedAct) || hidden.Contains(expandedAct.Id)))
@@ -798,14 +823,14 @@ namespace DynamicIsland
             {
                 show = expandedAct;
                 expanded = true;
-                if (show is IntroActivity) { w = IntroW * IntroK; h = IntroH * IntroK; }   // Einführung: so groß wie möglich
-                if (show is BigPlayerActivity) { w = BigW * BigK; h = BigH * BigK; }   // großer Player: etwa halbe Bildschirmbreite
-                else
-                {
-                    w = (PageWEff + (CatStrip ? CatColW : 0)) * PageScale; // Platz für Katzen + Kratzbaum
-                    h = PageH * PageScale;
-                }
+                var page = PageOf(show);
+                w = (page.Width + (CatStrip ? CatColW : 0)) * PageScale; // Platz für Katzen + Kratzbaum
+                h = (page.Height + NotchPagePad) * PageScale;
+                if (show is IntroActivity) { w = IntroW * IntroK; h = (IntroH + NotchPagePad) * IntroK; }
+                else if (show is BigPlayerActivity) { w = BigW * BigK; h = (BigH + NotchPagePad) * BigK; }   // großer Player: etwa halbe Bildschirmbreite
+                  // Einführung: so groß wie möglich   // Notch: oben etwas Luft unter dem Bildschirmrand
                 secondary = null;
+                ringsRight.Clear(); ringsLeft.Clear();
             }
             else if (primary != null) { show = primary; w = primary.CompactWidth; h = primary.CompactHeight; }
             else if (hovering || Settings.IdlePill) { show = clock;   // Leerlauf-Pille zeigt Uhrzeit + Wetter
@@ -817,9 +842,11 @@ namespace DynamicIsland
                 else { w = 84; h = 8; }
             }
 
+            bool peek = !expanded && PeekSize(show, ref w, ref h);   // Drueberfahren.cs
+
             // „Claude ist fertig“: der kleine Kreis fließt in die Island hinein statt daneben stehen zu bleiben
             bool mergeBubble = false;
-            if (!expanded && show != null && show == alert && alert.Id == "spotlight-claude" && secondary is ClaudeActivity ca && (bubbleMerged || ca.State == ClaudeState.Done))
+            if (!LayoutOn && !expanded && show != null && show == alert && alert.Id == "spotlight-claude" && secondary is ClaudeActivity ca && (bubbleMerged || ca.State == ClaudeState.Done))
             {
                 secondary = null;
                 mergeBubble = true;
@@ -827,15 +854,29 @@ namespace DynamicIsland
 
             string key = show == null
                 ? "idle"
-                : (expanded ? "E:" : "C:") + show.Id + ":" + w.ToString(CultureInfo.InvariantCulture) + "x" + h.ToString(CultureInfo.InvariantCulture);
+                : (expanded ? "E:" : peek ? "P:" : "C:") + show.Id + ":" + w.ToString(CultureInfo.InvariantCulture) + "x" + h.ToString(CultureInfo.InvariantCulture) + (expanded && CatStrip && CatsLeft ? "|links" : "");
             if (key != currentKey)
             {
+                // Das Büro wächst mit seinen Räumen: Seite nur strecken, nicht neu bauen (sonst fingen alle Figuren von vorn an)
+                bool stretch = expanded && show == currentAct && contentWasExpanded && currentContent != null && currentKey.StartsWith("E:" + show.Id + ":");
                 currentKey = key;
-                SetContent(show, expanded, w, h);
+                if (stretch && show is OfficeActivity office)
+                {
+                    if (currentContent is PageWrap page)
+                    {
+                        page.InnerWidth = w / PageScale;
+                        page.InnerHeight = h / PageScale;
+                    }
+                    office.Fill();
+                    UpdateCatOverlay(CatStrip, w, h, false);
+                }
+                else SetContent(show, expanded, w, h, peek);
             }
+            w += UpdateSnoozeLayer(show, expanded, w, h);   // Mond bzw. „10 Min · 1 Std · Morgen“ (Hinweise.cs)
             bool alertNow = show != null && show.IsAlert && !expanded;
             AnimateSize(w, h, (alertNow || alertShownBefore) && Ui.AlertMotion != "morph");   // Hinweise sanft hinein- und wieder hinausschieben
             alertShownBefore = alertNow;
+            SyncRings(ringsRight.Skip(1), ringsLeft);
             rowWidth = ComputeRowWidth(w, secondary != null);
             PlaceCats();
             UpdateNudge(!dragging);
@@ -845,49 +886,40 @@ namespace DynamicIsland
                 if (bubbleAct != secondary)
                 {
                     bubbleAct = secondary;
-                    if (bubbleWide)
-                    {
-                        bubbleWide = false;
-                        bubble.BeginAnimation(WidthProperty, new DoubleAnimation(36, TimeSpan.FromMilliseconds(300)));
-                    }
-                    bubbleContent.Children.Clear();
-                    Control m = null;
-                    try { m = secondary.BuildMinimal(); } catch (Exception ex) { Program.Log(ex); }
-                    if (m != null)
-                    {
-                        m.HorizontalAlignment = HorizontalAlignment.Center;
-                        m.VerticalAlignment = VerticalAlignment.Center;
-                        bubbleContent.Children.Add(m);
-                    }
+                    bubbleFace.Set(secondary);
                 }
                 ShowBubble(true);
             }
             else
             {
                 bubbleAct = null;
+                bubbleFace.Leave();
                 ShowBubble(false, mergeBubble);
             }
-            UpdateDoneCheck(!expanded && show != null && show.Id == "spotlight-claude");
+            SyncRingHints();
+            UpdateDoneCheck(!LayoutOn && !expanded && show != null && show.Id == "spotlight-claude");
+            FitDoneCheck();
             mergeAnimating = false;
             // Einfließen endete ohne Herauslösen (Antippen, Übersicht geöffnet, Kreis abgelaufen) → Merk-Flag zurücksetzen,
             // sonst flöge das nächste ✓ aus dem Leeren herein
             if (!mergeBubble && !bubbleShown && bubbleMerged) bubbleMerged = false;
         }
 
-        void SetContent(Activity a, bool expanded, double w, double h)
+        void SetContent(Activity a, bool expanded, double w, double h, bool peek = false)
         {
             // Dieselbe Seite nur neu aufgebaut (z. B. jemand schaltet sich stumm)? Dann ohne Überblenden
             // tauschen – sonst blitzt die Island kurz schwarz auf.
-            bool sameView = a != null && a == currentAct && expanded == contentWasExpanded && slideDir == 0 && currentContent != null;
+            bool sameView = a != null && a == currentAct && expanded == contentWasExpanded && peek == contentWasPeek && slideDir == 0 && currentContent != null;
             // mitten im Wischen: andere Seite/Hinweis → Geste beenden; dieselbe Seite neu aufgebaut → Geste mit der Position weiterführen
             bool keepDrag = pageDrag && sameView;
             double dragX = keepDrag ? (currentContent?.RenderTransform as TranslateTransform)?.X ?? 0 : 0;
             if (!keepDrag && slideDir == 0) AbortPageGesture();
             currentAct = a;
+            contentWasPeek = peek; if (!peek) peekView = null;
             Control el = null;
             if (a != null)
             {
-                try { if (expanded) Ui.TextBoost = PageFontFor(a); el = expanded ? a.BuildExpanded() : a.BuildCompact(); }
+                try { if (expanded) Ui.TextBoost = PageFontFor(a); el = expanded ? a.BuildExpanded() : peek ? BuildPeek(a) : a.BuildCompact(); }
                 catch (Exception ex) { Program.Log(ex); }
                 finally { Ui.TextBoost = 1; }
             }
@@ -919,7 +951,7 @@ namespace DynamicIsland
                 }
                 else
                 {
-                    var fo = new DoubleAnimation(0, TimeSpan.FromMilliseconds(110));
+                    var fo = new DoubleAnimation(0, TimeSpan.FromMilliseconds(FadeOutMs));
                     fo.Completed += (s, e) => { contentHost.Children.Remove(gone); CachePage(gone); };
                     old.BeginAnimation(OpacityProperty, fo);
                 }
@@ -935,6 +967,11 @@ namespace DynamicIsland
                     VerticalAlignment = VerticalAlignment.Center,
                     Opacity = 0
                 };
+                if (a is OfficeActivity && expanded)   // seine Höhe ändert sich, während die Seite offen ist: oben festhalten
+                {
+                    wrap.VerticalAlignment = VerticalAlignment.Top;
+                    wrap.Margin = new Thickness(0, NotchPagePad * ps, 0, 0);
+                }
                 if (expanded && a != null && !IsStage(a))
                 {
                     // Inhalt in die einheitliche Seitengröße einpassen: Seiten oben, kleine Aktivitäten mittig,
@@ -943,9 +980,9 @@ namespace DynamicIsland
                     bool pageLike = a == dashboard || IsPanel(a) || a is MediaActivity || a is SpotifyActivity || a is DiscordVoiceActivity || a is TeamsActivity;
                     // Height zählt ohne Rand – sonst ragte z. B. die Kachelreihe der Startseite unten aus der Island
                     // Seiten bekommen den Platz unter den Seitensymbolen (unten keine Punkte mehr)
-                    double room = PageH - NavTop;
+                    double room = PageOf(a).Height - NavTop;
                     el.Height = Math.Max(0, Math.Min(nat.Height, room) - el.Margin.Top - el.Margin.Bottom);
-                    if (nat.Height > PageNat + 0.5)
+                    if (nat.Height > Math.Max(PageNat, room) + 0.5)
                     {
                         el = new ScrollViewer
                         {
@@ -970,8 +1007,8 @@ namespace DynamicIsland
                 bool side = expanded && CatStrip;
                 if (side)
                 {
-                    wrap.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    wrap.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(CatColW) });
+                    AddCatColumns(wrap);
+                    Grid.SetColumn(el, CatsLeft ? 1 : 0);
                 }
                 if (expanded && !IsStage(a))
                 {
@@ -1011,16 +1048,7 @@ namespace DynamicIsland
                     sc.BeginAnimation(ScaleTransform.ScaleYProperty, ga);
                 }
                 // Hinweis „schieben“: Inhalt gleitet sanft von links herein (statt zu hüpfen)
-                if (!expanded && a != null && a.IsAlert && Ui.AlertMotion == "slide" && !Ui.ReduceMotion && !sameView)
-                {
-                    var st = new TranslateTransform(-26, 0);
-                    wrap.RenderTransform = st;
-                    st.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-26, 0, TimeSpan.FromMilliseconds(440))
-                    {
-                        BeginTime = TimeSpan.FromMilliseconds(60),
-                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                    });
-                }
+                if (!expanded && a != null && a.IsAlert && !sameView) SlideIn(wrap);   // Bewegung.cs
                 if (keepDrag)
                 {
                     wrap.RenderTransform = new TranslateTransform(dragX, 0);
@@ -1038,6 +1066,14 @@ namespace DynamicIsland
         }
 
         // ---- feste Kratzbaum-Ebene über den Seiten der großen Island ----
+        /// <summary>Spalte für den Kratzbaum, links oder rechts neben der Seite.</summary>
+        void AddCatColumns(PageWrap g)
+        {
+            var page = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
+            var cats = new ColumnDefinition { Width = new GridLength(CatColW) };
+            g.ColumnDefinitions.Add(CatsLeft ? cats : page);
+            g.ColumnDefinitions.Add(CatsLeft ? page : cats);
+        }
         PageWrap catOverlay;
         LayoutTransformControl rootScaler;   // Linux: Gegenstück zu LayoutTransform der Wurzel
         string catOverlaySig;
@@ -1056,16 +1092,17 @@ namespace DynamicIsland
                     VerticalAlignment = VerticalAlignment.Center
                 };
                 catOverlay.ZIndex = 10;   // über neuen Seiten (die werden hinten angehängt)
-                catOverlay.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                catOverlay.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(CatColW) });
+                AddCatColumns(catOverlay);
                 catOverlay.RowDefinitions.Add(new RowDefinition { Height = new GridLength(NavTop) });
                 catOverlay.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
                 var col = BuildCatStrip();
-                Grid.SetColumn(col, 1);
+                if (CatsLeft) col.HorizontalAlignment = HorizontalAlignment.Right;   // gleicher Abstand zum Rand wie rechts
+                Grid.SetColumn(col, CatsLeft ? 0 : 1);
                 Grid.SetRowSpan(col, 2);
                 catOverlay.Children.Add(col);
                 catOverlaySig = CatsSignature();
                 contentHost.Children.Add(catOverlay);
+                CatsRide(col);
                 if (!Ui.ReduceMotion)
                 {
                     catOverlay.Opacity = 0;
@@ -1109,11 +1146,11 @@ namespace DynamicIsland
             if (Math.Abs(w - targetW) < 0.5 && Math.Abs(h - targetH) < 0.5) return;
             targetW = w;
             targetH = h;
-            var d = TimeSpan.FromMilliseconds(smooth ? 420 : 580);
-            IEasingFunction sm = new CubicEase { EasingMode = EasingMode.EaseOut };
-            pill.BeginAnimation(WidthProperty, new DoubleAnimation(w, d) { EasingFunction = smooth ? sm : EaseFor(pill.Bounds.Width, w) });
-            pill.BeginAnimation(HeightProperty, new DoubleAnimation(h, d) { EasingFunction = smooth ? sm : EaseFor(pill.Bounds.Height, h) });
+            pillMotion.To(w, h, smooth);   // Regeln für Island und Kreise: Bewegung.cs
         }
+
+        /// <summary>Größe per echter Feder? Nur im normalen Modus und nicht als Notch (die hat ihre eigene Abfolge).</summary>
+        bool FluidSize => FluidSpring.On && !NotchOn;
 
         // Feder-Animation, außer sie würde beim Schrumpfen unter 0 schwingen
         static IEasingFunction EaseFor(double from, double to) =>
@@ -1121,57 +1158,14 @@ namespace DynamicIsland
                 ? (IEasingFunction)new CubicEase { EasingMode = EasingMode.EaseOut }
                 : new SpringEase();
 
-        bool bubbleWide;
 
         /// <summary>Kreis beim Drüberfahren breit machen (z. B. Claude: was gerade passiert + Dauer).</summary>
-        void SetBubbleWide(bool wide)
-        {
-            if (wide && (bubbleAct == null || bubbleAct.BubbleHoverWidth <= 0 || !bubbleShown)) wide = false;
-            if (wide == bubbleWide) return;
-            bubbleWide = wide;
-            Control m = null;
-            try { m = wide ? bubbleAct.BuildBubbleHover() : bubbleAct?.BuildMinimal(); } catch (Exception ex) { Program.Log(ex); }
-            bubbleContent.Children.Clear();
-            if (m != null)
-            {
-                m.HorizontalAlignment = wide ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-                m.VerticalAlignment = VerticalAlignment.Center;
-                bubbleContent.Children.Add(m);
-            }
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            bubble.BeginAnimation(WidthProperty, new DoubleAnimation(wide ? bubbleAct.BubbleHoverWidth : 36, TimeSpan.FromMilliseconds(300)) { EasingFunction = ease });
-            SyncSpacerFor(450);
-            // breiter Kreis: Reihe neu vermessen und rechtzeitig vom Bildschirmrand wegrücken
-            rowWidth = ComputeRowWidth(targetW, bubbleAct != null);
-            UpdateNudge(true);
-        }
 
         double ComputeRowWidth(double pillW, bool hasBubble)
         {
-            double circle = hasBubble ? (bubbleWide && bubbleAct != null ? bubbleAct.BubbleHoverWidth : 36) + 8 : 0;
-            return pillW + (Settings.IslandFixedCenter ? 2 * circle : circle) + 30 + 2 * (catsSpacer?.Width ?? 0);
-        }
-
-        // ---- Platzhalter links nur während Kreis-Animationen jedes Bild nachführen ----
-        DateTime spacerSyncUntil;
-        bool spacerHooked;
-
-        void SyncSpacerFor(int ms)
-        {
-            var until = DateTime.Now.AddMilliseconds(ms);
-            if (until > spacerSyncUntil) spacerSyncUntil = until;
-            UpdateBubbleSpacer();
-            if (spacerHooked) return;
-            spacerHooked = true;
-            CompositionTarget.Rendering += SpacerFrame;
-        }
-
-        void SpacerFrame(object sender, EventArgs e)
-        {
-            UpdateBubbleSpacer();
-            if (DateTime.Now <= spacerSyncUntil) return;
-            CompositionTarget.Rendering -= SpacerFrame;
-            spacerHooked = false;
+            double circle = hasBubble ? bubbleFace.TargetWidth + 8 : 0;
+            double right = circle + RingsTarget(false) + DotsWidth, left = RingsTarget(true);
+            return pillW + (Settings.IslandFixedCenter ? 2 * Math.Max(left, right) : left + right) + 30 + (CornerOn ? 0 : 2 * CatsWidth);
         }
 
         bool bubbleMerged;   // Kreis steckt gerade in der Island (nach „Claude ist fertig“)
@@ -1180,18 +1174,12 @@ namespace DynamicIsland
         {
             if (show == bubbleShown) return;
             bubbleShown = show;
-            SyncSpacerFor(900);   // Ein-/Ausblenden, Einfließen (bis 590 ms) und Herausfedern (620 ms)
-            bubbleWide = false;
-            if (!show && merge && !Ui.ReduceMotion) { MergeBubble(); return; }
-            if (show && bubbleMerged && !Ui.ReduceMotion) { EmergeBubble(); return; }
+            if (!show && merge && !Ui.ReduceMotion) { bubbleFace.Hand(true); MergeBubble(); return; }
+            if (show && bubbleMerged && !Ui.ReduceMotion) { bubbleFace.Hand(false); EmergeBubble(); return; }
             bubbleMerged = false;
             bubbleContent.BeginAnimation(OpacityProperty, null);
             bubbleContent.Opacity = 1;
-            var d = TimeSpan.FromMilliseconds(400);
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            bubble.BeginAnimation(WidthProperty, new DoubleAnimation(show ? 36 : 0, d) { EasingFunction = ease });
-            bubble.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0, d));
-            bubble.BeginAnimation(MarginProperty, new ThicknessAnimation(new Thickness(show ? 8 : 0, 0, 0, 0), d) { EasingFunction = ease });
+            bubbleFace.Show(show);   // wie alle Kreise (Kreise.cs)
         }
 
         /// <summary>Kreis gleitet hinter die Pille und verschmilzt mit ihr (wie ein Tropfen, der aufgesogen wird).
@@ -1214,7 +1202,8 @@ namespace DynamicIsland
             m.KeyFrames.Add(new DiscreteThicknessKeyFrame(new Thickness(0), KeyTime.FromTimeSpan(end)));
 
             var w = new DoubleAnimationUsingKeyFrames { BeginTime = start };
-            w.KeyFrames.Add(new DiscreteDoubleKeyFrame(36, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            w.KeyFrames.Add(new DiscreteDoubleKeyFrame(Math.Max(36, bubble.Bounds.Width), KeyTime.FromTimeSpan(TimeSpan.Zero)));   // war er gerade breit, schrumpft er unterwegs
+            w.KeyFrames.Add(new EasingDoubleKeyFrame(36, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(260)), ease));
             w.KeyFrames.Add(new EasingDoubleKeyFrame(36, KeyTime.FromTimeSpan(slide)));
             w.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(end)));
 
@@ -1366,10 +1355,8 @@ namespace DynamicIsland
 
         void UpdateHoverScale()
         {
-            double s = hovering && expandedAct == null ? 1.04 : 1.0;
-            var a = new DoubleAnimation(s, TimeSpan.FromMilliseconds(250)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-            pillScale.BeginAnimation(ScaleTransform.ScaleXProperty, a);
-            pillScale.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+            bool on = hovering && expandedAct == null && !PeekUp(currentAct ?? clock);   // ausgefaltet braucht sie keinen Zoom
+            HoverZoom(pillScale, on);   // Bewegung.cs
         }
 
         void SpringBack() =>
@@ -1455,6 +1442,7 @@ namespace DynamicIsland
                 Relayout();
                 return;
             }
+            if (a is ClaudeActivity chat && OfficeFor(chat)) return;   // Buero.cs
             if (a.CanExpand) { Expand(a); return; }
             try { a.OnTap(); } catch (Exception ex) { Program.Log(ex); }
         }
@@ -1505,7 +1493,7 @@ namespace DynamicIsland
         /// <summary>Panels (Kurzbefehle, Downloads, Ton, Hilfe) verschwinden, sobald man sie verlässt.</summary>
         static bool IsPanel(Activity a) => a is BigPlayerActivity || a is ShortcutsActivity || a is DownloadsActivity || a is SoundActivity
                                             || a is ClipboardActivity || a is AppSwitcherActivity || a is BrightnessActivity
-                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is GitHubActivity || a is SystemActivity || a is WidgetPageActivity || a is TimerPickerActivity || a is IToolPage || a?.Id == "help";
+                                            || a is SpotifyListActivity || a is AirPodsActivity || a is BluetoothActivity || a is HeadphonesActivity || a is AiActivity || a is CalendarActivity || a is WeatherActivity || a is TodoActivity || a is NoteActivity || a is ShelfActivity || a is WorldClockActivity || a is OfficeActivity || a is GitHubActivity || a is SystemActivity || a is WidgetPageActivity || a is TimerPickerActivity || a is IToolPage || a?.Id == "help";
 
         void Expand(Activity a)
         {
@@ -1572,6 +1560,11 @@ namespace DynamicIsland
         }
 
         // Linux: Fensterposition in WPF-Einheiten (Avalonia rechnet in Bildschirm-Pixeln)
+        /// <summary>Hier liegt die Deko der Jahreszeiten: über der Island, ohne Klicks abzufangen.</summary>
+        internal readonly Canvas SeasonHost = new Canvas { IsHitTestVisible = false };
+        internal double ScreenLeft => Left;
+        internal double ScreenTop => Top;
+
         double Left
         {
             get => Position.X * DipPerPx;
@@ -1723,11 +1716,8 @@ namespace DynamicIsland
 
         void UpdateNudge(bool animated)
         {
-            double sw = MonRect.Width;
             double sc = Scale;
-            double lim = Math.Max(0, sw / 2 - rowWidth * sc / 2 - 8);
-            double x = Settings.PosX;
-            double n = Math.Max(-lim, Math.Min(lim, x)) - x; // in Bildschirm-Pixeln
+            double n = NudgeFor(targetW);   // in Bildschirm-Pixeln, wegen der Kreise nie (RingPlatz.cs)
             if (Math.Abs(n - nudgeTarget) < 0.5 && animated) return;
             nudgeTarget = n;
             if (animated)
@@ -1757,7 +1747,7 @@ namespace DynamicIsland
         /// Musik, Timer und Downloads blenden sich nach kurzer Zeit mit aus (abschaltbar).
         /// </summary>
         bool KeepsVisible(Activity a) =>
-            !(a is CountdownPillActivity) && (!Settings.HideWithActivities || a.IsAlert || a is VoiceMemoActivity);   // ein Countdown läuft wochenlang
+            !(a is CountdownPillActivity or SnoozeRingActivity or FreeRingActivity) && (!Settings.HideWithActivities || a.IsAlert || a is VoiceMemoActivity);   // ein Countdown läuft wochenlang
 
         // Linux/macOS: kein user32 – Maustasten über Native.ButtonDown (X11 bzw. CoreGraphics) und Avalonia-Zeigerereignisse
         ContextMenu openCm;
@@ -1789,12 +1779,14 @@ namespace DynamicIsland
                 if (rightDown && !Native.ButtonDown(2)) rightDown = false;
             }
             if (menuOpen && (openCm == null || !openCm.IsOpen)) menuOpen = false;
-            if (hovering && !CursorOver(pill) && !CursorOver(bubble))
+            if (hovering && !CursorOver(pill) && !CursorOver(bubble) && !OverRings())
             {
                 hovering = false;
+                if (peekOn) { PeekHover(false); UpdateHoverScale(); Relayout(); }
                 if (expandedAct != null && !catsHover) collapseTimer.Start();   // große Island klappt dann auch wieder zu
             }
             if (catsHover && !CursorOver(catsPanel)) catsHover = false;
+            ClearStuckRings();
         }
 
         bool prevLb, prevRb;
@@ -1809,9 +1801,9 @@ namespace DynamicIsland
             bool lb = Native.ButtonDown(1), rb = Native.ButtonDown(2);
             bool press = (lb && !prevLb) || (rb && !prevRb);
             prevLb = lb; prevRb = rb;
-            if (!press || expandedAct == null || menuOpen || tucked) return;
+            if (!press || expandedAct == null || menuOpen || tucked || OfficePinned || testHold) return;
             if ((DateTime.Now - expandedSince).TotalMilliseconds < 300) return;
-            if (CursorOver(pill) || CursorOver(bubble) || CursorOver(catsPanel)) return;
+            if (CursorOver(pill) || CursorOver(bubble) || CursorOver(catsPanel) || OverRings()) return;
             hovering = false;
             collapseTimer.Stop();
             Collapse();
@@ -1828,7 +1820,7 @@ namespace DynamicIsland
             if (tickCount % 10 == 0) ClearStuckFlags();
             // große Island ohne Maus darauf: nach 6 s von selbst zuklappen (sonst blieb sie z. B. nach einem Kürzel ewig offen)
             if (expandedAct != null && !hovering && !catsHover && !typing && !menuOpen && !mouseDown
-                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is BigPlayerActivity) && !(expandedAct is IntroActivity) && !(expandedAct is PrompterActivity))
+                && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is PrompterActivity) && !(expandedAct is IntroActivity) && !(expandedAct is BigPlayerActivity) && !OfficeHolds)
             {
                 if (expandedIdleSince == DateTime.MinValue) expandedIdleSince = DateTime.Now;
                 else if ((DateTime.Now - expandedIdleSince).TotalSeconds > 6)
@@ -1842,7 +1834,7 @@ namespace DynamicIsland
 
             bool busy = !Settings.AutoHide || hovering || mouseDown || rightDown || menuOpen || expandedAct != null
                         || catsHover || (setupWin != null && setupWin.IsActive)   // nur solange du in den Einstellungen bist
-                        || activities.Any(a => !hidden.Contains(a.Id) && KeepsVisible(a))
+                        || ringHints.Count > 0 || RingHovered || activities.Any(a => !hidden.Contains(a.Id) && KeepsVisible(a))
                         || CursorInZone();
             if (busy) lastActive = DateTime.Now;
             SetTucked(!busy && (DateTime.Now - lastActive).TotalSeconds >= HideAfterSeconds);
@@ -1853,6 +1845,7 @@ namespace DynamicIsland
             if (t == tucked) return;
             tucked = t;
             AnimateTuck(islandPart, tuckIsland, t);
+            SeasonTuck(t);   // Deko fährt mit (Jahreszeiten.cs)
             PlaceCats();
         }
 
@@ -1880,7 +1873,7 @@ namespace DynamicIsland
         /// <summary>Kennung der Katzen-Einstellungen – ändert sie sich nicht, bleiben die Katzen, wie sie sind (Schlaf, Platz).</summary>
         string CatsSignature()
         {
-            try { return Settings.CatsMode + "|" + Settings.CatsStayVisible + "|" + System.Text.Json.JsonSerializer.Serialize(Settings.Cats); }
+            try { return Settings.CatsMode + "|" + Settings.CatsSide + CornerOn + "|" + Settings.CatsStayVisible + "|" + System.Text.Json.JsonSerializer.Serialize(Settings.Cats) + "|" + seasonCostume; }
             catch { return Guid.NewGuid().ToString(); }
         }
 
@@ -1894,15 +1887,21 @@ namespace DynamicIsland
             catsSig = CatsSignature();
             catViews.Clear();
             catsPanel.Children.Clear();
+            bool leftSide = CatsRowLeft;
+            catsPanel.Margin = new Thickness(leftSide ? 0 : 10, 4, leftSide ? 20 : 0, 0);   // links etwas mehr: Der Schwanz zeigt zur Island
+            pageCache.Clear();   // gemerkte Seiten haben den Platz der Katzen noch auf der alten Seite
+            rowPanel?.InvalidateArrange();
             if (Settings.CatsMode == "always" && Settings.Cats != null)
             {
                 foreach (var cfg in Settings.Cats.Take(4))
                 {
-                    var v = new CatView(cfg, 30) { CanWalk = true };
+                    var v = SeasonCat(cfg, 30);   // Jahreszeiten.cs
+                    v.CanWalk = true;
                     if (catViews.Count > 0) v.Margin = new Thickness(5, 0, 0, 0);
-                    // laufen bis zur Island (nicht hinein) und ein Stück nach rechts
-                    v.WalkMin = -(catViews.Count * 35) - 4;
-                    v.WalkMax = 56;
+                    // laufen bis zur Island (nicht hinein) und ein Stück nach außen
+                    int before = catViews.Count, after = Math.Min(4, Settings.Cats.Count) - 1 - before;
+                    v.WalkMin = leftSide ? -56 : -(before * 35) - 4;
+                    v.WalkMax = leftSide ? after * 35 + 4 : 56;
                     WpfEvents.LeftDown(v, (s, e) => e.Handled = true);
                     WpfEvents.LeftUp(v, (s, e) => { e.Handled = true; PetCat(v); });
                     WpfEvents.RightUp(v, (s, e) => { e.Handled = true; ShowMenu(); });
@@ -1913,7 +1912,6 @@ namespace DynamicIsland
             catsPanel.IsVisible = catViews.Count > 0;
             catPlaced = false;
             PlaceCats();
-            UpdateCatsSpacer();
         }
 
         bool catPlaced, catShown;
@@ -2049,7 +2047,7 @@ namespace DynamicIsland
 
             for (int i = 0; i < n; i++)
             {
-                var v = new CatView(cats[i], 26);
+                var v = SeasonCat(cats[i], 26);
                 ApplySpotRole(v, towerSpot[i]);
                 WpfEvents.LeftDown(v, (s, e) => e.Handled = true);
                 WpfEvents.LeftUp(v, (s, e) => { e.Handled = true; PetCat(v); });
@@ -2062,14 +2060,29 @@ namespace DynamicIsland
                 if (towerSleepUntil[i] > now) v.SetSleepingInstant(true);
             }
             UpdateFloorRanges();
-            // eine wache Katze hüpft zur Begrüßung
-            var awake = stripCats.Where(x => !x.Sleeping).ToList();
-            if (awake.Count > 0)
-            {
-                var hopper = awake[Rnd.Next(awake.Count)];
-                Dispatcher.UIThread.Post(hopper.Hop, DispatcherPriority.Background);
-            }
             return c;
+        }
+
+        /// <summary>
+        /// Solange die Island aufgeht, sitzen die Katzen still und fahren als fertiges Bild mit. Sonst rechnet Windows den weichen Schatten
+        /// jeder Katze in jedem Bild neu, und das Aufgehen ruckelt. Steht die Island, geht das Leben weiter: Eine wache Katze hüpft zur Begrüßung.
+        /// </summary>
+        void CatsRide(Control house)
+        {
+            var cats = stripCats.ToList();
+            if (!Ui.ReduceMotion)
+            {
+                foreach (var v in cats) v.Still = true;
+            }
+            var land = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Ui.ReduceMotion ? 1 : 640) };
+            land.Tick += (s, e) =>
+            {
+                land.Stop();
+                foreach (var v in cats) v.Still = false;
+                var awake = cats.Where(x => !x.Sleeping && stripCats.Contains(x)).ToList();
+                if (awake.Count > 0) awake[Rnd.Next(awake.Count)].Hop();
+            };
+            land.Start();
         }
 
         bool catsMusic;
@@ -2199,7 +2212,7 @@ namespace DynamicIsland
         // =================================================================
         //  Seiten der großen Island: seitlich wischen statt Buttons
         // =================================================================
-        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "shelf", "weather", "worldclock", "github", "system" };
+        static readonly string[] PanelKeys = { "shortcuts", "apps", "clipboard", "sound", "brightness", "downloads", "ai", "calendar", "todo", "note", "shelf", "weather", "worldclock", "office", "github", "system" };
         int slideDir;
         Point swipeStart;
         bool swipeTracking, pageDrag;
@@ -2466,11 +2479,13 @@ namespace DynamicIsland
                 else if (k.StartsWith("w:")) { if (Settings.WidgetPages.Any(p => "w:" + p.Id == k)) keys.Add(k); }
                 else if (k == "ai") { if (Settings.AiEnabled) keys.Add(k); }
                 else if (k == "github") { if (GitHub.HasToken) keys.Add(k); }
+                else if (k == "office") { if (OfficeReady) keys.Add(k); }
                 else if (k == "dashboard" || PanelKeys.Contains(k) || ToolPage(k) != null) keys.Add(k);
             }
             if (!keys.Contains("dashboard")) keys.Insert(0, "dashboard");
             var live = activities.Where(x => !x.IsAlert && x.CanExpand && !IsPanel(x) && !hidden.Contains(x.Id)
-                                             && !(x is MediaActivity) && !(x is SpotifyActivity) && !(x is SpotifyListActivity))
+                                             && !(x is MediaActivity) && !(x is SpotifyActivity) && !(x is SpotifyListActivity)
+                                             && !(x is ClaudeActivity && Settings.OfficeOnTap && keys.Contains("office")))   // seine Chats sitzen schon im Büro
                                  .Select(a => "live:" + a.Id).ToList();
             int at = keys.Contains("player") ? keys.IndexOf("player") + 1 : keys.IndexOf("dashboard") + 1;
             keys.InsertRange(at, live);
@@ -2602,7 +2617,7 @@ namespace DynamicIsland
             if (activities.Contains(a)) { if (!a.Typing) Rebuild(a); }
             else Add(a);
             Expand(a);
-            if (focus) Dispatcher.UIThread.Post(a.FocusInput, DispatcherPriority.Loaded);
+            if (focus) FocusPage(a.FocusInput);
         }
 
         // ---- Ablage ----
@@ -2635,7 +2650,7 @@ namespace DynamicIsland
             if (activities.Contains(a)) Rebuild(a);
             else Add(a);
             Expand(a);
-            if (focus) Dispatcher.UIThread.Post(a.FocusInput, DispatcherPriority.Loaded);
+            if (focus) FocusPage(a.FocusInput);
         }
 
         void CheckTodo()
@@ -2673,6 +2688,7 @@ namespace DynamicIsland
                 g.Accent = Ui.Red;
                 g.Title = e.Title;
                 g.Subtitle = when + loc;
+                g.EventAt = e.Start;
                 g.CompactW = 380;
                 g.Buttons.Clear();
                 var link = e.Link;
@@ -2728,7 +2744,7 @@ namespace DynamicIsland
             if (!activities.Contains(a)) Add(a);
             if (expandedAct != a) Expand(a);
             lastActive = DateTime.Now;
-            if (focus) Dispatcher.UIThread.Post(a.FocusInput, DispatcherPriority.Loaded);
+            if (focus) FocusPage(a.FocusInput);
         }
 
         public void CloseAi()
@@ -2736,6 +2752,9 @@ namespace DynamicIsland
             if (expandedAct is AiActivity) Collapse();
             else EndTyping(true);
         }
+
+        /// <summary>Cursor gleich ins Eingabefeld der offenen Seite: im Zelda-Layout in dessen Feld, sonst in das der gewohnten Ansicht.</summary>
+        internal void FocusPage(Action usual) => Dispatcher.UIThread.BeginInvoke(new Action(() => { usual(); }), DispatcherPriority.Loaded);
 
         // ---- Tippen: die Island ist sonst ein Fenster, das nie den Fokus bekommt ----
         bool typing;
@@ -3064,6 +3083,7 @@ namespace DynamicIsland
             if (a is NoteActivity) return "note";
             if (a is ShelfActivity) return "shelf";
             if (a is WorldClockActivity) return "worldclock";
+            if (a is OfficeActivity) return "office";
             if (a is GitHubActivity) return "github";
             if (a is SystemActivity) return "system";
             if (a is WeatherActivity) return "weather";
@@ -3107,9 +3127,11 @@ namespace DynamicIsland
                 case "note": ShowNote(); break;
                 case "shelf": ShowShelf(); break;
                 case "worldclock": ShowWorldClock(); break;
+                case "office": ShowOffice(); break;
                 case "github": ShowGitHub(); break;
                 case "system": ShowSystem(); break;
                 case "weather": ShowWeather(); break;
+                case "timer": if (activities.OfType<TimerActivity>().FirstOrDefault() is { } running) Expand(running); else ShowTimerMenu(); break;   // runde Karte in den Zelda-Layouts
                 case "airpods":
                 case "bluetooth": ShowBluetooth(); break;
                 default:
@@ -3190,6 +3212,18 @@ namespace DynamicIsland
             }
             Grid.SetRowSpan(nav, 2);
             if (columns > 1) Grid.SetColumnSpan(nav, columns);
+            // feine Linie unter den Symbolen: trennt die Leiste ruhig vom Inhalt
+            var line = new Border
+            {
+                Height = 1,
+                Background = Ui.Br(Colors.White, 20),
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(26, 30, 26, 0),
+                IsHitTestVisible = false
+            };
+            Grid.SetRowSpan(line, 2);
+            if (columns > 1) Grid.SetColumnSpan(line, columns);
+            if (CurrentPageKey() != "office") wrap.Children.Add(line);   // das Büro reicht bis an die Symbole, dort läge sie im Bild
             wrap.Children.Add(nav);
         }
 
@@ -3215,6 +3249,7 @@ namespace DynamicIsland
                 case "note": return Ui.Yellow;
                 case "shelf": return ShelfActivity.Tint;
                 case "worldclock": return Ui.Orange;
+                case "office": return ClaudeTracker.Orange;
                 case "weather": return Ui.Teal;
                 case "github": return Ui.WhiteC;
                 case "system": return SystemActivity.Tint;
@@ -3288,6 +3323,7 @@ namespace DynamicIsland
                 };
             }
             Spotlight(icon, c, title, sub, seconds, tap, evt, titleColor);
+            if (lastToRing) return;   // läuft im Kreis, samt Licht
             var parts = AnimParts(evt);
             bool glow = parts.Contains("glow"), hop = parts.Contains("bounce");
             if ((glow || hop) && !Ui.ReduceMotion)
@@ -3296,7 +3332,8 @@ namespace DynamicIsland
                 var col = c;
                 var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(tucked ? TuckMs + 320 : 320) };
                 var gs = GlowStyleFor(evt);
-                t.Tick += (s2, e2) => { t.Stop(); if (glow) Glow(col, gs); if (hop) Bounce(); };
+                string why = Lights.WhyOf(evt, col == Ui.Red, false);
+                t.Tick += (s2, e2) => { t.Stop(); if (glow) Glow(col, gs, null, why); if (hop) Bounce(); };
                 t.Start();
             }
         }
@@ -3327,11 +3364,13 @@ namespace DynamicIsland
         /// <summary>Claude ist fertig: App im Vordergrund oder die gewählte Animation.</summary>
         public void ClaudeFinished(ClaudeActivity a)
         {
+            if (expandedAct is OfficeActivity) return;   // du siehst ihm gerade zu, der Hinweis würde das Büro nur zuklappen
+            string sub = (string.IsNullOrEmpty(a.Project) ? "" : a.Project + " · ") + "nach " + ClaudeActivity.Dur(a.DoneAfter);
+            bool Tapped() { if (OfficeFor(a)) return true; pinnedId = a.Id; a.ExpiresAt = DateTime.Now.AddSeconds(30); Relayout(); return true; }
+            if (RingClaudeDone(a, sub, Tapped)) return;
             if (SpotlightOn("claude"))
             {
-                string sub = (string.IsNullOrEmpty(a.Project) ? "" : a.Project + " · ") + "nach " + ClaudeActivity.Dur(a.DoneAfter);
-                SpotlightE("claude", ClaudeDoneIcon, Logos.ClaudeOrange, "Claude ist fertig", sub, 4.5,
-                          () => { pinnedId = a.Id; a.ExpiresAt = DateTime.Now.AddSeconds(30); Relayout(); return true; }, ClaudeActivity.DoneColor());
+                SpotlightE("claude", ClaudeDoneIcon, Logos.ClaudeOrange, "Claude ist fertig", sub, 4.5, Tapped, ClaudeActivity.DoneColor());
             }
             else Celebrate(Logos.ClaudeOrange, "claude");
         }
@@ -3342,10 +3381,11 @@ namespace DynamicIsland
         /// </summary>
         public void PreviewAlert(string kind)
         {
+            hintMute = ringBypass = DateTime.Now.AddMilliseconds(300);   // nicht in den Verlauf und immer in der Island
             switch (kind)
             {
                 case "claude":
-                    SpotlightE("claude", ClaudeDoneIcon, Logos.ClaudeOrange, "Claude ist fertig", "Dyamicisland+ · nach 3:12", 4.5, null, ClaudeActivity.DoneColor());
+                    SpotlightE("claude", ClaudeDoneIcon, Logos.ClaudeOrange, "Claude ist fertig", "DieGeileInsel · nach 3:12", 4.5, null, ClaudeActivity.DoneColor());
                     break;
                 case "device":
                     ShowDeviceAlert("bt-preview", "\uE7F6", "soundcore Q20i", "Verbunden · Akku 80 %", 0.8, BatteryColor(80));
@@ -3368,7 +3408,7 @@ namespace DynamicIsland
             if (!parts.Contains("app")) { Celebrate(c, key, true, string.Join(",", parts)); return; }
             switch (key)
             {
-                case "claude": SpotlightE("claude", ClaudeDoneIcon, Logos.ClaudeOrange, "Claude ist fertig", "Dyamicisland+ · nach 3:12", titleColor: ClaudeActivity.DoneColor()); break;
+                case "claude": SpotlightE("claude", ClaudeDoneIcon, Logos.ClaudeOrange, "Claude ist fertig", "DieGeileInsel · nach 3:12", titleColor: ClaudeActivity.DoneColor()); break;
                 case "timer": SpotlightE("timer", () => Ui.Glyph("", 18, Ui.Br(Ui.Orange)), Ui.Orange, "Timer abgelaufen", DateTime.Now.ToString("HH:mm")); break;
                 case "download": SpotlightE("download", () => Ui.Glyph("", 18, Ui.Br(Ui.Green)), Ui.Green, "Download fertig", "Beispiel.zip · 24,3 MB"); break;
                 case "copy": SpotlightE("copy", () => Ui.Glyph("", 18, Ui.Br(Ui.Teal)), Ui.Teal, "Kopiert", "Beispieltext aus der Zwischenablage", 2.5); break;
@@ -3395,7 +3435,8 @@ namespace DynamicIsland
             t.Tick += (s, e) =>
             {
                 t.Stop();
-                if (glow) Glow(c, GlowStyleFor(evt), exact.HasValue ? null : SchemeFor(evt));   // App-/Gerätefarbe gewinnt vor dem Farbschema
+                if (!test && evt != null && ringHints.Values.Any(h => h.Kind == evt && (DateTime.Now - h.Start).TotalSeconds < 1.5)) return;   // der Hinweis dazu läuft im Kreis
+                if (glow) Glow(c, GlowStyleFor(evt), exact.HasValue ? null : SchemeFor(evt), Lights.WhyOf(evt, c == Ui.Red, evt == "claude" && c == Ui.Yellow));   // App-/Gerätefarbe gewinnt vor dem Farbschema
                 if (hop) Bounce();
                 foreach (var cat in catViews.Concat(stripCats)) cat.Hop();
             };
@@ -3403,114 +3444,38 @@ namespace DynamicIsland
         }
 
         /// <summary>Licht-Effekt je nach Einstellung (Einstellungen → Animationen → Licht-Effekt).</summary>
-        public void Glow(Color c, string style = null, Color[] cols = null)
+        public void Glow(Color c, string style = null, Color[] cols = null, string why = null) => Glow(pillStage, c, style, cols, why);
+
+        /// <summary>Dasselbe Licht für Island und Kreise. why = Anlass (Lights.Occasions), null = kein besonderer.</summary>
+        void Glow(FxStage st, Color c, string style, Color[] cols, string why = null)
         {
             lastActive = DateTime.Now;
             if (tucked) SetTucked(false);   // Vorschau aus den Einstellungen: Island dafür hervorholen
+            if (!LightWish(st, ref c, ref cols)) return;   // „Kein Licht“, eigene Farben (Licht.cs)
             // mehrere Effekte gleichzeitig möglich, z. B. "orbit,halo"
             var list = (style ?? Settings.GlowStyle ?? "orbit").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
             if (list.Count == 0) list.Add("orbit");
+            if (Ui.Clean && list.Count > 1) list = list.Take(1).ToList();   // Clean: nur ein Effekt auf einmal
+            if (st?.Layer == null) return;
+            st.Dim();   // läuft noch ein Licht von vorher, nicht darüber legen
+            var before = new HashSet<Control>(st.Layer.Children.Cast<Control>());
             glowCols = cols != null && cols.Length >= 2 ? cols : null;   // Farbschema: die Effekte laufen im Farbverlauf (Farben.cs)
-            foreach (var st in list)
-                switch (st)
+            foreach (var kind in list)
+                switch (kind)
                 {
-                    case "orbit": GlowOrbit(c); break;
-                    case "halo": GlowHalo(c); break;
-                    case "shine": GlowShine(c); break;
-                    default: GlowRing(c); break;
+                    case "orbit": GlowOrbit(st, c, why); break;
+                    case "halo": GlowHalo(st, c); break;
+                    case "shine": GlowShine(st, c); break;
+                    default: GlowRing(st, c); break;
                 }
             glowCols = null;
-        }
-
-        /// <summary>Ein Licht läuft einmal um die Island herum.
-        /// Look (Einstellungen → Animationen): Komet mit weichem Schweif oder gleichmäßiger Streifen.
-        /// Ende: läuft weich aus (bremst ab und verglüht dabei) oder schließt sich zum leuchtenden Rahmen.
-        /// Größe = Zielgröße der Island (sie wächst beim Hinweis gerade erst) und folgt ihr per Bindung.</summary>
-        void GlowOrbit(Color c)
-        {
-            if (pillStackRef == null) return;
-            double w = Math.Max(30, targetW > 0 ? targetW : pill.Bounds.Width), h = Math.Max(20, targetH > 0 ? targetH : pill.Bounds.Height);
-            double r = Math.Min(h / 2, 44);
-            double perim = 2 * (w + h) - (8 - 2 * Math.PI) * r;
-            bool comet = (Settings.OrbitLook ?? "comet") != "line";
-            bool close = Settings.OrbitEnd == "close";
-            var light = CatStyle.Mix(c, Colors.White, 0.18);
-            var core = CatStyle.Mix(c, Colors.White, 0.55);
-
-            var host = new Grid
-            {
-                VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
-                IsHitTestVisible = false, RenderTransform = pill.RenderTransform, RenderTransformOrigin = new RelativePoint(0.5, 0, RelativeUnit.Relative),
-                Effect = new DropShadowDirectionEffect { Color = GlowC(c), BlurRadius = 18, ShadowDepth = 0, Opacity = 0.95 }
-            };
-            host.Bind(WidthProperty, pill.GetObservable(WidthProperty));
-            host.Bind(HeightProperty, pill.GetObservable(HeightProperty));
-            pillStackRef.Children.Add(host);
-
-            // Laufweg des Lichtkopfs (px entlang des Rands). Ein Muster-Durchlauf = genau ein Umfang,
-            // so läuft das Licht nahtlos über den Anfangspunkt (kein „Loch“, in dem es verschwindet).
-            double start = Math.Max(0, w / 2 - r);           // oben in der Mitte loslaufen
-            double end = start + perim * (close ? 1.0 : 1.3);
-            int ms = close ? 1600 : 2100;
-            // langsam los, zügig herum, am Ende sanft abbremsen (beim Auslaufen schon am Verglühen)
-            IEasingFunction ease = new SineEase { EasingMode = EasingMode.EaseInOut };
-            double tail = perim * (comet ? 0.42 : 0.3);
-
-            var lights = new Grid();
-            void Seg(double len, double th, double op, Color col, PenLineCap cap)
-            {
-                double period = perim / th, dash = Math.Min(len / th, period * 0.98);
-                var s = new Rectangle
-                {
-                    RadiusX = r, RadiusY = r, Stroke = GlowBr(col, col == core ? 0.55 : 0.18), StrokeThickness = th, Opacity = op,
-                    StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { dash, period - dash }, StrokeLineCap = cap
-                };
-                // Kopf aller Teile bleibt deckungsgleich: Anfang = Kopf − Länge
-                s.BeginAnimation(Shape.StrokeDashOffsetProperty,
-                    new DoubleAnimation((len - start) / th, (len - end) / th, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease });
-                lights.Children.Add(s);
-            }
-            if (comet)
-            {
-                // Schweif aus übereinanderliegenden Stücken: zum Kopf hin heller, hinten weich ausgeblendet
-                const int n = 12;
-                for (int i = n; i >= 1; i--) Seg(tail * i / n, 2.6, 0.15, light, PenLineCap.Flat);
-                Seg(tail * 0.07, 3.2, 1, core, PenLineCap.Round);   // heller Kopf
-            }
-            else Seg(tail, 2.6, 1, light, PenLineCap.Round);
-
-            // Licht: kurz einblenden, beim Auslaufen weich verglühen (läuft dabei weiter, darum kein harter Schluss)
-            var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(ms + 150) };
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180)), new SineEase { EasingMode = EasingMode.EaseOut }));
-            fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(close ? 1250 : 1200))));
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(close ? 1800 : ms + 150)), new SineEase { EasingMode = EasingMode.EaseInOut }));
-            host.Children.Add(lights);
-            lights.Opacity = 0;
-            lights.BeginAnimation(OpacityProperty, fade);
-
-            int total = ms + 150;
-            if (close)
-            {
-                // der Rahmen „füllt“ sich, wenn das Licht ankommt, leuchtet kurz und verblasst sanft
-                var frame = new Rectangle { RadiusX = r, RadiusY = r, Stroke = GlowBr(light, 0.18), StrokeThickness = 2.2, Opacity = 0 };
-                host.Children.Insert(0, frame);
-                total = 2600;
-                var ff = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(total) };
-                ff.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1050))));
-                ff.KeyFrames.Add(new EasingDoubleKeyFrame(0.9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1650)), new CubicEase { EasingMode = EasingMode.EaseOut }));
-                ff.KeyFrames.Add(new LinearDoubleKeyFrame(0.9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1800))));
-                ff.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(total)), new SineEase { EasingMode = EasingMode.EaseInOut }));
-                frame.BeginAnimation(OpacityProperty, ff);
-            }
-            var done = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(total + 50) };
-            done.Tick += (s, e) => { done.Stop(); pillStackRef.Children.Remove(host); };
-            done.Start();
+            foreach (Control el in st.Layer.Children)
+                if (!before.Contains(el)) st.Lights.Add(el);
         }
 
         /// <summary>Weicher farbiger Schein hinter der Island, der einmal aufblüht.</summary>
-        void GlowHalo(Color c)
+        void GlowHalo(FxStage st, Color c)
         {
-            if (pillStackRef == null) return;
             var sc = new ScaleTransform(0.9, 0.9);
             var halo = new Border
             {
@@ -3519,25 +3484,40 @@ namespace DynamicIsland
                 RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative), RenderTransform = sc,
                 Effect = new BlurEffect { Radius = 26 }, Opacity = 0
             };
-            halo.Bind(WidthProperty, pill.GetObservable(WidthProperty));
-            halo.Bind(HeightProperty, pill.GetObservable(HeightProperty));
-            halo.Bind(Border.CornerRadiusProperty, pill.GetObservable(Border.CornerRadiusProperty));
-            pillStackRef.Children.Insert(1, halo);   // hinter der Pille, vor dem Schatten
+            halo.Bind(WidthProperty, st.Shape.GetObservable(WidthProperty));
+            halo.Bind(HeightProperty, st.Shape.GetObservable(HeightProperty));
+            halo.Bind(Border.CornerRadiusProperty, st.Shape.GetObservable(Border.CornerRadiusProperty));
+            if (st.Ring) AddHaloBehind(st, halo); else st.Layer.Children.Insert(1, halo);   // hinter der Pille, vor dem Schatten
             var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1400) };
             fade.KeyFrames.Add(new EasingDoubleKeyFrame(0.9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(300)), new CubicEase { EasingMode = EasingMode.EaseOut }));
             fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1400)), new CubicEase { EasingMode = EasingMode.EaseIn }));
-            fade.Completed += (s, e) => pillStackRef.Children.Remove(halo);
+            fade.Completed += (s, e) => st.Layer.Children.Remove(st.Ring ? (Control)halo.Parent : halo);
             halo.BeginAnimation(OpacityProperty, fade);
             var grow = new DoubleAnimation(0.9, 1.18, TimeSpan.FromMilliseconds(1400)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
             sc.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
             sc.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.9, 1.5, TimeSpan.FromMilliseconds(1400)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         }
 
-        /// <summary>Ein Glanzstreifen zieht einmal schräg über die Island.</summary>
-        void GlowShine(Color c)
+        /// <summary>Schein eines Kreises: Er liegt in ihm selbst, darum wird die Fläche des Kreises ausgespart.</summary>
+        void AddHaloBehind(FxStage st, Border halo)
         {
-            if (pillStackRef == null) return;
-            double w = Math.Max(30, targetW > 0 ? targetW : pill.Bounds.Width), h = Math.Max(20, targetH > 0 ? targetH : pill.Bounds.Height), r = Math.Min(h / 2, 44);
+            var box = new Grid { IsHitTestVisible = false };
+            void Cut()
+            {
+                double w = st.Shape.Bounds.Width, h = st.Shape.Bounds.Height;
+                if (w < 1 || h < 1) return;
+                box.Clip = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-80, NotchOn ? 0 : -80, w + 160, h + 160)), PillClipAt(st, w, h));
+            }
+            Cut();
+            box.SizeChanged += (s, e) => Cut();
+            box.Children.Add(halo);
+            st.Layer.Children.Add(box);
+        }
+
+        /// <summary>Ein Glanzstreifen zieht einmal schräg über die Island.</summary>
+        void GlowShine(FxStage st, Color c)
+        {
+            double w = st.Size().Width, h = st.Size().Height, r = Math.Min(h / 2, 44);
             var tr = new TranslateTransform(-w * 0.6, 0);
             var streak = new Rectangle
             {
@@ -3550,24 +3530,24 @@ namespace DynamicIsland
             {
                 Width = w, Height = h, IsHitTestVisible = false,
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
-                Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r),
-                RenderTransform = pill.RenderTransform, RenderTransformOrigin = new RelativePoint(0.5, 0, RelativeUnit.Relative)
+                Clip = PillClipAt(st, w, h),
+                RenderTransform = st.Move, RenderTransformOrigin = st.Shape.RenderTransformOrigin
             };
             host.Children.Add(streak);
-            pillStackRef.Children.Add(host);
-            var run = new DoubleAnimation(-w * 0.6, w * 1.2, TimeSpan.FromMilliseconds(900)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-            run.Completed += (s, e) => pillStackRef.Children.Remove(host);
+            st.Layer.Children.Add(host);
+            bool rtl = !st.Ring && NotchCornerSide == "right";   // Ecke rechts: Glanz zieht von der Ecke nach innen
+            if (rtl) streak.RenderTransform = new TransformGroup { Children = { new SkewTransform(25, 0), tr } };
+            var run = new DoubleAnimation(rtl ? w * 1.2 : -w * 0.6, rtl ? -w * 0.6 : w * 1.2, TimeSpan.FromMilliseconds(900)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+            run.Completed += (s, e) => st.Layer.Children.Remove(host);
             tr.BeginAnimation(TranslateTransform.XProperty, run);
         }
 
-        void GlowRing(Color c)
+        void GlowRing(FxStage st, Color c)
         {
-            if (pillStackRef == null) return;
             var sc = new ScaleTransform(1, 1);
-            var tg = new TransformGroup();
-            tg.Children.Add(sc);
-            tg.Children.Add(pillScale);
-            tg.Children.Add(pillShift);
+            double mid = st.Ring ? 0 : st.Size().Height / 2;   // selbst wächst der Lichtring aus der Mitte
+            var tg = new TransformGroup { Children = { new TranslateTransform(0, -mid), sc, new TranslateTransform(0, mid) } };
+            if (!st.Ring) { tg.Children.Add(pillScale); tg.Children.Add(pillFx); tg.Children.Add(pillShift); }
             var ring = new Border
             {
                 BorderBrush = GlowBr(c, 0),
@@ -3575,23 +3555,32 @@ namespace DynamicIsland
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 IsHitTestVisible = false,
-                RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+                RenderTransformOrigin = st.Ring ? new RelativePoint(0.5, 0.5, RelativeUnit.Relative) : st.Shape.RenderTransformOrigin,   // hüpft vom selben Punkt aus wie die Pille
                 RenderTransform = tg,
                 Opacity = 0,
                 Effect = new DropShadowDirectionEffect { Color = GlowC(c), BlurRadius = 26, ShadowDepth = 0, Opacity = 1 }
             };
             // folgt der Island, auch wenn sie gerade wächst oder schrumpft
-            ring.Bind(WidthProperty, pill.GetObservable(WidthProperty));
-            ring.Bind(HeightProperty, pill.GetObservable(HeightProperty));
-            ring.Bind(Border.CornerRadiusProperty, pill.GetObservable(Border.CornerRadiusProperty));
-            pillStackRef.Children.Add(ring);
+            ring.Bind(WidthProperty, st.Shape.GetObservable(WidthProperty));
+            ring.Bind(HeightProperty, st.Shape.GetObservable(HeightProperty));
+            ring.Bind(Border.CornerRadiusProperty, st.Shape.GetObservable(Border.CornerRadiusProperty));
+            st.Layer.Children.Add(ring);
             // zweimal aufleuchten und dabei leicht nach außen wachsen
             var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1500) };
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180))));
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(0.25, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(600))));
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(820))));
-            fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1500)), new CubicEase { EasingMode = EasingMode.EaseOut }));
-            fade.Completed += (s, e) => pillStackRef.Children.Remove(ring);
+            if (Ui.Clean)
+            {
+                // Clean: nur einmal ruhig aufleuchten und ausblenden
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(0.8, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320)), new SineEase { EasingMode = EasingMode.EaseOut }));
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1500)), new SineEase { EasingMode = EasingMode.EaseInOut }));
+            }
+            else
+            {
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180))));
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(0.25, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(600))));
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(820))));
+                fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1500)), new CubicEase { EasingMode = EasingMode.EaseOut }));
+            }
+            fade.Completed += (s, e) => st.Layer.Children.Remove(ring);
             ring.BeginAnimation(OpacityProperty, fade);
             var grow = new DoubleAnimation(1, 1.06, TimeSpan.FromMilliseconds(1500)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
             sc.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
@@ -3602,9 +3591,10 @@ namespace DynamicIsland
         /// Apple-Morph: Die Pille wird beim Auftauchen eines Hinweises erst schmal und hoch (Tropfen),
         /// dann breit und federt mit leichtem Überschwingen in die neue Form.
         /// </summary>
-        void Morph()
+        void Morph() => Morph(pillStage);
+        void Morph(FxStage st)
         {
-            if (Ui.ReduceMotion || pill == null || Ui.AlertMotion != "morph") return;   // nur bei „Tropfen (Apple)“
+            if (Ui.ReduceMotion || Ui.Clean || st == null || Ui.AlertMotion != "morph") return;   // nur bei „Tropfen (Apple)“, nicht im Clean-Modus
             DoubleAnimationUsingKeyFrames K(params (double ms, double v)[] k)
             {
                 var a = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(k[k.Length - 1].ms) };
@@ -3612,9 +3602,13 @@ namespace DynamicIsland
                     a.KeyFrames.Add(new EasingDoubleKeyFrame(v, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms)), new SineEase { EasingMode = EasingMode.EaseInOut }));
                 return a;
             }
-            double b = hovering && expandedAct == null ? 1.04 : 1.0;
-            pillScale.BeginAnimation(ScaleTransform.ScaleXProperty, K((0, b * 0.84), (200, b * 1.05), (380, b * 0.985), (560, b * 1.006), (720, b)));
-            pillScale.BeginAnimation(ScaleTransform.ScaleYProperty, K((0, b * 1.14), (200, b * 0.94), (380, b * 1.02), (560, b * 0.997), (720, b)));
+            // Hover-Zoom liegt auf eigener Ebene (pillScale) und wirkt zusätzlich – hier nur der Effekt selbst
+            st.Wait?.Stop(); st.Wait = null;          // ein wartendes Hüpfen würde den Tropfen sonst abschneiden
+            st.Until = DateTime.Now.AddMilliseconds(720);
+            // Start nicht hart springen lassen: vom aktuellen Wert in 40 ms zum Anfang des Tropfens
+            double cx = st.Fx.ScaleX, cy = st.Fx.ScaleY;
+            st.Fx.BeginAnimation(ScaleTransform.ScaleXProperty, K((0, cx), (40, 0.84), (220, 1.05), (400, 0.985), (570, 1.006), (720, 1)));
+            st.Fx.BeginAnimation(ScaleTransform.ScaleYProperty, K((0, cy), (40, 1.14), (220, 0.94), (400, 1.02), (570, 0.997), (720, 1)));
         }
 
         /// <summary>Eigene Farbe für ein Ereignis (Einstellungen → Animationen), sonst die Standardfarbe.</summary>
@@ -3652,16 +3646,69 @@ namespace DynamicIsland
 
         bool HasEventColor(string evt) => evt != null && Settings.AnimColors != null && Settings.AnimColors.TryGetValue(evt, out var h) && !string.IsNullOrEmpty(h);
 
-        void Bounce()
+        /// <summary>Umriss der Pille in einer bestimmten Größe.</summary>
+        Geometry PillClipAt(FxStage st, double w, double h) { double r0 = Math.Min(h / 2, 44); return new RectangleGeometry(new Rect(0, 0, w, h), r0, r0); }
+
+        void Bounce() => Bounce(pillStage);
+        void Bounce(FxStage st)
         {
+            if (st == null || Settings.HopMode == "off") return;
+            // läuft gerade ein Tropfen oder Hüpfer, erst danach hüpfen – sonst bräche er mitten drin ab und die Pille spränge
+            var left = st.Until - DateTime.Now;
+            if (left > TimeSpan.FromMilliseconds(30))
+            {
+                st.Wait?.Stop();
+                var t = new DispatcherTimer { Interval = left };
+                t.Tick += (s, e) => { t.Stop(); if (st.Wait == t) { st.Wait = null; Bounce(st); } };
+                st.Wait = t;
+                t.Start();
+                return;
+            }
+            if (Settings.HopMode == "soft")
+            {
+                // Sanft: kein Federn, nur ein ruhiger Puls – kurz etwas größer und weich zurück (Notch: nach unten)
+                st.Until = DateTime.Now.AddMilliseconds(520);
+                var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+                DoubleAnimationUsingKeyFrames P(double peak)
+                {
+                    var a = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(520) };
+                    a.KeyFrames.Add(new EasingDoubleKeyFrame(peak, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(200)), ease));
+                    a.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(520)), ease));
+                    return a;
+                }
+                st.Fx.BeginAnimation(ScaleTransform.ScaleXProperty, P(NotchOn ? 1.015 : 1.03));
+                st.Fx.BeginAnimation(ScaleTransform.ScaleYProperty, P(NotchOn ? 1.07 : 1.03));
+                return;
+            }
+            st.Until = DateTime.Now.AddMilliseconds(NotchOn ? 760 : 700);
             var k = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(700) };
-            double baseS = hovering && expandedAct == null ? 1.04 : 1.0;
+            const double baseS = 1.0;   // Hover-Zoom wirkt zusätzlich über pillScale
             k.KeyFrames.Add(new EasingDoubleKeyFrame(baseS * 1.12, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(140)), new CubicEase { EasingMode = EasingMode.EaseOut }));
             k.KeyFrames.Add(new EasingDoubleKeyFrame(baseS * 0.95, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320)), new SineEase()));
             k.KeyFrames.Add(new EasingDoubleKeyFrame(baseS * 1.04, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(480)), new SineEase()));
             k.KeyFrames.Add(new EasingDoubleKeyFrame(baseS, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(700)), new SineEase()));
-            pillScale.BeginAnimation(ScaleTransform.ScaleXProperty, k);
-            pillScale.BeginAnimation(ScaleTransform.ScaleYProperty, k);
+            st.Fx.BeginAnimation(ScaleTransform.ScaleXProperty, k);
+            st.Fx.BeginAnimation(ScaleTransform.ScaleYProperty, k);
+            if (!st.Ring) RingsAside(k, pill.Bounds.Width / 2);
+        }
+
+        TranslateTransform asideL, asideR;
+        /// <summary>Hüpft die Island, weichen die Kreise neben ihr im selben Takt aus, sonst läge sie kurz über ihnen.</summary>
+        void RingsAside(DoubleAnimationUsingKeyFrames hop, double half)
+        {
+            if (asideL == null)
+            {
+                ringPanelL.RenderTransform = asideL = new TranslateTransform();
+                ringPanelR.RenderTransform = asideR = new TranslateTransform();
+                if (bubble.RenderTransform is TransformGroup own) own.Children.Add(asideR);   // der erste Kreis rechts hat schon eigene Bewegungen
+            }
+            foreach (var (move, dir) in new[] { (asideL, -1), (asideR, 1) })
+            {
+                var a = new DoubleAnimationUsingKeyFrames { Duration = hop.Duration };
+                foreach (DoubleKeyFrame f in hop.KeyFrames)
+                    a.KeyFrames.Add(new EasingDoubleKeyFrame(dir * half * Math.Max(0, f.Value - 1), f.KeyTime, (f as EasingDoubleKeyFrame)?.EasingFunction));
+                move.BeginAnimation(TranslateTransform.XProperty, a);
+            }
         }
 
         static string PageGlyph(string key)
@@ -3685,6 +3732,7 @@ namespace DynamicIsland
                 case "note": return NoteActivity.Glyph;
                 case "shelf": return ShelfActivity.Glyph;
                 case "worldclock": return WorldClockActivity.Glyph;
+                case "office": return OfficeActivity.Glyph;
                 case "github": return GitHubActivity.Glyph;
                 case "system": return SystemActivity.Glyph;
                 case "weather": return WeatherActivity.Glyph;
@@ -3714,6 +3762,7 @@ namespace DynamicIsland
                 case "note": return "Notiz";
                 case "shelf": return "Ablage";
                 case "worldclock": return "Weltuhr";
+                case "office": return "Büro";
                 case "github": return "GitHub";
                 case "system": return "System";
                 case "weather": return "Wetter";
@@ -3764,30 +3813,6 @@ namespace DynamicIsland
                 d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
             }
             return false;
-        }
-
-        /// <summary>
-        /// Island fest in der Mitte: links ein unsichtbarer Platzhalter so breit wie rechts Kreis + Kamera-/Mikro-Punkte.
-        /// Sonst wird Pille + Kreis zusammen zentriert und die Pille rutscht bei jedem Kreis ~22 px nach links.
-        /// </summary>
-        void UpdateBubbleSpacer()
-        {
-            if (bubbleSpacer == null || bubble == null || dotsPanel == null) return;
-            double w = 0;
-            if (Settings.IslandFixedCenter)
-            {
-                double bw = double.IsNaN(bubble.Width) ? bubble.Bounds.Width : bubble.Width;
-                w = Math.Max(0, bw + bubble.Margin.Left) + dotsPanel.Bounds.Width + dotsPanel.Margin.Left;
-            }
-            if (Math.Abs(bubbleSpacer.Width - w) > 0.1) bubbleSpacer.Width = w;
-        }
-
-        void UpdateCatsSpacer()
-        {
-            double w = catViews.Count > 0 ? catsPanel.Bounds.Width + catsPanel.Margin.Left : 0;
-            if (Math.Abs(catsSpacer.Width - w) < 0.5) return;
-            catsSpacer.Width = w;
-            Relayout();
         }
 
         void PetCat(CatView v)
@@ -4117,8 +4142,9 @@ namespace DynamicIsland
 
             var appWinBefore = AppActivator.FindWindow(r.App, r.Aumid);
             bool appWasHidden = appWinBefore == IntPtr.Zero || BackgroundReply.Minimized(appWinBefore);
-            string oldClip = null;
-            try { if (DynamicIsland.Clipboard.ContainsText()) oldClip = DynamicIsland.Clipboard.GetText(); } catch { }
+            // Zwischenablage nur leihen: Was darin liegt (Text, Bild, Dateien), kommt danach zurück, und die Island meldet nicht „Kopiert“
+            var clip = new ClipLoan(() => ignoreClipUntil = DateTime.Now.AddMilliseconds(700));
+            void Lay(string s) { if (!clip.Put(s)) throw new InvalidOperationException("Zwischenablage ist belegt"); }   // sonst ginge der alte Inhalt an den Chat
             bool sent = false, pasted = false;
             try
             {
@@ -4137,7 +4163,7 @@ namespace DynamicIsland
                 if (wa)
                 {
                     // Chat über die Suche öffnen
-                    ClipSet(r.Sender);
+                    Lay(r.Sender);
                     WindowList.Key(0x46, true);          // Strg+F
                     await Task.Delay(350);
                     WindowList.Key(0x41, true);          // alles markieren (alte Suche ersetzen)
@@ -4152,7 +4178,7 @@ namespace DynamicIsland
                     var s = r.Sender ?? "";
                     int a = s.IndexOf("(#");
                     string chan = a >= 0 ? s.Substring(a + 1).Split(',', ')')[0].Trim() : s;
-                    ClipSet(chan);
+                    Lay(chan);
                     WindowList.Key(0x4B, true);          // Strg+K
                     await Task.Delay(400);
                     WindowList.SendPaste();
@@ -4161,7 +4187,7 @@ namespace DynamicIsland
                     await Task.Delay(600);
                 }
 
-                ClipSet(text);
+                Lay(text);
                 WindowList.SendPaste();
                 pasted = true;
                 if ((wa || dm) && Settings.ReplyAutoSend)
@@ -4175,7 +4201,7 @@ namespace DynamicIsland
             catch (Exception ex) { Program.Log(ex); }
             finally
             {
-                if (oldClip != null) ClipSet(oldClip);
+                clip.GiveBack();
             }
             // gesendet → zurück, wo du warst; App wieder minimieren, wenn sie vorher weg war
             if (sent && Settings.ReplyReturn && prevWin != IntPtr.Zero && prevWin != hwnd)
@@ -4198,15 +4224,6 @@ namespace DynamicIsland
                 g.Title = sent ? "Gesendet an " + r.Sender : pasted ? "Antwort eingefügt" : "Antwort nicht zugestellt";
                 g.Subtitle = sent ? text : pasted ? "Prüfen und mit Enter senden" : r.App;
             });
-        }
-
-        static void ClipSet(string s)
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                try { DynamicIsland.Clipboard.SetText(s ?? ""); return; }
-                catch { System.Threading.Thread.Sleep(40); }
-            }
         }
 
         /// <summary>Die App öffnen, von der eine Mitteilung kam (offenes Fenster nach vorne, sonst starten).</summary>
@@ -4940,11 +4957,19 @@ namespace DynamicIsland
         // =================================================================
         //  Takt: alles regelmäßig aktualisieren
         // =================================================================
+        bool IdleNow() =>
+            tickCount > 200 && expandedAct == null && !hovering && !catsHover && !mouseDown && !dragging && !menuOpen && !typing
+            && alertQueue.Count == 0 && !activities.Any(a => a.IsAlert)
+            && !Media.Playing && !(Spotify.Connected && Spotify.Playing)
+            && stripCats.Count == 0 && catViews.All(c => c.Sleeping);
+
         void OnTick()
         {
-            tickCount++;
-            if (tickCount % 4 == 0) CheckWaitRim();   // Leuchtrand während Wartezeiten (Farben.cs)
-            ExtrasTick();   // Countdown, Regen, Rand im Verlauf (Extras.cs)
+            // Leerlauf: halb so oft – ein Takt zählt dann doppelt, damit „alle n Takte“ dieselbe Zeit bleibt
+            bool idle = IdleNow();
+            tickCount = Takt.Next(tickCount, idle);
+            var interval = TimeSpan.FromMilliseconds(idle ? 100 : 50);
+            if (tick.Interval != interval) tick.Interval = interval;
             if (tickCount % 20 == 0)   // jede Sekunde: Last.fm, App-Profile, Ruhe-Player (Werkzeuge.cs, IdlePlayer.cs)
             {
                 try { ScrobbleTick(); } catch (Exception ex) { Program.Log(ex); }
@@ -4968,7 +4993,11 @@ namespace DynamicIsland
                 if (tickCount > 1) _ = Calendar.RefreshAsync();
             }
             UpdateAutoHide();
+            IntroTick();   // Einführung zugeklappt? Dann sauber beenden (Einfuehrung.cs)
             if (alertQueue.Count > 0 && tickCount % 4 == 0) Relayout();   // nächsten Hinweis aus der Warteschlange holen
+            if (tickCount % 4 == 0) CheckWaitRim();   // Leuchtrand während Wartezeiten (Farben.cs)
+            ExtrasTick();   // Countdown, Regen (Extras.cs)
+            SeasonTick();   // Jahreszeiten, Feiertage, eigene Tage (Jahreszeiten.cs)
             // Musik für die Katzen: läuft etwas (Player oder Spotify), wie laut gerade
             bool music = !Demo && (Media.Playing || (Spotify.Connected && Spotify.Playing));
             if (music && Settings.CatsVibe && tickCount % 10 == 0)
@@ -5020,6 +5049,8 @@ namespace DynamicIsland
                 try { a.Update(); } catch (Exception ex) { Program.Log(ex); }
                 finally { Ui.TextBoost = 1; }
             }
+            foreach (var f in AllFaces) f.CheckPaint();   // Kreisstil.cs
+            PeekTick();     // Drueberfahren.cs
             if (currentAct == clock) clock.Update();
             if (currentAct == dashboard)
             {
@@ -5393,14 +5424,13 @@ namespace DynamicIsland
                     ClipItem item = null;
                     if (DynamicIsland.Clipboard.ContainsText())
                     {
-                        var t = DynamicIsland.Clipboard.GetText().Trim().Replace("\r", " ").Replace("\n", " ");
-                        if (t.Length == 0) return;
-                        // sieht es nach einem Passwort aus? Dann nicht anzeigen.
-                        bool secret = !t.Contains(' ') && !t.StartsWith("http") && t.Length >= 8 && t.Length <= 64 &&
-                                      t.Any(char.IsDigit) && t.Any(char.IsLetter) && t.Any(c => !char.IsLetterOrDigit(c));
                         title = "Kopiert";
-                        sub = secret ? new string('•', Math.Min(t.Length, 10)) : (t.Length > 40 ? t.Substring(0, 40) + "…" : t);
-                        item = new ClipItem { Text = DynamicIsland.Clipboard.GetText(), Secret = secret };
+                        sub = "Geschützt";
+                    }
+                    else if (DynamicIsland.Clipboard.ContainsText())
+                    {
+                        CopiedText(DynamicIsland.Clipboard.GetText());
+                        return;
                     }
                     else if (DynamicIsland.Clipboard.ContainsImage())
                     {
@@ -5420,7 +5450,7 @@ namespace DynamicIsland
                     }
                     else return;
 
-                    if (item != null && Settings.ClipHistory) AddClip(item);
+                    if (item != null && Settings.ClipHistory && !ClipGuard.LooksSecret(item.Text)) AddClip(item);
                     if (!Settings.ShowClipboard) return;
 
                     if (SpotlightOn("copy"))
@@ -5443,6 +5473,41 @@ namespace DynamicIsland
                 }
                 catch { }
             }), DispatcherPriority.Background);
+        }
+
+        void CopiedText(string full)
+        {
+            var t = full.Trim().Replace("\r", " ").Replace("\n", " ");
+            if (t.Length == 0) return;
+            bool secret = ClipGuard.LooksSecret(t);   // sieht es nach einem Passwort aus? Dann nicht anzeigen.
+            string sub = secret ? new string('•', Math.Min(t.Length, 10)) : (t.Length > 40 ? t.Substring(0, 40) + "…" : t);
+            ShowCopied("Kopiert", sub, new ClipItem { Text = full, Secret = secret }, null);
+        }
+
+        /// <summary>Hinweis „Kopiert“ und Eintrag im Verlauf (item = null: nicht aufheben).</summary>
+        void ShowCopied(string title, string sub, ClipItem item, Bitmap shot)
+        {
+            if (item != null && Settings.ClipHistory) AddClip(item);
+            if (shot != null) { ShowScreenshot(shot, null); return; }   // Bildschirmfoto: Vorschau statt „Bild kopiert“
+            if (!Settings.ShowClipboard) return;
+
+            if (SpotlightOn("copy"))
+            {
+                SpotlightE("copy", () => Ui.Glyph("", 18, Ui.Br(Ui.Teal)), Ui.Teal, title, sub ?? "", 2.2,
+                          () => { ShowClipboardHistory(); return true; });
+                return;
+            }
+            Celebrate(Ui.Teal, "copy");
+            Alert("clip", 1.8, g =>
+            {
+                g.Glyph = "";
+                g.Accent = Ui.Teal;
+                g.LeftText = title;
+                g.RightText = sub;
+                g.RightColor = Color.FromArgb(170, 255, 255, 255);
+                g.CompactW = sub == null ? 210 : 330;
+                g.TapAction = () => { ShowClipboardHistory(); return true; };
+            });
         }
 
         void AddClip(ClipItem item)
@@ -5516,6 +5581,7 @@ namespace DynamicIsland
         public void ClearMsgHistory()
         {
             MsgHistory.Clear();
+            if (hintLog.RemoveAll(c => c.Category is "message" or "call") > 0) hintsVersion++;   // auch auf der Seite „Hinweise“
             var panel = activities.OfType<MessagesActivity>().FirstOrDefault();
             if (panel != null) Rebuild(panel);
         }
@@ -5581,7 +5647,8 @@ namespace DynamicIsland
         public void ShowChargingAlert(bool charging, int pct)
         {
             pct = Math.Max(0, pct);
-            Alert("power", 3.5, g =>
+            bool open = activities.Any(x => x.Id == "power");
+            var hint = Alert("power", 3.5, g =>
             {
                 g.Glyph = "";
                 g.Accent = charging ? Ui.Green : Ui.Gray;
@@ -5594,6 +5661,7 @@ namespace DynamicIsland
                     return Ui.HStack(7, Ui.Text($"{pct} %", 13.5, charging ? Ui.Br(Ui.Green) : Ui.White, true, true), b);
                 };
             });
+            if (open) Rebuild(hint);   // schnell ein- und wieder ausgesteckt: auch das Akku-Bild rechts erneuern
         }
 
         // ---- Kamera / Mikrofon ----
@@ -5891,6 +5959,7 @@ namespace DynamicIsland
         // =================================================================
         public static void Open(string target)
         {
+            if (string.IsNullOrWhiteSpace(target)) return;   // Hinweis ohne Adresse
             try { LinuxShell.Open(target); }
             catch (Exception ex) { Program.Log(ex); }
         }
@@ -6422,10 +6491,11 @@ namespace DynamicIsland
             CatView.Vibe = Settings.CatsVibe;   // Katzen: zur Musik mitwippen
             CatView.MoodAuto = Settings.CatsMoodAuto;   // Katzen: Laune nach Tageszeit und Wetter
             Ui.AlertMotion = Settings.AlertMotion ?? "slide";
+            Ui.Clean = Settings.CleanAnim;
             Ui.SpotifyAccent = Ui.ParseColor(Settings.SpotifyColor, Color.FromRgb(0x1E, 0xD7, 0x60));
             RefreshCatsIfChanged();   // nicht bei jeder Einstellung neu aufbauen (weckte die Katzen und ließ eine hüpfen)
             if (!Settings.ClaudeEnabled) Claude.Clear();   // Claude aus: laufende Kreise sofort weg statt einzufrieren
-            UpdateBubbleSpacer();
+            rowPanel?.InvalidateArrange();   // „Island bleibt genau in der Mitte“
             pageCache.Clear();   // Größe/Seiten können sich geändert haben
             lastActive = DateTime.Now;
             currentKey = "";
@@ -6456,6 +6526,7 @@ namespace DynamicIsland
             cm.Items.Add(MItem("Zwischenablage", ShowClipboardHistory));
             cm.Items.Add(MItem("Ablage", ShowShelf));
             cm.Items.Add(MItem("Nachrichten", ShowMessageHistory));
+            cm.Items.Add(MItem("Hinweise", ShowHints));
             cm.Items.Add(MItem("Apps", ShowApps));
             cm.Items.Add(MItem("Helligkeit", ShowBrightness));
             if (Settings.AiEnabled)

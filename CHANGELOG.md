@@ -4,7 +4,17 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ## [2.8.0] – noch nicht veröffentlicht
 
-Diese Version kommt für Windows (Tag `v2.8.0`), der Download ist bis dahin 2.7.0. Linux, macOS und Android bleiben vorerst bei 2.5.0.
+Diese Version kommt für Windows (Tag `v2.8.0`) und Linux (Tag `linux-v2.8.0`). Bis dahin ist der Download 2.7.0 für Windows und 2.5.0 für Linux. macOS und Android bleiben vorerst bei 2.5.0.
+
+### Linux
+- **Von 2.5 auf 2.8:** mehrere Ringe mit Rangfolge, Hinweise im Kreis, Schlummern, Aussehen der Kreise, Claude-Büro als Seite, Jahreszeiten, Feste und eigene Tage, Freie Tage, Einstellungen sichern, Drüberfahren, Licht am Rand mit den fünf freien Lichtern, Hüpfen in drei Stärken, Clean-Stil, Seite der Katzen und Countdown-Ringe ab dem Starttag.
+- **Nicht dabei:** Zelda-Layouts und Kostüme zum Aussuchen. Figuren und Welten gehören Nintendo und anderen, deshalb gibt es unter Linux nur eigene Zeichnungen. Auch die Notch und das Büro am Bildschirmrand bleiben Windows vorbehalten.
+- **Behoben:**
+  - Die Einführung war zu klein, und Texte lagen übereinander. Jetzt füllt sie die ganze Bühne und zeigt auch das Büro.
+  - Großer Player und Seiten lassen sich auch vergrößern, bisher blieb der Inhalt klein.
+  - Die Seite „System“ konnte abstürzen, solange noch keine Messwerte da waren.
+  - Überschriften sitzen nicht mehr dicht an den Seitensymbolen.
+- **Noch ungeprüft** auf einem echten Linux-Gerät, siehe [Testliste](Linux/TESTLISTE.md).
 
 ### Neu
 - **Zelda-Layouts** (Einstellungen › Persönlich › Zelda-Layouts, am Anfang aus): „Breath of the Wild“, „Tears of the Kingdom“ und „Twilight Princess“ bauen jetzt die ganze Island um, nicht nur Rand und Farbe. Jedes Spiel hat eine eigene Form und Anordnung, eigene Zeichen, eigene Wetter-Symbole und eigene Bewegungen. Uhrzeit, Akku, Wetter und Karte wandern beim Öffnen an ihren neuen Platz, statt überzublenden. Die Island bleibt dabei genauso groß wie ohne Layout. Alles ist selbst gezeichnet und nicht von den Herstellern der Spiele.
@@ -44,6 +54,7 @@ Diese Version kommt für Windows (Tag `v2.8.0`), der Download ist bis dahin 2.7.
 - **Schalter „Akku als Herzen“, „Landschaft auf den großen Seiten“, „Schrift des Spiels“ und „Zeichen im Hintergrund“:** Das gehört jetzt fest zum Layout.
 
 ### Behoben
+- **GitHub-Vorschau:** Endete sie mitten in einer Abfrage, landete ein Fehler im Protokoll. Das passiert nicht mehr.
 - **Tippen auf die runde Karte:** Bei Tears of the Kingdom passierte nichts. Jetzt öffnet die Karte in allen drei Layouts die passende Seite: Kalender, Wetter, Akku, Player, Timer, System oder Weltuhr. „Timer“ ging vorher in keinem Layout auf.
 - **Licht läuft nicht mehr neben dem Rand:** Es folgt der Island, auch wenn sie währenddessen größer oder kleiner wird, und im Design „Pro“ den engeren Ecken der großen Seiten.
 - **Farbiger Rand hüpft mit:** Rand und Lichtring wachsen beim Hüpfen vom selben Punkt aus wie die Island, vorher liefen sie kurz auseinander. Die Kreise daneben weichen im selben Takt aus.

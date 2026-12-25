@@ -29,7 +29,7 @@ namespace DynamicIsland
             MacMisc.FixPath();
             single = new Mutex(true, "DieGeileInsel.Mac." + Environment.UserName + Environment.GetEnvironmentVariable("INSEL_INSTANZ"), out bool first);
 #else
-            single = new Mutex(true, "DieGeileInsel.Linux." + Environment.UserName, out bool first);
+            single = new Mutex(true, "DieGeileInsel.Linux." + Environment.UserName + Environment.GetEnvironmentVariable("INSEL_INSTANZ"), out bool first);
 #endif
             if (!first) { Console.WriteLine("Die Geile Insel läuft bereits."); return 0; }
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log(e.ExceptionObject as Exception);
@@ -66,6 +66,16 @@ namespace DynamicIsland
                 return Path.Combine(cfg, "die-geile-insel");
             }
         }
+
+        /// <summary>Dienst nicht erreichbar oder Zeit abgelaufen (statt einer Antwort mit Fehlernummer).</summary>
+        public static bool IsOffline(Exception ex) => ex switch
+        {
+            AggregateException a => a.InnerExceptions.Count > 0 && System.Linq.Enumerable.All(a.InnerExceptions, IsOffline),
+            System.Net.Http.HttpRequestException h => h.StatusCode == null,
+            System.Threading.Tasks.TaskCanceledException t => t.InnerException is TimeoutException,
+            System.Net.WebException or System.Net.Sockets.SocketException => true,
+            _ => false
+        };
 
         public static void Log(Exception ex)
         {

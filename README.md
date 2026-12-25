@@ -65,7 +65,7 @@
 ## Zelda-Layouts
 
 > [!NOTE]
-> Kommt mit Version 2.8, vorerst nur unter Windows. Der Download oben ist noch 2.7.0, dort gibt es stattdessen 23 einfachere Spiel-Stile. Linux, macOS und Android stehen bei 2.5.0.
+> Kommt mit Version 2.8 und nur unter Windows. Der Download oben ist noch 2.7.0, dort gibt es stattdessen 23 einfachere Spiel-Stile. Linux bekommt 2.8 ohne die Zelda-Layouts, der Download steht dort noch bei 2.5.0, ebenso macOS und Android.
 
 Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom und Twilight Princess. Jedes hat eine eigene Form, eigene Zeichen, eigene Wetter-Symbole und eigene Bewegungen. Uhrzeit, Akku, Wetter und Karte wandern beim Öffnen an ihren neuen Platz, statt überzublenden. Dabei bleibt die Island genauso groß wie ohne Layout. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Zelda-Layouts.
 
@@ -118,7 +118,7 @@ Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom 
 ## Neu in 2.6
 
 > [!NOTE]
-> Die Neuheiten aus 2.6 gibt es vorerst nur unter Windows. Linux, macOS und Android stehen bei 2.5.0.
+> Unter Linux kommen diese Neuheiten mit Version 2.8, der Download dort ist noch 2.5.0. macOS und Android stehen weiter bei 2.5.0.
 
 ### Claude-Büro in Pixel-Art
 

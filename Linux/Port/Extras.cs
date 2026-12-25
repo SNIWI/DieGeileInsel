@@ -32,21 +32,23 @@ namespace DynamicIsland
             Expand(a);
         }
 
-        /// <summary>Pille mit dem nächsten Countdown an/aus; Hinweis „Heute: …“ einmal am Tag.</summary>
+        /// <summary>Ringe für Countdowns an/aus; Hinweis „Heute: …“ einmal am Tag.</summary>
         void CountdownTick()
         {
-            var pill = activities.OfType<CountdownPillActivity>().FirstOrDefault();
-            bool want = Settings.CountdownPill && Countdowns.Upcoming(Settings).Count > 0;
-            if (want && pill == null) Add(new CountdownPillActivity(this) { Host = this });
-            else if (!want && pill != null) End(pill);
+            if (Countdowns.FillStarts(Settings)) Settings.Save();   // ohne Starttag (ältere Version, alte Sicherung): zählt ab heute
+            var want = (Settings.CountdownPill ? Countdowns.WithRing(Settings) : new List<CountdownItem>())
+                .Concat(Countdowns.OwnSoon(Settings)).GroupBy(Countdowns.KeyOf).Select(g => g.First()).ToList();   // Geburtstage und eigene Tage
+            var rings = activities.OfType<CountdownPillActivity>().ToList();
+            foreach (var p in rings.Where(p => !want.Any(c => Countdowns.KeyOf(c) == Countdowns.KeyOf(p.Item)))) End(p);
+            foreach (var c in want.Where(c => !rings.Any(p => Countdowns.KeyOf(c) == Countdowns.KeyOf(p.Item)))) Add(new CountdownPillActivity(this, c) { Host = this });
 
             string today = DateTime.Today.ToString("yyyy-MM-dd");
-            if (Settings.CountdownShown == today) return;
-            var due = Countdowns.Upcoming(Settings).FirstOrDefault(c => Countdowns.DaysLeft(c) == 0);
-            if (due == null) return;
+            if (Settings.CountdownShown == today || DateTime.Now.Hour < 7 || fsHidden || seasonFull || IntroRunning || !AtPc) return;   // nicht um Mitternacht an einen leeren Stuhl
+            var due = Countdowns.Upcoming(Settings).Where(c => Countdowns.DaysLeft(c) == 0).Select(c => c.Name).ToList();
+            if (due.Count == 0) return;
             Settings.CountdownShown = today;
             Settings.Save();
-            CountdownAlert(due.Name);
+            CountdownAlert(due.Count == 1 ? due[0] : string.Join(", ", due.Take(due.Count - 1)) + " und " + due[^1]);
         }
 
         void CountdownAlert(string name)
@@ -59,7 +61,7 @@ namespace DynamicIsland
                 g.Banner = true; g.Title = "Heute ist es so weit"; g.Subtitle = name + " 🎉";
                 g.TapAction = () => { ShowCountdown(); return true; };
             });
-            Glow(Countdowns.Tint, "ring", Schemes.Colors(Settings, "rainbow"));
+            if (!lastToRing) Glow(Countdowns.Tint, "ring", Schemes.Colors(Settings, "rainbow"));
         }
 
         // ---------------- Regenwarnung ----------------
@@ -75,6 +77,7 @@ namespace DynamicIsland
             try
             {
                 var r = await Weather.RainSoonAsync();
+                if (Weather.Offline) rainChecked = DateTime.Now.AddMinutes(-10);   // ohne Internet: in 5 statt 15 Minuten noch einmal
                 if (r is (int min, bool thunder)) { rainWarned = DateTime.Now; RainAlert(min, thunder); }
             }
             finally { rainBusy = false; }
@@ -169,12 +172,13 @@ namespace DynamicIsland
         void ExtrasTick()
         {
             if (++extrasTick % 40 != 0) return;
-            try { ApplyIslandRim(); CountdownTick(); RainTick(); }
+            try { ApplyIslandRim(); CountdownTick(); HintsTick(); FreeTick(); RainTick(); OfficeTick(); }
             catch (Exception ex) { Program.Log(ex); }
         }
 
         bool ExtrasTest(string evt, NameValueCollection q)
         {
+            if (SnapTest(evt, q) || SeasonTest(evt, q) || HintsTest(evt, q) || RingHintTest(evt, q) || FreeTest(evt, q) || OfficeTest(evt, q) || RingLookTest(evt, q)) return true;   // Jahreszeiten.cs, Hinweise.cs, Kreise.cs, FreieTage.cs, Buero.cs, Spielstil.cs, Kreisstil.cs
             switch (evt)
             {
                 case "countdown":   // &demo=1 erfundene Liste (30 s, nie gespeichert), &pill=1|0, &today=1 Hinweis „Heute“
@@ -183,16 +187,24 @@ namespace DynamicIsland
                         Countdowns.DemoUntil = DateTime.Now.AddSeconds(30);
                         Countdowns.Demo = new List<CountdownItem>
                         {
-                            new CountdownItem { Name = "Urlaub", Date = DateTime.Today.AddDays(12).ToString("yyyy-MM-dd") },
-                            new CountdownItem { Name = "Geburtstag", Date = DateTime.Today.AddDays(3).ToString("yyyy-MM-dd") },
-                            new CountdownItem { Name = "Konzert", Date = DateTime.Today.AddDays(40).ToString("yyyy-MM-dd") },
-                            new CountdownItem { Name = "Abgabe", Date = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd") },
+                            new CountdownItem { Name = "Urlaub", Date = DateTime.Today.AddDays(24).ToString("yyyy-MM-dd"), Start = DateTime.Today.AddDays(-16).ToString("yyyy-MM-dd") },
+                            new CountdownItem { Name = "Geburtstag", Date = DateTime.Today.AddDays(84).ToString("yyyy-MM-dd"), Start = DateTime.Today.AddDays(-281).ToString("yyyy-MM-dd") },
+                            new CountdownItem { Name = "Konzert", Important = true, Date = DateTime.Today.AddDays(70).ToString("yyyy-MM-dd"), Start = DateTime.Today.AddDays(-25).ToString("yyyy-MM-dd") },
+                            new CountdownItem { Name = "Abgabe", Date = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"), Start = DateTime.Today.AddDays(-9).ToString("yyyy-MM-dd") },
                         };
                     }
                     if (q["pill"] != null) { Settings.CountdownPill = q["pill"] == "1"; extrasTick = 39; ExtrasTick(); return true; }
                     if (q["today"] == "1") { CountdownAlert("Urlaub"); return true; }
                     ShowCountdown();
                     return true;
+                case "timerdemo":   // Beispiel-Timer, &done=60 (% schon rum), &open=1 öffnet ihn; &pick=1 zeigt die Auswahl der Dauer
+                {
+                    if (q["pick"] == "1") { ShowTimerMenu(); return true; }
+                    var demo = new TimerActivity(TimeSpan.FromMinutes(25), "Pizza", Ui.Orange) { Host = this, Id = "demo-timer" }.Started(int.TryParse(q["done"], out int rum) ? rum / 100.0 : .6);
+                    Add(demo);
+                    if (q["open"] == "1") Expand(demo);
+                    return true;
+                }
                 case "rain":   // &min=10&thunder=1 Hinweis zeigen; &check=1 echte Abfrage sofort
                     if (q["check"] == "1") { rainChecked = rainWarned = DateTime.MinValue; RainTick(); return true; }
                     RainAlert(int.TryParse(q["min"], out int m) ? m : 10, q["thunder"] == "1");

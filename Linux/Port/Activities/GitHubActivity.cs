@@ -19,7 +19,7 @@ namespace DynamicIsland
     /// Seite „GitHub“: letzte Läufe, eigene Pull Requests, Review-Anfragen und ungelesene Benachrichtigungen.
     /// Zeilen antippen öffnet sie im Browser.
     /// </summary>
-    public sealed class GitHubActivity : Activity
+    public sealed partial class GitHubActivity : Activity
     {
         public const string Glyph = "";   // Code
         readonly IslandWindow host;
@@ -239,7 +239,7 @@ namespace DynamicIsland
     /// Laufender CI-Lauf als Live-Aktivität: Ring füllt sich mit den erledigten Jobs.
     /// Groß: alle Jobs mit Status, Knopf „Auf GitHub öffnen“.
     /// </summary>
-    public sealed class CiActivity : Activity
+    public sealed partial class CiActivity : Activity
     {
         public GhRun Run { get; private set; }
         TimerRing cRing, mRing;

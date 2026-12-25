@@ -22,7 +22,7 @@ namespace DynamicIsland
     /// Seite „Weltuhr“: Uhrzeiten in anderen Städten (Antippen der Uhr in der Übersicht).
     /// Städte stellst du unter Einstellungen → Weltuhr ein (Suche über Open-Meteo, wie beim Wetter).
     /// </summary>
-    public sealed class WorldClockActivity : Activity
+    public sealed partial class WorldClockActivity : Activity
     {
         public const string Glyph = "";   // Weltkugel
         public const int Max = 6;
