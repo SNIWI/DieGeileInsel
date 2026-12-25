@@ -8,13 +8,13 @@ using System.Windows.Media;
 
 namespace DynamicIsland
 {
-    /// <summary>Kostüme aus den Spielen: Auswahl pro Katze auf der Seite „Katzen“, unabhängig vom Spiel-Stil der Island.</summary>
+    /// <summary>Kostüme aus den Spielen: Auswahl pro Katze auf der Seite „Katzen“, unabhängig vom Layout der Island.</summary>
     public partial class SetupWindow
     {
         readonly HashSet<CatConfig> openCostumes = new HashSet<CatConfig>();
         readonly Dictionary<(CatConfig Cat, string Look), CatView> costumeViews = new Dictionary<(CatConfig, string), CatView>();   // fertig gezeichnete Kacheln: ein Klick baut die Liste neu
 
-        /// <summary>Von „Spiel-Stile“ hierher: Seite „Katzen“ mit offener Auswahl bei der ersten Katze, die ein Kostüm tragen kann.</summary>
+        /// <summary>Von „Zelda-Layouts“ hierher: Seite „Katzen“ mit offener Auswahl bei der ersten Katze, die ein Kostüm tragen kann.</summary>
         public void ShowCostumes()
         {
             var cat = s.Cats.FirstOrDefault(c => !c.UsePhoto || CatStyle.LoadPhoto(c.PhotoPath) == null);
@@ -45,8 +45,8 @@ namespace DynamicIsland
                         tiles.Children.Add(CostumeTile(cfg, key, name, name + " · " + g.Title, cfg.Costume == key));
                 p.Children.Add(tiles);
             }
-            Group("Kostüme aus The Legend of Zelda", GameStyles.All.Where(g => g.Zelda), true);
-            Group("Kostüme aus weiteren Spielen", GameStyles.All.Where(g => !g.Zelda), false);
+            Group("Kostüme aus The Legend of Zelda", GameStyles.Wardrobe.Where(g => g.Zelda), true);
+            Group("Kostüme aus weiteren Spielen", GameStyles.Wardrobe.Where(g => !g.Zelda), false);
 
             if (from != null)
             {
@@ -54,7 +54,7 @@ namespace DynamicIsland
                 p.Children.Add(Chips(new[] { "Normal", "Dark Mode" }, cfg.CostumeDark ? 1 : 0, i => { cfg.CostumeDark = i == 1; Changed(true); }));
             }
             var note = Ui.Text((from == null ? "" : GameStyles.CostumeName(cfg.Costume) + " aus " + from.Title + ". ") +
-                               "Das Kostüm bleibt, bis du es änderst, auch ohne Spiel-Stil und an Feiertagen. Das Zubehör ist so lange versteckt.", 12, Secondary, false);
+                               "Das Kostüm bleibt, bis du es änderst, auch ohne Zelda-Layout und an Feiertagen. Das Zubehör ist so lange versteckt.", 12, Secondary, false);
             note.TextWrapping = TextWrapping.Wrap;
             note.Margin = new Thickness(0, 6, 0, 0);
             p.Children.Add(note);

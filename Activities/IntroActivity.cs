@@ -79,7 +79,7 @@ namespace DynamicIsland
             new Chapter { Key = "tools", Title = "Werkzeuge", Sub = "Kleine Helfer für jeden Tag.",
                 Points = new[] { "Terminal, Teleprompter, Spiegel", "Fokus hält Hinweise zurück", "Dateien umwandeln beim Ziehen" },
                 Tint = Ui.Orange, Seconds = 7, Enter = "slide", Visual = i => i.ToolsArt() },
-            new Chapter { Key = "styles", Title = "Spiel-Stile", Sub = "Die Insel im Look deiner Lieblingsspiele, von Twilight Princess bis Breath of the Wild.",
+            new Chapter { Key = "styles", Title = "Zelda-Layouts", Sub = "Die Insel als Breath of the Wild, Tears of the Kingdom oder Twilight Princess.",
                 Points = StylePoints, Tint = Ui.Teal, Seconds = StyleSeconds, Enter = "zoom", Visual = i => i.StylesLive() },
             new Chapter { Key = "cats", Title = "Und dann … die Katzen", Sub = "Sie sitzen neben der Insel, schlafen ein, spielen und wippen zur Musik.",
                 Points = new[] { "Fell, Augen, Muster oder ein eigenes Foto", "Kostüme: Krone, Kopfhörer, Wüstenmantel …", "Wippen im Takt der Musik", "Eigene Begleiter als Erweiterung" },
@@ -1076,7 +1076,7 @@ namespace DynamicIsland
             var claude = TextRing("4m", Logos.ClaudeOrange, 0.35);
             var pizza = GlyphRing(timer, Ui.Orange, 0.6);
             var focus = GlyphRing(FocusActivity.Glyph, FocusActivity.Tint, 0.8);
-            var holiday = TextRing("3", Countdowns.Tint, 0.12);
+            var holiday = TextRing("3", Countdowns.Tint, 0.88);
             var song = GlyphRing(music, Ui.Pink, 0.45);
             var more = TextRing("+3", Colors.White, 0);
             void Say(string text) { d.Label.Text = text; Rise(d.Label, 0, 10); }

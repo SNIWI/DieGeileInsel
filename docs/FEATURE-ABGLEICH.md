@@ -1,6 +1,6 @@
 # Feature-Abgleich: Die Geile Insel gegen typische Smart-Island-Funktionen
 
-Stand: 14.12.2026, Branch `version-2.3.0`, Windows-Version. Geprüft im Code und in der SPEZIFIKATION, nicht jede Funktion am laufenden Programm.
+Stand: 14.12.2026, Branch `version-2.3.0`, Windows-Version. Geprüft im Code und in der SPEZIFIKATION, nicht jede Funktion am laufenden Programm. Am 24.12.2026 nachgetragen, nur für 2.8 (noch nicht veröffentlicht): Mini-Begleiter, Themes und Licht am Rand.
 
 ✅ vorhanden · 🟡 teilweise · ❌ fehlt
 
@@ -88,9 +88,9 @@ Stand: 14.12.2026, Branch `version-2.3.0`, Windows-Version. Geprüft im Code und
 | Funktion | Stand | Was die Insel hat |
 |---|---|---|
 | Webcam-Spiegel | ❌ | – |
-| Mini-Begleiter | ✅ | Bis zu 4 Katzen (9 Rassen, Kostüme, Kratzbaum, Laune, wippen zur Musik) oder eigene Pixel-Begleiter. |
+| Mini-Begleiter | ✅ | Bis zu 4 Katzen (9 Rassen, Kratzbaum, Laune, wippen zur Musik) oder eigene Pixel-Begleiter. Dazu 30 Kostüme aus 23 Spielen, pro Katze wählbar. |
 | Mauszeiger-Effekte | ❌ | Die Maus am oberen Rand holt nur die versteckte Insel hervor, ohne Effekt. |
-| Themes | 🟡 | Design Standard oder Pro, Notch-Modus, Animationsstil Standard oder Clean, Liquid Glass für die Bedienelemente. **Fehlt:** Milchglas oder Liquid Glass für die ganze Insel. |
+| Themes | 🟡 | Design Standard oder Pro, Notch-Modus, Animationsstil Standard oder Clean, Liquid Glass für die Bedienelemente. Drei Zelda-Layouts (Breath of the Wild, Tears of the Kingdom, Twilight Princess) bauen die ganze Insel um, mit 16 Welten und Dark Mode (ab 2.8). **Fehlt:** Milchglas oder Liquid Glass für die ganze Insel. |
 | Mehrere Monitore & Vollbild | 🟡 | Bildschirm frei wählbar, folgt auf Wunsch einem neuen Monitor, blendet sich bei Vollbild aus. **Fehlt:** die Insel auf mehreren Bildschirmen gleichzeitig. |
 | Gesten | ✅ | Tippen, Halten, Herunterziehen (Gummiband), Wischen mit Schwung, Mausrad, Rechtsklick-Menü, Kacheln per Halten umsortieren. |
 
@@ -117,4 +117,5 @@ Stand: 14.12.2026, Branch `version-2.3.0`, Windows-Version. Geprüft im Code und
 - **Dienste:** Discord- und Teams-Seiten, Obsidian-Eingang, GitHub-CI
 - **Geräte:** Akku von Logitech-Geräten ohne Zusatzsoftware, AirPods-Funktionen
 - **Laptop:** Lade-Animationen, Laptop-Hinweise (Energiemodus, Flugmodus, Bildschirm, WLAN-Name)
-- **Bedienung:** Hinweisstapel mit Prioritäten, frei kombinierbare Licht-Effekte pro Ereignis, lokale API mit Test-Routen
+- **Aussehen:** Zelda-Layouts für die ganze Insel mit eigenen Animationen (ab 2.8)
+- **Bedienung:** Hinweisstapel mit Prioritäten, frei kombinierbare Licht-Effekte pro Ereignis, Licht am Rand mit eigener Art, eigenen Farben und eigenem Tempo (ab 2.8), lokale API mit Test-Routen

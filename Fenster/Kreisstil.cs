@@ -9,7 +9,7 @@ using System.Windows.Media;
 namespace DynamicIsland
 {
     /// <summary>
-    /// Aussehen der Kreise neben der Island: Jeder Kreis kann einen eigenen Spiel-Stil oder eigene Farben haben, unabhängig vom Stil der Island.
+    /// Aussehen der Kreise neben der Island: Jeder Kreis kann ein eigenes Zelda-Layout oder eigene Farben haben, unabhängig vom Layout der Island.
     /// Regeln: Services/Kreisstile.cs, Zeichnung: Effekte/Kreisfarben.cs, Einstellungen: Fenster/SetupKreisstil.cs.
     /// </summary>
     public partial class IslandWindow
@@ -22,7 +22,7 @@ namespace DynamicIsland
         internal RingWear WearOf(Activity a) =>
             a == null || IntroRunning ? RingWear.Plain : gameDemo != null ? IsleWear : WearFor(RingStyles.For(Settings, RingLookKey(a)));   // die Vorführung zeigt ihren Stil überall
 
-        RingWear IsleWear => game == null ? RingWear.Plain : Worn("isle|" + gameKey, key => new RingWear(key) { Game = game });
+        RingWear IsleWear => !LayoutOn ? RingWear.Plain : Worn("isle|" + layoutLook.Key, key => new RingWear(key) { Game = layoutLook });
 
         /// <summary>Einstellung auflösen. Gleiches Aussehen ergibt dasselbe Objekt, deshalb darf jede Sekunde gefragt werden.</summary>
         internal RingWear WearFor(RingLook l)
@@ -31,7 +31,7 @@ namespace DynamicIsland
             {
                 case RingStyles.Isle: return IsleWear;
                 case RingStyles.Game:
-                    return Worn($"game|{l.Style}|{l.World}|{l.Dark}|{l.InkA}|{l.InkB}|{l.Symbol}|{GameLook.Type}|{GameLook.Signs}|{GameLook.Notch}", key => new RingWear(key)
+                    return Worn($"game|{l.Style}|{l.World}|{l.Dark}|{l.InkA}|{l.InkB}|{l.Symbol}", key => new RingWear(key)
                     {
                         Game = new GameLook(GameStyles.Find(l.Style), l.Dark, GameWorlds.Find(l.Style, l.World) ?? GameWorlds.Of(l.Style).FirstOrDefault(), l.InkA, l.InkB),
                         Symbol = OneColor(l.Symbol)
@@ -39,7 +39,7 @@ namespace DynamicIsland
                 default:
                     if (l.Ground == "" && l.Rim == "" && l.Symbol == "") return RingWear.Plain;
                     Color[] ground = RingPaint(l.Ground), rim = RingPaint(l.Rim);
-                    return Worn($"own|{string.Concat(ground ?? new Color[0])}|{string.Concat(rim ?? new Color[0])}|{l.Symbol}|{GameLook.Notch}", key => RingWear.Of(key, ground, rim, OneColor(l.Symbol)));
+                    return Worn($"own|{string.Concat(ground ?? new Color[0])}|{string.Concat(rim ?? new Color[0])}|{l.Symbol}|{RingDress.Notch}", key => RingWear.Of(key, ground, rim, OneColor(l.Symbol)));
             }
         }
 
@@ -56,20 +56,10 @@ namespace DynamicIsland
         internal Color[] RingPaint(string paint) => string.IsNullOrEmpty(paint) ? null : paint[0] == '#' ? (OneColor(paint) is { } c ? new[] { c } : null) : Schemes.Colors(Settings, paint);
 
         /// <summary>Alle Kreise prüfen; neu gebaut wird nur, wessen Aussehen sich geändert hat.</summary>
-        void DressRings() { foreach (var f in GameFaces) f.Rewear(); }
+        void DressRings() { RingDress.Notch = NotchOn; foreach (var f in GameFaces) f.Rewear(); }
 
-        /// <summary>Trägt die Island oder ein Kreis einen Spiel-Stil? Nur dann läuft der Takt.</summary>
-        bool GameAny => game != null || GameFaces.Any(f => f.Game != null);
-
-        /// <summary>„using var worn = WearNow(look);“: Solange ein Kreis gebaut wird, gelten Stil und Schrift seines Aussehens statt die der Island.</summary>
-        WornLook WearNow(GameLook look) => new WornLook(look);
-        readonly struct WornLook : IDisposable
-        {
-            readonly GameLook before;
-            readonly StyledFont font;
-            public WornLook(GameLook look) { before = GameLook.Now; GameLook.Now = look; font = new StyledFont(look?.Font, look?.FontScale ?? 1); }
-            public void Dispose() { font.Dispose(); GameLook.Now = before; }
-        }
+        /// <summary>Trägt die Island oder ein Kreis ein Zelda-Layout?</summary>
+        bool GameAny => LayoutOn || GameFaces.Any(f => f.Game != null);
 
         // ---------------- Beispiele ----------------
         /// <summary>Farben der Beispiel-Kreise, wie sie im Alltag sind.</summary>
@@ -90,23 +80,30 @@ namespace DynamicIsland
         {
             const double size = RingFace.Size;
             var wear = WearFor(look);
+            if (wear.Game != null)
+            {
+                var view = new LayoutRingView();
+                view.Wear(wear.Game);
+                var d = LayoutRing(RingExample(kind), null);
+                if (kind is "timer" or "focus" or "github" or "countdown") d.Wert = 0.68;
+                d.Symbol = wear.Symbol;
+                view.Data(d);
+                return new Grid { Width = size, Height = size, IsHitTestVisible = false, Children = { view.Stage } };
+            }
             var content = new Grid();
             var frame = new Grid { Children = { content } };
-            var dress = new RingDress(content, new GamePulse { Free = true }, () => new CornerRadius(size / 2));
+            var dress = new RingDress(content, () => new CornerRadius(size / 2));
             dress.Change(wear);
-            using (WearNow(wear.Game))
-            {
-                var m = RingExample(kind).BuildMinimal();
-                m.HorizontalAlignment = HorizontalAlignment.Center;
-                m.VerticalAlignment = VerticalAlignment.Center;
-                content.Children.Add(m);
-                dress.Paint(false, false, false, m, false);
-            }
+            var m = RingExample(kind).BuildMinimal();
+            m.HorizontalAlignment = HorizontalAlignment.Center;
+            m.VerticalAlignment = VerticalAlignment.Center;
+            content.Children.Add(m);
+            dress.Paint(false, false, false, m, false);
             return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = Brushes.Black, Child = frame, IsHitTestVisible = false };
         }
 
         /// <summary>
-        /// Test (gilt bis zum Neustart): ringlook[&amp;kind=claude|timer|…, ohne = alle Kreise]&amp;mode=isle|normal|game|like (like = wie alle) · &amp;style=mc&amp;world=nether&amp;dark=1&amp;a=FF2D95&amp;b=7A5CFF
+        /// Test (gilt bis zum Neustart): ringlook[&amp;kind=claude|timer|…, ohne = alle Kreise]&amp;mode=isle|normal|game|like (like = wie alle) · &amp;style=wild&amp;world=hebra&amp;dark=1&amp;a=FF2D95&amp;b=7A5CFF
         /// · &amp;ground=, &amp;rim=, &amp;symbol= (Farbe ohne # oder Verlauf wie gemini; leer = nichts) · &amp;clear=1 alles zurück · &amp;open=1 öffnet die Einstellungsseite
         /// </summary>
         bool RingLookTest(string evt, NameValueCollection q)

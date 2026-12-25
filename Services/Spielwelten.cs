@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace DynamicIsland
 {
-    /// <summary>Eine Welt (bei Minecraft: ein Biom) innerhalb eines Spiel-Stils. Die erste Welt eines Stils ist sein normales Aussehen.</summary>
+    /// <summary>Eine Welt innerhalb eines Zelda-Layouts. Die erste ist sein normales Aussehen.</summary>
     public sealed class GameWorld
     {
         public string Key, Title;
@@ -15,8 +15,8 @@ namespace DynamicIsland
     }
 
     /// <summary>
-    /// Welten der Spiel-Stile: welche es gibt und welche gerade gilt (fest, jeden Tag eine andere, nach Wetter).
-    /// Ohne Oberfläche; gezeichnet werden sie in Effekte/Welten/.
+    /// Welten der Zelda-Layouts: welche es gibt und welche gerade gilt (fest, jeden Tag eine andere, nach Wetter).
+    /// Ohne Oberfläche; gezeichnet werden sie in Effekte/Zelda/.
     /// </summary>
     public static class GameWorlds
     {
@@ -46,65 +46,6 @@ namespace DynamicIsland
                 new GameWorld { Key = "snowpeak", Title = "Snowpeak", A = "#9FE0FF", B = "#F0D9A0", When = "snow" },
                 new GameWorld { Key = "arbiter", Title = "Arbiter’s Grounds", A = "#FFB55A", B = "#B99A6A", When = "hot" },
                 new GameWorld { Key = "hylia", Title = "Lake Hylia", A = "#6FC8FF", B = "#F0D28A", When = "clear rain" }
-            },
-            ["ww"] = new[]
-            {
-                new GameWorld { Key = "sea", Title = "Great Sea", When = "clear" },
-                new GameWorld { Key = "roost", Title = "Dragon Roost Island", A = "#FF8A4A", B = "#FFE36B", When = "hot" },
-                new GameWorld { Key = "haven", Title = "Forest Haven", A = "#8BE06A", B = "#FFE9A0", When = "cloud" },
-                new GameWorld { Key = "fortress", Title = "Forsaken Fortress", A = "#9AA8E8", B = "#FFC24A", When = "night storm rain" }
-            },
-            ["mc"] = new[]
-            {
-                new GameWorld { Key = "plains", Title = "Plains", When = "clear" },
-                new GameWorld { Key = "desert", Title = "Desert", A = "#F6D97E", B = "#6FBF4B", When = "hot" },
-                new GameWorld { Key = "snowy", Title = "Snowy Plains", A = "#DDF3FF", B = "#6FB2E8", When = "snow" },
-                new GameWorld { Key = "cherry", Title = "Cherry Grove", A = "#FFB7DA", B = "#8BD35A", When = "cloud" },
-                new GameWorld { Key = "mushroom", Title = "Mushroom Fields", A = "#FF6A5C", B = "#C7B1D6", When = "fog" },
-                new GameWorld { Key = "ocean", Title = "Warm Ocean", A = "#4FD0FF", B = "#FF86B4", When = "rain" },
-                new GameWorld { Key = "deepdark", Title = "Deep Dark", A = "#35E8E4", B = "#D7DDB8" },
-                new GameWorld { Key = "nether", Title = "The Nether", A = "#FF8A3C", B = "#E0454F", When = "storm" },
-                new GameWorld { Key = "end", Title = "The End", A = "#E0A8FF", B = "#EDF0A6", When = "night" }
-            },
-            ["oot"] = new[]
-            {
-                new GameWorld { Key = "field", Title = "Hyrule Field", When = "clear" },
-                new GameWorld { Key = "kokiri", Title = "Kokiri Forest", A = "#9BE86A", B = "#F2CE6B", When = "cloud fog" },
-                new GameWorld { Key = "death", Title = "Death Mountain", A = "#FF8A3C", B = "#F2CE6B", When = "hot" },
-                new GameWorld { Key = "hylia", Title = "Lake Hylia", A = "#7FE4F2", B = "#F2CE6B", When = "rain" }
-            },
-            ["mm"] = new[]
-            {
-                new GameWorld { Key = "clock", Title = "Clock Town", When = "clear cloud" },
-                new GameWorld { Key = "woodfall", Title = "Woodfall", A = "#A6E84A", B = "#C86AE0", When = "rain storm" },
-                new GameWorld { Key = "snowhead", Title = "Snowhead", A = "#8FE0FF", B = "#B79CFF", When = "snow" },
-                new GameWorld { Key = "bay", Title = "Great Bay", A = "#5AD8F0", B = "#FFB35A", When = "hot" },
-                new GameWorld { Key = "ikana", Title = "Ikana Canyon", A = "#FFB25A", B = "#9A8CF0", When = "night fog" }
-            },
-            ["ss"] = new[]
-            {
-                new GameWorld { Key = "sky", Title = "The Sky", When = "clear" },
-                new GameWorld { Key = "faron", Title = "Faron Woods", A = "#9BE86A", B = "#FFF0A8", When = "cloud rain" },
-                new GameWorld { Key = "eldin", Title = "Eldin Volcano", A = "#FF7A3C", B = "#FFD36B", When = "evening" },
-                new GameWorld { Key = "lanayru", Title = "Lanayru Desert", A = "#C08CFF", B = "#FFD27A", When = "hot" }
-            },
-            ["alttp"] = new[]
-            {
-                new GameWorld { Key = "light", Title = "Light World", When = "clear cloud" },
-                new GameWorld { Key = "dark", Title = "Dark World", A = "#C77DFF", B = "#5FE08A", When = "night storm rain" }
-            },
-            ["la"] = new[]
-            {
-                new GameWorld { Key = "shores", Title = "Toronbo Shores", When = "clear hot" },
-                new GameWorld { Key = "mabe", Title = "Mabe Village", A = "#FFE3A0", B = "#E08A4A", When = "evening cloud" },
-                new GameWorld { Key = "forest", Title = "Mysterious Forest", A = "#B8F0DC", B = "#3FA08C", When = "night fog" }
-            },
-            ["minish"] = new[]
-            {
-                new GameWorld { Key = "woods", Title = "Minish Woods", When = "clear" },
-                new GameWorld { Key = "town", Title = "Hyrule Town", A = "#FFC46B", B = "#FF7F6E", When = "cloud" },
-                new GameWorld { Key = "crenel", Title = "Mount Crenel", A = "#F0C98A", B = "#8FE36A", When = "hot" },
-                new GameWorld { Key = "clouds", Title = "Cloud Tops", A = "#CFEFFF", B = "#FFB7DA", When = "fog snow" }
             }
         };
 
@@ -113,9 +54,8 @@ namespace DynamicIsland
         public static GameWorld[] Of(string style) => style != null && all.TryGetValue(style, out var w) ? w : none;
         public static GameWorld Find(string style, string key) => Of(style).FirstOrDefault(w => w.Key == key);
 
-        /// <summary>„7 Welten“ oder „9 Biome“; one = Überschrift für eine davon.</summary>
-        public static string Count(string style) => Of(style).Length + (style == "mc" ? " Biome" : " Welten");
-        public static string One(string style) => style == "mc" ? "Biom" : "Welt";
+        /// <summary>„7 Welten“.</summary>
+        public static string Count(string style) => Of(style).Length + " Welten";
 
         // ---------------- Wechsel ----------------
         public static readonly string[] Changes = { "fest", "tag", "wetter" };
@@ -155,17 +95,9 @@ namespace DynamicIsland
         /// <summary>Erklärung unter „Nach Wetter“.</summary>
         public static string Hint(string style) => style switch
         {
-            "mc" => "Bei Schnee kommt Snowy Plains, bei Hitze Desert, nachts The End.",
             "wild" => "Bei Schnee kommt Hebra, bei Regen Zora’s Domain, nachts Eldin.",
             "himmel" => "Bei Regen und Gewitter kommt Thunderhead Isles, nachts The Depths.",
             "zwie" => "Bei Schnee kommt Snowpeak, abends und nachts Twilight Realm.",
-            "ww" => "Bei Sonne kommt Great Sea, nachts Forsaken Fortress.",
-            "oot" => "Bei Regen kommt Lake Hylia, bei Hitze Death Mountain.",
-            "mm" => "Bei Schnee kommt Snowhead, bei Regen Woodfall, nachts Ikana Canyon.",
-            "ss" => "Bei Hitze kommt Lanayru Desert, abends Eldin Volcano.",
-            "alttp" => "Bei Regen und nachts kommt Dark World.",
-            "la" => "Abends kommt Mabe Village, nachts Mysterious Forest.",
-            "minish" => "Bei Wolken kommt Hyrule Town, bei Hitze Mount Crenel.",
             _ => ""
         };
     }

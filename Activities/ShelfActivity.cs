@@ -14,7 +14,7 @@ namespace DynamicIsland
     /// einen Ordner legen, antippen = öffnen (Text: kopieren), × = entfernen. Beim Hineinziehen zeigt die Seite
     /// eine Ablagefläche, bei eingeschaltetem Obsidian daneben die Fläche „In Obsidian“.
     /// </summary>
-    public sealed class ShelfActivity : Activity
+    public sealed partial class ShelfActivity : Activity
     {
         public const string Glyph = "";   // Paket
         public static readonly Color Tint = Color.FromRgb(0x5E, 0x5C, 0xE6);   // Indigo
@@ -75,14 +75,9 @@ namespace DynamicIsland
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             var head = Ui.PageHead("Ablage", items.Count == 0 ? null : items.Count == 1 ? "1 Eintrag" : items.Count + " Einträge",
-                ("", "Aus Zwischenablage einfügen", () =>
-                {
-                    if (Shelf.AddFromClipboard() == null)
-                        host.Alert("shelf-empty", 2, g => { g.Glyph = ""; g.Accent = Ui.Gray; g.LeftText = "Zwischenablage ist leer"; g.CompactW = 250; });
-                    host.Rebuild(this);
-                }),
-                ("", "Ordner der Ablage öffnen", () => { System.IO.Directory.CreateDirectory(Shelf.Folder); host.OpenFile(Shelf.Folder); }),
-                ("", "Alles entfernen", items.Count > 0 ? () => { Shelf.Clear(); host.Rebuild(this); } : (Action)null));
+                ("", "Aus Zwischenablage einfügen", AusZwischenablage),
+                ("", "Ordner der Ablage öffnen", OeffneOrdner),
+                ("", "Alles entfernen", items.Count > 0 ? Leere : (Action)null));
             if (items.Count > 1 && !dropMode)
             {
                 // „Alle“ zum Herausziehen links neben den Knöpfen
@@ -99,6 +94,15 @@ namespace DynamicIsland
             root.Children.Add(body);
             return root;
         }
+
+        void AusZwischenablage()
+        {
+            if (Shelf.AddFromClipboard() == null)
+                host.Alert("shelf-empty", 2, g => { g.Glyph = ""; g.Accent = Ui.Gray; g.LeftText = "Zwischenablage ist leer"; g.CompactW = 250; });
+            host.Rebuild(this); host.LayoutNeu();
+        }
+        void OeffneOrdner() { System.IO.Directory.CreateDirectory(Shelf.Folder); host.OpenFile(Shelf.Folder); }
+        void Leere() { Shelf.Clear(); host.Rebuild(this); host.LayoutNeu(); }
 
         FrameworkElement Empty()
         {

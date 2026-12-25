@@ -65,11 +65,12 @@ namespace DynamicIsland
             if (q["event"] == "tour") { PlayAllAnimations(); return; }   // alle Animationen nacheinander (erneut = stoppen)
             if (q["event"] == "pro") { if (q["on"] == "1") { Settings.DesignPro = true; ApplySettings(); } else if (q["on"] == "0") { Settings.DesignPro = false; ApplySettings(); } else TestDesignPro(); return; }   // Design „Pro“ testen bzw. an/aus
             if (q["event"] == "stopall") { StopAllTestAnimations(); return; }   // alle Test-Animationen stoppen
-            if (q["event"] == "companion")   // Begleiter vorführen: ?example=1 legt „Wüste“ an, ?costume=… zieht den Katzen Kostüme an, ?pack=Wueste|& (leer = Katzen), ?mode=always|expanded
+            if (q["event"] == "companion")   // Begleiter vorführen: ?example=1 legt „Wüste“ an, ?costume=… zieht den Katzen Kostüme an, ?pack=Wueste|& (leer = Katzen), ?mode=always|expanded, ?side=left|right
             {
                 if (q["example"] == "1") Companions.WriteExample();
                 if (q["pack"] != null) Settings.CompanionPack = q["pack"];
                 if (q["mode"] != null) Settings.CatsMode = q["mode"];
+                if (q["side"] != null) Settings.CatsSide = q["side"] is "left" or "right" ? q["side"] : "";   // ?side=left|right (leer = noch nicht gewählt)
                 if (int.TryParse(q["cats"], out var wantCats))   // ?cats=3 legt Beispiel-Katzen an (Test-Instanz ohne Katzen)
                     while (Settings.Cats.Count < Math.Min(4, wantCats))
                     {
@@ -157,11 +158,15 @@ namespace DynamicIsland
                 if (q["autohide"] != null) Settings.AutoHide = q["autohide"] == "1";
                 if (q["corner"] != null) Settings.NotchCorner = q["corner"];
                 if (q["clean"] != null) Settings.CleanAnim = q["clean"] == "1";
+                if (q["hop"] is "off" or "soft" or "clear") Settings.HopMode = q["hop"];
                 if (q["pro"] != null) Settings.DesignPro = q["pro"] == "1";
                 if (double.TryParse(q["pagescale"], NumberStyles.Float, CultureInfo.InvariantCulture, out var ps)) Settings.PageScale = ps;
                 ApplySettings();
                 return;
             }
+            if (q["event"] == "hold") { testHold = q["on"] != "0"; if (!testHold && expandedAct != null) collapseTimer.Start(); return; }   // Seite offen lassen, zum Fotografieren
+            if (q["event"] == "weather") { Weather.FillDemo(); return; }   // erfundenes Wetter für Bilder
+            if (q["event"] == "layout" && q["path"] != null) { LayoutDump(q["page"], q["tipp"], q["path"]); return; }   // Seite als Text für die Zelda-Layouts prüfen (ZeldaLayout.cs)
             if (q["event"] == "islandsnap" && q["snap"] != null)   // Island als Bild (?expand=1 große Island, ?timer=1 Beispiel-Timer, ?at=ms)
             {
                 if (q["expand"] == "1") Expand(dashboard);
@@ -183,7 +188,12 @@ namespace DynamicIsland
             if (q["event"] == "glow")   // Licht-Effekt direkt vorführen (?style=orbit|halo|shine|ring, ?hop=1 hüpft dazu, ?snap=Datei&at=ms speichert ein Bild zu diesem Zeitpunkt)
             {
                 if (q["alert"] != null) TestEvent(q["alert"], EventColor(q["alert"], Ui.Blue));   // ?alert=claude|message …: Hinweis dazu auslösen
-                if (q["style"] != "none") Glow(Ui.Blue, q["style"] ?? "orbit");
+                if (q["end"] != null || q["kind"] != null || q["power"] != null)   // ?end=back|once|close|off&kind=comet|line|thread|trace|squares|sparks|double&speed=slow|fast&a=%23FF0000&b=…: Licht am Rand umstellen
+                {
+                    Settings.LightEach = false;
+                    Settings.Light = new LightLook { End = q["end"] ?? "back", Kind = q["kind"] ?? "", Speed = q["speed"] ?? "normal", A = q["a"] ?? "", B = q["b"] ?? "", Power = q["power"] ?? "normal" };
+                }
+                if (q["style"] != "none") Glow(Ui.Blue, q["style"] ?? "orbit", null, q["why"]);   // &why=message|ask|done|error: Licht für diesen Anlass
                 if (q["hop"] == "1") Bounce();
                 if (q["snap"] != null) { var st = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(int.TryParse(q["at"], out var at) ? at : 300) }; st.Tick += (s, e) => { st.Stop(); SnapIsland(q["snap"]); }; st.Start(); }   // ein Bild nach ?at= ms (Bild dauert ~1 s, darum nur eins)
                 return;

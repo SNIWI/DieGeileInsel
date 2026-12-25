@@ -37,7 +37,7 @@
 
 <p align="center">
   <a href="#auf-einen-blick">Auf einen Blick</a> ·
-  <a href="#spiel-stile">Spiel-Stile</a> ·
+  <a href="#zelda-layouts">Zelda-Layouts</a> ·
   <a href="#neu-in-26">Neu in 2.6</a> ·
   <a href="#animationen">Animationen</a> ·
   <a href="#funktionen">Funktionen</a> ·
@@ -62,39 +62,55 @@
 </tr>
 </table>
 
-## Spiel-Stile
+## Zelda-Layouts
 
 > [!NOTE]
-> Neu in 2.7 und vorerst nur unter Windows. Linux, macOS und Android stehen bei 2.5.0.
+> Kommt mit Version 2.8, vorerst nur unter Windows. Der Download oben ist noch 2.7.0, dort gibt es stattdessen 23 einfachere Spiel-Stile. Linux, macOS und Android stehen bei 2.5.0.
 
-23 Fan-Stile verwandeln Island, Ringe, Hinweise und die großen Seiten, jeder mit eigenem Rand und eigener Bewegung. Dazu gibt es 30 Katzenkostüme, die du pro Katze aussuchst. Auch die kleinen Ringe bekommen auf Wunsch einen eigenen Stil und eigene Farben, jeder einzeln. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Spiel-Stile.
+Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom und Twilight Princess. Jedes hat eine eigene Form, eigene Zeichen, eigene Wetter-Symbole und eigene Bewegungen. Uhrzeit, Akku, Wetter und Karte wandern beim Öffnen an ihren neuen Platz, statt überzublenden. Dabei bleibt die Island genauso groß wie ohne Layout. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Zelda-Layouts.
 
-<p align="center"><img src="docs/bilder/stil-twilight-princess.gif" alt="Spiel-Stil Twilight Princess: Twilight Realm, Snowpeak, Faron Woods und Dark Mode" width="100%"><br><sub><b>Twilight Princess</b> · goldene Ranken, beim Hinweis zerfällt die Island kurz in Quadrate; Katzen als Wolf Link und Midna</sub></p>
+<p align="center"><img src="docs/bilder/layout-botw.gif" alt="Zelda-Layout Breath of the Wild: Pille, Hinweis und Übersicht als Steintafel mit leuchtenden Linien" width="100%"><br><sub><b>Breath of the Wild</b> · Steintafel mit leuchtenden Linien; beim Hinweis laufen Wellen von der Karte aus, und Orange wird zu Blau</sub></p>
 
-<p align="center"><img src="docs/bilder/stil-breath-of-the-wild.gif" alt="Spiel-Stil Breath of the Wild: Hyrule Field, Zora’s Domain, Eldin, Korok Forest und Dark Mode" width="100%"><br><sub><b>Breath of the Wild</b> · Gras im Wind, der orange Rand wird beim Hinweis blau; Katzen als Guardian und Champion</sub></p>
+<p align="center"><img src="docs/bilder/layout-totk.gif" alt="Zelda-Layout Tears of the Kingdom: Pille, Hinweis und Übersicht mit runder Karte und Wetter-Kapsel" width="100%"><br><sub><b>Tears of the Kingdom</b> · wie das Purah Pad: runde Karte, daneben die schwarze Wetter-Kapsel mit der Uhrzeit darüber, Akku als Energiezellen; Hinweise werden an grünen Fäden herangezogen</sub></p>
+
+<p align="center"><img src="docs/bilder/layout-tp.gif" alt="Zelda-Layout Twilight Princess: Pille, Hinweis und Übersicht mit Goldranken, Herzen und Himmelsbogen" width="100%"><br><sub><b>Twilight Princess</b> · Goldranken, Herzen als Akku und ein Himmelsbogen, über den die Sonne wandert; beim Hinweis zerfällt die Island in Quadrate und setzt sich neu zusammen</sub></p>
+
+<p align="center"><img src="docs/bilder/layout-karte.gif" alt="Die runde Karte als Uhr: Pins für Termine, ein Merker per Klick und das Schnellrad" width="100%"><br><sub><b>Die Karte ist eine Uhr</b> · Pins für Termine, Regen und Akku; ein Klick auf eine Uhrzeit setzt einen Merker, ein Klick in die Mitte öffnet auf Wunsch das Schnellrad</sub></p>
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/bilder/stil-spiele.gif" alt="Zwölf weitere Spiel-Stile nacheinander" width="100%"><br><sub><b>Weitere Spiele</b> · hier zwölf davon</sub></td>
-<td width="50%" align="center"><img src="docs/bilder/stil-dark-mode.gif" alt="Sechs Stile in Farbe und im Dark Mode" width="100%"><br><sub><b>Dark Mode</b> · schwarz, die zwei Farben des Spiels und eigene Zeichen</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/layout-drueber.gif" alt="Mit der Maus auf der Island faltet sie sich ein Stück auf" width="100%"><br><sub><b>Drüberfahren</b> · zeigt den nächsten Termin oder die Musik, auch ohne Layout</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/layout-lichter.gif" alt="Zwölf Lichter: vier je Spiel für Nachricht, Claude fragt, Fertig und Fehler" width="100%"><br><sub><b>Zwölf Lichter</b> · für jeden Anlass eins, frei zuzuordnen</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/bilder/layout-seiten.gif" alt="Mehrere Seiten der Island in den drei Zelda-Layouts" width="100%"><br><sub><b>Alle Seiten</b> · rund 34, vom Player bis GitHub und Büro, je Spiel eigens gestaltet</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/layout-dark.gif" alt="Die drei Zelda-Layouts im Dark Mode" width="100%"><br><sub><b>Dark Mode</b> · schwarz mit zwei Leuchtfarben, die du selbst wählst</sub></td>
 </tr>
 </table>
 
-<p align="center"><img src="docs/bilder/stil-katzen.gif" alt="Zwölf Katzenkostüme" width="85%"><br><sub><b>Katzenkostüme</b> · 30 Stück, pro Katze wählbar und unabhängig vom Stil der Island</sub></p>
+<p align="center"><img src="docs/bilder/layout-welten.gif" alt="Die Welten der drei Zelda-Layouts nacheinander" width="100%"><br><sub><b>16 Welten</b> · jede mit eigenen Farben, eigener Landschaft und eigenem Material</sub></p>
 
-- **51 Welten und Biome** für elf Spiele, etwa The Nether, Gerudo Desert oder Clock Town: fest, jeden Tag eine andere oder passend zum Wetter
-- **Akku als Herzen**, Laternen, Blöcke oder ein anderes Zeichen des Spiels, abschaltbar
-- **Alle Stile:** Tears of the Kingdom, Breath of the Wild, Twilight Princess, Ocarina of Time, Majora’s Mask, The Wind Waker, Skyward Sword, A Link to the Past, Link’s Awakening, The Minish Cap, Minecraft, Hollow Knight, Ōkami, Persona 5, Journey, Splatoon, Cuphead, Cyberpunk 2077, Fallout, Celeste, Hades, Monument Valley, Animal Crossing
+- **Welt nach Wahl:** fest, jeden Tag eine andere oder passend zum Wetter
+- **Runde Karte nach Wahl:** Mein Tag, Wetter, Akku, Musik, Timer, System oder Landkarte (bei Twilight Princess auf dem Himmelsbogen); Pins, Farben, Puls, Klick und Mausrad stellst du selbst ein
+- **Eigene Animationen:** Art, Farben und Tempo für Hinweise, Öffnen und Teilchen
+- **Licht am Rand:** verlischt von hinten nach vorne, auch ohne Layout; überall gleich oder für Layout, schwarze Island und kleine Ringe einzeln
+- **Kleine Ringe** machen mit, bleiben schwarz oder bekommen ein eigenes der drei Spiele
 
 <details>
-<summary><b>Alle 51 Welten ansehen</b></summary>
+<summary><b>Alle 16 Welten</b></summary>
 <br>
 
-<p align="center"><img src="docs/bilder/stil-welten.png" alt="Alle 51 Welten der elf Spiele auf einen Blick" width="100%"></p>
+| Spiel | Welten |
+| --- | --- |
+| **Breath of the Wild** | Hyrule Field, Gerudo Desert, Hebra, Eldin, Zora’s Domain, Faron, Korok Forest |
+| **Tears of the Kingdom** | Sky Islands, Hyrule, The Depths, Thunderhead Isles |
+| **Twilight Princess** | Twilight Realm, Faron Woods, Snowpeak, Arbiter’s Grounds, Lake Hylia |
 
 </details>
 
-<sub>Inoffizielle Fan-Stile. Alles ist selbst gezeichnet, ohne Logos, Bilder oder Schriften aus den Spielen. Namen und Marken gehören den jeweiligen Herstellern, die mit diesem Projekt nichts zu tun haben.</sub>
+<p align="center"><img src="docs/bilder/stil-katzen.gif" alt="Zwölf Katzenkostüme" width="85%"><br><sub><b>Katzenkostüme</b> · 30 Stück aus 23 Spielen, pro Katze wählbar und unabhängig vom Layout, schon in 2.7 dabei</sub></p>
+
+<sub>Inoffizielle Fan-Layouts. Alles ist selbst gezeichnet, ohne Logos, Bilder oder Schriften aus den Spielen. Namen und Marken gehören den jeweiligen Herstellern, die mit diesem Projekt nichts zu tun haben.</sub>
 
 ## Neu in 2.6
 
@@ -207,7 +223,7 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/licht-effekte.gif" alt="Licht-Effekte" width="100%"><br><sub><b>Licht-Effekte</b> · Umlauf, Schein, Glanz, Rahmen</sub></td>
-<td width="50%" align="center"><img src="docs/bilder/lichtring.gif" alt="Lichtring" width="100%"><br><sub><b>Lichtring</b> · läuft einmal um die Island</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/lichtring.gif" alt="Licht am Rand in sieben Arten" width="100%"><br><sub><b>Licht am Rand</b> · sieben Arten, verlischt von hinten nach vorne (kommt mit 2.8)</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/notch.gif" alt="Notch-Modus" width="100%"><br><sub><b>Notch</b> · direkt am Bildschirmrand, der Hinweis wächst aus ihr heraus</sub></td>
@@ -256,7 +272,7 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 | **Claude Code** | Laufzeit, aktuelles Werkzeug, Fertig-Meldung, Limits, Spracheingabe; Büro in Pixel-Art direkt in der Island: wer eine Erlaubnis braucht, kommt nach vorne, wer fertig ist, zeigt sein Ergebnis |
 | **Nachrichten und Anrufe** | Windows-Mitteilungen mit App-Logo, Antworten aus der Island, WhatsApp, Teams und Discord annehmen |
 | **Wetter und Kalender** | Open-Meteo ohne Konto, Warnung vor Regen und Gewitter, iCal mit Erinnerung und „Beitreten“, Countdowns |
-| **Ringe** | bis zu 8 neben der Island, Rangfolge, Seite und Platz frei einstellbar, Hinweise direkt im Ring · *2.6*, eigener Stil und eigene Farben je Ring · *2.7* |
+| **Ringe** | bis zu 8 neben der Island, Rangfolge, Seite und Platz frei einstellbar, Hinweise direkt im Ring · *2.6*, eigenes Aussehen und eigene Farben je Ring · *2.7* |
 | **Jahreszeiten und Feste** | Schnee, Lichterkette, Feuerwerk, Feiertage aus drei Religionen, eigene Tage, Katzen im passenden Kostüm · *2.6* |
 | **Freie Tage** | gesetzliche Feiertage deines Bundeslands, Brückentage, auf Wunsch Schulferien · *2.6* |
 | **Geräte** | Kopfhörer, AirPods (auf Wunsch), Logitech-Akku, USB-Sticks, Laden, WLAN, externe Bildschirme |
@@ -265,8 +281,9 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 | **Fokus** | Hinweise für 25, 50 oder 90 Minuten zurückhalten, am Ende sehen, was verpasst wurde; pro App eine eigene Startseite |
 | **System** | CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf |
 | **Dateien** | auf die Island ziehen zum Ablegen, Teilen, Umwandeln (JPG, PNG, PDF, ZIP) oder per QR-Code aufs Handy, ohne Cloud |
-| **Spiel-Stile** | 23 Fan-Stile mit Dark Mode, 51 Welten und 30 Katzenkostümen · *2.7* |
-| **Aussehen** | Größe, Farben, eigene Farbverläufe, Animationen, Notch, Clean-Modus, Tastenkürzel, Katzen |
+| **Zelda-Layouts** | Breath of the Wild, Tears of the Kingdom und Twilight Princess für die ganze Island, mit 16 Welten, Dark Mode und eigenen Animationen · *ab 2.8* |
+| **Katzen** | bis zu vier eigene, 30 Kostüme aus 23 Spielen · *2.7*, links oder rechts · *2.8*, oder eigene Begleiter |
+| **Aussehen** | Größe, Farben, eigene Farbverläufe, Animationen, Notch, Clean-Modus, Tastenkürzel; Licht am Rand mit eigener Art, eigenen Farben und eigenem Tempo · *ab 2.8* |
 | **Erweiterungen** | eigene Skripte über die lokale Schnittstelle und eigene Begleiter ([Anleitung](docs/ERWEITERUNGEN.md)) |
 
 ## Bedienung

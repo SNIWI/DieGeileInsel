@@ -22,7 +22,7 @@ namespace DynamicIsland
         internal sealed class RingHint
         {
             public Activity Owner, Source;
-            public string Kind, Title, Sub, Glyph;
+            public string Kind, Title, Sub, Glyph, Why;   // Why: Anlass für das Licht
             public FontFamily GlyphFont;
             public Color Color;
             public Color[] Cols;
@@ -104,7 +104,8 @@ namespace DynamicIsland
                 Hop = evt != null && AnimParts(evt).Contains("bounce"),
                 GlowStyle = evt != null ? GlowStyleFor(evt) : a.Id == "countdown-today" ? "ring" : null,
                 TitleColor = (a as SpotlightActivity)?.TitleColor ?? g?.TitleColor,
-                Cols = evt != null ? SchemeFor(evt) : a.Id == "countdown-today" ? Schemes.Colors(Settings, "rainbow") : null
+                Cols = evt != null ? SchemeFor(evt) : a.Id == "countdown-today" ? Schemes.Colors(Settings, "rainbow") : null,
+                Why = ringWhyTest ?? Lights.WhyOf(a.Category == "message" ? "message" : evt, look.Accent == Ui.Red, waits)
             };
             if (kind == "claude")
             {
@@ -255,12 +256,17 @@ namespace DynamicIsland
             double targetH = Size;
             bool gone = true, shown;
 
-            // Aussehen: Spiel-Stil oder eigene Farben, für jeden Kreis einzeln (Kreisstil.cs, Kreisfarben.cs)
-            readonly GamePulse pulse = new GamePulse();
+            // Aussehen: Zelda-Layout oder eigene Farben, für jeden Kreis einzeln (Kreisstil.cs, Kreisfarben.cs)
             readonly RingDress dress;
+            /// <summary>Zeichnet ein Zelda-Layout diesen Kreis, liegt hier seine Bühne (ZeldaKreis.cs).</summary>
+            readonly LayoutRingView lay = new LayoutRingView();
+            Color? layInk;
             bool badge, warned, pictured;   // was beim letzten Färben galt
-            /// <summary>Spiel-Stil dieses Kreises; null = keiner.</summary>
-            public GameLook Game => dress.Wear.Game;
+            /// <summary>Zelda-Layout dieses Kreises; null = keins.</summary>
+            public GameLook Game { get; private set; }
+            /// <summary>Etwas Leben: Teilchen und Pulse laufen, solange die Island es erlaubt.</summary>
+            public void Wake() { if (!gone && lay.On) lay.Stage.Wecke(); }
+            public bool Awake => lay.On && lay.Stage.Wach;
 
             public Activity Act { get; private set; }
             public RingHint Hint { get; private set; }
@@ -275,16 +281,65 @@ namespace DynamicIsland
                 var scale = new ScaleTransform(1, 1);
                 body.RenderTransform = new TransformGroup { Children = { zoom, scale, grow, drop } };
                 motion = new ShapeMotion(host, body, Place, m => ((left ? m.Left : m.Right) / (Size + Gap) + 1) * Gap);
-                stage = new FxStage { Layer = fx, Shape = body, Fx = scale, Ring = true, Size = () => new Size(TargetWidth, targetH) };
+                stage = new FxStage { Layer = fx, Shape = body, Fx = scale, Ring = true, Look = () => Game, Size = () => new Size(TargetWidth, targetH) };
                 body.SizeChanged += (s, e) => Round();
-                dress = new RingDress(content, pulse, () => body.CornerRadius);
+                dress = new RingDress(content, () => body.CornerRadius);
+                ((Panel)fx.Parent).Children.Insert(0, lay.Stage);   // unter Grund und Inhalt (RingDress hat den Inhalt schon eingepackt)
+                lay.Lebt = () => !gone && !Ui.ReduceMotion && !host.GameResting && (Over || Hint != null || DateTime.Now < host.gameUntil);
+            }
+
+            bool Dress(Activity a)
+            {
+                var w = host.WearOf(a);
+                bool own = w.Game != null, changed = lay.Wear(Game = w.Game);
+                layInk = own ? w.Symbol : null;
+                if (changed) { body.Background = own ? Brushes.Transparent : Brushes.Black; content.Children.Clear(); if (mode != "min") { mode = "min"; Resize(Size, Size, false); } }
+                return dress.Change(own ? RingWear.Plain : w) || changed;
+            }
+
+            Zelda.KreisDaten LayData() { var d = host.LayoutRing(Act, Hint); d.Symbol = layInk; return d; }
+            /// <summary>Aus dem Haupttakt: Zeit, Fortschritt und Texte im Layout-Kreis auffrischen.</summary>
+            public void LayTick()
+            {
+                if (!lay.On || Act == null || gone) return;
+                lay.Data(LayData());
+                if (mode == "wide") { double w = Math.Min(Math.Max(Size, host.RoomOf(this)), lay.WidthOf(LayData())); if (Math.Abs(w - TargetWidth) > 3) Resize(w, Size, true); }
+            }
+
+            /// <summary>Apply für einen Kreis im Zelda-Layout: Der Text fährt im Kreis selbst aus, darüber liegen nur Mond und Schlummer-Auswahl.</summary>
+            void LayApply(bool testOver)
+            {
+                var d = LayData();
+                double room = host.RoomOf(this) + 0.5, open = lay.WidthOf(d);
+                string want = Over && open <= room ? "wide" : "min", extra = "";
+                if (Hint != null)
+                {
+                    string st = Style == "light" && !Hint.Tight && (Over || testOver) ? "wide" : Style == "light" ? "light" : "wide";
+                    extra = st == "light" ? "" : host.snoozePick == Hint.Source ? "pick" : (Over || testOver) && host.CanSnooze(Hint.Source) ? "moon" : "";
+                    want = "hint|" + st + "|" + extra + "|" + Hint.Start.Ticks;
+                }
+                lay.Data(d);
+                if (want == mode) return;
+                mode = want;
+                bool light = want.StartsWith("hint|light"), pick = extra == "pick", wide = want != "min" && !light && !pick;
+                content.Children.Clear();
+                if (pick) content.Children.Add(new Grid { Width = SnoozePickW, HorizontalAlignment = HorizontalAlignment.Left, Children = { host.SnoozePicker(Hint.Source, Size) } });
+                else if (extra == "moon") content.Children.Add(new Grid { Width = open + MoonW, HorizontalAlignment = HorizontalAlignment.Left, Children = { host.MoonButton(Hint.Source, Size) } });
+                foreach (FrameworkElement el in content.Children) { el.Opacity = 0; Fade(el, 1, FadeInMs, null, FadeWaitMs); }
+                lay.Stage.BeginAnimation(OpacityProperty, new DoubleAnimation(pick ? 0 : 1, TimeSpan.FromMilliseconds(FadeOutMs)));
+                lay.Open(wide);
+                if (Hint == null) stage.Dim();
+                Resize(pick ? SnoozePickW : wide ? open + (extra == "moon" ? MoonW : 0) : Size, Size, true);
+                if (Hint == null || Hint.Lit) return;
+                Hint.Lit = true;
+                Shine(Hint, light);
             }
 
             // ---- Aussehen ----
             /// <summary>Hat sich das Aussehen geändert (Einstellung, Stil der Island), Inhalt damit neu bauen.</summary>
             public void Rewear()
             {
-                if (Act != null && dress.Change(host.WearOf(Act))) Set(Act);
+                if (Act != null && Dress(Act)) Set(Act);
             }
 
             /// <summary>Grund und Symbol passend zu dem färben, was gerade im Kreis steht.</summary>
@@ -298,20 +353,12 @@ namespace DynamicIsland
             /// <summary>Aus dem Haupttakt: Kam eine Warnung dazu oder ein Bild, gilt sofort die andere Farbe.</summary>
             public void CheckPaint()
             {
-                if (Act == null || dress.Wear.Symbol == null) return;
+                if (Act == null || lay.On || dress.Wear.Symbol == null) return;
                 if (Act.RingWarns != warned || dress.HasPicture(layer) != pictured) Paint(true);
             }
 
-            public void Beat(Action<GamePulse, GameBack, GameEdge> step) { if (!gone) step(pulse, dress.Back, dress.Edge); }
-            public void Redraw() { dress.Back?.InvalidateVisual(); dress.Edge?.InvalidateVisual(); }
-
-            void Pulse()
-            {
-                pulse.ActTo = Hint != null ? 1 : 0;
-                if (!pulse.Busy || Game == null) return;
-                if (Hint != null && !Hint.Lit) host.GameMove(6);
-                host.GameWake();
-            }
+            /// <summary>Ein neuer Hinweis bringt den Kreis kurz in Bewegung.</summary>
+            void Stir() { if (Hint != null && !Hint.Lit && Game != null) host.GameMove(6); }
 
             // ---- Form ----
             /// <summary>Eckenradius nach Höhe: klein, „Groß“ und alles dazwischen.</summary>
@@ -421,9 +468,9 @@ namespace DynamicIsland
                     mode = "min";
                     if (was) Resize(Size, Size, true);
                 }
-                if (a != null) dress.Change(host.WearOf(a));
+                if (a != null) Dress(a);
+                if (lay.On && a != null) { if (!same) { content.Children.Clear(); lay.Open(false); } lay.Data(LayData()); if (Hint != null || Over) Apply(); return; }
                 if (same && Hint != null) { Paint(false); return; }   // der Hinweis bleibt, wie er ist
-                using var worn = host.WearNow(Game);
                 Put(same && mode == "wide" ? Wide() : Small(false), Change.None);
                 Paint(false);
             }
@@ -444,10 +491,11 @@ namespace DynamicIsland
             public void Leave()
             {
                 Hint = null; Over = false; Act = null;
-                Pulse();
+                Stir();
                 stage.Dim();
                 host.HoverZoom(zoom, false);
                 TargetWidth = targetH = Size;
+                lay.Open(false);
                 if (mode == "min") return;
                 mode = "min";
                 foreach (FrameworkElement el in content.Children) Fade(el, 0, FadeOutMs);
@@ -460,18 +508,23 @@ namespace DynamicIsland
             public double OpenWidth(RingHint h, bool over)
             {
                 if (host.snoozePick == h.Source) return SnoozePickW;
+                if (lay.On)
+                {
+                    if (Wanted == "light" && !over || Act == null) return Size;
+                    if (h.WideAs != "layout") { h.Wide = lay.WidthOf(host.LayoutRing(Act, h)); h.WideAs = "layout"; }
+                    return over && host.CanSnooze(h.Source) ? h.Wide + MoonW : h.Wide;
+                }
                 string st = Wanted == "light" && over ? "wide" : Wanted;
                 if (st == "light") return Size;
-                using var worn = host.WearNow(Game);
                 if (h.WideAs != st) { HintView(h, st == "big", "", st == "big" ? BigH : Size, false, out h.Wide); h.WideAs = st; }
                 return over && host.CanSnooze(h.Source) ? Math.Min(MaxW, h.Wide + MoonW) : h.Wide;   // mit der Maus darauf kommt der Mond dazu
             }
 
             void Apply()
             {
-                Pulse();
-                using var worn = host.WearNow(Game);
+                Stir();
                 bool testOver = DateTime.Now < host.snoozeHoverTest;
+                if (lay.On) { LayApply(testOver); return; }
                 string want = Act.BubbleHoverWidth > 0 && Over && Act.BubbleHoverWidth <= host.RoomOf(this) + 0.5 ? "wide" : "min";
                 if (Hint != null)
                 {
@@ -525,7 +578,7 @@ namespace DynamicIsland
                 t.Tick += (s, e) =>
                 {
                     if (Hint != h || h.Closing || again && !mode.StartsWith("hint|light")) { t.Stop(); return; }
-                    if (glow && !host.tucked && !host.fsHidden) host.Glow(stage, h.Color, h.GlowStyle, h.Cols);
+                    if (glow && !host.tucked && !host.fsHidden) host.Glow(stage, h.Color, h.GlowStyle, h.Cols, h.Why);
                     if (h.Hop) host.Bounce(stage);
                     if (again) t.Interval = TimeSpan.FromMilliseconds(2300); else t.Stop();
                 };
@@ -667,8 +720,10 @@ namespace DynamicIsland
         /// hover=1|0: Maus auf dem Kreis nachstellen · frames=Pfad&amp;ms=60&amp;n=8: Bilderfolge der Island speichern
         /// tap=1: antippen · info=Datei: Zustand anhängen
         /// </summary>
+        string ringWhyTest;   // Vorschau: Licht für diesen Anlass, egal was der Hinweis ist
         bool RingHintTest(string evt, NameValueCollection q)
         {
+            ringWhyTest = q["why"];   // ?why=message|ask|done|error: bis zum nächsten Aufruf
             if (evt == "ringtour") { PlayRingTour(); return true; }
             if (evt != "ringhint") return false;
             if (RingRules.Styles.Contains(q["style"])) Settings.RingHintStyle = q["style"];   // gilt bis zum Neustart

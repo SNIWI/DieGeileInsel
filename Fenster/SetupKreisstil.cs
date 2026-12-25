@@ -17,7 +17,7 @@ namespace DynamicIsland
         string ringOne;      // dieser Kreis wird gerade einzeln angepasst
         double ringOffset;   // dorthin geht es mit „‹ Ringe & Rangfolge“ zurück
 
-        static readonly string[] RingModeNames = { "Wie die Island", "Normal", "Eigener Stil" };
+        static readonly string[] RingModeNames = { "Wie die Island", "Normal", "Zelda-Layout" };
         static readonly string[] RingColors = { "#000000", "#2C2C2E", "#FF453A", "#FF9F0A", "#FFD60A", "#30D158", "#40C8E0", "#0A84FF", "#5E5CE6", "#BF5AF2", "#FF2D95", "#FFFFFF" };
 
         static string RingName(string kind) => kind switch
@@ -55,7 +55,7 @@ namespace DynamicIsland
             c.Children.Add(Divider());
             int own = s.RingLooks.Count(x => x.Value != null);
             string all = RingModeNames[Array.IndexOf(RingStyles.Modes, RingStyles.ModeOf(s.RingLook))];
-            c.Children.Add(SeasonRow("Stil und Farben", (all == "Eigener Stil" ? GameStyles.Find(s.RingLook.Style).Title : all) + (own == 0 ? "" : own == 1 ? ", ein Kreis weicht ab" : $", {own} Kreise weichen ab"), 16,
+            c.Children.Add(SeasonRow("Stil und Farben", (all == "Zelda-Layout" ? GameStyles.Find(s.RingLook.Style).Title : all) + (own == 0 ? "" : own == 1 ? ", ein Kreis weicht ab" : $", {own} Kreise weichen ab"), 16,
                 SmallButton("Anpassen ›", () => ShowRingLooks())));
             root.Children.Add(Card(c));
         }
@@ -118,7 +118,7 @@ namespace DynamicIsland
             all.Children.Add(SegmentRow("Stil", RingModeNames, Array.IndexOf(RingStyles.Modes, RingStyles.ModeOf(s.RingLook)), i => { RingStyles.SetMode(s, s.RingLook, RingStyles.Modes[i]); Changed(); }));
             RingOptions(all, s.RingLook, "music", Changed);
             root.Children.Add(Card(all));
-            root.Children.Add(Footer("„Wie die Island“: Die Kreise machen mit, sobald du einen Spiel-Stil einschaltest. „Normal“ sind die schwarzen Kreise, bei denen du Grund und Rand selbst färbst. " +
+            root.Children.Add(Footer("„Wie die Island“: Die Kreise machen mit, sobald du ein Zelda-Layout einschaltest. „Normal“ sind die schwarzen Kreise, bei denen du Grund und Rand selbst färbst. " +
                                      "Wird der Grund hell, wird das Symbol von selbst dunkel. Geht ein Kreis auf, nimmt er einen dunklen Ton der Farbe, damit du den Text lesen kannst."));
 
             root.Children.Add(Header("Einzelne Kreise"));
@@ -160,7 +160,7 @@ namespace DynamicIsland
                 if (!open) continue;
                 if (RingStyles.ModeOf(own) == RingStyles.Isle)
                 {
-                    // gerade angetippt, aber noch „Wie die Island“: erst einen Stil aussuchen
+                    // gerade angetippt, aber noch „Wie die Island“: erst aussuchen, wie er aussehen soll
                     list.Children.Add(SegmentRow("Stil", RingModeNames, 0, i => { RingStyles.SetMode(s, own, RingStyles.Modes[i]); Changed(); }));
                     continue;
                 }
@@ -188,7 +188,7 @@ namespace DynamicIsland
                 return;
             }
 
-            var tiles = new UniformGrid { Columns = 5, Margin = new Thickness(8) };
+            var tiles = new UniformGrid { Columns = 3, Margin = new Thickness(8) };
             foreach (var g in GameStyles.All)
             {
                 var key = g.Key;
@@ -206,13 +206,13 @@ namespace DynamicIsland
             if (worlds.Length > 0)
             {
                 var now = GameWorlds.Find(look.Style, look.World) ?? worlds[0];
-                Add(SeasonRow(GameWorlds.One(look.Style), GameWorlds.Count(look.Style) + " zur Auswahl", 16, MenuChip(worlds.Select(w => (w.Key, w.Title)).ToArray(), now.Key, v => { look.World = v; changed(); })));
+                Add(SeasonRow("Welt", GameWorlds.Count(look.Style) + " zur Auswahl", 16, MenuChip(worlds.Select(w => (w.Key, w.Title)).ToArray(), now.Key, v => { look.World = v; changed(); })));
             }
-            Add(SegmentRow("Farben", new[] { "Farbig", "Dark Mode" }, look.Dark ? 1 : 0, i => { look.Dark = i == 1; changed(); }));
+            Add(SegmentRow("Farben", new[] { "Normal", "Dark Mode" }, look.Dark ? 1 : 0, i => { look.Dark = i == 1; changed(); }));
             if (look.Dark)
             {
-                Add(PaintRow("Leuchtfarbe 1", "Vom Spiel", look.InkA, false, v => { look.InkA = v; changed(); }, RingColors.Skip(2)));
-                Add(PaintRow("Leuchtfarbe 2", "Vom Spiel", look.InkB, false, v => { look.InkB = v; changed(); }, RingColors.Skip(2)));
+                Add(PaintRow("Leuchtfarbe 1", "Von der Welt", look.InkA, false, v => { look.InkA = v; changed(); }, RingColors.Skip(2)));
+                Add(PaintRow("Leuchtfarbe 2", "Von der Welt", look.InkB, false, v => { look.InkB = v; changed(); }, RingColors.Skip(2)));
             }
             Add(PaintRow("Symbol", "Von selbst", look.Symbol, false, v => { look.Symbol = v; changed(); }, RingColors));
         }

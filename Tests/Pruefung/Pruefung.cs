@@ -51,6 +51,15 @@ namespace DynamicIsland.Pruefung
                 Run("Zurück zur vorigen Version", WayBack);
                 Run("Spiel-Stile", GameTest);
                 Run("Aussehen der Kreise", RingLookTest);
+                Run("Licht am Rand", LightTest);
+                Run("Countdown- und Timer-Ring", ElapsedTest);
+                Run("Was im Kreis startet", RingStartTest);
+                Run("Hüpfen und Seite der Katzen", HopTest);
+                Run("Zelda-Layouts: Größe", LayoutSizeTest);
+                Run("Karte als Uhr", RimRulesTest);
+                Run("Karte mit der Maus", RimMouseTest);
+                Run("Ausfalten beim Drüberfahren", PeekTest);
+                Run("Licht je Anlass", LightWhyTest);
                 Run("Freie Tage", FreeDaysTest);
                 Run("Hinweise im Kreis", RingHintTest);
                 Run("Schlummern", SnoozeTest);
@@ -82,6 +91,7 @@ namespace DynamicIsland.Pruefung
 
         static void Run(string name, Action test)
         {
+            if (Environment.GetEnvironmentVariable("INSEL_NUR") is { Length: > 0 } only && !name.Contains(only)) return;   // nur diesen Teil prüfen
             var w = Stopwatch.StartNew(); int g = good, b = bad;
             try { test(); } catch (Exception ex) { bad++; Console.WriteLine("  ABSTURZ: " + ex); }
             Console.WriteLine($"{(bad == b ? "ok    " : "FEHLER")} {name}: {good - g} Prüfungen, {w.ElapsedMilliseconds} ms");

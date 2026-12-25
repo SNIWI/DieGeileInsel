@@ -32,7 +32,7 @@
 
   <!-- Beispiel-GIFs für die Einstellungen (dieselben wie in der README) -->
   <ItemGroup>
-    <Resource Include="docs\bilder\*.gif" Exclude="docs\bilder\einfuehrung.gif;docs\bilder\ringe.gif;docs\bilder\hinweise-im-kreis.gif;docs\bilder\winter.gif;docs\bilder\weihnachten.gif;docs\bilder\halloween.gif;docs\bilder\geburtstag.gif;docs\bilder\silvester.gif;docs\bilder\schlummern.gif;docs\bilder\hinweise-seite.gif;docs\bilder\freie-tage.gif" />
+    <Resource Include="docs\bilder\*.gif" Exclude="docs\bilder\einfuehrung.gif;docs\bilder\ringe.gif;docs\bilder\hinweise-im-kreis.gif;docs\bilder\winter.gif;docs\bilder\weihnachten.gif;docs\bilder\halloween.gif;docs\bilder\geburtstag.gif;docs\bilder\silvester.gif;docs\bilder\schlummern.gif;docs\bilder\hinweise-seite.gif;docs\bilder\freie-tage.gif;docs\bilder\stil-*.gif;docs\bilder\buero-*.gif;docs\bilder\layout-*.gif;docs\bilder\kreise-*.gif" />
   </ItemGroup>
 
 </Project>

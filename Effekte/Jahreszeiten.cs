@@ -25,7 +25,7 @@ namespace DynamicIsland
         public struct IslandLook
         {
             public Rect Pill;
-            public double Radius, LeftFree, RightFree;
+            public double Radius, LeftFree;
             public bool Notch, Deco;
             /// <summary>Bildschirm der Island: Was darüber hinausragt, wird abgeschnitten (sonst schneit es auf dem Nachbarn).</summary>
             public Rect Screen;
@@ -75,9 +75,6 @@ namespace DynamicIsland
             layer.ClearParts();
             layer.InvalidateVisual();
         }
-
-        /// <summary>Spiel-Stil: Schwung Teilchen bei einem Hinweis.</summary>
-        public void Burst() { layer.GameBurst(); Run(); }
 
         /// <summary>Bewegung für einige Sekunden starten (verlängert eine laufende).</summary>
         public void Move(double seconds)
@@ -153,7 +150,7 @@ namespace DynamicIsland
         /// <summary>Aus dem Haupttakt der Island: Fenster an die Pille setzen. Bewegt sie sich, folgt es kurz mit 30 Bildern/s.</summary>
         public void Follow(IslandLook l)
         {
-            bool same = Same(l.Pill, seen.Pill) && l.Notch == seen.Notch && l.Deco == seen.Deco && l.Busy == seen.Busy && Math.Abs(l.LeftFree - seen.LeftFree) < 0.5 && Math.Abs(l.RightFree - seen.RightFree) < 0.5;
+            bool same = Same(l.Pill, seen.Pill) && l.Notch == seen.Notch && l.Deco == seen.Deco && l.Busy == seen.Busy && Math.Abs(l.LeftFree - seen.LeftFree) < 0.5;
             if (same && IsVisible && l.Screen == seen.Screen) return;
             room = l.Pill.Width + 24 <= BaseW ? BaseW : Math.Ceiling((l.Pill.Width + 24) / 200) * 200;   // in Stufen, nicht bei jedem Bild der Bewegung
             Resize(Height > 300 ? Math.Max(740, room) : room, Height);
@@ -168,7 +165,6 @@ namespace DynamicIsland
             layer.Radius = l.Radius;
             layer.Notch = l.Notch;
             layer.LeftFree = l.LeftFree;
-            layer.RightFree = l.RightFree;
             layer.DecoTarget = l.Deco ? 1 : 0;
             layer.PartsTarget = l.Busy ? 0 : 1;
             layer.InvalidateVisual();
@@ -247,7 +243,7 @@ namespace DynamicIsland
         double Rate => Look switch
         {
             "winter" => 9, "xmas" or "advent" or "nikolaus" or "epiphany" => 6, "spring" => 7, "summer" => 5, "autumn" => 6, "halloween" => 1.5,
-            "nye" => 4, "me" => 12, "confetti" or "purim" => 9, "eid" or "stars" => 5, "hearts" => 2.2, "pentecost" or "schawuot" => 5, "game" => GameRate, _ => 0
+            "nye" => 4, "me" => 12, "confetti" or "purim" => 9, "eid" or "stars" => 5, "hearts" => 2.2, "pentecost" or "schawuot" => 5, _ => 0
         };
 
         public void Step(double dt)
@@ -304,7 +300,6 @@ namespace DynamicIsland
                     p.Vx = R(-8, 8); p.Vy = R(30, 52); p.Size = R(5, 8); p.Kind = 's'; p.C = Pick(C("#FFD66B"), C("#8CC4FF"), Colors.White); break;
                 case "hearts":
                     p.X = R(Pill.X / U - 60, Pill.Right / U + 60); p.Y = H - 60; p.Vx = R(-6, 6); p.Vy = R(-52, -34); p.Life = 6; p.Size = R(6, 10); p.Kind = 'h'; p.C = Pick(C("#FF5C8A"), C("#FF8FB0")); break;
-                case "game": GameSpawn(ref p); break;   // SpielTeilchen.cs
                 default: return;
             }
             parts.Add(p);
@@ -432,7 +427,6 @@ namespace DynamicIsland
                     break;
                 case 'h': Heart(dc, 0, 0, p.Size, b); break;
                 case 'b': Bat(dc, p, b); break;
-                case 'q': case 'w': case 'z': case 'j': case 'd': case 'k': case 'v': case 'x': case 'y': case 'i': case 'u': case 'e': case 'r': case 'n': case 'f': GameDraw(dc, p, a); break;
                 default:
                     dc.PushTransform(new RotateTransform(p.Rot));
                     if (p.Kind == 'p') dc.DrawEllipse(b, null, default, p.Size, p.Size * 0.55);
@@ -602,7 +596,6 @@ namespace DynamicIsland
             double X = r.X + r.Width / 2, Y = r.Bottom;
             switch (Look)
             {
-                case "game": GameUnder(dc, r); break;
                 case "xmas":
                     Garland(dc, r, "#3E8F5E", 28, (x, y, i) =>
                     {

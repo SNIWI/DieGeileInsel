@@ -535,7 +535,7 @@ namespace DynamicIsland
     public enum ClaudeState { Working, Waiting, Done }
 
     /// <summary>Live-Aktivität für eine Claude-Code-Sitzung: was gerade passiert + wie lange schon.</summary>
-    public sealed class ClaudeActivity : GenericActivity
+    public sealed partial class ClaudeActivity : GenericActivity
     {
         public ClaudeState State { get; private set; } = ClaudeState.Working;
         public bool Removed { get; private set; }

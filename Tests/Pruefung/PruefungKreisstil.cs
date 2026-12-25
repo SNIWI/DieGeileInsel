@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using DynamicIsland.Zelda;
 
 namespace DynamicIsland.Pruefung
 {
@@ -18,18 +18,24 @@ namespace DynamicIsland.Pruefung
             var s = new Settings();
             Same("Anfangs machen alle Kreise mit der Island mit", "isle", RingStyles.ModeOf(RingStyles.For(s, "claude")));
             s.RingLook.Mode = "normal";
-            s.RingLooks["claude"] = new RingLook { Mode = "game", Style = "mc" };
-            Ok("Ausnahme gilt nur für ihren Kreis", RingStyles.For(s, "claude").Style == "mc" && RingStyles.For(s, "timer") == s.RingLook);
+            s.RingLooks["claude"] = new RingLook { Mode = "game", Style = "zwie" };
+            Ok("Ausnahme gilt nur für ihren Kreis", RingStyles.For(s, "claude").Style == "zwie" && RingStyles.For(s, "timer") == s.RingLook);
+            Same("Ein Layout, das es gibt, gilt", "game", RingStyles.ModeOf(RingStyles.For(s, "claude")));
             Ok("„+2“ folgt „Alle Kreise“", RingStyles.For(s, null) == s.RingLook);
             Same("Unbekannter Stil = wie die Island", "isle", RingStyles.ModeOf(new RingLook { Mode = "game", Style = "gibt-es-nicht" }));
+            foreach (var g in GameStyles.Wardrobe.Except(GameStyles.All)) Same("Entfernter Stil = wie die Island: " + g.Title, "isle", RingStyles.ModeOf(new RingLook { Mode = "game", Style = g.Key }));
             Same("Unbekannte Art = wie die Island", "isle", RingStyles.ModeOf(new RingLook { Mode = "quatsch" }));
             var first = new RingLook();
             s.GameStyle = "wild"; RingStyles.SetMode(s, first, "game");
-            Same("„Eigener Stil“ beginnt mit dem der Island", "wild", first.Style);
-            first.Style = "mc"; RingStyles.SetMode(s, first, "normal"); RingStyles.SetMode(s, first, "game");
-            Same("Der ausgesuchte Stil bleibt gemerkt", "mc", first.Style);
+            Same("„Eigenes Layout“ beginnt mit dem der Island", "wild", first.Style);
+            first.Style = "zwie"; RingStyles.SetMode(s, first, "normal"); RingStyles.SetMode(s, first, "game");
+            Same("Das ausgesuchte Layout bleibt gemerkt", "zwie", first.Style);
+            first.Style = "mc"; RingStyles.SetMode(s, first, "game");
+            Same("Statt eines entfernten Stils gilt das Layout der Island", "wild", first.Style);
+            s.GameStyle = "mc"; first = new RingLook(); RingStyles.SetMode(s, first, "game");
+            Same("… und ist auch das der Island entfernt, das erste", GameStyles.All[0].Key, first.Style);
             s.GameStyle = ""; first = new RingLook(); RingStyles.SetMode(s, first, "game");
-            Ok("Ohne Stil der Island: der erste", GameStyles.Find(first.Style) != null);
+            Ok("Ohne Layout der Island: das erste", GameStyles.Find(first.Style) != null);
             s.RingLook = null; s.RingLooks = null;
             Ok("Kaputte Einstellung stürzt nicht ab", RingStyles.ModeOf(RingStyles.For(s, "claude")) == "isle");
 
@@ -54,7 +60,7 @@ namespace DynamicIsland.Pruefung
             RingStyles.SetInk(i, "zwie", 1, "#FF2D95");
             Same("Nur die zweite geändert", "/#FF2D95", RingStyles.Inks(i, "zwie").A + "/" + RingStyles.Inks(i, "zwie").B);
             RingStyles.SetInk(i, "zwie", 0, "#112233");
-            Ok("Jeder Stil hat seine eigenen", RingStyles.Inks(i, "zwie") == ("#112233", "#FF2D95") && RingStyles.Inks(i, "wild") == ("", ""));
+            Ok("Jedes Layout hat seine eigenen", RingStyles.Inks(i, "zwie") == ("#112233", "#FF2D95") && RingStyles.Inks(i, "wild") == ("", ""));
             RingStyles.SetInk(i, "zwie", 0, ""); RingStyles.SetInk(i, "zwie", 1, "");
             Same("Zurückgesetzt bleibt nichts liegen", 0, i.GameInk.Count);
             var zwie = GameStyles.Find("zwie");
@@ -64,7 +70,7 @@ namespace DynamicIsland.Pruefung
             Ok("Andere Farben, anderer Schlüssel", new GameLook(zwie, true, null, "#FF2D95").Key != new GameLook(zwie, true).Key && new GameLook(zwie, true, null, "", "quatsch").Key == new GameLook(zwie, true).Key);
 
             // Einstellungen kommen zurück, Lücken werden gefüllt
-            var save = new Settings { RingLook = new RingLook { Mode = "normal", Ground = "#FF2D95", Rim = "gemini", Symbol = null }, GameScene = false, GameFont = false, GameSigns = false };
+            var save = new Settings { RingLook = new RingLook { Mode = "normal", Ground = "#FF2D95", Rim = "gemini", Symbol = null } };
             save.RingLooks["timer"] = new RingLook { Mode = "game", Style = "wild", World = "zora", Dark = true, InkA = "#FFD60A" };
             save.RingLooks["claude"] = null;
             save.GameInk["wild"] = "#111111 -";
@@ -72,14 +78,12 @@ namespace DynamicIsland.Pruefung
             var back = Settings.Load();
             Ok("Aussehen der Kreise kommt zurück", back.RingLook.Mode == "normal" && back.RingLook.Ground == "#FF2D95" && back.RingLook.Rim == "gemini" && back.RingLook.Symbol == "" &&
                 back.RingLooks.Count == 1 && back.RingLooks["timer"].World == "zora" && back.RingLooks["timer"].Dark && back.RingLooks["timer"].InkA == "#FFD60A");
-            Ok("Schalter und Leuchtfarben der Island kommen zurück", !back.GameScene && !back.GameFont && !back.GameSigns && back.GameInk["wild"] == "#111111 -");
+            Ok("Leuchtfarben der Island kommen zurück", back.GameInk["wild"] == "#111111 -" && RingStyles.Inks(back, "wild") == ("#111111", ""));
             new Settings().Save();
 
-            Exception bad = null;
             var lines = new List<(string Name, bool Good, string More)>();
-            var ui = new Thread(() => { try { RingPaintTest((n, ok, more) => lines.Add((n, ok, more))); } catch (Exception ex) { bad = ex; } finally { GameLook.Now = null; GameLook.Notch = false; GameLook.Signs = GameLook.Scene = GameLook.Type = true; } });
-            ui.SetApartmentState(ApartmentState.STA);
-            ui.Start(); ui.Join();
+            void Note(string n, bool ok, string more) => lines.Add((n, ok, more));
+            var bad = OnUi(() => { try { RingPaintTest(Note); LayoutRingTest(Note); } finally { RingDress.Notch = false; } });
             Ok("Kreise lassen sich färben", bad == null, bad?.Message);
             foreach (var (name, good, more) in lines) Ok(name, good, more);
         }
@@ -90,10 +94,9 @@ namespace DynamicIsland.Pruefung
             Color red = Color.FromRgb(255, 0, 0), blue = Color.FromRgb(0, 0, 255), green = Color.FromRgb(0, 255, 0);
             double width = 36;
             // Inhalt: grünes Quadrat in der Mitte des Symbols, daneben ein grünes Quadrat als „Text“
-            FrameworkElement Layer(bool picture = false, bool gauge = false)
+            FrameworkElement Layer(bool picture = false)
             {
                 var g = new Grid { Width = 160, HorizontalAlignment = HorizontalAlignment.Left };
-                if (gauge) g.Children.Add(new GameGauge(28, 2.6, false) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) });
                 foreach (var x in new[] { 13.0, 80.0 })
                     g.Children.Add(new System.Windows.Shapes.Rectangle { Width = 10, Height = 10, Fill = new SolidColorBrush(green), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(x, 0, 0, 0) });
                 if (picture) g.Children.Add(new Image { Width = 4, Height = 4 });
@@ -104,7 +107,7 @@ namespace DynamicIsland.Pruefung
             {
                 content = new Grid { Children = { layer } };
                 body = new Border { Height = 36, Width = width, Background = Brushes.Black, Child = new Grid { Children = { content } } };
-                dress = new RingDress(content, new GamePulse { Free = true }, () => GameLook.Notch ? new CornerRadius(0, 0, 14, 14) : new CornerRadius(18));
+                dress = new RingDress(content, () => RingDress.Notch ? new CornerRadius(0, 0, 14, 14) : new CornerRadius(18));
                 dress.Change(wear);
             }
             Color At(double x, double y)
@@ -155,51 +158,62 @@ namespace DynamicIsland.Pruefung
             Build(RingWear.Of("t2", new[] { Colors.White }, new[] { red }, null), layer); dress.Paint(false, false, false, layer, false);
             Is("Weißer Grund: Symbol wird von selbst dunkel", Color.FromRgb(0x14, 0x14, 0x14), 18, 18);
             Is("Rand in eigener Farbe", red, 0, 18);
-            GameLook.Notch = true;
+            RingDress.Notch = true;
             layer = Layer();
             Build(RingWear.Of("t3", new[] { Colors.White }, new[] { red }, null), layer); dress.Paint(false, false, false, layer, false);
             Is("Notch: oben nahtlos in Schwarz", Colors.Black, 18, 0);
             Is("… und unten in voller Farbe", Colors.White, 18, 28);
             Is("Notch: Rand unten", red, 18, 35);
-            GameLook.Notch = false;
+            RingDress.Notch = false;
+        }
 
-            // Spiel-Stil: Der Fortschrittsring bleibt, gefärbt wird nur, was in ihm steht
+        /// <summary>Kreise im Zelda-Layout: jedes Spiel in jeder Welt, farbig und im Dark Mode, zu und offen, mit Wert, Hinweis und Warnung.</summary>
+        static void LayoutRingTest(Action<string, bool, string> check)
+        {
+            var kinds = Beispiele.Kreise().Concat(new[]
+            {
+                new KreisDaten(),
+                new KreisDaten { Art = "download", Z = "laden", Wert = 0.3, Text = "30 %", Name = "Download", Warnt = true },
+                new KreisDaten { Art = "timer", Z = "uhr", Wert = 1, Text = "0:00", Name = "Timer", Farbe = Color.FromRgb(255, 0, 0), Hinweis = new HinweisDaten { Wer = "Mia", Text = "Bin in 10 Minuten da", Z = "chat" } },
+                new KreisDaten { Art = "claude", Z = "gibt-es-nicht", Text = null, Name = null, Hinweis = new HinweisDaten { Wer = "Fehler", Text = "", Z = "claude", Fehler = true } }
+            }).ToArray();
             foreach (var g in GameStyles.All)
-            {
-                var look = new GameLook(g, true);
-                Color[] Shot(Color? symbol)
+                foreach (var dark in new[] { false, true })
                 {
-                    GameLook.Now = look;
-                    var l = Layer(gauge: true);
-                    GameLook.Now = null;
-                    l.Measure(new Size(160, 36));
-                    foreach (var gg in ((Grid)l).Children.OfType<GameGauge>()) gg.Set(1, false);
-                    Build(new RingWear("g" + g.Key + symbol) { Game = look, Symbol = symbol }, l);
-                    dress.Paint(false, false, false, l, false);
-                    return new[] { At(18, 5), At(18, 18) };
+                    string fault = "", empty = ""; bool wide = true;
+                    foreach (var world in GameWorlds.Of(g.Key))
+                        for (int i = 0; i < kinds.Length; i++)
+                        {
+                            string at = $"{world.Key} {i}: ";
+                            try
+                            {
+                                Spiel spiel = g.Key switch { "wild" => new Botw(), "himmel" => new Totk(), _ => new Tp() };
+                                var isl = new Insel(spiel, new Daten(), new Wahl { Welt = world.Key }, dark, "ruhe", true);
+                                var ring = isl.NeuerKreis(kinds[i]);
+                                void Run() { foreach (var dt in new[] { 0, 0.05, 0.4, 1.0 }) { isl.Schritt(dt); isl.Bild(); } }
+                                Run();
+                                if (Drawn(isl.Wurzel, 36) < 150) empty += at;
+                                ring.Auf.Ziel(1); Run();
+                                wide &= (ring.Weit > 0 || kinds[i].Name == "") && Math.Abs(ring.Breite - 36 - ring.Weit) < 1;
+                                ring.Auf.Ziel(0); Run();
+                            }
+                            catch (Exception ex) { fault += at + ex.GetType().Name + " " + ex.Message + (ex.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains(".cs:"))?.Trim() ?? "") + "; "; }
+                        }
+                    string name = g.Title + (dark ? ", Dark Mode" : "") + ": ";
+                    check(name + "Kreise lassen sich zeichnen", fault == "", fault);
+                    check(name + "kein Kreis ist leer", empty == "", empty);
+                    check(name + "offen ist er so breit, wie er sagt (ohne Text bleibt er rund)", wide, "");
                 }
-                Color[] own = Shot(null), dyed = Shot(red);
-                check(g.Title + ": Symbol gefärbt, Fortschrittsring nicht", own[0] == dyed[0] && Near(own[1], green) && Near(dyed[1], red), $"Ring {own[0]} → {dyed[0]}, Symbol {own[1]} → {dyed[1]}");
-            }
+        }
 
-            // Schalter der Island: Ohne Landschaft ist die große Seite schwarz
-            GameLook.Now = new GameLook(GameStyles.Find("wild"), false);
-            Color Page(bool scene)
-            {
-                GameLook.Scene = scene;
-                var back = new GameBack(new GamePulse { Page = 1, PageTo = 1, PageW = 300, PageH = 160 });
-                back.Measure(new Size(300, 160)); back.Arrange(new Rect(0, 0, 300, 160));
-                var rt = new RenderTargetBitmap(300, 160, 96, 96, PixelFormats.Pbgra32);
-                rt.Render(back);
-                var p = new byte[300 * 160 * 4];
-                rt.CopyPixels(p, 300 * 4, 0);
-                return Color.FromRgb((byte)p.Where((_, n) => n % 4 == 2).Average(v => v), (byte)p.Where((_, n) => n % 4 == 1).Average(v => v), (byte)p.Where((_, n) => n % 4 == 0).Average(v => v));
-            }
-            var with = Page(true); var without = Page(false);
-            check("Landschaft an: man sieht sie", with.R + with.G + with.B > 60, with.ToString());
-            check("Landschaft aus: schwarz", without == Colors.Black, without.ToString());
-            GameLook.Type = false;
-            check("Schrift des Spiels aus: die normale", GameStyles.All.All(g => { var l = new GameLook(g, false); return l.Font == null && l.FontScale == 1 && l.Slant == FontStyles.Normal; }), "");
+        /// <summary>So viele Bildpunkte einer Zeichnung sind zu sehen.</summary>
+        static int Drawn(Visual v, int size)
+        {
+            var rt = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            rt.Render(v);
+            var p = new byte[size * size * 4];
+            rt.CopyPixels(p, size * 4, 0);
+            return p.Where((_, n) => n % 4 == 3).Count(a => a > 40);
         }
     }
 }

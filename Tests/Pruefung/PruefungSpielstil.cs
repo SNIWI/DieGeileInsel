@@ -1,183 +1,88 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Windows.Controls;
 using System.Windows.Media;
+using DynamicIsland.Zelda;
 
 namespace DynamicIsland.Pruefung
 {
     static partial class Pruefung
     {
-        /// <summary>Spiel-Stile: Tabelle, Vorrang vor Jahreszeiten, Kostüme, Herzen und gespeicherte Werte.</summary>
+        /// <summary>Zelda-Layouts: Tabellen, Vorrang vor Jahreszeiten, Kostüme, gespeicherte Werte, Farbtausch und die Zeichnungen selbst.</summary>
         static void GameTest()
         {
-            Same("Dreiundzwanzig Stile", 23, GameStyles.All.Length);
-            Same("Kurznamen sind eindeutig", 23, GameStyles.All.Select(g => g.Key).Distinct().Count());
-            Ok("Zelda zeichnet GameArt, alle anderen haben eine eigene Haut", GameStyles.All.All(g => GameSkin.Of(g.Key) == null == (g.Key is "himmel" or "wild" or "zwie")));
-            foreach (var g in GameStyles.All)
-            {
-                Ok(g.Title + ": beide Farben lesbar", ColorConverter.ConvertFromString(g.A) is Color && ColorConverter.ConvertFromString(g.B) is Color);
-                Ok(g.Title + ": sechs Zeichen auf 10 × 10", g.Glyphs.Length == 6 && g.Glyphs.All(d => { var b = Geometry.Parse(d).Bounds; return b.Left >= 0 && b.Top >= 0 && b.Right <= 10 && b.Bottom <= 10; }));
-            }
+            Same("Drei Layouts in dieser Reihenfolge", "wild himmel zwie", string.Join(" ", GameStyles.All.Select(g => g.Key)));
+            Same("Dreiundzwanzig Spiele im Kostüm-Vorrat", 23, GameStyles.Wardrobe.Length);
+            Same("Kurznamen sind eindeutig", 23, GameStyles.Wardrobe.Select(g => g.Key).Distinct().Count());
+            foreach (var g in GameStyles.Wardrobe) Ok(g.Title + ": beide Farben lesbar", ColorConverter.ConvertFromString(g.A) is Color && ColorConverter.ConvertFromString(g.B) is Color);
             Ok("Unbekannter Stil = aus", GameStyles.Find("gibt-es-nicht") == null && GameStyles.Find("") == null && GameStyles.Find(null) == null);
-            var keys = GameStyles.All.SelectMany(g => g.Costumes.Select(c => c.Key)).ToList();
+            Ok("Die entfernten Stile sind aus", GameStyles.Wardrobe.Except(GameStyles.All).All(g => GameStyles.Find(g.Key) == null && GameWorlds.Of(g.Key).Length == 0));
+
+            // Kostüme: aus allen Spielen, selbst ausgesucht, das Layout hat damit nichts zu tun
+            var keys = GameStyles.Wardrobe.SelectMany(g => g.Costumes.Select(c => c.Key)).ToList();
+            Same("Dreißig Kostüme zum Aussuchen", 30, keys.Count);
             Same("Jedes Kostüm gibt es nur einmal", keys.Count, keys.Distinct().Count());
+            Ok("Jedes Spiel hat mindestens eins", GameStyles.Wardrobe.All(g => g.Costumes.Length > 0 && g.Costumes.All(c => c.Name != "")));
             Ok("Guardian gehört zu Breath of the Wild", GameStyles.StyleOfCostume("waechter")?.Key == "wild");
-
-            // Feste gehen vor, normale Jahreszeiten nicht
-            Ok("Kein Fest: der Stil zeigt seine Deko", GameStyles.OwnsDeco(null));
-            foreach (var k in new[] { "winter", "spring", "summer", "autumn" }) Ok("Stil geht vor: " + k, GameStyles.OwnsDeco(new DayTheme { Key = k }));
-            foreach (var k in new[] { "nye", "halloween", "xmas", "eid", "hanukkah", "own" }) Ok("Fest geht vor: " + k, !GameStyles.OwnsDeco(new DayTheme { Key = k }));
-
-            // Kostüm je Katze: selbst ausgesucht, der Spiel-Stil hat damit nichts zu tun
+            Ok("Ein Kostüm aus einem entfernten Stil bleibt", GameStyles.StyleOfCostume("miner")?.Key == "mc" && GameStyles.CostumeName("miner") == "Miner");
             Ok("Eine neue Katze trägt kein Kostüm", new CatConfig().Costume == "" && !new CatConfig().CostumeDark);
             Same("Name des Kostüms", "Wolf Link", GameStyles.CostumeName("wolf"));
             Ok("Leeres oder unbekanntes Kostüm = keins", GameStyles.StyleOfCostume("") == null && GameStyles.StyleOfCostume(null) == null && GameStyles.StyleOfCostume("gibt-es-nicht") == null && GameStyles.CostumeName("x") == "");
-            Same("Dreißig Kostüme zum Aussuchen", 30, keys.Count);
 
-            // Herzen in Vierteln
-            string H(int pct) => string.Join("", GameStyles.Hearts(pct));
-            Same("Herzen 100 %", "44444", H(100));
-            Same("Herzen 99 %: noch nicht voll", "44443", H(99));
-            Same("Herzen 50 %", "44200", H(50));
-            Same("Herzen 1 %: ein Viertel bleibt", "10000", H(1));
-            Same("Herzen 0 %", "00000", H(0));
-            Same("Herzen über 100 %", "44444", H(140));
-            Ok("Herzen werden nie mehr, wenn der Akku sinkt", Enumerable.Range(0, 100).All(p => GameStyles.Hearts(p).Sum() <= GameStyles.Hearts(p + 1).Sum()));
-            Ok("Mehr Deko = kürzere Pausen", GameStyles.RestMinutes("dezent") == 10 && GameStyles.RestMinutes("normal") == 5 && GameStyles.RestMinutes("viel") == 2 && GameStyles.RestMinutes("quatsch") == 10);
+            // Feste gehen vor, normale Jahreszeiten nicht
+            Ok("Kein Fest: Platz für das Layout", GameStyles.OwnsDeco(null));
+            foreach (var k in new[] { "winter", "spring", "summer", "autumn" }) Ok("Layout geht vor: " + k, GameStyles.OwnsDeco(new DayTheme { Key = k }));
+            foreach (var k in new[] { "nye", "halloween", "xmas", "eid", "hanukkah", "own" }) Ok("Fest geht vor: " + k, !GameStyles.OwnsDeco(new DayTheme { Key = k }));
+            Ok("Mehr Bewegung = kürzere Pausen", GameStyles.RestMinutes("dezent") == 10 && GameStyles.RestMinutes("normal") == 5 && GameStyles.RestMinutes("viel") == 2 && GameStyles.RestMinutes("quatsch") == 10);
 
             WorldTest();
-
-            // Einstellungen
-            var s = new Settings();
-            Ok("Anfangs ist keine Welt gewählt und nichts wechselt", s.GameWorld.Count == 0 && s.GameChange.Count == 0);
-            Ok("Anfangs ist der Stil aus", s.GameStyle == "" && !s.GameDark && s.GameHearts && s.GameDeco == "dezent");
-            s.GameStyle = "zwie"; s.GameDark = true; s.GameWorld["zwie"] = "snowpeak"; s.GameWorld["mc"] = "nether"; s.GameChange["mc"] = "wetter"; s.Cats.Clear(); s.Cats.Add(new CatConfig { Costume = "wolf", CostumeDark = true });
-            s.Save();
-            var r = Settings.Load();
-            Ok("Stil und Kostüm-Wahl kommen zurück", r.GameStyle == "zwie" && r.GameDark && r.Cats.Count == 1 && r.Cats[0].Costume == "wolf" && r.Cats[0].CostumeDark);
-
-            Ok("Welt und Wechsel kommen je Stil zurück", r.GameWorld.Count == 2 && r.GameWorld["zwie"] == "snowpeak" && r.GameWorld["mc"] == "nether" && r.GameChange.Count == 1 && r.GameChange["mc"] == "wetter");
-
-            // Zeichnen: jedes Kostüm, jede Landschaft, jeder Rand, ohne Fehler (braucht einen Oberflächen-Faden)
-            Exception bad = null;
-            string empty = "";
-            var ui = new Thread(() =>
-            {
-                try
-                {
-                    foreach (var g in GameStyles.All)
-                        foreach (var dark in new[] { false, true })
-                        {
-                            foreach (var c in g.Costumes)
-                            {
-                                int n = 0;
-                                foreach (var part in new[] { "back", "mid", "front" }) { var into = new Canvas(); CatCostumes.Draw(c.Key, part, into, dark ? g : null); n += into.Children.Count; }
-                                if (n < 3) empty += c.Key + " ";
-                            }
-                            foreach (var look in new GameWorld[] { null }.Concat(GameWorlds.Of(g.Key)).Select(o => new GameLook(g, dark, o)))
-                            foreach (var (w, h) in new[] { (72.0, 72.0), (460, 72), (568, 256), (2.0, 2.0) })
-                                foreach (var notch in new[] { false, true })
-                                {
-                                    GameLook.Notch = notch;
-                                    var v = new DrawingVisual();
-                                    using var dc = v.RenderOpen();
-                                    var r = new System.Windows.CornerRadius(notch ? 0 : 36, notch ? 0 : 36, 36, 36);
-                                    foreach (var (act, page, grow, at) in new[] { (0.0, 0.0, 1.0, 99.0), (0.2, 0.0, 0.05, 0.0), (0.4, 0.0, 0.3, 0.6), (0.4, 0.5, 0.5, 2.2), (1.0, 0.0, 1.0, 4.4), (1.0, 1.0, 1.0, 99.0) })
-                                    {
-                                        var p = new GamePulse { Act = act, Page = page, Break = grow, Deco = 1, At = at };
-                                        look.Skin?.Behind(new Pinsel(dc), SkinFrame.Of(look, w, h, r, p, false));
-                                        GameArt.Body(dc, look, w, h, r, p, w < 100, null);
-                                        foreach (var side in new[] { "left", "center", "right" }) GameArt.Edge(dc, look, w, h, r, p, w < 100, side);
-                                    }
-                                    GameArt.Squares(dc, look, w, h, 0.5);
-                                    GameScenes.Draw(dc, w, h, look, 3);
-                                    foreach (var f in new[] { 0, 0.01, 0.5, 0.75, 1 }) GameArt.Gauge(dc, look, 28, 2.6, f, false, true);
-                                    GameArt.HeartRow(dc, look, GameStyles.Hearts(63));
-                                }
-                        }
-                }
-                catch (Exception ex) { bad = ex; }
-                finally { GameLook.Notch = false; }
-            });
-            ui.SetApartmentState(ApartmentState.STA);
-            ui.Start(); ui.Join();
-            Ok("Alles lässt sich zeichnen", bad == null, bad?.Message);
-            Same("Kein Kostüm ist leer", "", empty);
-
-            // Umriss: geschlossen einmal herum, in der Notch oben offen
-            var plain = new GameLook(GameStyles.Find("hk"), false);
-            SkinFrame Form(bool notch, string side) { GameLook.Notch = notch; try { return SkinFrame.Of(plain, 400, 72, new System.Windows.CornerRadius(notch ? 0 : 36, notch ? 0 : 36, 36, 36), new GamePulse(), false, side); } finally { GameLook.Notch = false; } }
-            var ring = Form(false, "center").Rim(2, 120);
-            Ok("Umriss bleibt in der Form", ring.Count == 120 && ring.All(q => q.X >= 1.9 && q.X <= 398.1 && q.Y >= 1.9 && q.Y <= 70.1));
-            Ok("Umriss zeigt nach außen", ring.All(q => Math.Abs(q.Nx * q.Nx + q.Ny * q.Ny - 1) < 0.001 && (q.X - 200) * q.Nx + (q.Y - 36) * q.Ny > 0));
-            var open = Form(true, "center").Rim(2, 120);
-            Ok("Notch: kein Rand am Bildschirmrand oben", open.First().Y == 0 && open.Last().Y == 0 && open.First().X > 390 && open.Last().X < 10);
-            Ok("Notch links in der Ecke: kein Rand an der linken Seite", Form(true, "left").Rim(2, 120).All(q => q.Nx > -0.5));
-            Ok("Notch rechts in der Ecke: kein Rand an der rechten Seite", Form(true, "right").Rim(2, 120).All(q => q.Nx < 0.5));
-
-            // Hinweis: läuft weich ein, zerfällt einmal und kommt zur Ruhe
-            var pulse = new GamePulse { ActTo = 1, PageTo = 1, Break = 0, DecoTo = 1 };
-            int steps = 0;
-            while (pulse.Step(0.033) && steps < 400) steps++;
-            Ok("Bewegung kommt zur Ruhe", steps < 100 && pulse.Act == 1 && pulse.Page == 1 && pulse.Break == 1 && pulse.Deco == 1, steps + " Bilder");
-            foreach (var g in GameStyles.All.Where(g => GameSkin.Of(g.Key)?.HintTime > 0))   // Welle, Dash, Ballon …: genau einmal, dann ist Schluss
-            {
-                var p = new GamePulse { ActTo = 1 };
-                p.Start(new GameLook(g, false));
-                bool runs = p.At == 0 && p.Busy;
-                double time = 0;
-                while (p.Step(0.033) && time < 20) time += 0.033;
-                Ok(g.Title + ": Effekt endet von selbst", runs && p.At == 99 && Math.Abs(time - GameSkin.Of(g.Key).HintTime) < 0.1, time.ToString("0.0") + " s");
-            }
-            var quick = new GamePulse { ActTo = 1 };
-            quick.Start(new GameLook(GameStyles.Find("ac"), false));
-            quick.Jump();
-            Ok("Weniger Bewegung: kein halber Effekt bleibt stehen", quick.At == 99 && !quick.Busy);
+            LayoutSettingsTest();
+            InkSwapTest();
+            CostumeDrawTest();
+            LayoutDrawTest();
         }
 
-        /// <summary>Farben einer Welt gelten nur, solange der Stil zeichnet.</summary>
-        static bool Swapped()
-        {
-            var look = new GameLook(GameStyles.Find("oot"), false, GameWorlds.Find("oot", "kokiri"));
-            Color inside = default, faint = default;
-            look.Tinted(() => { inside = ((Ink)"#6FA8FF").C; faint = ((Ink)"#6fa8ff80").C; });
-            Color to = (Color)ColorConverter.ConvertFromString("#9BE86A");
-            return inside == to && faint == Color.FromArgb(0x80, to.R, to.G, to.B) && ((Ink)"#6fa8ff").C == (Color)ColorConverter.ConvertFromString("#6fa8ff");
-        }
-
-        /// <summary>Welten der Stile: Tabelle, Wahl, täglicher Wechsel und Wechsel nach Wetter.</summary>
+        /// <summary>Welten der Layouts: Tabelle, Wahl, täglicher Wechsel und Wechsel nach Wetter.</summary>
         static void WorldTest()
         {
-            var with = GameStyles.All.Where(g => GameWorlds.Of(g.Key).Length > 0).ToList();
-            Same("Welten insgesamt", 51, with.Sum(g => GameWorlds.Of(g.Key).Length));
-            foreach (var g in with)
+            Same("Welten insgesamt", 16, GameStyles.All.Sum(g => GameWorlds.Of(g.Key).Length));
+            foreach (var g in GameStyles.All)
             {
                 var w = GameWorlds.Of(g.Key);
                 Same(g.Title + ": jede Welt gibt es einmal", w.Length, w.Select(o => o.Key).Distinct().Count());
-                Ok(g.Title + ": Farben der Welten lesbar", w.All(o => (o.A == null || ColorConverter.ConvertFromString(o.A) is Color) && (o.B == null || ColorConverter.ConvertFromString(o.B) is Color)));
-                Ok(g.Title + ": jede weitere Welt hat eine Zeichnung", w.Skip(1).All(o => GamePlaces.Of(g.Key, o.Key) != null));
                 Ok(g.Title + ": Hinweis zum Wetter", GameWorlds.Hint(g.Key) != "");
+                // Auswahl und Zeichnung führen eigene Tabellen: gleiche Welten, gleiche Namen, gleiche Farben
+                Same(g.Title + ": Welten der Zeichnung", string.Join(" ", w.Select(o => $"{o.Key}={o.Title},{o.A ?? g.A},{o.B ?? g.B}")), string.Join(" ", WeltFarben.Alle[g.Key].Select(o => $"{o.Key}={o.Name},{o.A},{o.B}")));
             }
-            // Einführung und Vorführung: Jeder gezeigte Stil und jede Welt muss es geben, die beiden Hauptspiele zuerst
+            Same("Die Zeichnung kennt keine weiteren Spiele", GameStyles.All.Length, WeltFarben.Alle.Count);
+
+            // Einführung und Vorführung: jedes Spiel, jede gezeigte Welt muss es geben
             Same("Einführung: Kapitel", 17, IntroActivity.Chapters.Length);
-            Ok("Einführung: Spiel-Stile vor den Katzen", IntroActivity.IndexOf("styles") == IntroActivity.IndexOf("cats") - 1);
-            Ok("Vorführung beginnt mit Twilight Princess und Breath of the Wild", IntroActivity.StyleHighlights.Select(o => o.Style).Distinct().SequenceEqual(new[] { "zwie", "wild" }));
-            foreach (var o in IntroActivity.StyleHighlights) Ok("Vorführung: " + IntroActivity.StyleName(o), GameStyles.Find(o.Style) != null && GameWorlds.Find(o.Style, o.World)?.Key == o.World);
-            Ok("Farbtausch: alte Farbe wird neu, Deckkraft bleibt", Swapped());
-            Ok("Stil ohne Welten", GameWorlds.Of("hk").Length == 0 && GameWorlds.Of(null).Length == 0 && GameWorlds.Pick("hk", "nether", "tag", DateTime.Now, null) == null);
+            Ok("Einführung: Zelda-Layouts vor den Katzen", IntroActivity.IndexOf("styles") == IntroActivity.IndexOf("cats") - 1);
+            Ok("Vorführung zeigt alle drei Spiele, jedes am Stück", IntroActivity.StyleHighlights.Select(o => o.Style).Distinct().Count() == 3
+                && IntroActivity.StyleHighlights.Zip(IntroActivity.StyleHighlights.Skip(1), (a, b) => a.Style != b.Style).Count(x => x) == 2);
+            Ok("Vorführung zeigt auch den Dark Mode", IntroActivity.StyleHighlights.Any(o => o.Dark));
+            foreach (var o in IntroActivity.StyleHighlights) Ok("Vorführung: " + IntroActivity.StyleName(o), GameStyles.Find(o.Style) != null && GameWorlds.Find(o.Style, o.World)?.Key == o.World && IntroActivity.StyleLook(o).World.Key == o.World);
+            Ok("Vorführung dauert 20 bis 24 Sekunden", IntroActivity.StyleSeconds >= 20 && IntroActivity.StyleSeconds <= 24, IntroActivity.StyleSeconds);
+            Ok("Einführung zählt Welten und Kostüme richtig", IntroActivity.Chapters[IntroActivity.IndexOf("styles")].Points is { Length: 4 } p && p[1].StartsWith("16 ") && p[3].StartsWith("30 ") && p[3].Contains(" 23 "));
 
             string At(string style, string wish, string change, DateTime day, params string[] moods) => GameWorlds.Pick(style, wish, change, day, moods)?.Key;
             var one = new DateTime(2026, 12, 23, 9, 0, 0);
-            Same("Ohne Wahl gilt die erste Welt", "plains", At("mc", null, null, one, "snow"));
-            Same("Fest: die ausgesuchte bleibt, egal wie das Wetter ist", "nether", At("mc", "nether", "fest", one, "snow"));
-            Same("Unbekannte Welt fällt auf die erste zurück", "plains", At("mc", "gibt-es-nicht", "fest", one));
-            Same("Jeden Tag: morgens und abends dieselbe", At("mc", "", "tag", one), At("mc", "", "tag", one.AddHours(14)));
-            Same("Jeden Tag: nach neun Tagen war jede einmal dran", 9, Enumerable.Range(0, 9).Select(i => At("mc", "", "tag", one.AddDays(i))).Distinct().Count());
-            Ok("Jeden Tag geht auch bei falsch gestellter Uhr", At("mc", "", "tag", new DateTime(1999, 5, 5)) != null);
-            Same("Nach Wetter: Schnee", "snowy", At("mc", "nether", "wetter", one, "snow", "night"));
-            Same("Nach Wetter: passt nichts, bleibt die ausgesuchte", "nether", At("mc", "nether", "wetter", one, "quatsch"));
-            Same("Nach Wetter ohne Wetterdaten", "nether", GameWorlds.Pick("mc", "nether", "wetter", one, null)?.Key);
+            Ok("Unbekanntes Spiel hat keine Welten", GameWorlds.Of("mc").Length == 0 && GameWorlds.Of(null).Length == 0 && GameWorlds.Pick("mc", "nether", "tag", one, null) == null);
+            Same("Ohne Wahl gilt die erste Welt", "hyrule", At("wild", null, null, one, "snow"));
+            Same("Fest: die ausgesuchte bleibt, egal wie das Wetter ist", "eldin", At("wild", "eldin", "fest", one, "snow"));
+            Same("Unbekannte Welt fällt auf die erste zurück", "hyrule", At("wild", "gibt-es-nicht", "fest", one));
+            Same("Jeden Tag: morgens und abends dieselbe", At("wild", "", "tag", one), At("wild", "", "tag", one.AddHours(14)));
+            Same("Jeden Tag: nach sieben Tagen war jede einmal dran", 7, Enumerable.Range(0, 7).Select(i => At("wild", "", "tag", one.AddDays(i))).Distinct().Count());
+            Ok("Jeden Tag geht auch bei falsch gestellter Uhr", At("wild", "", "tag", new DateTime(1999, 5, 5)) != null);
+            Same("Nach Wetter: Schnee", "hebra", At("wild", "eldin", "wetter", one, "snow", "night"));
+            Same("Nach Wetter: passt nichts, bleibt die ausgesuchte", "eldin", At("wild", "eldin", "wetter", one, "quatsch"));
+            Same("Nach Wetter ohne Wetterdaten", "eldin", GameWorlds.Pick("wild", "eldin", "wetter", one, null)?.Key);
             Same("Wetter: Gewitter in der Nacht", "storm rain night cloud", string.Join(" ", GameWorlds.Moods(95, 18, false, 23)));
             Same("Wetter: Schneeschauer am Tag", "snow cloud", string.Join(" ", GameWorlds.Moods(85, -2, true, 11)));
             Same("Wetter: heiß und klar", "hot clear", string.Join(" ", GameWorlds.Moods(0, 31, true, 14)));
@@ -187,12 +92,178 @@ namespace DynamicIsland.Pruefung
             Same("Wetter: Winternacht", "night clear", string.Join(" ", GameWorlds.Moods(0, 4, false, 20)));
             Same("Wetter: früher Morgen ist kein Abend", "night clear", string.Join(" ", GameWorlds.Moods(0, 4, false, 6)));
             string Dark(string style, int hour) => GameWorlds.Pick(style, null, "wetter", one, GameWorlds.Moods(0, 4, false, hour))?.Key;
-            Same("Winterabend: Link’s Awakening zeigt Mabe Village", "mabe", Dark("la", 18));
-            Same("Winterabend: Skyward Sword zeigt Eldin Volcano", "eldin", Dark("ss", 18));
-            Same("Winterabend ohne Abendwelt: Minecraft zeigt schon The End", "end", Dark("mc", 18));
-            Same("Winternacht: Link’s Awakening zeigt Mysterious Forest", "forest", Dark("la", 22));
-            Same("Mehr Deko: nächste Bewegung rückt vor", one.AddMinutes(2), GameStyles.NextMove(one.AddMinutes(9), one, "viel"));
-            Same("Weniger Deko: nächste Bewegung bleibt", one.AddMinutes(1), GameStyles.NextMove(one.AddMinutes(1), one, "dezent"));
+            Same("Winterabend: Twilight Princess zeigt Twilight Realm", "realm", Dark("zwie", 18));
+            Same("Winterabend ohne Abendwelt: Breath of the Wild zeigt schon Eldin", "eldin", Dark("wild", 18));
+            Same("Winternacht: Tears of the Kingdom zeigt The Depths", "depths", Dark("himmel", 22));
+            Same("Mehr Bewegung: die nächste rückt vor", one.AddMinutes(2), GameStyles.NextMove(one.AddMinutes(9), one, "viel"));
+            Same("Weniger Bewegung: die nächste bleibt", one.AddMinutes(1), GameStyles.NextMove(one.AddMinutes(1), one, "dezent"));
+        }
+
+        /// <summary>Speichern und Laden: neue Werte, kaputte Werte, eine Datei aus Version 2.7 mit einem entfernten Stil.</summary>
+        static void LayoutSettingsTest()
+        {
+            string file = Path.Combine(dir, "einstellungen.json");
+            var s = new Settings();
+            Ok("Anfangs ist das Layout aus", s.GameStyle == "" && !s.GameDark && s.GameDeco == "dezent" && s.LayoutMap == "tag" && s.LayoutAnims.Count == 0);
+            Ok("Anfangs ist keine Welt gewählt und nichts wechselt", s.GameWorld.Count == 0 && s.GameChange.Count == 0);
+            s.GameStyle = "zwie"; s.GameDark = true; s.GameWorld["zwie"] = "snowpeak"; s.GameWorld["wild"] = "zora"; s.GameChange["wild"] = "wetter"; s.LayoutMap = "akku";
+            s.LayoutAnims["hinweis"] = new LayoutAnim { Kind = "wellen", A = "#FF2D95", Speed = 1.5, Amount = 0.5 };
+            s.Cats.Clear(); s.Cats.Add(new CatConfig { Costume = "wolf", CostumeDark = true });
+            s.Save();
+            var r = Settings.Load();
+            Ok("Layout und Kostüm kommen zurück", r.GameStyle == "zwie" && r.GameDark && r.Cats.Count == 1 && r.Cats[0].Costume == "wolf" && r.Cats[0].CostumeDark);
+            Ok("Welt und Wechsel kommen je Spiel zurück", r.GameWorld.Count == 2 && r.GameWorld["zwie"] == "snowpeak" && r.GameWorld["wild"] == "zora" && r.GameChange.Count == 1 && r.GameChange["wild"] == "wetter");
+            Same("Karte und Animation kommen zurück", "akku hinweis=wellen,#FF2D95,,1.5,0.5", r.LayoutMap + " " + string.Join(" ", r.LayoutAnims.Select(x => x.Key + "=" + x.Value)));
+
+            // von Hand verändert oder aus einer anderen Version: kaputte Werte werden zu den üblichen
+            var j = JsonNode.Parse(File.ReadAllText(file)).AsObject();
+            j["LayoutMap"] = null;
+            j["LayoutAnims"] = JsonNode.Parse("{\"hinweis\":{\"Kind\":null,\"A\":null,\"B\":null,\"Speed\":0,\"Amount\":99},\"auf\":null,\"teilchen\":{\"Kind\":\"schnee\",\"Speed\":0.5,\"Amount\":2}}");
+            File.WriteAllText(file, j.ToJsonString());
+            r = Settings.Load();
+            Same("Kaputte Animationen werden beim Laden geheilt", "hinweis=spiel,,,1,1 teilchen=schnee,,,0.5,2", string.Join(" ", r.LayoutAnims.OrderBy(x => x.Key).Select(x => x.Key + "=" + x.Value)));
+            Same("Fehlt die Karte, zeigt sie „Mein Tag“", "tag", r.LayoutMap);
+            j["LayoutAnims"] = null;
+            File.WriteAllText(file, j.ToJsonString());
+            Ok("Ganz ohne Animationen geht es auch", Settings.Load().LayoutAnims?.Count == 0);
+
+            // Version 2.7 mit einem Stil, den es nicht mehr gibt
+            j["GameStyle"] = "mc"; j["GameHearts"] = true; j["GameScene"] = false; j["GameFont"] = true; j["GameSigns"] = false;
+            j["GameWorld"] = JsonNode.Parse("{\"mc\":\"nether\",\"wild\":\"zora\"}"); j["GameChange"] = JsonNode.Parse("{\"mc\":\"wetter\"}"); j["GameInk"] = JsonNode.Parse("{\"mc\":\"#112233 -\"}");
+            j["RingLook"] = JsonNode.Parse("{\"Mode\":\"game\",\"Style\":\"mc\",\"World\":\"nether\"}");
+            j["Cats"] = JsonNode.Parse("[{\"Name\":\"Mimi\",\"Breed\":\"black\",\"Costume\":\"miner\",\"CostumeDark\":true}]");
+            j.Remove("LayoutMap"); j.Remove("LayoutAnims");
+            File.WriteAllText(file, j.ToJsonString());
+            r = Settings.Load();
+            Ok("Alter Stil: das Layout ist aus", r.GameStyle == "mc" && GameStyles.Find(r.GameStyle) == null && GameWorlds.Pick(r.GameStyle, "nether", "wetter", DateTime.Now, new[] { "snow" }) == null);
+            Ok("Alter Stil: die Katze behält ihr Kostüm", r.Cats.Count == 1 && r.Cats[0].Costume == "miner" && r.Cats[0].CostumeDark && GameStyles.CostumeName(r.Cats[0].Costume) == "Miner");
+            Ok("Alter Stil: der Rest bleibt, Neues bekommt Standardwerte", r.GameWorld["wild"] == "zora" && r.LayoutMap == "tag" && r.LayoutAnims.Count == 0);
+            Same("Alter Stil: Kreise machen mit der Island mit", "isle", RingStyles.ModeOf(RingStyles.For(r, "timer")));
+
+            // Sicherung: Karte und Animationen gehören dazu und kommen heil zurück
+            Ok("Sicherung kennt Karte und Animationen", new[] { "LayoutMap", "LayoutAnims" }.All(n => Backup.Groups.Any(g => g.Key == "look" && g.Names.Contains(n)) && !Backup.Never.Contains(n)));
+            s.LayoutAnims["auf"] = new LayoutAnim { Kind = "kreis", Speed = -3 };
+            var f = Backup.Read(Backup.Export(s, false, "1.0.0", new DateTime(2026, 12, 24)), out _);
+            var target = new Settings();
+            Backup.Apply(f, target, new[] { "look" }, dir);
+            Same("Sicherung bringt Karte und Animationen zurück", "akku auf=kreis,,,1,1 hinweis=wellen,#FF2D95,,1.5,0.5", target.LayoutMap + " " + string.Join(" ", target.LayoutAnims.OrderBy(x => x.Key).Select(x => x.Key + "=" + x.Value)));
+            new Settings().Save();
+
+            // Was sich einstellen lässt, muss die Zeichnung kennen
+            Ok("Karte: „Mein Tag“ steht zuerst", Wahl.Karten[0].Key == new Settings().LayoutMap && Wahl.Karten.Select(k => k.Key).Distinct().Count() == Wahl.Karten.Length);
+            Ok("Animationen: die vom Spiel steht zuerst", Wahl.Arten.Count == 3 && Wahl.Arten.Values.All(a => a[0].Key == new LayoutAnim().Kind && a.Select(x => x.Key).Distinct().Count() == a.Length));
+        }
+
+        /// <summary>Eigene Leuchtfarben: Nur was im Ton der alten Farbe leuchtet, bekommt den neuen.</summary>
+        static void InkSwapTest()
+        {
+            Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+            double Tone(Color c) => Farbtausch.Hsv(c).H;
+            double Far(double a, double b) { double d = Math.Abs(a - b) % 360; return Math.Min(d, 360 - d); }
+            Ok("Farbtausch: ohne neue Farbe gibt es nichts zu tun", Farbtausch.Aus(("#5AD8FF", null), ("#FF9A3C", "")) == null);
+            var swap = Farbtausch.Aus(("#5AD8FF", "#FF2D95"), ("#FF9A3C", null));
+            Same("Farbtausch: die alte Farbe wird genau die neue", C("#FF2D95"), swap(C("#5AD8FF")));
+            foreach (var hex in new[] { "#000000", "#0A0C0E", "#808080", "#C3C8CD", "#FFFFFF" }) Same("Farbtausch: Grau, Schwarz und Weiß bleiben: " + hex, C(hex), swap(C(hex)));
+            var deep = swap(C("#1E6F88"));
+            Ok("Farbtausch: ein dunkler Ton der alten bekommt den neuen Ton und bleibt dunkel", Far(Tone(deep), Tone(C("#FF2D95"))) < 8 && Farbtausch.Hsv(deep).V < 0.7, deep);
+            Same("Farbtausch: Deckkraft bleibt", (byte)0x55, swap(Color.FromArgb(0x55, 0x5A, 0xD8, 0xFF)).A);
+            Same("Farbtausch: die zweite Farbe ohne neue bleibt", C("#FF9A3C"), swap(C("#FF9A3C")));
+            Same("Farbtausch: ein fremder Ton bleibt", C("#C23BFF"), swap(C("#C23BFF")));
+            var both = Farbtausch.Aus(("#5AD8FF", "#FF9A3C"), ("#FF9A3C", "#5AD8FF"));
+            Ok("Farbtausch: beide Farben tauschen die Plätze", both(C("#5AD8FF")) == C("#FF9A3C") && both(C("#FF9A3C")) == C("#5AD8FF"));
+
+            var zwie = GameStyles.Find("zwie"); var snow = GameWorlds.Find("zwie", "snowpeak");
+            var dark = new GameLook(zwie, true, snow, "#FF2D95", "#7A5CFF"); var bright = new GameLook(zwie, false, snow, "#FF2D95", "#7A5CFF");
+            Ok("Eigene Farben gelten im Dark Mode", dark.A == C("#FF2D95") && dark.B == C("#7A5CFF") && dark.InkA == "#FF2D95" && dark.InkB == "#7A5CFF");
+            Ok("… farbig gelten die der Welt", bright.A == C(snow.A) && bright.B == C(snow.B) && bright.InkA == null && bright.InkB == null);
+            Ok("Die Farbe der Welt noch einmal ausgesucht = keine eigene", new GameLook(zwie, true, snow, snow.A).InkA == null);
+        }
+
+        /// <summary>Jedes Kostüm hat eine Zeichnung, farbig und im Dark Mode.</summary>
+        static void CostumeDrawTest()
+        {
+            string empty = "";
+            var bad = OnUi(() =>
+            {
+                foreach (var g in GameStyles.Wardrobe)
+                    foreach (var c in g.Costumes)
+                        foreach (var dark in new[] { false, true })
+                        {
+                            int n = 0;
+                            foreach (var part in new[] { "back", "mid", "front" }) { var into = new Canvas(); CatCostumes.Draw(c.Key, part, into, dark ? g : null); n += into.Children.Count; }
+                            if (n < 3) empty += c.Key + " ";
+                        }
+            });
+            Ok("Alle Kostüme lassen sich zeichnen", bad == null, bad?.Message);
+            Same("Kein Kostüm ist leer", "", empty);
+        }
+
+        /// <summary>
+        /// Jedes Spiel in jeder Welt, farbig und im Dark Mode: durch alle Zustände schicken und dabei zeichnen, auch ohne Wetter, Akku, Musik und Termine.
+        /// Die Seiten verteilen sich auf die Welten, damit es schnell bleibt: Jede kommt je Spiel farbig, im Dark Mode und mit leeren Daten dran.
+        /// </summary>
+        static void LayoutDrawTest()
+        {
+            string[] small = { "ruhe", "maus", "hinweis", "warten", "musik", "laden", "start", "wetter" };
+            var faults = new List<string>(); var seen = new HashSet<string>(); int steps = 0; string restless = "";
+            var clock = Stopwatch.StartNew();
+            Spiel New(string key) => key switch { "wild" => new Botw(), "himmel" => new Totk(), _ => new Tp() };
+            Daten Bare() => new Daten { Wetter = null, HatAkku = false, Musik = null, Nachricht = new HinweisDaten(), Warten = new HinweisDaten(), Laden = new HinweisDaten() };
+
+            void Tour(string key, string world, bool dark, bool bare, IEnumerable<string> states)
+            {
+                string place = $"{key}/{world}{(dark ? "/dunkel" : "")}{(bare ? "/leer" : "")}", now = "bauen";
+                void Fault(Exception ex)
+                {
+                    // Meldung mit der Zeile in der Zeichnung: So lässt sich der Fehler gleich finden
+                    var at = ex.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains(".cs:"))?.Trim() ?? "";
+                    faults.Add($"{place} {now}: {ex.GetType().Name} {ex.Message} {at.Substring(at.LastIndexOfAny(new[] { '\\', '/' }) + 1)}");
+                }
+                Insel isl;
+                try { isl = new Insel(New(key), bare ? Bare() : Daten.Beispiel(), new Wahl { Welt = world }, dark); } catch (Exception ex) { Fault(ex); return; }
+                foreach (var z in states)
+                {
+                    now = z;
+                    try
+                    {
+                        isl.Gehe(z, false, z.StartsWith("s:") ? Beispiele.Seite(z.Substring(2)) : null);
+                        foreach (var dt in new[] { 0.05, 0.05, 0.4, 1.6 }) { isl.Schritt(dt); isl.Bild(); steps++; }
+                        if (!bare) seen.Add(key + (dark ? "/dunkel " : " ") + z);
+                    }
+                    catch (Exception ex) { Fault(ex); }
+                }
+                // Wieder zusammengeklappt muss alles stehen bleiben: Sonst rechnet die Island ewig weiter
+                if (world != GameWorlds.Of(key)[0].Key) return;
+                for (int i = 0; i < 400 && isl.Laeuft; i++) { isl.Schritt(0.05); isl.Bild(); steps++; }
+                if (isl.Laeuft) restless += place + " ";
+            }
+
+            var pages = Beispiele.Keys.Select(k => "s:" + k).ToArray();
+            var bad = OnUi(() =>
+            {
+                foreach (var g in GameStyles.All)
+                {
+                    var worlds = GameWorlds.Of(g.Key);
+                    foreach (var dark in new[] { false, true })
+                        for (int i = 0; i < worlds.Length; i++) Tour(g.Key, worlds[i].Key, dark, false, small.Concat(pages.Where((_, n) => n % worlds.Length == i)).Append("ruhe"));
+                    Tour(g.Key, worlds[0].Key, false, true, small.Concat(pages).Append("s:gibt-es-nicht").Append("ruhe"));
+                }
+            });
+            Ok("Zeichnungen laufen ohne Absturz", bad == null, bad?.Message);
+            foreach (var f in faults.Take(40)) Ok("Zeichnen: " + f, false);
+            Same("Alle Zustände und Seiten lassen sich zeichnen", GameStyles.All.Length * 2 * (small.Length + pages.Length), seen.Count);
+            Same("Danach kommt jedes Layout zur Ruhe", "", restless);
+            Ok("… und das dauert nicht zu lange", clock.Elapsed.TotalSeconds < 45, $"{clock.Elapsed.TotalSeconds:0.0} s, {steps} Bilder");
+        }
+
+        /// <summary>Auf einem eigenen Oberflächen-Faden laufen lassen; liefert den Fehler oder null.</summary>
+        static Exception OnUi(Action act)
+        {
+            Exception bad = null;
+            var t = new Thread(() => { try { act(); Zelda.Kn.Fertig(); /* nichts Halbgemaltes für den nächsten Faden übrig lassen */ } catch (Exception ex) { bad = ex; } });
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start(); t.Join();
+            return bad;
         }
     }
 }

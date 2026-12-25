@@ -12,7 +12,7 @@ namespace DynamicIsland
     /// Seite für normale Bluetooth-Kopfhörer (wenn keine AirPods verbunden sind):
     /// Akku, Ton hierher holen, Lautstärke und Wiedergabe.
     /// </summary>
-    public sealed class HeadphonesActivity : Activity
+    public sealed partial class HeadphonesActivity : Activity
     {
         const string Glyph = "";
         readonly IslandWindow host;

@@ -16,8 +16,11 @@ namespace DynamicIsland
     // =====================================================================
     //  Musik & Podcasts
     // =====================================================================
-    public sealed class MediaActivity : Activity
+    public sealed partial class MediaActivity : Activity
     {
+        /// <summary>Musik startet im kleinen Kreis; auf die Island kommt sie erst, wenn du ihn antippst (Settings.StartsInRing).</summary>
+        public override bool PreferBubble => true;
+
         readonly MediaService m;
         readonly AudioService audio;
         Image cArt, eArt;
@@ -284,7 +287,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
     // =====================================================================
     //  Timer (auch für Pomodoro)
     // =====================================================================
-    public sealed class TimerActivity : Activity
+    public sealed partial class TimerActivity : Activity
     {
         public readonly string Label;
         public readonly Color Color;
@@ -296,6 +299,8 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         DateTime end;
         TimeSpan pausedRemaining;
         bool paused;
+        /// <summary>Angehalten: Es gibt gerade keine Endzeit.</summary>
+        public bool Paused => paused;
         TextBlock cTime, eTime, eSub, ePlay, mText;
         Bar eBar;
 
@@ -310,6 +315,9 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             Id = "timer-" + Guid.NewGuid().ToString("N").Substring(0, 8);
         }
 
+        /// <summary>Beispiel: Der Timer läuft schon, „done“ (0 bis 1) ist rum.</summary>
+        public TimerActivity Started(double done) { end = DateTime.Now + total * (1 - done); return this; }
+
         public TimeSpan Remaining
         {
             get
@@ -319,11 +327,14 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             }
         }
 
+        /// <summary>So viel ist schon rum: 0 = gerade gestartet, 1 = abgelaufen.</summary>
+        public double Fraction => total.TotalSeconds > 0 ? 1 - Math.Max(0, Math.Min(1, Remaining.TotalSeconds / total.TotalSeconds)) : 0;
+
         TextBlock Icon(double size) => Emoji != null
             ? Ui.Glyph(Emoji, size, Ui.Br(Color), Ui.EmojiFont)
             : Ui.Glyph("", size, Ui.Br(Color));
 
-        // Wie der iPhone-Timer: Ring, der sich leert, große ruhige Ziffern
+        // Ring, der sich mit der abgelaufenen Zeit füllt (wie beim Countdown), große ruhige Ziffern
         TimerRing cRing, mRing, eRing;
         TextBlock eEnd;
 
@@ -366,7 +377,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         {
             if (Ui.Pro) return BuildCompactPro();
             cFill = null;
-            cRing = new TimerRing(20, 2.6, Color, true) { VerticalAlignment = VerticalAlignment.Center };
+            cRing = new TimerRing(20, 2.6, Color) { VerticalAlignment = VerticalAlignment.Center };
             cTime = Digits(15, Ui.Br(Color));
             var label = Ui.Text(Label, 12.5, Ui.Dim, false, true);
             label.Margin = new Thickness(8, 0, 0, 0);
@@ -378,7 +389,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
 
         public override FrameworkElement BuildMinimal()
         {
-            mRing = new TimerRing(28, 2.6, Color, true);
+            mRing = new TimerRing(28, 2.6, Color);
             mText = Digits(10, Ui.Br(Color));
             mText.HorizontalAlignment = HorizontalAlignment.Center;
             mText.VerticalAlignment = VerticalAlignment.Center;
@@ -390,7 +401,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         public override FrameworkElement BuildExpanded()
         {
             // links: großer Ring mit der Restzeit, rechts: Name, Endzeit, Knöpfe
-            eRing = new TimerRing(132, 7, Color, true) { VerticalAlignment = VerticalAlignment.Center };
+            eRing = new TimerRing(132, 7, Color) { VerticalAlignment = VerticalAlignment.Center };
             eTime = Digits(30, Ui.White);
             eTime.HorizontalAlignment = HorizontalAlignment.Center;
             eTime.VerticalAlignment = VerticalAlignment.Center;
@@ -446,15 +457,15 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         {
             var r = Remaining;
             var txt = Ui.Fmt(r + TimeSpan.FromMilliseconds(999));
-            double left = total.TotalSeconds > 0 ? Math.Max(0, Math.Min(1, r.TotalSeconds / total.TotalSeconds)) : 0;
+            double done = Fraction;
             if (cTime != null) cTime.Text = txt;
             if (eTime != null) eTime.Text = txt;
-            cRing?.Set(left, paused); mRing?.Set(left, paused); eRing?.Set(left, paused);
+            cRing?.Set(done, paused); mRing?.Set(done, paused); eRing?.Set(done, paused);
             if (eEnd != null) eEnd.Text = paused ? "Pausiert" : "Endet um " + (DateTime.Now + r).ToString("HH:mm") + " Uhr";
             if (eSub != null) eSub.Text = "von " + Ui.Fmt(total);
             if (ePlay != null) ePlay.Text = paused ? "" : "";
-            if (eBar != null) eBar.Value = 1 - left;
-            if (cFill != null) cFill.ScaleX = 1 - left;   // Pro: Balken füllt sich mit der abgelaufenen Zeit
+            if (eBar != null) eBar.Value = done;
+            if (cFill != null) cFill.ScaleX = done;   // Pro: Balken füllt sich mit der abgelaufenen Zeit
             if (mText != null) mText.Text = r.TotalMinutes >= 1 ? $"{(int)Math.Ceiling(r.TotalMinutes)}m" : $"{(int)Math.Ceiling(r.TotalSeconds)}s";
         }
 
@@ -480,34 +491,38 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         }
     }
 
-    /// <summary>Ring, der sich leert (Restzeit). Pausiert: blasser.</summary>
+    /// <summary>Ring mit Anteil 0 bis 1, von oben im Uhrzeigersinn. Timer und Countdown füllen ihn, der Fokus leert ihn. Pausiert: blasser.</summary>
     public sealed class TimerRing : Grid
     {
         readonly double size, thick;
         readonly System.Windows.Shapes.Path arc;
         readonly System.Windows.Shapes.Ellipse track;
         readonly Color color;
-        readonly GameGauge gauge;   // Aussehen im Spiel-Stil
         double shown = -1;
         bool shownPaused;
 
-        /// <param name="drains">Läuft ab (Timer): In „Breath of the Wild“ wird das Ausdauerrad kurz vor Schluss rot.</param>
-        public TimerRing(double size, double thickness, Color color, bool drains = false)
+        public TimerRing(double size, double thickness, Color color)
         {
             this.size = size; thick = thickness; this.color = color;
             Width = size; Height = size;
             track = new System.Windows.Shapes.Ellipse { Stroke = Ui.Br(color, 50), StrokeThickness = thickness };
             arc = new System.Windows.Shapes.Path { Stroke = Ui.Br(color), StrokeThickness = thickness, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
-            if (GameLook.Now != null) { Children.Add(gauge = new GameGauge(size, thickness, drains)); return; }
             Children.Add(track);
             Children.Add(arc);
+        }
+
+        /// <summary>Leuchtend: Verlauf bis zur zweiten Farbe und ein weicher Schein.</summary>
+        public TimerRing Shine(Color to)
+        {
+            arc.Stroke = Schemes.Gradient(new[] { color, to }, 0, 255, 45);
+            arc.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = to, BlurRadius = size / 7, ShadowDepth = 0, Opacity = .75 };
+            return this;
         }
 
         public void Set(double fraction, bool paused)
         {
             if (Math.Abs(fraction - shown) < 0.0015 && paused == shownPaused) return;
             shown = fraction; shownPaused = paused;
-            if (gauge != null) { gauge.Set(fraction, paused); return; }
             arc.Opacity = paused ? 0.45 : 1;
             double r = (size - thick) / 2, c = size / 2;
             if (fraction >= 0.999) { arc.Data = new EllipseGeometry(new Point(c, c), r, r); return; }
@@ -524,7 +539,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
     // =====================================================================
     //  Stoppuhr
     // =====================================================================
-    public sealed class StopwatchActivity : Activity
+    public sealed partial class StopwatchActivity : Activity
     {
         readonly Stopwatch sw = Stopwatch.StartNew();
         readonly List<TimeSpan> laps = new List<TimeSpan>();
@@ -535,6 +550,11 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             Id = "stopwatch";
             Priority = 39;
         }
+
+        void Runde() { if (sw.IsRunning) laps.Add(sw.Elapsed); }
+        void StartStopp() { if (sw.IsRunning) sw.Stop(); else sw.Start(); }
+        void AufNull() { sw.Reset(); laps.Clear(); }
+        void Schliesse() { Finished = true; Host?.Relayout(); }
 
         static string F(TimeSpan t) => t.TotalHours >= 1
             ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}"
@@ -569,11 +589,11 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             top.Children.Add(left); top.Children.Add(eTime);
             root.Children.Add(top);
 
-            var lap = Ui.RoundButton("", 16, () => { if (sw.IsRunning) laps.Add(sw.Elapsed); }, 46, Ui.Faint);
-            var play = Ui.RoundButton("", 19, () => { if (sw.IsRunning) sw.Stop(); else sw.Start(); }, 46, Ui.Br(Ui.Orange, 70));
+            var lap = Ui.RoundButton("", 16, Runde, 46, Ui.Faint);
+            var play = Ui.RoundButton("", 19, StartStopp, 46, Ui.Br(Ui.Orange, 70));
             ePlay = (TextBlock)play.Child;
-            var reset = Ui.RoundButton("", 16, () => { sw.Reset(); laps.Clear(); }, 46, Ui.Faint);
-            var close = Ui.RoundButton("", 15, () => { Finished = true; Host?.Relayout(); }, 46, Ui.Faint);
+            var reset = Ui.RoundButton("", 16, AufNull, 46, Ui.Faint);
+            var close = Ui.RoundButton("", 15, Schliesse, 46, Ui.Faint);
             var btns = Ui.HStack(14, lap, play, reset, close);
             btns.HorizontalAlignment = HorizontalAlignment.Center;
             btns.Margin = new Thickness(0, 16, 0, 0);
@@ -608,7 +628,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
     // =====================================================================
     //  Sprachmemo (nimmt wirklich auf, speichert als WAV in Dokumente\Sprachmemos)
     // =====================================================================
-    public sealed class VoiceMemoActivity : Activity
+    public sealed partial class VoiceMemoActivity : Activity
     {
         const string Alias = "dimemo";
         readonly AudioService audio;
@@ -736,10 +756,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
         }
 
         // Steht auch in der Leerlauf-Pille: Uhrzeit links, Wetter (oder Akku/Datum) rechts
-        public override double CompactWidth => (host.SeasonGreeting is string g ? Math.Max(200, 84 + g.Length * 7.4) : 200) + (HeartsOn ? host.SeasonGreeting == null ? 34 : 72 : 0);
-        /// <summary>Spiel-Stil: der Akku als Herzen neben der Uhrzeit.</summary>
-        bool HeartsOn => GameLook.Hearts && GameLook.Now != null && host.HasBattery && host.BatteryPct >= 0;
-        HeartsView hearts;
+        public override double CompactWidth => host.SeasonGreeting is string g ? Math.Max(200, 84 + g.Length * 7.4) : 200;
 
         Border wIcon;
         string wKey;
@@ -752,8 +769,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             wKey = null;
             wIcon.Margin = new Thickness(0, 0, 5, 0);
             wIcon.VerticalAlignment = VerticalAlignment.Center;
-            hearts = HeartsOn ? new HeartsView { Margin = new Thickness(12, 0, 0, 0) } : null;
-            var g = Ui.Row3(hearts == null ? time : Ui.HStack(0, time, hearts), null, Ui.HStack(0, wIcon, right), new Thickness(16, 0, 16, 0));
+            var g = Ui.Row3(time, null, Ui.HStack(0, wIcon, right), new Thickness(16, 0, 16, 0));
             Update();
             return g;
         }
@@ -764,7 +780,6 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             var now = DateTime.Now;
             var st = host.Settings;
             time.Text = ClockFormat.Time(st, now);
-            hearts?.Set(host.BatteryPct, host.OnAc);
             var w = host.Weather;
             if (host.SeasonGreeting is string hello)   // „Frohe Weihnachten“ (Jahreszeiten.cs)
             {
@@ -782,8 +797,7 @@ Grid.SetColumn(mute, 0); Grid.SetColumn(eVol, 1); Grid.SetColumn(eVolT, 2);
             else
             {
                 wIcon.Visibility = Visibility.Collapsed;
-                right.Text = hearts != null ? (st.ClockDate == "off" ? "" : now.ToString("d. MMM", Ui.De))   // die Herzen zeigen den Akku schon, daneben passt nur ein kurzes Datum
-                    : st.ClockBattery && host.HasBattery && host.BatteryPct >= 0
+                right.Text = st.ClockBattery && host.HasBattery && host.BatteryPct >= 0
                     ? $"{host.BatteryPct} %{(host.OnAc ? " ⚡" : "")}"
                     : ClockFormat.Date(st, now);
             }

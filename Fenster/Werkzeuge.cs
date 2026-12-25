@@ -576,7 +576,7 @@ namespace DynamicIsland
             if (activities.Contains(a)) { if (!a.Typing) Rebuild(a); }
             else Add(a);
             Expand(a);
-            if (focus) Dispatcher.BeginInvoke(new Action(a.FocusInput), DispatcherPriority.Loaded);
+            if (focus) FocusPage(a.FocusInput);
         }
     }
 }

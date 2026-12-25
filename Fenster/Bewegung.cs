@@ -148,23 +148,30 @@ namespace DynamicIsland
             public ScaleTransform Fx;
             /// <summary>Zielgröße: beim Hinweis wächst die Form gerade erst.</summary>
             public Func<Size> Size;
+            /// <summary>Rand der Form, wenn er vom runden Rechteck abweicht (Zelda-Layouts); null = rund.</summary>
+            public Func<double, double, Wegtafel> Outline;
             public bool Ring;
+            /// <summary>Zelda-Layout eines Kreises (null = keins); die Island fragt ihr eigenes.</summary>
+            public Func<GameLook> Look;
             public DateTime Until;             // bis wann ein Tropfen/Hüpfen läuft (ein weiteres Hüpfen wartet darauf)
             public DispatcherTimer Wait;
             public readonly List<UIElement> Lights = new List<UIElement>();
 
             public Transform Move => Ring ? Transform.Identity : Shape.RenderTransform;
-            public bool Lit { get { foreach (var l in Lights) if (Layer.Children.Contains(l)) return true; return false; } }
+            public bool Lit { get { foreach (var l in Lights) if (VisualTreeHelper.GetParent(l) != null) return true; return false; } }
+            /// <summary>Läuft ein Licht in der Zeichnung des Layouts, blendet das hier es aus.</summary>
+            public Action Hush;
 
             /// <summary>Laufende Lichter kurz ausblenden (zwei Lichter, die sich kreuzen, sehen unruhig aus).</summary>
             public void Dim(int ms = 180)
             {
+                Hush?.Invoke(); Hush = null;
                 foreach (var l in Lights)
                 {
-                    if (!Layer.Children.Contains(l)) continue;
+                    if (!(VisualTreeHelper.GetParent(l) is Panel at)) continue;   // manche Lichter liegen hinter der Form, also nicht in Layer
                     var gone = l;
                     var f = new DoubleAnimation(0, TimeSpan.FromMilliseconds(ms));
-                    f.Completed += (s, e) => Layer.Children.Remove(gone);
+                    f.Completed += (s, e) => at.Children.Remove(gone);
                     gone.BeginAnimation(OpacityProperty, f);
                 }
                 Lights.Clear();

@@ -11,7 +11,7 @@ namespace DynamicIsland
     /// Tempo +/−, Pause (Antippen oder Leertaste nach einem Klick), Kürzel startet/hält an.
     /// „Folgt der Stimme“: läuft nur, solange ins Mikrofon gesprochen wird. Bleibt über Vollbild sichtbar.
     /// </summary>
-    public sealed class PrompterActivity : Activity
+    public sealed partial class PrompterActivity : Activity
     {
         public const string Glyph = "";   // Lesen
         public static readonly Color Tint = Color.FromRgb(255, 214, 10);
@@ -48,6 +48,7 @@ namespace DynamicIsland
 
         public override FrameworkElement BuildExpanded()
         {
+            lAn = false;   // im Zelda-Layout läuft der Text zeilenweise (Layout/Teleprompter.cs)
             var root = new Grid { Margin = new Thickness(26, 8, 26, 10) };
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -140,16 +141,18 @@ namespace DynamicIsland
         {
             Running = !Running;
             last = DateTime.Now;
-            if (Running && scroll != null && offset >= scroll.ScrollableHeight - 1) offset = 0;   // am Ende: von vorn
+            if (Running && lAn) LayoutVorn();
+            else if (Running && scroll != null && offset >= scroll.ScrollableHeight - 1) offset = 0;   // am Ende: von vorn
             if (Running && host.Settings.PrompterVoice) StartVoice();
             if (!Running) StopVoice();
             if (playGlyph != null) playGlyph.Text = Running ? "" : "";
             UpdateInfo();
         }
 
-        void SetSpeed(double d)
+        void SetSpeed(double d) => SpeedTo(Speed + d);
+        void SpeedTo(double v)
         {
-            host.Settings.PrompterSpeed = Math.Round(Math.Clamp(Speed + d, 0.3, 4), 1);
+            host.Settings.PrompterSpeed = Math.Round(Math.Clamp(v, 0.3, 4), 1);
             host.Settings.Save();
             UpdateInfo();
         }
@@ -193,7 +196,7 @@ namespace DynamicIsland
             var now = DateTime.Now;
             double dt = Math.Min(0.25, (now - last).TotalSeconds);
             last = now;
-            if (!Running || scroll == null) return;
+            if (!Running || scroll == null && !lAn) return;
             host.KeepVisible();
 
             bool go = true;
@@ -204,6 +207,7 @@ namespace DynamicIsland
                 go = now < voiceUntil;
             }
             if (!go) return;
+            if (lAn) { LayoutTakt(dt); return; }
             // Grundtempo: etwa eine Zeile alle 1,6 s bei 1,0×
             double lineH = text?.LineHeight ?? 24;
             offset += dt * Speed * lineH / 1.6;

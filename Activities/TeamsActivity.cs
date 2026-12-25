@@ -12,7 +12,7 @@ namespace DynamicIsland
     /// Laufende Teams-Besprechung im Teams-Look: lila Akzent, dunkle Knöpfe mit Beschriftung wie die Teams-Leiste,
     /// rote „Verlassen“-Kapsel. Erscheint nur, wenn die Island mit Teams gekoppelt ist und man in einer Besprechung ist.
     /// </summary>
-    public sealed class TeamsActivity : Activity
+    public sealed partial class TeamsActivity : Activity
     {
         static readonly SolidColorBrush Purple = Ui.Br(Logos.TeamsPurple);
         static readonly SolidColorBrush Lavender = Ui.Br(Color.FromRgb(0x7F, 0x85, 0xF5));

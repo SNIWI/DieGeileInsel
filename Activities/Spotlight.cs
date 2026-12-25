@@ -52,7 +52,7 @@ namespace DynamicIsland
         public override bool CanExpand => false;
         static string D => AlertLook.D;
         public override double CompactHeight => AlertLook.SpotHeight;
-        public override double CompactWidth => BaseWidth * (GameLook.Type && GameLook.Now?.Is is "mc" or "fallout" ? 1.08 : 1) + ReserveRight;   // Schreibmaschinenschrift läuft breiter
+        public override double CompactWidth => BaseWidth + ReserveRight;
         double BaseWidth
         {
             get

@@ -11,7 +11,7 @@ namespace DynamicIsland
     /// Seite „System“: sechs Kacheln mit Wert und kleinem Verlauf (90 s) – CPU, Arbeitsspeicher, GPU,
     /// Datenträger, Netzwerk und Laufzeit. Ohne Adminrechte, keine Temperaturen.
     /// </summary>
-    public sealed class SystemActivity : Activity
+    public sealed partial class SystemActivity : Activity
     {
         public const string Glyph = "";   // Diagramm
         public static readonly Color Tint = Ui.Teal;

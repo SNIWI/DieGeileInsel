@@ -18,7 +18,7 @@ namespace DynamicIsland
         public static RingLook For(Settings s, string kind) =>
             kind != null && s.RingLooks != null && s.RingLooks.TryGetValue(kind, out var own) && own != null ? own : s.RingLook ?? plain;
 
-        /// <summary>Was wirklich gilt: Ein Spiel-Stil, den es nicht gibt, zählt wie „Wie die Island“.</summary>
+        /// <summary>Was wirklich gilt: Ein Layout, das es nicht (mehr) gibt, zählt wie „Wie die Island“.</summary>
         public static string ModeOf(RingLook l) => l.Mode == Normal ? Normal : l.Mode == Game && GameStyles.Find(l.Style) != null ? Game : Isle;
 
         /// <summary>Beim ersten „Eigener Stil“: der Stil der Island, sonst der erste.</summary>

@@ -82,7 +82,7 @@ namespace DynamicIsland
                 }
                 if (max > 1)
                 {
-                    ringMore.SetItems(rings.Skip(max - 1).Select(RingName).ToList());
+                    ringMore.SetItems(rings.Skip(max - 1).Select(RingName).ToList(), rings.Skip(max - 1).ToList(), RingTapped);
                     rings = rings.Take(max - 1).Append(ringMore).ToList();
                 }
                 else rings = rings.Take(1).ToList();
@@ -451,16 +451,16 @@ namespace DynamicIsland
     }
 
     /// <summary>Letzter Ring, wenn mehr läuft als Ringe erlaubt sind: „+2“, beim Drüberfahren die Namen.</summary>
-    public sealed class RingOverflowActivity : Activity
+    public sealed partial class RingOverflowActivity : Activity
     {
         List<string> names = new List<string>();
         TextBlock count, list;
 
         public RingOverflowActivity() { Id = "ring-more"; }
 
-        public void SetItems(List<string> items)
+        public void SetItems(List<string> items, List<Activity> rest = null, Action<Activity> tap = null)
         {
-            names = items;
+            names = items; lRest = rest; lTap = tap;
             if (count != null) count.Text = "+" + names.Count;
             if (list != null) list.Text = string.Join(", ", names);
         }

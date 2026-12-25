@@ -32,7 +32,7 @@ namespace DynamicIsland
         public double Size { get; set; } = 1;
         /// <summary>playful = verspielt, calm = ruhig, sleepy = verschlafen</summary>
         public string Mood { get; set; } = "calm";
-        /// <summary>Selbst ausgesuchtes Kostüm aus einem Spiel („wolf“, „waechter“ …, leer = keins). Unabhängig vom Spiel-Stil der Island (Services/Spielstile.cs).</summary>
+        /// <summary>Selbst ausgesuchtes Kostüm aus einem Spiel („wolf“, „waechter“ …, leer = keins). Unabhängig vom Layout der Island (Services/Spielstile.cs).</summary>
         public string Costume { get; set; } = "";
         /// <summary>Das Kostüm in den beiden Dark-Mode-Farben seines Spiels zeichnen.</summary>
         public bool CostumeDark { get; set; }
@@ -717,7 +717,16 @@ namespace DynamicIsland
             // im Schlaf liegt der Schwanz eingerollt am Körper
             tailRot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(sleeping ? 38 : 0,
                 TimeSpan.FromSeconds(Ui.ReduceMotion ? 0.01 : 0.7)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
-            if (sleeping && !Ui.ReduceMotion)
+            Breathe();
+        }
+
+        bool still;
+        /// <summary>Kurz ganz still sitzen: kein Atmen, kein Blinzeln. Solange kann die Katze als fertiges Bild mitfahren, während die Island aufgeht.</summary>
+        public bool Still { get => still; set { if (still == value) return; still = value; if (sleeping) Breathe(); } }
+
+        void Breathe()
+        {
+            if (sleeping && !still && !Ui.ReduceMotion)
             {
                 breathe.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, 1.05, TimeSpan.FromSeconds(1.7))
                 {
@@ -981,6 +990,7 @@ namespace DynamicIsland
         public void Tick(DateTime now)
         {
             if (comp != null) { try { UpdateCompanionFrame(now); } catch (Exception ex) { Program.Log(ex); comp = null; } }   // fehlerhafter Begleiter darf die Island nicht beenden
+            if (still) return;
             if (walking && (!Walk || !CanWalk)) GoHome();
             if (WantsVibe) { VibeTick(now); return; }   // Musik läuft: mitwippen statt Leerlauf-Bewegungen
             if (vibing) StopVibe();

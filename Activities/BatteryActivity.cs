@@ -12,7 +12,7 @@ namespace DynamicIsland
     /// Seite „Akku“: Stand mit Rest- bzw. Ladezeit, Akku-Zustand (Kapazität, Ladezyklen),
     /// Verlauf der letzten 12 Stunden als Balken wie beim iPhone und Umschalter für den Energiemodus.
     /// </summary>
-    public sealed class BatteryActivity : Activity
+    public sealed partial class BatteryActivity : Activity
     {
         public const string Glyph = "";
         readonly IslandWindow host;

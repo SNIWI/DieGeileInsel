@@ -177,7 +177,7 @@ namespace DynamicIsland
 
         // ---------------- Eigene Tage ----------------
         /// <summary>Der Tag im Jahr y (29. Februar wird in normalen Jahren zum 28.).</summary>
-        static DateTime InYear(OwnDay o, int y) => new DateTime(y, o.Month, Math.Min(o.Day, DateTime.DaysInMonth(y, o.Month)));
+        public static DateTime InYear(OwnDay o, int y) => new DateTime(y, o.Month, Math.Min(o.Day, DateTime.DaysInMonth(y, o.Month)));
 
         public static bool Valid(OwnDay o) => o != null && o.Month is >= 1 and <= 12 && o.Day >= 1 && o.Day <= DateTime.DaysInMonth(2024, o.Month);
 

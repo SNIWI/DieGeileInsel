@@ -67,7 +67,7 @@ namespace DynamicIsland
     /// Discord-Sprachkanal oder -Anruf wie im Discord-Overlay: Profilbilder mit grünem Ring,
     /// sobald jemand spricht. Erweitert: Liste aller Teilnehmer + Mikro / Ton / Auflegen.
     /// </summary>
-    public sealed class DiscordVoiceActivity : Activity
+    public sealed partial class DiscordVoiceActivity : Activity
     {
         public static readonly Color Blurple = Color.FromRgb(0x58, 0x65, 0xF2);
         static readonly SolidColorBrush SpeakBrush = Ui.Br(Ui.Green);

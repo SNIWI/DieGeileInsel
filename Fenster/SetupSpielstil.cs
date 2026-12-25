@@ -1,110 +1,179 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using DynamicIsland.Zelda;
 
 namespace DynamicIsland
 {
-    /// <summary>Einstellungsseite „Spiel-Stile“.</summary>
+    /// <summary>Einstellungsseite „Zelda-Layouts“: Auswahl mit echten kleinen Islands, Aussehen, Animationen und das Untermenü mit den Welten.</summary>
     public partial class SetupWindow
     {
         void BuildGame(StackPanel root)
         {
             void Again() => Later(() => { if (page == "game") ShowPage("game"); });
+            if (gameSub == RimSub) { BuildRim(root, Again); return; }   // SetupKarte.cs
             if (GameStyles.Find(gameSub) is { } sub && GameWorlds.Of(sub.Key).Length > 0) { BuildWorlds(root, sub, Again); return; }
             var now = GameStyles.Find(s.GameStyle);
             void Choose(string key) { s.GameStyle = key; host.GameChanged(); if (key != "") host.TestApi("/test?event=game&move=12"); }
 
-            // ---- Stil ----
-            void Group(string title, System.Collections.Generic.IEnumerable<GameStyle> styles, bool off)
+            // ---- Layout ----
+            root.Children.Add(FullWidth());
+            root.Children.Add(Header("The Legend of Zelda"));
+            var pick = new UniformGrid { Columns = 2, Margin = new Thickness(8) };
+            pick.Children.Add(GameTile(null, now == null, () => { Choose(""); Again(); }, null));
+            foreach (var g in GameStyles.All)
             {
-                root.Children.Add(Header(title));
-                var pick = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(8) };
-                if (off) pick.Children.Add(GameTile(null, now == null, () => { Choose(""); Again(); }));
-                foreach (var g in styles)
-                {
-                    var key = g.Key;
-                    pick.Children.Add(GameTile(g, now == g, () => { Choose(key); Again(); }, GameWorlds.Of(key).Length == 0 ? null : (Action)(() => { if (s.GameStyle != key) Choose(key); ShowGame(key); })));
-                }
-                root.Children.Add(Card(pick));
+                var key = g.Key;
+                pick.Children.Add(GameTile(g, now == g, () => { Choose(key); Again(); }, () => { if (s.GameStyle != key) Choose(key); ShowGame(key); }));
             }
-            Group("The Legend of Zelda", GameStyles.All.Where(g => g.Zelda), true);
-            Group("Weitere Spiele", GameStyles.All.Where(g => !g.Zelda), false);
-            root.Children.Add(Footer((now == null ? "" : now.Title + ": " + now.Text + " ") +
-                                     "Island, Kreise, Hinweise und die großen Seiten bekommen das Aussehen des Spiels. " +
-                                     "Deine eigenen Farben kommen zurück, sobald der Stil aus ist."));
-            if (now == null) { BuildGameCats(root); return; }
+            KeepSamples();
+            WhenIdle(samples.Values.Where(x => x.Open).Select(x => (Action)x.Fill));
+            root.Children.Add(Card(pick));
+            root.Children.Add(Footer((now == null ? "" : now.Title + ": " + now.Text.TrimEnd('.') + ". ") +
+                                     "Das Layout zeichnet die ganze Island neu: Pille, Hinweise und alle Seiten. Deine eigenen Farben kommen zurück, sobald es aus ist."));
+            if (now == null) { BuildGameMore(root); return; }
 
             // ---- Aussehen ----
             root.Children.Add(Header("Aussehen"));
             var look = new StackPanel();
+            void Add(FrameworkElement el) { if (look.Children.Count > 0) look.Children.Add(Divider()); look.Children.Add(el); }
             if (host.GameWorldNow(now.Key) is { } world)
             {
-                var row = SeasonRow(GameWorlds.One(now.Key), world.Title + (GameChangeOf(now.Key) == "tag" ? ", jeden Tag eine andere" : GameChangeOf(now.Key) == "wetter" ? ", nach Wetter" : ""), 16,
-                    SmallButton(GameWorlds.Count(now.Key), () => ShowGame(now.Key)));
-                look.Children.Add(row);
-                look.Children.Add(Divider());
+                string change = GameChangeOf(now.Key);
+                Add(SeasonRow("Welt", world.Title + (change == "tag" ? ", jeden Tag eine andere" : change == "wetter" ? ", nach Wetter" : ""), 16,
+                    SmallButton(GameWorlds.Count(now.Key) + " ›", () => ShowGame(now.Key))));
             }
-            look.Children.Add(SegmentRow("Farben", new[] { "Normal", "Dark Mode" }, s.GameDark ? 1 : 0, i => { s.GameDark = i == 1; host.GameChanged(); Again(); }));
+            Add(SegmentRow("Farben", new[] { "Normal", "Dark Mode" }, s.GameDark ? 1 : 0, i => { s.GameDark = i == 1; host.GameChanged(); Again(); }));
             if (s.GameDark)
             {
                 var (a, b) = RingStyles.Inks(s, now.Key);
                 void Ink(int which, string hex) { RingStyles.SetInk(s, now.Key, which, hex); host.GameChanged(); Again(); }
-                look.Children.Add(Divider());
-                look.Children.Add(PaintRow("Leuchtfarbe 1", "Vom Spiel", a, false, v => Ink(0, v), RingColors.Skip(2)));   // SetupKreisstil.cs
-                look.Children.Add(Divider());
-                look.Children.Add(PaintRow("Leuchtfarbe 2", "Vom Spiel", b, false, v => Ink(1, v), RingColors.Skip(2)));
+                Add(PaintRow("Leuchtfarbe 1", "Von der Welt", a, false, v => Ink(0, v), RingColors.Skip(2)));   // SetupKreisstil.cs
+                Add(PaintRow("Leuchtfarbe 2", "Von der Welt", b, false, v => Ink(1, v), RingColors.Skip(2)));
             }
-            look.Children.Add(Divider());
-            look.Children.Add(SegmentRow("Deko", new[] { "Dezent", "Normal", "Viel" }, Math.Max(0, Array.IndexOf(GameStyles.Amounts, s.GameDeco)), i => { s.GameDeco = GameStyles.Amounts[i]; host.GameChanged(); }));
-            look.Children.Add(Divider());
-            look.Children.Add(ToggleRow("Akku als " + now.Battery, s.GameHearts, v => { s.GameHearts = v; host.GameChanged(); }, out _));
-            look.Children.Add(Divider());
-            look.Children.Add(ToggleRow("Landschaft auf den großen Seiten", s.GameScene, v => { s.GameScene = v; host.GameChanged(); }, out _));
-            look.Children.Add(Divider());
-            look.Children.Add(ToggleRow("Schrift des Spiels", s.GameFont, v => { s.GameFont = v; host.GameChanged(); }, out _));
-            look.Children.Add(Divider());
-            look.Children.Add(ToggleRow("Zeichen im Hintergrund", s.GameSigns, v => { s.GameSigns = v; host.GameChanged(); }, out _));
-            look.Children.Add(Divider());
-            look.Children.Add(ButtonRow(
-                SmallButton("Vorschau", () => host.TestApi("/test?event=game&move=20")),
-                SmallButton("Vorschau: Hinweis", () => host.TestApi("/test?event=game&move=8&alert=1"))));
-            root.Children.Add(Rows(look));
-            root.Children.Add(Footer($"Der Dark Mode ist schwarz und nimmt nur die beiden Farben des Spiels, dazu Schriftzeichen im Hintergrund. Beide Leuchtfarben kannst du ändern. " +
-                                     $"Bei „Dezent“ bewegt sich alle {GameStyles.RestMinutes("dezent")} Minuten etwas, bei „Normal“ alle {GameStyles.RestMinutes("normal")}, bei „Viel“ alle {GameStyles.RestMinutes("viel")}, " +
-                                     "dazu bei Hinweisen und wenn du mit der Maus auf die Island gehst. Pause bei Vollbild, im Fokus und im Akkubetrieb. " +
-                                     "An Feiertagen und eigenen Tagen geht deren Deko vor."));
-            BuildGameCats(root);
+            string map = Wahl.Karten.Any(k => k.Key == s.LayoutMap) ? s.LayoutMap : "tag";
+            Add(SeasonRow(now.Key == "zwie" ? "Was der Himmelsbogen zeigt" : "Was die Karte zeigt", now.Key == "zwie" ? "Der Bogen links an der Island" : "Die runde Karte rechts an der Island", 16,
+                MenuChip(Wahl.Karten, map, v => { s.LayoutMap = v; host.GameChanged(); host.TestApi("/test?event=game&move=8"); })));
+            if (now.Key != "zwie") Add(SeasonRow("Uhr und Pins am Rand der Karte", "Termine, Regen, Merker, Schnellrad und Mausrad", 16, SmallButton("Anpassen ›", () => ShowGame(RimSub))));
+            Add(SegmentRow("Wie oft sich etwas bewegt", new[] { "Selten", "Normal", "Oft" }, Math.Max(0, Array.IndexOf(GameStyles.Amounts, s.GameDeco)), i => { s.GameDeco = GameStyles.Amounts[i]; host.GameChanged(); }));
+            Add(GamePreviews());
+            root.Children.Add(Card(look));
+            root.Children.Add(Footer($"Bei „Selten“ bewegt sich alle {GameStyles.RestMinutes("dezent")} Minuten etwas, bei „Normal“ alle {GameStyles.RestMinutes("normal")}, bei „Oft“ alle {GameStyles.RestMinutes("viel")}, " +
+                                     "dazu bei Hinweisen und mit der Maus auf der Island. Pause ist bei Vollbild, im Fokus und im Akkubetrieb. " +
+                                     "An Feiertagen kommt deren Deko dazu. Das Layout hat seine eigene Form, die Notch gilt nur ohne Layout."));
+
+            // ---- Animationen ----
+            root.Children.Add(Header("Animationen"));
+            var plain = new AnimPart("hinweis", "Hinweis", "Wenn eine Nachricht kommt", "/test?event=game&move=8&alert=1");
+            foreach (var part in new[]
+            {
+                plain,
+                new AnimPart("auf", "Öffnen und Schließen", "Wenn eine Seite aufgeht", "/page?key=dashboard"),
+                new AnimPart("teilchen", "Teilchen", "Was um die Island fliegt", "/test?event=game&move=8")
+            })
+            {
+                var card = Card(AnimRows(part, Again));
+                if (part != plain) card.Margin = new Thickness(0, 10, 0, 0);
+                root.Children.Add(card);
+            }
+            var light = Rows(SeasonRow("Licht am Rand", "Das Licht, das bei Hinweisen um den Rand läuft", 16, SmallButton("Anpassen ›", ShowLight)));
+            light.Margin = new Thickness(0, 10, 0, 0);
+            root.Children.Add(light);
+            root.Children.Add(Footer("„Vom Spiel“ nimmt die eigene Animation des Layouts. Alles andere kannst du in Farbe, Tempo und Menge ändern."));
+            BuildGameMore(root);
         }
 
-        /// <summary>Der Stil ändert die Katzen nicht: nur der Weg zu ihren Kostümen (SetupKostuem.cs).</summary>
-        void BuildGameCats(StackPanel root)
+        /// <summary>Unsichtbar, hält die Karten auf voller Breite, egal wie lang die Texte sind.</summary>
+        static FrameworkElement FullWidth() => new Border { Width = 660, Height = 0 };
+
+        FrameworkElement GamePreviews() => ButtonRow(
+            SmallButton("Vorschau", () => host.TestApi("/test?event=game&move=20")),
+            SmallButton("Vorschau: Hinweis", () => host.TestApi("/test?event=game&move=8&alert=1")));
+
+        /// <summary>Kreise und Katzen haben eigene Seiten: hier nur der Weg dorthin (SetupKreisstil.cs, SetupKostuem.cs).</summary>
+        void BuildGameMore(StackPanel root)
         {
             root.Children.Add(Header("Kreise"));
             root.Children.Add(Rows(SeasonRow("Stil und Farben der Kreise", "Wie die Island oder ganz eigene, auch pro Kreis", 16, SmallButton("Anpassen ›", () => ShowRingLooks()))));
             root.Children.Add(Header("Katzen"));
-            root.Children.Add(Rows(SeasonRow("Kostüme aus den Spielen", "Pro Katze, unabhängig vom Stil", 16, SmallButton("Aussuchen ›", ShowCostumes))));
-            root.Children.Add(Footer("Der Stil lässt deine Katzen, wie sie sind. Inoffizielle Fan-Stile, alles selbst gezeichnet, nicht von den Herstellern der Spiele."));
+            root.Children.Add(Rows(SeasonRow("Kostüme aus den Spielen", "Pro Katze, unabhängig vom Layout", 16, SmallButton("Aussuchen ›", ShowCostumes))));
+            root.Children.Add(Footer("Das Layout lässt deine Katzen, wie sie sind. Inoffizielle Fan-Layouts, alles selbst gezeichnet, nicht von Nintendo."));
         }
 
-        // ---------------- Untermenü: Welten eines Stils ----------------
-        string gameSub;      // Stil, dessen Welten gerade offen sind
-        double gameOffset;   // dorthin geht es mit „‹ Spiel-Stile“ zurück
+        // ---------------- Animationen ----------------
+        sealed class AnimPart
+        {
+            public readonly string Key, Title, Sub, Show;
+            public AnimPart(string key, string title, string sub, string show) { Key = key; Title = title; Sub = sub; Show = show; }
+        }
+
+        static readonly double[] animSpeeds = { .6, 1, 1.6 }, animAmounts = { .5, 1, 2 };
+
+        /// <summary>Eine Animation: Art, dazu Farben, Tempo und Menge, soweit sie bei dieser Art etwas ändern.</summary>
+        StackPanel AnimRows(AnimPart part, Action again)
+        {
+            if (!s.LayoutAnims.TryGetValue(part.Key, out var a) || a == null) a = new LayoutAnim();
+            void Changed(bool rebuild = false)
+            {
+                if (a.ToString() == new LayoutAnim().ToString()) s.LayoutAnims.Remove(part.Key); else s.LayoutAnims[part.Key] = a;
+                host.GameChanged();
+                host.TestApi(part.Show);
+                if (rebuild) again();
+            }
+            var c = new StackPanel();
+            void Add(FrameworkElement el) { if (c.Children.Count > 0) c.Children.Add(Divider()); c.Children.Add(el); }
+            var kinds = Wahl.Arten[part.Key];
+            string kind = kinds.Any(k => k.Key == a.Kind) ? a.Kind : "spiel";
+            Add(SeasonRow(part.Title, part.Sub, 16, MenuChip(kinds, kind, v => { a.Kind = v; Changed(true); })));
+            if (kind is "spiel" or "ruhig" or "aus") return c;
+            bool free = part.Key != "auf";   // beim Öffnen gibt es nichts zu färben und nichts zu zählen
+            if (free)
+            {
+                Add(PaintRow("Farbe 1", "Von der Welt", a.A, false, v => { a.A = v; Changed(true); }, RingColors.Skip(2)));
+                Add(PaintRow("Farbe 2", "Von der Welt", a.B, false, v => { a.B = v; Changed(true); }, RingColors.Skip(2)));
+            }
+            Add(SegmentRow("Tempo", new[] { "Langsam", "Normal", "Schnell" }, Nearest(animSpeeds, a.Speed), i => { a.Speed = animSpeeds[i]; Changed(); }));
+            if (free) Add(SegmentRow("Menge", new[] { "Wenig", "Normal", "Viel" }, Nearest(animAmounts, a.Amount), i => { a.Amount = animAmounts[i]; Changed(); }));
+            return c;
+        }
+
+        /// <summary>Zur Seite „Animationen“, gleich zum Abschnitt „Licht am Rand“ (SetupLicht.cs).</summary>
+        void ShowLight()
+        {
+            ShowPage("anim");
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (content.Content is not StackPanel root || root.Children.OfType<TextBlock>().FirstOrDefault(t => t.Text == "Licht am Rand") is not { } head) return;
+                content.ScrollToVerticalOffset(head.TranslatePoint(new Point(), root).Y + root.Margin.Top - 12);
+            }), DispatcherPriority.Loaded);
+        }
+
+        // ---------------- Untermenü: Welten eines Layouts ----------------
+        string gameSub;      // Layout, dessen Welten gerade offen sind
+        double gameOffset;   // dorthin geht es mit „‹ Zelda-Layouts“ zurück
 
         string GameChangeOf(string style) => s.GameChange.TryGetValue(style, out var c) ? c : "fest";
 
-        /// <summary>Welten eines Stils öffnen; null oder ein Stil ohne Welten = zurück zur Übersicht.</summary>
+        /// <summary>Welten eines Layouts oder die Karte öffnen; null oder ein Layout ohne Welten = zurück zur Übersicht.</summary>
         public void ShowGame(string style)
         {
             if (gameSub == null) gameOffset = page == "game" ? content.VerticalOffset : 0;
-            gameSub = GameWorlds.Of(style).Length > 0 ? style : null;
+            gameSub = style == RimSub || GameWorlds.Of(style).Length > 0 ? style : null;
             double to = gameSub == null ? gameOffset : 0;
             ShowPage("game");
-            Dispatcher.BeginInvoke(new Action(() => content.ScrollToVerticalOffset(to)), System.Windows.Threading.DispatcherPriority.Loaded);
+            ScrollLater(to);
         }
 
-        /// <summary>Klick in der Seitenleiste: Aus den Welten eines Stils geht es zurück zur Übersicht.</summary>
+        /// <summary>Klick in der Seitenleiste: Aus den Welten eines Layouts geht es zurück zur Übersicht.</summary>
         void NavTo(string key)
         {
             if (key == "game" && page == key && gameSub != null) ShowGame(null);
@@ -114,23 +183,28 @@ namespace DynamicIsland
 
         void BuildWorlds(StackPanel root, GameStyle g, Action again)
         {
-            var back = Ui.Text("‹ Spiel-Stile", 14.5, BlueBrush, true);
+            var back = Ui.Text("‹ Zelda-Layouts", 14.5, BlueBrush, true);
             var name = Ui.Text(g.Title, 17, Ui.White, true);
             name.Margin = new Thickness(14, 0, 0, 0);
             back.VerticalAlignment = name.VerticalAlignment = VerticalAlignment.Center;
-            var link = new Border { Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, Child = back, Padding = new Thickness(4, 6, 6, 6) };
+            var link = new Border { Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = back, Padding = new Thickness(4, 6, 6, 6) };
             link.MouseLeftButtonUp += (o, e) => ShowGame(null);
-            System.Windows.Automation.AutomationProperties.SetName(link, "Zurück zu Spiel-Stile");
+            AutomationProperties.SetName(link, "Zurück zu Zelda-Layouts");
             root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 20, 0, 0), Children = { link, name } });
 
             string mode = GameChangeOf(g.Key);
             var now = host.GameWorldNow(g.Key);
-            root.Children.Add(Header(GameWorlds.One(g.Key)));
-            var pick = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(8) };
+            root.Children.Add(FullWidth());
+            root.Children.Add(Header("Welt"));
+            int columns = GameWorlds.Of(g.Key).Length == 4 ? 2 : 3;   // vier Welten: 2 × 2 statt einer einzelnen in der zweiten Reihe
+            var pick = new UniformGrid { Columns = columns, Margin = new Thickness(8) };
+            var shots = new List<WorldShot>();
             foreach (var w in GameWorlds.Of(g.Key))
             {
                 var key = w.Key;
-                pick.Children.Add(WorldTile(g, w, now == w, () =>
+                var shot = new WorldShot(host.GameLookOf(g, w)) { Height = columns == 2 ? 172 : 118 };
+                shots.Add(shot);
+                pick.Children.Add(TileOf(shot, w.Title, null, now == w, () =>
                 {
                     s.GameWorld[g.Key] = key;
                     s.GameChange[g.Key] = "fest";   // selbst ausgesucht, also bleibt sie
@@ -138,9 +212,10 @@ namespace DynamicIsland
                     host.GameChanged();
                     host.TestApi("/test?event=game&move=12");
                     again();
-                }));
+                }, null));
             }
             root.Children.Add(Card(pick));
+            WhenIdle(shots.Where(x => x.Open).Select(x => (Action)x.Fill));
 
             var change = new StackPanel();
             change.Children.Add(SegmentRow("Wechsel", new[] { "Fest", "Jeden Tag", "Nach Wetter" }, Math.Max(0, Array.IndexOf(GameWorlds.Changes, mode)), i =>
@@ -150,117 +225,192 @@ namespace DynamicIsland
                 again();
             }));
             change.Children.Add(Divider());
-            change.Children.Add(ButtonRow(
-                SmallButton("Vorschau", () => host.TestApi("/test?event=game&move=20")),
-                SmallButton("Vorschau: Hinweis", () => host.TestApi("/test?event=game&move=8&alert=1"))));
-            root.Children.Add(Rows(change));
-            string one = g.Key == "mc" ? "Das gewählte Biom bleibt." : "Die gewählte Welt bleibt.";
-            root.Children.Add(Footer((mode == "tag" ? "Jeden Tag " + (g.Key == "mc" ? "ein anderes Biom" : "eine andere Welt") + ", der Reihe nach."
-                                     : mode == "wetter" ? GameWorlds.Hint(g.Key) + (host.GameWeather ? "" : " Dafür muss das Wetter an sein.") : one) +
-                                     " Farben, Deko, Landschaft und die beiden Farben im Dark Mode gehören zur Welt, die Zeichen bleiben die des Spiels."));
+            change.Children.Add(GamePreviews());
+            var changes = Card(change);
+            changes.Margin = new Thickness(0, 10, 0, 0);
+            root.Children.Add(changes);
+            root.Children.Add(Footer((mode == "tag" ? "Jeden Tag eine andere Welt, der Reihe nach."
+                                     : mode == "wetter" ? GameWorlds.Hint(g.Key) + (host.GameWeather ? "" : " Dafür muss das Wetter an sein.") : "Die gewählte Welt bleibt.") +
+                                     " Zur Welt gehören Landschaft, Farben und die beiden Leuchtfarben im Dark Mode."));
         }
 
-        /// <summary>Kachel einer Welt: Landschaft, davor eine kleine Island in ihren Farben.</summary>
-        FrameworkElement WorldTile(GameStyle g, GameWorld w, bool on, Action pick)
-        {
-            var view = new GameSample(host.GameLookOf(g, w), true) { Height = 96 };
-            return TileOf(view, w.Title, null, on, pick, null);
-        }
-
-        /// <summary>Kachel zum Auswählen eines Stils: kleine Island in seinem Aussehen und der Name. Mit der Maus drauf zeigt sie, wie ein Hinweis aussieht.</summary>
-        FrameworkElement GameTile(GameStyle g, bool on, Action pick, Action worlds = null)
-        {
-            var view = new GameSample(g == null ? null : host.GameLookOf(g, host.GameWorldNow(g.Key))) { Width = 128, Height = 58, HorizontalAlignment = HorizontalAlignment.Center };
-            return TileOf(view, g?.Title ?? "Aus", worlds == null ? null : GameWorlds.Count(g.Key) + " ›", on, pick, worlds);
-        }
-
-        FrameworkElement TileOf(GameSample view, string title, string more, bool on, Action pick, Action open)
+        /// <summary>Kachel zum Auswählen: oben das Bild, darunter der Name und auf Wunsch ein Link.</summary>
+        FrameworkElement TileOf(FrameworkElement view, string title, string more, bool on, Action pick, Action open, Action<bool> over = null)
         {
             var name = Ui.Text(title, 12.5, on ? Ui.White : Secondary, on);
             name.HorizontalAlignment = HorizontalAlignment.Center;
             name.TextTrimming = TextTrimming.CharacterEllipsis;
-            name.Margin = new Thickness(4, view.Scenic ? 7 : 0, 4, more == null ? 9 : 0);
+            name.Margin = new Thickness(4, 6, 4, more == null ? 9 : 0);
             var stack = new StackPanel { Children = { view, name } };
             if (more != null)
             {
                 var count = Ui.Text(more, 11.5, BlueBrush, false);
                 var link = new Border { Background = Brushes.Transparent, Child = count, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(10, 2, 10, 8) };
-                link.MouseLeftButtonUp += (o, e) => { e.Handled = true; open(); };
-                System.Windows.Automation.AutomationProperties.SetName(link, title + ": " + more.TrimEnd(' ', '›'));
+                if (open != null) link.MouseLeftButtonUp += (o, e) => { e.Handled = true; open(); };
+                AutomationProperties.SetName(link, title + ": " + more.TrimEnd(' ', '›'));
                 stack.Children.Add(link);
             }
+            Brush Back(byte a) => new SolidColorBrush(Color.FromArgb(a, 255, 255, 255));
             var tile = new Border
             {
-                CornerRadius = new CornerRadius(12), Margin = new Thickness(4), Cursor = System.Windows.Input.Cursors.Hand,
-                Background = new SolidColorBrush(Color.FromArgb(on ? (byte)30 : (byte)14, 255, 255, 255)),
-                BorderThickness = new Thickness(2), BorderBrush = on ? BlueBrush : Brushes.Transparent,
-                Child = stack
+                CornerRadius = new CornerRadius(12), Margin = new Thickness(4), Cursor = Cursors.Hand, Background = Back(on ? (byte)30 : (byte)14),
+                BorderThickness = new Thickness(2), BorderBrush = on ? BlueBrush : Brushes.Transparent, Child = stack
             };
-            System.Windows.Automation.AutomationProperties.SetName(tile, title);
-            tile.MouseEnter += (o, e) => view.Show(1);
-            tile.MouseLeave += (o, e) => view.Show(0);
+            AutomationProperties.SetName(tile, title);
+            tile.MouseEnter += (o, e) => { if (!on) tile.Background = Back(24); over?.Invoke(true); };
+            tile.MouseLeave += (o, e) => { if (!on) tile.Background = Back(14); over?.Invoke(false); };
             tile.MouseLeftButtonUp += (o, e) => pick();
             return tile;
         }
 
-        /// <summary>Kleine Island im Stil, gezeichnet wie die echte (GameArt). look = null: die normale schwarze.</summary>
-        sealed class GameSample : FrameworkElement
+        // ---------------- Im Leerlauf ----------------
+        int idleRun;   // eine neue Seite bricht die alte Reihe ab
+        /// <summary>Eins nach dem anderen, sobald sonst nichts zu tun ist: So geht die Seite sofort auf.</summary>
+        void WhenIdle(IEnumerable<Action> jobs)
         {
+            int mine = ++idleRun;
+            var open = new Queue<Action>(jobs.ToList());
+            void Next()
+            {
+                if (mine != idleRun || page != "game" || open.Count == 0) return;
+                try { open.Dequeue()(); } catch (Exception ex) { Program.Log(ex); }
+                if (open.Count > 0) Dispatcher.BeginInvoke(new Action(Next), DispatcherPriority.Background);
+            }
+            if (open.Count > 0) Dispatcher.BeginInvoke(new Action(Next), DispatcherPriority.Background);
+        }
+        static void FadeIn(UIElement el)
+        {
+            if (!Ui.Clean && !Ui.ReduceMotion) el.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+        }
+
+        // ---------------- Kachel mit echter kleiner Island ----------------
+        readonly Dictionary<string, IslandSample> samples = new Dictionary<string, IslandSample>();   // fertige Islands: ein Klick baut die Seite neu
+        readonly HashSet<string> samplesUsed = new HashSet<string>();
+
+        /// <summary>Kachel zum Auswählen: kleine Island in ihrer Welt und der Name. Mit der Maus drauf zeigt sie einen Hinweis.</summary>
+        FrameworkElement GameTile(GameStyle g, bool on, Action pick, Action worlds)
+        {
+            if (g == null) return TileOf(PlainPill(), "Aus", null, on, pick, null);
+            var look = host.GameLookOf(g, host.GameWorldNow(g.Key));
+            if (!samples.TryGetValue(look.Key, out var view)) samples[look.Key] = view = new IslandSample(look);
+            else if (view.Parent is Panel old) old.Children.Remove(view);
+            samplesUsed.Add(look.Key);
+            return TileOf(view, g.Title, GameWorlds.Count(g.Key) + " ›", on, pick, worlds, view.Show);
+        }
+
+        /// <summary>Was die Seite nicht mehr zeigt (andere Welt, andere Farben), vergessen.</summary>
+        void KeepSamples()
+        {
+            foreach (var k in samples.Keys.Where(k => !samplesUsed.Contains(k)).ToList()) samples.Remove(k);
+            samplesUsed.Clear();
+        }
+
+        /// <summary>Ohne Layout: die schlichte schwarze Pille.</summary>
+        static FrameworkElement PlainPill()
+        {
+            var time = Ui.Text("14:32", 12, Ui.White, true);
+            time.HorizontalAlignment = HorizontalAlignment.Center;
+            time.VerticalAlignment = VerticalAlignment.Center;
+            return new Grid
+            {
+                Height = IslandSample.High, IsHitTestVisible = false,
+                Children = { new Border { Width = 132, Height = 28, CornerRadius = new CornerRadius(14), Background = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, IslandSample.Line - 14, 0, 0), Child = time } }
+            };
+        }
+
+        /// <summary>Eine echte Insel, verkleinert. Sie schläft, solange die Maus nicht drauf ist.</summary>
+        sealed class IslandSample : Canvas
+        {
+            /// <summary>Höhe der Kachel und Mittellinie der Form.</summary>
+            public const double High = 92, Line = 40;
+            readonly GameLook look; readonly TranslateTransform at = new TranslateTransform();
+            Buehne stage; Insel isl;
+            bool over;
+
+            public IslandSample(GameLook look)
+            {
+                this.look = look; Height = High; IsHitTestVisible = false; ClipToBounds = true;
+                SizeChanged += (o, e) => Fit();
+            }
+
+            /// <summary>Noch leer: Der erste Aufbau kostet Zeit, deshalb steht die Seite schon vorher.</summary>
+            public bool Open => isl == null;
+            public void Fill()
+            {
+                if (!Open) return;
+                isl = new Insel(IslandWindow.LayoutGame(look.Style.Key), BeispielDaten.Daten(), IslandWindow.LayoutPlain(look), look.Dark) { Ruhig = Ui.Clean || Ui.ReduceMotion };
+                stage = new Buehne { RenderTransform = at, Fehler = Program.Log, Lebt = () => over && !Ui.ReduceMotion };
+                stage.Bild += _ => Place();
+                stage.Insel = isl;
+                Children.Add(stage);
+                Fit();
+                if (over) Show(true);
+                FadeIn(stage);
+            }
+
+            /// <summary>So groß, dass auch der breitere Hinweis samt Karte und Ranken hineinpasst.</summary>
+            void Fit()
+            {
+                if (isl == null || ActualWidth < 40) return;
+                var o = isl.Spiel.Ueberstand; double wide = 0, high = 0;
+                foreach (var z in new[] { "ruhe", "hinweis" }) { var m = isl.Spiel.Mass(isl, z); wide = Math.Max(wide, m.W); high = Math.Max(high, m.H); }
+                stage.K.Setze(Math.Max(.2, Math.Min(.72, Math.Min((ActualWidth - 12) / (wide + o.Left + o.Right), (High - 4) / (high + o.Top + o.Bottom)))));
+                stage.Schritt(0);
+                stage.Wecke();
+            }
+
+            void Place()
+            {
+                at.X = (ActualWidth - isl.W.V * stage.K.V) / 2;
+                at.Y = Line - isl.H.V * stage.K.V / 2;
+            }
+
+            public void Show(bool hint)
+            {
+                over = hint;
+                if (isl == null) return;
+                isl.Gehe(hint ? "hinweis" : "ruhe");
+                stage.Wecke();
+            }
+        }
+
+        // ---------------- Bild einer Welt ----------------
+        /// <summary>Die Übersicht des Layouts in dieser Welt als Bild. Gemalt wird nacheinander im Leerlauf und nur einmal je Aussehen.</summary>
+        sealed class WorldShot : Border
+        {
+            static readonly Dictionary<string, ImageSource> done = new Dictionary<string, ImageSource>();
             readonly GameLook look;
-            readonly GamePulse pulse = new GamePulse { Free = true, Deco = 1, DecoTo = 1 };
-            System.Windows.Threading.DispatcherTimer timer;
-            /// <summary>Mit der Landschaft der Welt dahinter.</summary>
-            public readonly bool Scenic;
-            Drawing land; Size landSize;
-            public GameSample(GameLook look, bool scenic = false) { this.look = look; Scenic = scenic; IsHitTestVisible = false; ClipToBounds = true; }
+            readonly Image img = new Image { Stretch = Stretch.Uniform };
 
-            Drawing Land()
+            public WorldShot(GameLook look)
             {
-                if (land != null && landSize == RenderSize) return land;
-                var g = new DrawingGroup();
-                using (var dc = g.Open())
-                {
-                    var clip = new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight + 12), 10, 10);
-                    clip.Freeze();
-                    dc.PushClip(clip);
-                    GameScenes.Draw(dc, ActualWidth, ActualHeight, look, 6.6, false);
-                    dc.Pop();
-                }
-                g.Freeze();
-                landSize = RenderSize;
-                return land = g;
+                this.look = look; IsHitTestVisible = false; Margin = new Thickness(4, 6, 4, 0); Child = img;
+                if (done.TryGetValue(look.Key, out var ready)) img.Source = ready;
             }
 
-            public void Show(double act)
+            public bool Open => img.Source == null;
+            public void Fill()
             {
-                if (look == null) return;
-                pulse.ActTo = act;
-                if (act > 0) pulse.Start(look); else pulse.At = 99;
-                if (Ui.ReduceMotion) { pulse.Jump(); InvalidateVisual(); return; }
-                if (timer == null)
-                {
-                    timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
-                    timer.Tick += (s, e) => { if (!pulse.Step(0.05)) timer.Stop(); InvalidateVisual(); };
-                    Unloaded += (s, e) => timer.Stop();
-                }
-                timer.Start();
+                if (!Open || !IsLoaded) return;
+                if (done.Count > 48) done.Clear();   // viele eigene Farben durchprobiert
+                img.Source = done[look.Key] = Paint(look, Height, VisualTreeHelper.GetDpi(this).DpiScaleX);
+                FadeIn(img);
             }
 
-            protected override void OnRender(DrawingContext dc)
+            static ImageSource Paint(GameLook look, double height, double dpi)
             {
-                const double w = 200, h = 56;   // in halben Pixeln, wie überall in GameArt
-                var r = new CornerRadius(h / 2);
-                var shape = GameArt.Outline(w, h, r, 0);
-                if (Scenic && ActualWidth > 20) dc.DrawDrawing(Land());
-                dc.PushTransform(new MatrixTransform(0.5, 0, 0, 0.5, (ActualWidth - w / 2) / 2, Scenic ? 14 : 11));
-                if (look == null) dc.DrawGeometry(Brushes.Black, null, shape);
-                else
-                {
-                    look.Tinted(() => look.Skin?.Behind(new Pinsel(dc), SkinFrame.Of(look, w, h, r, pulse, false)));
-                    GameArt.Body(dc, look, w, h, r, pulse, false, shape);
-                    GameArt.Edge(dc, look, w, h, r, pulse, false, "center");
-                }
-                dc.Pop();
+                var isl = new Insel(IslandWindow.LayoutGame(look.Style.Key), BeispielDaten.Daten(), IslandWindow.LayoutPlain(look), look.Dark, "start") { Ruhig = true };
+                for (int i = 0; i < 80 && (i < 4 || isl.Laeuft); i++) isl.Schritt(.05);
+                isl.Bild();
+                var o = isl.Spiel.Ueberstand;
+                double k = height / (isl.H.V + o.Top + o.Bottom), w = (isl.W.V + o.Left + o.Right) * k;
+                var small = new ContainerVisual { Transform = new MatrixTransform(k, 0, 0, k, o.Left * k, o.Top * k) };
+                small.Children.Add(isl.Wurzel);
+                var all = new ContainerVisual { Children = { small } };
+                var rt = new RenderTargetBitmap((int)Math.Ceiling(w * dpi), (int)Math.Ceiling(height * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
+                rt.Render(all);
+                rt.Freeze();
+                return rt;
             }
         }
     }

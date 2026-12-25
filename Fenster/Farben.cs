@@ -107,7 +107,7 @@ namespace DynamicIsland
                 BorderBrush = brush, BorderThickness = NotchEdgeThickness(2.2),
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
                 IsHitTestVisible = false, Opacity = 0,
-                RenderTransformOrigin = NotchOn ? pill.RenderTransformOrigin : new Point(0.5, 0.5), RenderTransform = tg,
+                RenderTransformOrigin = pill.RenderTransformOrigin, RenderTransform = tg,
                 Effect = Ui.SaveEnergy ? null : new DropShadowEffect { Color = Schemes.Mid(cols), BlurRadius = 14, ShadowDepth = 0, Opacity = 0.8 }
             };
             rim.SetBinding(WidthProperty, new System.Windows.Data.Binding("Width") { Source = pill });

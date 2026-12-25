@@ -7,7 +7,7 @@ using System.Windows.Media;
 namespace DynamicIsland
 {
     /// <summary>Auf eine Nachricht direkt aus der Island antworten.</summary>
-    public sealed class ReplyActivity : Activity
+    public sealed partial class ReplyActivity : Activity
     {
         readonly IslandWindow host;
         public readonly string App, Sender, Message, IconUrl, ChannelId, Aumid;

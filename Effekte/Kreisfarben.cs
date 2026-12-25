@@ -9,7 +9,7 @@ using System.Windows.Shapes;
 
 namespace DynamicIsland
 {
-    /// <summary>Fertig aufgelöstes Aussehen eines Kreises: ein Spiel-Stil oder eigene Farben auf Schwarz. Gleicher Schlüssel = nichts neu zu zeichnen.</summary>
+    /// <summary>Fertig aufgelöstes Aussehen eines Kreises: ein Zelda-Layout oder eigene Farben auf Schwarz. Gleicher Schlüssel = nichts neu zu zeichnen.</summary>
     public sealed class RingWear
     {
         public static readonly RingWear Plain = new RingWear("");
@@ -82,18 +82,18 @@ namespace DynamicIsland
             if (w < 2 || h < 2 || on < 0.01) return;
             var c = corners();
             var r = new CornerRadius(c.TopLeft * 2, c.TopRight * 2, c.BottomRight * 2, c.BottomLeft * 2);
-            dc.PushTransform(GameBack.half);
+            dc.PushTransform(RoundShape.Half);
             dc.PushOpacity(on);
-            var shape = GameArt.Outline(w * 2, h * 2, r, 0);
+            var shape = RoundShape.Outline(w * 2, h * 2, r, 0);
             dc.DrawGeometry(shade, null, shape);
             if (part > 0.01)
             {
                 dc.PushOpacity(part);
                 double foot = Math.Min(r.BottomLeft, Disc), head = r.TopLeft > 0 ? foot : 0;
-                dc.DrawGeometry(full, null, w <= Disc + 0.5 ? shape : GameArt.Outline(Disc * 2, Math.Min(h, Disc) * 2, new CornerRadius(head, head, foot, foot), 0));
+                dc.DrawGeometry(full, null, w <= Disc + 0.5 ? shape : RoundShape.Outline(Disc * 2, Math.Min(h, Disc) * 2, new CornerRadius(head, head, foot, foot), 0));
                 dc.Pop();
             }
-            if (GameLook.Notch) dc.DrawGeometry(top, null, shape);
+            if (RingDress.Notch) dc.DrawGeometry(top, null, shape);
             dc.Pop(); dc.Pop();
         }
     }
@@ -110,25 +110,26 @@ namespace DynamicIsland
             double w = ActualWidth * 2, h = ActualHeight * 2;
             if (w < 4 || h < 4) return;
             var c = corners();
-            dc.PushTransform(GameBack.half);
-            dc.DrawGeometry(null, pen, GameArt.Outline(w, h, new CornerRadius(c.TopLeft * 2, c.TopRight * 2, c.BottomRight * 2, c.BottomLeft * 2), 1.8, GameLook.Notch));
+            dc.PushTransform(RoundShape.Half);
+            dc.DrawGeometry(null, pen, RoundShape.Outline(w, h, new CornerRadius(c.TopLeft * 2, c.TopRight * 2, c.BottomRight * 2, c.BottomLeft * 2), 1.8, RingDress.Notch));
             dc.Pop();
         }
     }
 
     /// <summary>
-    /// Kleid eines Kreises rund um seinen Inhalt: Hintergrund und Rand im Spiel-Stil oder in eigenen Farben, dazu die Farbe des Symbols.
+    /// Kleid eines Kreises rund um seinen Inhalt: Grund und Rand in eigenen Farben, dazu die Farbe des Symbols. Kreise im Zelda-Layout zeichnet ihr Spiel (ZeldaKreis.cs).
     /// Das Symbol wird nicht umgebaut: Eine Farbfläche in seiner Form liegt darüber, das Original ist an der Stelle ausgeblendet. So läuft jede
     /// Bewegung im Kreis weiter, und beim Aufgehen bleibt der Text daneben, wie er ist.
     /// </summary>
     public sealed class RingDress
     {
+        /// <summary>Die Island klebt als Notch am Bildschirmrand: Oben geht jede Fläche in Schwarz über.</summary>
+        public static bool Notch;
         public const double FadeMs = 220;
         const double Small = 36, Beside = 34;   // so breit ist das Symbol: allein und neben dem Text
 
         readonly Grid frame, hold, content;
         readonly Func<CornerRadius> corners;
-        readonly GamePulse pulse;
         readonly Rectangle cover;
         readonly List<FrameworkElement> worn = new List<FrameworkElement>();
         RingGround ground;
@@ -136,13 +137,11 @@ namespace DynamicIsland
         int run;
 
         public RingWear Wear { get; private set; } = RingWear.Plain;
-        public GameBack Back { get; private set; }
-        public GameEdge Edge { get; private set; }
 
         /// <summary>content liegt schon in einem Grid und bekommt dort einen Rahmen, in dem sich das Symbol ausblenden lässt.</summary>
-        public RingDress(Grid content, GamePulse pulse, Func<CornerRadius> corners)
+        public RingDress(Grid content, Func<CornerRadius> corners)
         {
-            this.content = content; this.pulse = pulse; this.corners = corners;
+            this.content = content; this.corners = corners;
             frame = (Grid)content.Parent;
             int at = frame.Children.IndexOf(content);
             frame.Children.RemoveAt(at);
@@ -163,14 +162,8 @@ namespace DynamicIsland
             Wear = to;
             foreach (var el in worn) frame.Children.Remove(el);
             worn.Clear();
-            Back = null; Edge = null; ground = null;
-            System.Windows.Documents.TextElement.SetFontStyle(content, to.Game?.Slant ?? FontStyles.Normal);
+            ground = null;
             void Add(FrameworkElement el, bool over) { int at = frame.Children.IndexOf(hold); frame.Children.Insert(over ? at + 2 : at, el); worn.Add(el); }
-            if (to.Game != null)
-            {
-                Add(Back = new GameBack(pulse, corners) { Worn = to.Game }, false);
-                Add(Edge = new GameEdge(pulse, corners, true) { Worn = to.Game }, true);
-            }
             if (to.Ground != null) Add(ground = new RingGround(to.Ground, to.Shade, corners), false);
             if (to.Rim != null) Add(new RingRim(to.Rim, corners), true);
             return true;
@@ -183,16 +176,15 @@ namespace DynamicIsland
         public void Paint(bool plain, bool warn, bool wide, FrameworkElement layer, bool smooth)
         {
             ground?.To(!warn, !warn && !plain, smooth);
-            Tint(plain || warn || HasPicture(layer) ? null : Wear.Symbol, Wear.Game == null ? null : Find<GameGauge>(layer), wide ? Beside : Small, smooth && !Ui.ReduceMotion);
+            Tint(plain || warn || HasPicture(layer) ? null : Wear.Symbol, wide ? Beside : Small, smooth && !Ui.ReduceMotion);
         }
 
-        void Tint(Color? color, GameGauge gauge, double wide, bool smooth)
+        void Tint(Color? color, double wide, bool smooth)
         {
             int mine = ++run;
             if (color is { } c)
             {
-                // Im Spiel-Stil bleibt der Fortschrittsring, wie er ist; gefärbt wird, was in ihm steht
-                Geometry spot = gauge != null ? new EllipseGeometry(new Point(Small / 2, Small / 2), gauge.Inside, gauge.Inside) : new RectangleGeometry(new Rect(0, 0, wide, Small));
+                Geometry spot = new RectangleGeometry(new Rect(0, 0, wide, Small));
                 cover.Fill = new SolidColorBrush(c);
                 cover.OpacityMask ??= new VisualBrush(content)
                 {

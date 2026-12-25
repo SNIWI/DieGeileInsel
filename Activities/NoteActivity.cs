@@ -12,7 +12,7 @@ namespace DynamicIsland
     /// Seite „Notiz“: ein Zettel für schnelle Gedanken. Antippen und lostippen, wird beim Tippen automatisch gespeichert
     /// (notiz.txt im Datenordner). Esc oder Wegklicken beendet das Tippen.
     /// </summary>
-    public sealed class NoteActivity : Activity
+    public sealed partial class NoteActivity : Activity
     {
         public const string Glyph = "";   // Notizblock
         readonly IslandWindow host;
@@ -54,7 +54,7 @@ namespace DynamicIsland
 
         public override FrameworkElement BuildMinimal() => Ui.Glyph(Glyph, 14, Ui.Br(Ui.Yellow));
 
-        public bool Typing => host.IsTyping && box != null && box.IsKeyboardFocused;
+        public bool Typing => host.IsTyping && (box != null && box.IsKeyboardFocused || lBox != null && lBox.IsKeyboardFocused);
 
         public override FrameworkElement BuildExpanded()
         {
@@ -67,9 +67,9 @@ namespace DynamicIsland
             info = Ui.Text("", 11.5, Ui.Dim, false);
             info.Margin = new Thickness(10, 4, 0, 0);
             info.VerticalAlignment = VerticalAlignment.Center;
-            var copy = Ui.CircleButton("", () => { try { if (Text.Length > 0) Clipboard.SetText(Text); info.Text = "Kopiert"; } catch { } }, 30);
+            var copy = Ui.CircleButton("", () => { if (Copy()) info.Text = "Kopiert"; }, 30);
             copy.ToolTip = "Kopieren";
-            var clear = Ui.CircleButton("", () => { text = ""; Save(); if (box != null) box.Text = ""; }, 30);
+            var clear = Ui.CircleButton("", Clear, 30);
             clear.ToolTip = "Leeren";
             var head = new Grid { Height = 32 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -153,9 +153,13 @@ namespace DynamicIsland
             catch { }
         }
 
+        static bool Copy() { try { if (Text.Length > 0) Clipboard.SetText(Text); return true; } catch { return false; } }
+        void Clear() { text = ""; Save(); if (box != null) box.Text = ""; if (lBox != null) lBox.Text = ""; }
+
         static void Save()
         {
             if (text == null) return;
+            savedAt = DateTime.Now;
             try
             {
                 Directory.CreateDirectory(Program.DataDir);

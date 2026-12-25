@@ -16,7 +16,7 @@ namespace DynamicIsland
     /// Spiegel: gespiegeltes Kamerabild als Seite. Die Kamera läuft nur, solange die Seite offen ist,
     /// nichts wird gespeichert. Ist die Kamera belegt, wird ein Hinweis gezeigt.
     /// </summary>
-    public sealed class MirrorActivity : Activity, IToolPage
+    public sealed partial class MirrorActivity : Activity, IToolPage
     {
         public const string Glyph = "";   // Kamera
         public static readonly Color Tint = Color.FromRgb(100, 210, 255);

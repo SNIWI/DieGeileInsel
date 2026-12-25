@@ -18,7 +18,7 @@ namespace DynamicIsland
     /// KI-Seite der Island: Mini-Chat mit Gemini, Text-Drop-Zone (Zusammenfassen/Übersetzen/Korrigieren)
     /// und Texterkennung vom Bildschirm.
     /// </summary>
-    public sealed class AiActivity : Activity
+    public sealed partial class AiActivity : Activity
     {
         public const string Spark = "✦";
         enum Mode { Home, Drop, Busy, Result }
@@ -151,7 +151,7 @@ namespace DynamicIsland
                     t.Start();
                 }
             });
-            var close = Icon("", "Schließen", () => { mode = Mode.Home; sourceText = null; host.Rebuild(this); });
+            var close = Icon("", "Schließen", Schliessen);
             return Ui.HStack(2, copy, close);
         }
 
@@ -593,6 +593,8 @@ namespace DynamicIsland
             mode = Mode.Home;
             host.Rebuild(this);
         }
+
+        void Schliessen() { mode = Mode.Home; sourceText = null; host.Rebuild(this); }
 
         static string Trim(string s, int max) => s.Length <= max ? s : s.Substring(0, max) + "…";
 

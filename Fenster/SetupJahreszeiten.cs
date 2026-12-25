@@ -141,7 +141,7 @@ namespace DynamicIsland
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             var line = Ui.Text(sub, 12, Ui.Dim, false);
             line.TextTrimming = TextTrimming.CharacterEllipsis;
-            var texts = Ui.VStack(1, name, line);
+            var texts = string.IsNullOrEmpty(sub) ? Ui.VStack(0, name) : Ui.VStack(1, name, line);
             texts.VerticalAlignment = VerticalAlignment.Center;
             texts.Margin = new Thickness(0, 6, 8, 6);
             g.Children.Add(texts);

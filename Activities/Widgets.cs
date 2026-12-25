@@ -58,7 +58,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Eine eigene Seite: Name oben, darunter bis zu 4 Widgets im 2×2-Raster.</summary>
-    public sealed class WidgetPageActivity : Activity
+    public sealed partial class WidgetPageActivity : Activity
     {
         public const double CellW = 184, CellH = 80;
         readonly IslandWindow host;
@@ -103,6 +103,14 @@ namespace DynamicIsland
                 return root;
             }
 
+            root.Children.Add(Kacheln(keys, live));
+            Update();
+            return root;
+        }
+
+        /// <summary>Die Widgets im 2×2-Raster; die gebauten kommen nach ziel (Update hält sie frisch).</summary>
+        WrapPanel Kacheln(List<string> keys, List<Widget> ziel)
+        {
             var grid = new WrapPanel { Width = CellW * 2 + 8, HorizontalAlignment = HorizontalAlignment.Center };
             foreach (var key in keys.Take(Widgets.MaxPerPage))
             {
@@ -116,7 +124,7 @@ namespace DynamicIsland
                     content = w.Build();
                 }
                 catch (Exception ex) { Program.Log(ex); continue; }
-                live.Add(w);
+                ziel.Add(w);
                 var card = new Border
                 {
                     Width = CellW,
@@ -124,7 +132,7 @@ namespace DynamicIsland
                     CornerRadius = new CornerRadius(22),
                     Background = Ui.Card,
                     Padding = new Thickness(14, 12, 14, 12),
-                    Margin = new Thickness(0, 0, live.Count % 2 == 1 ? 8 : 0, 8),
+                    Margin = new Thickness(0, 0, ziel.Count % 2 == 1 ? 8 : 0, 8),
                     Child = content
                 };
                 var tap = w.Tap;
@@ -139,14 +147,12 @@ namespace DynamicIsland
                 }
                 grid.Children.Add(card);
             }
-            root.Children.Add(grid);
-            Update();
-            return root;
+            return grid;
         }
 
         public override void Update()
         {
-            foreach (var w in live)
+            foreach (var w in live.Concat(imLayout))
             {
                 try { w.Update(); } catch (Exception ex) { Program.Log(ex); }
             }

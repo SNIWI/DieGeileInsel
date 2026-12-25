@@ -180,15 +180,47 @@ float4 main(float2 uv : TEXCOORD) : COLOR
         public static PixelShader Shader()
         {
             if (compileTried) return shader;
+            if (!RenderCapability.IsPixelShaderVersionSupported(3, 0))
+            {
+                compileTried = true;
+                Problem = "Grafikkarte unterstützt Pixel-Shader 3.0 nicht";
+                return null;
+            }
+            Prepare();
+            if (!ready.IsCompleted) return null;   // wird gerade übersetzt: so lange schlichte Knöpfe statt einer stehenden Island
             compileTried = true;
+            if (ready.Result is not byte[] bytes) return null;
             try
             {
-                if (!RenderCapability.IsPixelShaderVersionSupported(3, 0))
-                {
-                    Problem = "Grafikkarte unterstützt Pixel-Shader 3.0 nicht";
-                    return null;
-                }
-                var src = System.Text.Encoding.ASCII.GetBytes(Hlsl);
+                var ps = new PixelShader();
+                ps.SetStreamSource(new MemoryStream(bytes));
+                shader = ps;
+            }
+            catch (Exception ex)
+            {
+                Problem = "Liquid Glass nicht verfügbar: " + ex.Message;
+                Program.Log(ex);
+            }
+            return shader;
+        }
+
+        static System.Threading.Tasks.Task<byte[]> ready;
+
+        /// <summary>Den Shader im Hintergrund übersetzen. Das dauert mehrere Sekunden, deshalb liegt das Ergebnis danach im Datenordner.</summary>
+        static void Prepare() => ready ??= System.Threading.Tasks.Task.Run(() =>
+        {
+            var src = System.Text.Encoding.ASCII.GetBytes(Hlsl);
+            string kept = System.IO.Path.Combine(Program.DataDir, "glas-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(src), 0, 6).ToLowerInvariant() + ".bin");
+            try { if (File.Exists(kept) && File.ReadAllBytes(kept) is { Length: > 64 } old) return old; } catch { }
+            var made = Compile(src);
+            if (made != null) try { File.WriteAllBytes(kept, made); } catch { }   // nur ein Zwischenspeicher
+            return made;
+        });
+
+        static byte[] Compile(byte[] src)
+        {
+            try
+            {
                 const uint OptimizationLevel3 = 1u << 15;
                 int hr = D3DCompile(src, (UIntPtr)src.Length, "LiquidGlass", IntPtr.Zero, IntPtr.Zero,
                                     "main", "ps_3_0", OptimizationLevel3, 0, out var code, out var errors);
@@ -202,16 +234,14 @@ float4 main(float2 uv : TEXCOORD) : COLOR
                 }
                 var bytes = new byte[(int)code.GetBufferSize()];
                 Marshal.Copy(code.GetBufferPointer(), bytes, 0, bytes.Length);
-                var ps = new PixelShader();
-                ps.SetStreamSource(new MemoryStream(bytes));
-                shader = ps;
+                return bytes;
             }
             catch (Exception ex)
             {
                 Problem = "Liquid Glass nicht verfügbar: " + ex.Message;
                 Program.Log(ex);
             }
-            return shader;
+            return null;
         }
 
         // ------------------------------------------------------------------
@@ -270,6 +300,7 @@ float4 main(float2 uv : TEXCOORD) : COLOR
         {
             ControlsEnabled = enabled;
             tintKey = tint ?? "clear";
+            if (enabled) Prepare();
         }
 
         /// <summary>Glasfarbe für neutrale Knöpfe: Kristall, Saphir oder Rauch.</summary>

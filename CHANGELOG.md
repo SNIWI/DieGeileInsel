@@ -2,6 +2,51 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [2.8.0] – noch nicht veröffentlicht
+
+Diese Version kommt für Windows (Tag `v2.8.0`), der Download ist bis dahin 2.7.0. Linux, macOS und Android bleiben vorerst bei 2.5.0.
+
+### Neu
+- **Zelda-Layouts** (Einstellungen › Persönlich › Zelda-Layouts, am Anfang aus): „Breath of the Wild“, „Tears of the Kingdom“ und „Twilight Princess“ bauen jetzt die ganze Island um, nicht nur Rand und Farbe. Jedes Spiel hat eine eigene Form und Anordnung, eigene Zeichen, eigene Wetter-Symbole und eigene Bewegungen. Uhrzeit, Akku, Wetter und Karte wandern beim Öffnen an ihren neuen Platz, statt überzublenden. Die Island bleibt dabei genauso groß wie ohne Layout. Alles ist selbst gezeichnet und nicht von den Herstellern der Spiele.
+  - **Breath of the Wild:** eine Steintafel mit leuchtenden Linien. Bei Hinweisen laufen Wellen von der Karte aus, und Orange wird zu Blau.
+  - **Tears of the Kingdom:** wie das Purah Pad, mit runder Karte, daneben der schwarzen Wetter-Kapsel und der Uhrzeit darüber. Der Akku steht in Energiezellen, Hinweise werden an grünen Fäden herangezogen.
+  - **Twilight Princess:** Goldranken, Herzen als Akku und statt der runden Karte ein Himmelsbogen, über den die Sonne wandert. Bei Hinweisen zerfällt die Island in Quadrate und setzt sich neu zusammen.
+- **Alle Seiten im Layout:** rund 34 Seiten, vom Player bis GitHub und Büro, sind für jedes Spiel eigens gestaltet.
+- **Runde Karte nach Wahl:** Mein Tag, Wetter, Akku, Musik, Timer, System oder Landkarte. Bei Twilight Princess gilt das für den Himmelsbogen.
+- **Die Karte ist jetzt eine Uhr** (Breath of the Wild und Tears of the Kingdom): Am Rand sitzen Pins für Termine, Regen, Sonnenuntergang, Akku, Timer, Fokus und eigene Merker, jeder bei seiner Uhrzeit.
+  - Mit der Maus drauf steht in der Karte, was es ist, ein Klick öffnet die Seite. Ein Klick auf eine freie Uhrzeit setzt einen Merker, dann meldet sich die Island. Ein Rechtsklick löscht ihn.
+  - Das Mausrad blättert durch Mein Tag, Wetter, Musik, Timer, Akku und System. Ein Klick in die Mitte öffnet die passende Seite oder auf Wunsch ein Schnellrad mit acht Funktionen deiner Wahl.
+  - Vor einem Termin pulsiert die Karte sanft, je näher, desto schneller.
+  - Fast alles ist einstellbar (Zelda-Layouts › „Uhr und Pins am Rand der Karte“): welche Pins, ihre Farben und Größe, 6, 12 oder 24 Stunden, Striche oder Zahlen, Text, Puls, Klick, Mausrad und Merker.
+- **Drüberfahren zeigt mehr:** Mit der Maus auf der kleinen Island faltet sie sich ein Stück auf und zeigt den nächsten Termin, die laufende Musik, den Timer oder was Claude gerade macht, mit und ohne Zelda-Layout. Unter Einstellungen › Allgemein › Aussehen stellst du „Aus“, „Etwas mehr“ oder „Mit Knöpfen“ ein, dazu die Wartezeit und die Zeile für den Leerlauf (Termin, Wetter, Akku oder Datum).
+- **Zwölf neue Lichter für die Zelda-Layouts:** Nachricht, Claude fragt, Fertig und Fehler haben in jedem Spiel ihr eigenes, bei Breath of the Wild und Tears of the Kingdom angelehnt an die Schreine. Zum Beispiel wächst Strom aus der Island, eine blaue Hülle zerspringt oder eine Lichtspirale läuft herum. Unter Einstellungen › Animationen › Licht am Rand gibst du jedem Anlass ein Licht deiner Wahl, auch ohne Layout, dazu Stärke, Tempo und zwei Farben.
+- **Eigene Animationen:** Hinweis und Teilchen mit Art, zwei Farben, Tempo und Menge, das Öffnen mit Art und Tempo. Ohne Auswahl gilt die Animation vom Spiel.
+- **Licht am Rand** (Einstellungen › Animationen): Das Licht bei Hinweisen verlischt jetzt von hinten nach vorne, das Ende holt den Anfang ein. Du kannst es auch auf einmal ausgehen lassen, zum Rahmen schließen oder ganz ausschalten. Dazu gibt es sieben Arten vom Komet bis zum Funkenflug, drei Tempos und zwei eigene Farben, überall gleich oder einzeln für Zelda-Layouts, schwarze Island und kleine Kreise.
+- **Hüpfen in drei Stärken** (Einstellungen › Animationen › Hüpfen): „Aus“, „Sanft“ oder „Deutlich“. Am Anfang hüpft die Island wieder deutlich, auch im ruhigen Stil „Clean“ und auch bei Nachrichten, Claude und Geräten.
+- **Seite der Katzen** (Einstellungen › Katzen › Anzeigen): links oder rechts, in der großen Island, neben ihr und in den Zelda-Layouts. Ohne Auswahl bleibt es wie bisher: rechts, in einem Zelda-Layout links.
+- **Starttag beim Countdown:** Ab diesem Tag schließt sich der Ring. Beim Anlegen ist es der heutige Tag, mit dem Stift änderst du ihn.
+
+### Geändert
+- **Musik startet im kleinen Kreis** statt auf der Island. Tippst du ihn an, kommt sie auf die Island. Wer es wie früher mag, stellt „Musik“ unter Einstellungen › Ringe & Rangfolge auf „Automatisch“. Eine eigene Wahl bleibt.
+- **Ringe füllen sich:** Beim Countdown schließt sich der leuchtende Ring, je näher der Tag kommt: Am Starttag ist nur ein kleines Stück zu sehen, am Tag selbst ist er zu. Geburtstage zählen ab dem letzten Geburtstag. Der Timer-Ring füllt sich genauso, bisher leerten sich beide. Vorhandene Countdowns zählen ab dem Update.
+- **„Spiel-Stile“ heißt jetzt „Zelda-Layouts“.** Hattest du eins der drei Spiele an, bleiben Spiel, Welt und Dark Mode eingestellt.
+- **16 Welten statt 51:** sieben für Breath of the Wild, vier für Tears of the Kingdom, fünf für Twilight Princess, jede mit eigenen Farben, eigener Landschaft und eigenem Material. Der Wechsel bleibt: fest, jeden Tag oder nach Wetter.
+- **Kleine Kreise** zeichnet im Layout ebenfalls das Spiel. Sie sehen weiter aus wie die Island, sind schwarz mit eigenen Farben oder bekommen ein eigenes der drei Spiele. Kreise mit einem entfernten Stil sehen aus wie die Island.
+- **Notch:** Ein Zelda-Layout hat seine eigene Form. Die Notch-Einstellung gilt nur ohne Layout und kommt danach zurück.
+- **Jahreszeiten:** Schnee, Blüten und Blätter machen einem Layout Platz, Feiertage und eigene Tage gehen weiter vor.
+- **„Umlauf-Look“ und „Umlauf-Ende“ heißen jetzt „Licht am Rand“.** Streifen und „Rahmen schließen“ werden übernommen.
+- **Kleinere EXE:** Animationen, die nur in der README zu sehen sind, stecken nicht mehr darin.
+
+### Entfernt
+- **20 Spiel-Stile und ihre Welten**, von „Hollow Knight“ und „Minecraft“ bis „The Minish Cap“. War einer davon an, ist die Island nach dem Update wieder schwarz. In Version 2.7.0 gibt es sie weiter. **Die Katzenkostüme aus allen 23 Spielen bleiben** (Einstellungen › Katzen › „Kostüm …“).
+- **Schalter „Akku als Herzen“, „Landschaft auf den großen Seiten“, „Schrift des Spiels“ und „Zeichen im Hintergrund“:** Das gehört jetzt fest zum Layout.
+
+### Behoben
+- **Tippen auf die runde Karte:** Bei Tears of the Kingdom passierte nichts. Jetzt öffnet die Karte in allen drei Layouts die passende Seite: Kalender, Wetter, Akku, Player, Timer, System oder Weltuhr. „Timer“ ging vorher in keinem Layout auf.
+- **Licht läuft nicht mehr neben dem Rand:** Es folgt der Island, auch wenn sie währenddessen größer oder kleiner wird, und im Design „Pro“ den engeren Ecken der großen Seiten.
+- **Farbiger Rand hüpft mit:** Rand und Lichtring wachsen beim Hüpfen vom selben Punkt aus wie die Island, vorher liefen sie kurz auseinander. Die Kreise daneben weichen im selben Takt aus.
+- **Katzen bremsen das Öffnen nicht mehr:** Sie sitzen still, solange die Island aufgeht, und begrüßen dich danach.
+
 ## [2.7.0] – 24.12.2026
 
 Diese Version gibt es für Windows (Tag `v2.7.0`). Linux, macOS und Android bleiben vorerst bei 2.5.0.
