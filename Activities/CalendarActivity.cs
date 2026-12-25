@@ -8,7 +8,7 @@ using System.Windows.Media;
 namespace DynamicIsland
 {
     /// <summary>Seite „Kalender“: die nächsten Termine von heute und morgen (auf Wunsch links das Wetter).</summary>
-    public sealed class CalendarActivity : Activity
+    public sealed partial class CalendarActivity : Activity
     {
         public const string Glyph = "";
         const int MaxRows = 3;

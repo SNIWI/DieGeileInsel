@@ -20,11 +20,15 @@ namespace DynamicIsland
         double ringPillW = 160;       // Breite der Island, mit der die Kreise verteilt werden
         bool ringFitting;             // gerade beim Verteilen, keine neue Runde anstoßen
 
-        double CatsWidth => catViews.Count > 0 && catsPanel != null ? catsPanel.ActualWidth + catsPanel.Margin.Left : 0;
+        double CatsWidth => catViews.Count > 0 && catsPanel != null ? catsPanel.ActualWidth + catsPanel.Margin.Left + catsPanel.Margin.Right : 0;
+        /// <summary>Die gewählte Seite der Katzen (Einstellungen › Katzen). Ohne Wahl: im Zelda-Layout links, sonst rechts.</summary>
+        internal bool CatsLeft => Settings.CatsSide == "left" || Settings.CatsSide != "right" && LayoutOn;
+        /// <summary>Katzen neben der Island: Sitzt sie als Notch in der Ecke, ist nur zur Bildschirmmitte hin Platz.</summary>
+        bool CatsRowLeft => Settings.CatsSide == "left" && !CornerOn;
         double DotsWidth => dotsPanel == null ? 0 : dotsPanel.ActualWidth + dotsPanel.Margin.Left;
 
-        /// <summary>Was rechts außer den Kreisen noch steht (Punkte, Katzen). Links steht nichts.</summary>
-        double SideExtras(bool left) => left ? 0 : DotsWidth + CatsWidth;
+        /// <summary>Was auf dieser Seite außer den Kreisen noch steht: rechts die Punkte, dazu die Katzen auf ihrer Seite.</summary>
+        double SideExtras(bool left) => (left ? 0 : DotsWidth) + (left == CatsRowLeft ? CatsWidth : 0);
 
         // ---------------- Reihe ----------------
         /// <summary>
@@ -33,7 +37,8 @@ namespace DynamicIsland
         /// </summary>
         sealed class SteadyRow : StackPanel
         {
-            public FrameworkElement Island, RingsLeft, Pill;
+            public FrameworkElement Island, RingsLeft, Pill, Cats;
+            public Func<bool> CatsLeft = () => false;
             /// <summary>Was in der Mitte steht: „pill“ = die Island selbst, „row“ = Island mit ihren Kreisen, „edge“ = alles beginnt am Rand (Notch in der Ecke).</summary>
             public Func<string> Center = () => "pill";
 
@@ -51,6 +56,11 @@ namespace DynamicIsland
                          : (size.Width - Pill.DesiredSize.Width) / 2 - RingsLeft.DesiredSize.Width;
                 foreach (UIElement el in InternalChildren)
                 {
+                    if (el == Cats && CatsLeft())   // links vor den Kreisen – die Island bleibt, wo sie ist
+                    {
+                        el.Arrange(new Rect(x - Island.DesiredSize.Width - el.DesiredSize.Width, 0, el.DesiredSize.Width, size.Height));
+                        continue;
+                    }
                     el.Arrange(new Rect(x, 0, el.DesiredSize.Width, size.Height));
                     x += el.DesiredSize.Width;
                 }
@@ -89,9 +99,10 @@ namespace DynamicIsland
         double SideRoom(bool left, double pillW)
         {
             var r = MonRect;
+            pillW += (CornerOn ? 1 : 2) * LayoutOver;   // Zelda-Layout: die Karte ragt heraus (ZeldaKreis.cs)
             if (CornerOn) return left ? 0 : Math.Min(r.Width, Width) / Scale - pillW - RingFit.Margin;
             // „Island bleibt genau in der Mitte“ ist aus: Die ganze Reihe steht mittig, beide Seiten teilen sich den Platz
-            if (!Settings.IslandFixedCenter) return Math.Min(r.Width, Width) / Scale - 2 * RingFit.Margin - pillW - CatsWidth - SideUsed(!left);
+            if (!Settings.IslandFixedCenter) return Math.Min(r.Width, Width) / Scale - 2 * RingFit.Margin - pillW - SideUsed(!left);
             double nudge = NudgeFor(pillW), off = Settings.PosX + nudge, dir = left ? 1 : -1;
             return Math.Min(r.Width / 2 + dir * off, Width / 2 + dir * nudge) / Scale - pillW / 2 - RingFit.Margin;
         }
@@ -106,7 +117,7 @@ namespace DynamicIsland
             double calm = Math.Min(ringPillW, 320);   // ein breiter Hinweis in der Island soll die Kreise nicht umsortieren
             if (!CornerOn && !Settings.IslandFixedCenter)
             {
-                double Room(double pillW) => Math.Min(MonRect.Width, Width) / Scale - 2 * RingFit.Margin - pillW - CatsWidth - SideExtras(false);
+                double Room(double pillW) => Math.Min(MonRect.Width, Width) / Scale - 2 * RingFit.Margin - pillW - SideExtras(true) - SideExtras(false);
                 int both = Math.Max(1, RingFit.Cap(Room(ringPillW), Room(calm), RingPitch, RingReserve));
                 return (both, both, Math.Min(want, both));
             }

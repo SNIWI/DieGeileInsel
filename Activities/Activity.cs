@@ -41,6 +41,16 @@ namespace DynamicIsland
         public virtual double BubbleHoverWidth => 0;
         public virtual FrameworkElement BuildBubbleHover() => null;
 
+        // ---- Zelda-Layouts (Effekte/Zelda) ----
+        /// <summary>Die große Ansicht als Daten: Das Layout zeichnet sie selbst. null = die gewohnte Ansicht, vom Spiel nur eingerahmt.</summary>
+        public virtual Zelda.Seite Layout() => null;
+        /// <summary>Die Seite wurde gerade geöffnet (nachladen, was sonst BuildExpanded anstößt).</summary>
+        public virtual void LayoutAuf() { }
+        /// <summary>Die kleine Ansicht als Daten (Zeichen, Texte, Fortschritt) für Pille und Kreis; null = aus der Seite abgeleitet.</summary>
+        public virtual Zelda.HinweisDaten Kurz() => null;
+        /// <summary>Was beim Drüberfahren dazukommt; null = aus der kleinen Ansicht abgeleitet. knoepfe = auch die Knöpfe liefern.</summary>
+        public virtual Zelda.MehrDaten Mehr(bool knoepfe) => null;
+
         /// <summary>Wird ca. 20× pro Sekunde aufgerufen.</summary>
         public virtual void Update() { }
 
@@ -70,7 +80,7 @@ namespace DynamicIsland
     /// Universelle Aktivität: Symbol, Texte, Fortschritt, Buttons. Wird für Hinweise,
     /// Demos (Navigation, Flug, Uber …) und die lokale API benutzt.
     /// </summary>
-    public class GenericActivity : Activity
+    public partial class GenericActivity : Activity
     {
         public string Glyph = "";
         public FontFamily GlyphFont = Ui.IconFont;
@@ -104,7 +114,7 @@ namespace DynamicIsland
 
         public override bool CanExpand => Expandable;
         // Banner (Nachrichten, Geräte …): bei „klein“ flacher und schmaler
-        public override double CompactWidth => (Banner ? (Ui.CompactAlerts ? Math.Min(Math.Max(CompactW, 300), 360) : Math.Max(CompactW, 350)) : CompactW) * GameLook.Wider;
+        public override double CompactWidth => (Banner ? (Ui.CompactAlerts ? Math.Min(Math.Max(CompactW, 300), 360) : Math.Max(CompactW, 350)) : CompactW);
         public override double CompactHeight => Banner ? AlertLook.BannerHeight : 36;
 
         public override Size ExpandedSize

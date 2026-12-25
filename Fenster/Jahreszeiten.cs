@@ -47,7 +47,7 @@ namespace DynamicIsland
                 if (hovering != seasonHover)
                 {
                     seasonHover = hovering;
-                    if (hovering && !SeasonPaused && SeasonHour && expandedAct == null) { seasonWin.Move(20); GameMove(20); }   // Maus auf der Island: kurz etwas los
+                    if (hovering && !SeasonPaused && SeasonHour && expandedAct == null) { seasonWin.Move(20); }   // Maus auf der Island: kurz etwas los
                 }
                 SeasonFollow();
             }
@@ -63,10 +63,11 @@ namespace DynamicIsland
             seasonScreen = MonRect;
             NewYearTick();
             OwnDayTick();
+            RimTick();     // Karte.cs
 
             var th = IntroRunning ? null : DateTime.Now < nyeUntil ? new DayTheme { Key = "nye", Look = "nye", Greeting = "Frohes neues Jahr!", Costume = "party:#FFD60A", Rank = 3 } : Feste.Current(Settings);
-            string costume = Settings.SeasonCats && th != null ? th.Costume : "";   // der Spiel-Stil lässt die Katzen in Ruhe
-            th = GameTheme(th);   // Spiel-Stil, wenn kein Fest ist (Spielstil.cs)
+            string costume = Settings.SeasonCats && th != null ? th.Costume : "";   // ein Zelda-Layout lässt die Katzen in Ruhe
+            th = GameTheme(th);   // Im Zelda-Layout bleiben nur Feste (Spielstil.cs)
             seasonTheme = th;
 
             if (costume != seasonCostume) { seasonCostume = costume; RefreshCatsIfChanged(); }
@@ -82,8 +83,7 @@ namespace DynamicIsland
                 if (!IsVisible) return;
                 seasonWin = new SeasonFxWindow(this) { AskIsland = SeasonFollow };
             }
-            seasonWin.Layer.Game = gameDeco ? game : null;
-            seasonWin.SetTheme(th, gameDeco ? GameStyles.Strength(Settings.GameDeco) : SeasonStrengthFactor);
+            seasonWin.SetTheme(th, SeasonStrengthFactor);
 
             // Feuerwerk: startet, sobald das Fenster da und die Island zu sehen ist (auch wenn der PC erst nach Mitternacht aufwacht)
             bool party = DateTime.Now < nyeUntil;
@@ -93,9 +93,8 @@ namespace DynamicIsland
             {
                 if (SeasonHour && DateTime.Now >= seasonNext)
                 {
-                    seasonNext = DateTime.Now.AddMinutes(gameDeco ? GameStyles.RestMinutes(Settings.GameDeco) : 10);
+                    seasonNext = DateTime.Now.AddMinutes(10);
                     seasonWin.Move(20);
-                    GameMove(20);
                 }
             }
             // Wochenlange Zeiten (Advent, Ramadan) grüßen nur, wenn sich etwas bewegt – sonst bliebe das Wetter weg
@@ -120,7 +119,7 @@ namespace DynamicIsland
                 Screen = seasonScreen,
                 Radius = (NotchOn ? pill.CornerRadius.BottomLeft : pill.CornerRadius.TopLeft) * k,
                 Notch = NotchOn,
-                LeftFree = RingsWidth(ringPanelL), RightFree = GameRightFree,
+                LeftFree = RingsWidth(ringPanelL),
                 // große Island, Hinweise darunter oder nur der schmale Strich: Deko weg, die Schneedecke bleibt
                 Deco = expandedAct == null && stackViews.Count == 0 && r.Width >= 100 && r.Height < 60 * Scale,
                 Busy = expandedAct != null || stackViews.Count > 0

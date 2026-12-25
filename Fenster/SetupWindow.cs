@@ -77,7 +77,7 @@ namespace DynamicIsland
             new Page { Group = "Hinweise & Effekte", Key = "anim",     Title = "Animationen",  Glyph = "\uE945", Tint = Ui.Orange, Subtitle = "Licht-Effekt und was pro Ereignis passiert" },
             new Page { Group = "Persönlich",        Key = "cats",      Title = "Katzen",       Glyph = "\U0001F431", Emoji = true, Subtitle = "Deine Begleiter neben der Island" },
             new Page { Group = "Persönlich",        Key = "seasons",   Title = "Jahreszeiten & Tage", Glyph = "\uEC92", Tint = Ui.Pink, Subtitle = "Schnee, Feuerwerk, Geburtstage und Feiertage an der Island" },
-            new Page { Group = "Persönlich",        Key = "game",      Title = "Spiel-Stile",  Glyph = "\uE7FC", Tint = Ui.Teal, Subtitle = "Island und Katzen im Look von Spielen, mit Welten und Dark Mode" },
+            new Page { Group = "Persönlich",        Key = "game",      Title = "Zelda-Layouts", Glyph = "\uE7FC", Tint = Ui.Teal, Subtitle = "Die ganze Island im Look von drei Spielen, mit Welten und Dark Mode" },
             new Page { Group = "Persönlich",        Key = "obsidian",  Title = "Obsidian",     Glyph = "", Tint = Obsidian.Purple, Subtitle = "Texte, Links und Dateien auf die Island ziehen – landen in deiner Notiz" },
             new Page { Group = "Persönlich",        Key = "shortcuts", Title = "Kurzbefehle",  Glyph = "\uE8A9", Tint = Ui.Purple, Subtitle = "Programme, Ordner und Webseiten mit einem Klick" },
             new Page { Group = "Medien & Geräte",   Key = "spotify",   Title = "Spotify",      Glyph = "\uE8D6", Tint = Color.FromRgb(0x1D, 0xB9, 0x54), Subtitle = "Eingebauter Player mit deinem Spotify-Konto" },
@@ -247,7 +247,7 @@ namespace DynamicIsland
             ["overview"] = new[] { ("uebersicht.gif", "Übersicht") },
             ["pages"] = new[] { ("seiten.gif", "Seiten wischen") },
             ["alerts"] = new[] { ("ereignisse.gif", "Ereignisse"), ("kopieren.gif", "Kopieren"), ("logitech.gif", "Logitech") },
-            ["anim"] = new[] { ("licht-effekte.gif", "Licht-Effekte"), ("lichtring.gif", "Lichtring"), ("clean-modus.gif", "Clean"), ("laden.gif", "Laden") },
+            ["anim"] = new[] { ("licht-effekte.gif", "Licht-Effekte"), ("lichtring.gif", "Licht am Rand"), ("clean-modus.gif", "Clean"), ("laden.gif", "Laden") },
             ["power"] = new[] { ("laptop.gif", "Laptop"), ("laden.gif", "Laden") },
             ["teams"] = new[] { ("teams.gif", "Besprechung") },
             ["weather"] = new[] { ("wetter.gif", "Wetter") },
@@ -768,6 +768,7 @@ namespace DynamicIsland
             look.Children.Add(ToggleRow("Seitensymbole farbig", s.NavIconsColor, v => { s.NavIconsColor = v; Apply(); }, out _));
             look.Children.Add(Divider());
             look.Children.Add(ToggleRow("Im Leerlauf als Pille zeigen", s.IdlePill, v => { s.IdlePill = v; Apply(); }, out _));
+            PeekRows(look);   // SetupDrueberfahren.cs
             look.Children.Add(Divider());
             look.Children.Add(SegmentRow("Regler-Knöpfe", new[] { "Liquid Glass", "Flach" }, s.Material == "flat" ? 1 : 0,
                 i => { s.Material = i == 1 ? "flat" : "glass"; Apply(); Later(() => ShowPage("general")); }));
@@ -1391,8 +1392,16 @@ namespace DynamicIsland
             root.Children.Add(Header("Stil"));
             root.Children.Add(StyleCard());
             root.Children.Add(Footer("Clean macht alle Animationen ruhig und schlicht: nichts federt oder wackelt, die Island gleitet weich in ihre Größe, " +
-                                     "Hüpfen wird zu einem sanften Puls, das Licht ist ein dünner Streifen ohne Schweif, der Rahmen leuchtet nur einmal, " +
+                                     "das Licht ist ein dünner Streifen ohne Schweif, der Rahmen leuchtet nur einmal, " +
                                      "die Katzen bleiben sitzen und Laptop-Symbole zittern nicht. Gilt für alles, auch für die Hinweise. „Testen“ zeigt ein Beispiel, ohne etwas umzustellen."));
+
+            // ---------- Hüpfen: Stärke für alle Ereignisse ----------
+            root.Children.Add(Header("Hüpfen"));
+            var hops = new[] { "off", "soft", "clear" };
+            root.Children.Add(Rows(SegmentRow("Stärke", new[] { "Aus", "Sanft", "Deutlich" }, Math.Max(0, Array.IndexOf(hops, s.HopMode)), i => { s.HopMode = hops[i]; s.Save(); }),
+                Divider(), ButtonRow(SmallButton("Hüpfen lassen", () => host.TestApi("/test?event=play&what=bounce")))));
+            root.Children.Add(Footer("Deutlich: Die Island wird kurz größer und federt nach, auch im Clean-Stil. Sanft ist nur ein kleiner Puls. " +
+                                     "Bei welchen Ereignissen sie hüpft, wählst du weiter unten bei jedem Ereignis."));
 
             // ---------- Licht ----------
             root.Children.Add(Header("Licht"));
@@ -1405,17 +1414,12 @@ namespace DynamicIsland
                 s.Save();
                 host.Glow(Ui.Accent);
             });
-            var orbitLooks = new[] { "comet", "line" };
-            var orbitEnds = new[] { "soft", "close" };
             root.Children.Add(Rows(
                 new StackPanel { Margin = new Thickness(0, 12, 0, 6), Children = { ChipLine("Effekt", stdChips) } },
-                SegmentRow("Umlauf-Look", new[] { "Komet", "Streifen" }, Math.Max(0, Array.IndexOf(orbitLooks, s.OrbitLook ?? "comet")),
-                    i => { s.OrbitLook = orbitLooks[i]; s.Save(); host.Glow(Ui.Accent, "orbit"); }),
-                SegmentRow("Umlauf-Ende", new[] { "Weich auslaufen", "Rahmen schließen" }, Math.Max(0, Array.IndexOf(orbitEnds, s.OrbitEnd ?? "soft")),
-                    i => { s.OrbitEnd = orbitEnds[i]; s.Save(); host.Glow(Ui.Accent, "orbit"); }),
                 ButtonRow(SmallButton("Vorschau", () => host.Glow(Ui.Accent)), SmallButton("Nur Umlauf", () => host.Glow(Ui.Accent, "orbit")))));
             root.Children.Add(Footer("Umlauf: ein Licht läuft einmal um die Island. Schein: weicher Schimmer dahinter. Glanz: ein Reflex zieht darüber. Rahmen: der Rand leuchtet auf. " +
-                                     "Mehrere Effekte laufen gleichzeitig, die Farbe kommt vom Ereignis. Im Clean-Modus läuft immer nur der erste Effekt, als schlichter Streifen."));
+                                     "Mehrere Effekte laufen gleichzeitig, die Farbe kommt vom Ereignis. Im Clean-Modus läuft immer nur der erste Effekt."));
+            LightSection(root);   // SetupLicht.cs
 
             // ---------- Ereignisse: eine Zeile je Ereignis ----------
             root.Children.Add(Header("Ereignisse"));
@@ -2335,10 +2339,12 @@ namespace DynamicIsland
             int mode = Math.Max(0, Array.IndexOf(modes, s.CatsMode));
             show.Children.Add(SegmentRow(string.IsNullOrEmpty(s.CompanionPack) ? "Katzen zeigen" : "Begleiter zeigen", new[] { "In der Island", "Daneben", "Aus" }, mode, i => { s.CatsMode = modes[i]; Changed(); }));
             show.Children.Add(Divider());
+            show.Children.Add(SegmentRow("Seite", new[] { "Links", "Rechts" }, host.CatsLeft ? 0 : 1, i => { s.CatsSide = i == 0 ? "left" : "right"; Changed(); }));
+            show.Children.Add(Divider());
             show.Children.Add(ToggleRow("Bei „Daneben“: sichtbar bleiben, wenn die Island wegfährt", s.CatsStayVisible, v => { s.CatsStayVisible = v; Changed(); }, out _));
             root.Children.Add(Card(show));
-            root.Children.Add(Footer("„In der Island“: Sobald du die Island groß machst, sitzen deine Katzen seitlich in der Island auf ihrem Kratzbaum. " +
-                                     "„Daneben“: Sie sitzen immer rechts neben der Island."));
+            root.Children.Add(Footer("„In der Island“: Sobald du die Island groß machst, sitzen deine Katzen seitlich in der Island auf ihrem Kratzbaum, in einem Zelda-Layout direkt daneben. " +
+                                     "„Daneben“: Sie sitzen immer neben der Island. „Seite“ gilt für beides. Klebt die Island als Notch in der Ecke, sitzen sie zur Bildschirmmitte hin."));
 
             root.Children.Add(Header("Verhalten"));
             var act = new StackPanel();

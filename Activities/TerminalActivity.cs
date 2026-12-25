@@ -17,7 +17,7 @@ namespace DynamicIsland
     /// die letzten 20 Befehle mit Pfeil hoch/runter (nur im Arbeitsspeicher), Strg + C bricht ab, Esc beendet das Tippen.
     /// Wichtig: Es gibt keine API-Route, die Befehle ausführt – nur was hier getippt wird, läuft.
     /// </summary>
-    public sealed class TerminalActivity : Activity, IToolPage
+    public sealed partial class TerminalActivity : Activity, IToolPage
     {
         public const string Glyph = "\uE756";   // Eingabeaufforderung
         public static readonly Color Tint = Color.FromRgb(0x30, 0xD1, 0x58);
@@ -85,11 +85,9 @@ namespace DynamicIsland
             chip.MouseLeftButtonUp += (s, e) =>
             {
                 e.Handled = true;
-                host.Settings.TerminalShell = Cmd ? "powershell" : "cmd";
-                host.Settings.Save();
-                shellChip.Text = Cmd ? "cmd" : "PowerShell";
+                SwitchShell();
             };
-            var clear = Ui.RoundButton("\uE894", 12, () => { lines.Clear(); Render(); }, 26);
+            var clear = Ui.RoundButton("\uE894", 12, Clear, 26);
             clear.ToolTip = "Leeren";
             var btns = Ui.HStack(6, chip, clear);
             Grid.SetColumn(btns, 1);
@@ -194,6 +192,14 @@ namespace DynamicIsland
             foreach (var l in (line ?? "").Replace("\r", "").Split('\n')) lines.Add(l.TrimEnd());
             while (lines.Count > MaxLines) lines.RemoveAt(0);
         }
+
+        void SwitchShell()
+        {
+            host.Settings.TerminalShell = Cmd ? "powershell" : "cmd";
+            host.Settings.Save();
+            if (shellChip != null) shellChip.Text = Cmd ? "cmd" : "PowerShell";
+        }
+        void Clear() { lines.Clear(); Render(); }
 
         void Render()
         {

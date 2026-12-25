@@ -14,7 +14,7 @@ namespace DynamicIsland
     /// „Umwandeln“: gezogene Dateien in JPG / PNG / PDF / ZIP oder kleiner. Format antippen → Fortschritt →
     /// Ergebnis neben der Originaldatei und in der Ablage. Zählt zur Ablage-Seite.
     /// </summary>
-    public sealed class ConvertActivity : Activity, IToolPage
+    public sealed partial class ConvertActivity : Activity, IToolPage
     {
         public const string Glyph = "";   // Umwandeln
         public static readonly Color Tint = Ui.Orange;

@@ -1,56 +1,58 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Threading;
+using System.Windows.Media.Animation;
+using DynamicIsland.Zelda;
 
 namespace DynamicIsland
 {
-    /// <summary>Kapitel „Spiel-Stile“ der Einführung: zuerst Twilight Princess und Breath of the Wild mit Welten, Dark Mode und verkleideten Katzen, danach kurz vier andere Spiele.</summary>
+    /// <summary>
+    /// Kapitel „Zelda-Layouts“ der Einführung: ein kleiner Bildschirm, auf dem die echte Island jedes der drei Spiele vorführt
+    /// (Pille, Hinweis, große Seite, andere Welt, Pille), dazu zwei Katzen im passenden Kostüm.
+    /// </summary>
     public sealed partial class IntroActivity
     {
-        /// <summary>Was das Kapitel und „Alle Animationen abspielen“ von den beiden Hauptspielen zeigen: Stil, Welt, Dark Mode.
+        /// <summary>Was das Kapitel und „Alle Animationen abspielen“ zeigen: Spiel, Welt, Dark Mode. Je Spiel zwei Welten hintereinander.
         /// Kein static-Feld: Chapters (andere Datei) wird vorher angelegt und bekäme sonst null.</summary>
         public static (string Style, string World, bool Dark)[] StyleHighlights => new[]
         {
-            ("zwie", "realm", false), ("zwie", "snowpeak", false), ("zwie", "realm", true),
-            ("wild", "hyrule", false), ("wild", "zora", false), ("wild", "korok", true)
+            ("wild", "hyrule", false), ("wild", "hebra", false),
+            ("himmel", "sky", false), ("himmel", "depths", true),
+            ("zwie", "realm", false), ("zwie", "snowpeak", false)
         };
-        static (string Style, string World, bool Dark)[] StyleExtras => new[] { ("oot", "kokiri", false), ("mc", "cherry", false), ("hk", (string)null, false), ("hades", null, false) };
-        const double StyleLong = 3.1, StyleShort = 1.7;
-        public static double StyleSeconds => StyleHighlights.Length * StyleLong + StyleExtras.Length * StyleShort + 0.8;
 
-        /// <summary>„23 Spiele …“ und „51 Welten …“ zählen mit, wenn neue dazukommen.</summary>
+        // Eine Geschichte in Sekunden: Pille, Hinweis, große Seite, andere Welt, wieder Pille, nächstes Spiel
+        const double TaleHint = 1.0, TalePage = 2.7, TaleWorld = 5.0, TaleBack = 6.7, TaleLong = 7.5;
+        public static double StyleSeconds => StyleHighlights.Select(s => s.Style).Distinct().Count() * TaleLong + 0.4;
+
+        /// <summary>Welten und Kostüme zählen mit, wenn neue dazukommen.</summary>
         static string[] StylePoints => new[]
         {
-            $"{GameStyles.All.Count()} Spiele für Insel, Kreise, Hinweise und Seiten",
-            $"{GameStyles.All.Sum(g => GameWorlds.Of(g.Key).Length)} Welten, auf Wunsch jeden Tag oder nach Wetter",
-            "Dark Mode mit zwei Farben und eigenen Zeichen",
-            $"{GameStyles.All.Sum(g => g.Costumes.Length)} Katzenkostüme, die du selbst aussuchst"
+            "Drei Spiele als ganzes Layout: Pille, Hinweise, Seiten und Kreise",
+            $"{GameStyles.All.Sum(g => GameWorlds.Of(g.Key).Length)} Welten, auf Wunsch jeden Tag eine andere oder nach Wetter",
+            "Karte und Animationen stellst du selbst ein, dazu Dark Mode",
+            $"{GameStyles.Wardrobe.Sum(g => g.Costumes.Length)} Katzenkostüme aus {GameStyles.Wardrobe.Length} Spielen, die du selbst aussuchst"
         };
 
-        /// <summary>„Twilight Princess · Snowpeak“ oder „… · Dark Mode“.</summary>
+        /// <summary>„Twilight Princess · Snowpeak“, im Dark Mode mit „· Dark Mode“ dahinter.</summary>
         public static string StyleName((string Style, string World, bool Dark) s) =>
-            GameStyles.Find(s.Style).Title + (s.Dark ? " · Dark Mode" : GameWorlds.Find(s.Style, s.World) is { } w ? " · " + w.Title : "");
+            GameStyles.Find(s.Style).Title + (GameWorlds.Find(s.Style, s.World) is { } w ? " · " + w.Title : "") + (s.Dark ? " · Dark Mode" : "");
         public static GameLook StyleLook((string Style, string World, bool Dark) s) => new GameLook(GameStyles.Find(s.Style), s.Dark, GameWorlds.Find(s.Style, s.World));
 
         FrameworkElement StylesLive()
         {
-            var show = new StyleShow(Calm);
-            var left = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(18, 0, 0, 10) };
-            var right = new Grid { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 18, 10) };
-            var label = Ui.Text("", 14.5, Ui.White);
+            const double w = 520, h = 320;
+            var show = new LayoutShow(Calm, w, h);
+            Grid Seat(HorizontalAlignment side) => new Grid { HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 0, 10, 9) };
+            var left = Seat(HorizontalAlignment.Left); var right = Seat(HorizontalAlignment.Right);
+            var label = Ui.Text("", 12, Ui.White);
             var tag = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)), CornerRadius = new CornerRadius(15), Padding = new Thickness(14, 5, 14, 6),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 16), Child = label
+                Background = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)), CornerRadius = new CornerRadius(14), Padding = new Thickness(11, 4, 11, 5),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 14), Child = label
             };
-            var g = new Grid { Children = { show, left, right, tag } };
-            var card = Card(g, Ui.Teal);
-            card.Padding = new Thickness(0);
 
             void Cat(Grid at, CatConfig cfg, GameStyle style, int index, bool dark)
             {
@@ -59,131 +61,147 @@ namespace DynamicIsland
                 cfg.CostumeDark = dark;
                 try
                 {
-                    var v = new CatView(cfg, 78) { IsHitTestVisible = false };
+                    var v = new CatView(cfg, 70) { IsHitTestVisible = false };
                     at.Children.Add(v);
-                    if (!Calm) At(0.5 + index * 0.25, () => { v.Wake(); v.Hop(); });
+                    if (Calm) return;
+                    v.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Ms(320)));
+                    At(0.5 + index * 0.25, () => { v.Wake(); v.Hop(); });
                 }
                 catch (Exception ex) { Program.Log(ex); }
             }
             var mimi = new CatConfig { Name = "Mimi", Breed = "black", Mood = "playful" };
             var simba = new CatConfig { Name = "Simba", Breed = "orange", Mood = "playful" };
+            void Dress((string Style, string World, bool Dark) s) { var g = GameStyles.Find(s.Style); Cat(left, mimi, g, 0, s.Dark); Cat(right, simba, g, 1, s.Dark); }
+            void Say((string Style, string World, bool Dark) s) { label.Text = StyleName(s); Rise(tag, 0, 8); }
 
-            double when = 0;
-            foreach (var step in StyleHighlights.Concat(StyleExtras))
+            // Erst loslegen, wenn das Bild wirklich zu sehen ist: Beim Aufklappen baut die Island ein Kapitel mehrmals und zeigt nur das letzte
+            void Play()
             {
-                var now = step;
-                void Go()
+                void Step(double s, Action act) { if (s <= 0) act(); else At(s, () => { if (show.IsLoaded) act(); }); }
+                double start = 0;
+                foreach (var tale in StyleHighlights.GroupBy(s => s.Style))
                 {
-                    show.Set(StyleLook(now));
-                    label.Text = StyleName(now);
-                    Rise(tag, 0, 10);
-                    var style = GameStyles.Find(now.Style);
-                    Cat(left, mimi, style, 0, now.Dark); Cat(right, simba, style, 1, now.Dark);
-                    At(0.55, () => show.Hint(true));
+                    var one = tale.First(); var two = tale.Last();
+                    string page = one.Style == "himmel" ? "wetter" : "start";
+                    Step(start, () => { show.Wear(StyleLook(one), "ruhe"); Say(one); Dress(one); });
+                    Step(start + TaleHint, () => show.Go("hinweis"));
+                    Step(start + TalePage, () => show.Go(page));
+                    Step(start + TaleWorld, () => { show.Wear(StyleLook(two), page); Say(two); if (two.Dark != one.Dark) Dress(two); });
+                    Step(start + TaleBack, () => show.Go("ruhe"));
+                    start += TaleLong;
                 }
-                if (when == 0) Go(); else At(when, Go);
-                when += StyleHighlights.Contains(step) ? StyleLong : StyleShort;
             }
-            return card;
+            bool played = false;
+            show.Loaded += (s, e) => { if (played) return; played = true; Play(); };
+            // Der Schein liegt hinter dem Bild statt darauf: Sonst müsste er bei jeder Bewegung neu gerechnet werden
+            return new Grid { Width = w, Height = h, Children = { Card(null, Ui.Teal, w, h), show, left, right, tag } };
         }
 
-        /// <summary>Kleiner Bildschirm in einem Spiel-Stil: Landschaft, Island und Kreis, gezeichnet wie die echten (GameScenes, GameArt).</summary>
-        sealed class StyleShow : FrameworkElement
+        /// <summary>Erfundene Werte für die Vorführung, nichts vom echten Rechner.</summary>
+        static Daten StyleDaten()
         {
-            readonly bool calm;
-            readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
-            GameLook look, before;
-            GamePulse pulse = new GamePulse { Free = true };
-            double fade = 1, time = 4;
-            DateTime last;
+            var d = new Daten
+            {
+                Jetzt = new DateTime(2026, 6, 18, 14, 32, 0), Zeit = "14:32", Datum = "Donnerstag, 18. Juni", Ort = "Musterstadt", HatAkku = true, Akku = 80,
+                Wetter = new WetterDaten { Grad = 21, Gefuehlt = 22, Wind = 9, Feuchte = 48, Code = 1, Tag = true, Text = "Meist sonnig", Max = 23, Min = 12 },
+                Nachricht = new HinweisDaten { Wer = "Claude ist fertig", Text = "insel · 4 Min", App = "Claude", Z = "claude", Gut = true }
+            };
+            foreach (var (h, code, grad) in new[] { (13, 1, 20), (14, 1, 21), (15, 0, 22), (16, 0, 23), (17, 2, 22), (18, 2, 21), (19, 3, 19), (20, 3, 18), (21, 80, 16), (22, 61, 15), (23, 61, 14), (0, 3, 13), (1, 0, 12) })
+                d.Stunden.Add(new StundeDaten { H = h, Code = code, Grad = grad, Tag = h >= 5 && h < 22 });
+            foreach (var (tag, code, max, min) in new[] { ("Heute", 1, 23, 12), ("Fr", 0, 25, 13), ("Sa", 2, 24, 14), ("So", 80, 19, 12), ("Mo", 95, 17, 11), ("Di", 3, 20, 10) })
+                d.Tage.Add(new TagDaten { Tag = tag, Code = code, Max = max, Min = min });
+            d.Termine.Add(new TerminDaten { H = 15, M = 30, Text = "Team-Runde" });
+            d.Termine.Add(new TerminDaten { H = 18, M = 0, Text = "Kino mit Mia" });
+            foreach (var (t, z, s) in new[] { ("Notiz", "stift", "note"), ("Timer", "uhr", "timer"), ("Kopieren", "kopieren", "clipboard"), ("GitHub", "zweig", "github"), ("Büro", "buero", "office"), ("Ton", "ton", "sound"), ("Kalender", "kalender", "calendar"), ("Mehr", "mehr", "apps") })
+                d.Kacheln.Add(new Feld { T = t, Z = z, Geh = "s:" + s });
+            return d;
+        }
 
-            public StyleShow(bool calm)
+        /// <summary>
+        /// Kleiner Bildschirm mit der echten Zeichnung der Layouts: oben mittig, wächst nach unten, die Mitte bleibt stehen.
+        /// Spiel und Dark Mode blenden in eine neue Bühne über, Welt und Zustand wechseln in derselben. Weg vom Bildschirm schlafen die Bühnen.
+        /// </summary>
+        sealed class LayoutShow : Grid
+        {
+            // Große Seiten verkleinert, Pille und Hinweis vergrößert: beides gut lesbar und über den Katzen
+            const double Small = 1.2, Large = 0.71, Top = 21;
+            readonly bool calm;
+            readonly double wide;
+            readonly SolidColorBrush tone = new SolidColorBrush(Colors.Transparent);
+            readonly Daten daten = StyleDaten();
+            Buehne stage;
+            GameLook look;
+
+            public LayoutShow(bool calm, double w, double h)
             {
                 this.calm = calm;
+                wide = w;
+                Width = w; Height = h;
                 IsHitTestVisible = false;
-                timer.Tick += (s, e) => Frame();
-                Loaded += (s, e) => { last = DateTime.Now; if (!calm) timer.Start(); };
-                Unloaded += (s, e) => timer.Stop();
+                var corner = new CornerRadius(26.5); var inside = new Thickness(1.5);
+                var ground = new LinearGradientBrush(Color.FromRgb(0x17, 0x1B, 0x20), Color.FromRgb(0x08, 0x0A, 0x0C), 90);
+                ground.Freeze();
+                // ein Hauch der Farbe dieser Welt, nach unten weg
+                var fall = new LinearGradientBrush(Color.FromArgb(255, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), 90);
+                fall.Freeze();
+                Children.Add(new Border { CornerRadius = corner, Margin = inside, Background = ground });
+                Children.Add(new Border { CornerRadius = corner, Margin = inside, Background = tone, OpacityMask = fall, Opacity = 0.13 });
             }
 
-            public void Set(GameLook to)
+            /// <summary>Spiel, Welt und Dark Mode anziehen. Ist nur die Welt neu, färbt sich die Island selbst weich um.</summary>
+            public void Wear(GameLook to, string state)
             {
-                before = calm ? null : look;
+                bool same = look != null && look.Build == to.Build;
                 look = to;
-                fade = before == null ? 1 : 0;
-                pulse = new GamePulse { Free = true, Deco = 1, DecoTo = 1 };
-                InvalidateVisual();
+                if (calm) tone.Color = to.A;
+                else tone.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(to.A, S(0.6)));
+                if (same)
+                {
+                    stage.Insel.Wahl.Welt = to.World?.Key;
+                    stage.Insel.Waehle("welt");
+                    Go(state);
+                    Settle();
+                    return;
+                }
+
+                var before = stage;
+                var now = new Buehne { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fehler = Program.Log };
+                var at = new TranslateTransform(0, Top);
+                now.RenderTransform = at;
+                now.K.Setze(Insel.Gross(state) ? Large : Small);
+                now.Bild += _ => { if (now.Insel is { } i) at.X = wide / 2 - i.W.V * now.K.V / 2; };
+                now.Lebt = () => !calm && now == stage;
+                now.Insel = new Insel(IslandWindow.LayoutGame(to.Style.Key), daten, IslandWindow.LayoutPlain(to), to.Dark, state) { Ruhig = calm };
+                stage = now;
+                Children.Add(now);
+                Settle();
+                if (before == null) return;
+                if (calm) { Remove(before); return; }
+                now.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, S(0.4)));
+                var fade = new DoubleAnimation(0, S(0.4)) { BeginTime = S(0.12) };
+                fade.Completed += (s, e) => Remove(before);
+                before.BeginAnimation(OpacityProperty, fade);
             }
 
-            public void Hint(bool on)
+            /// <summary>In einen Zustand wechseln: ruhe, hinweis, start, wetter.</summary>
+            public void Go(string state)
             {
-                pulse.ActTo = on ? 1 : 0;
-                if (on) pulse.Start(look);
-                if (calm) { pulse.Jump(); InvalidateVisual(); }
+                if (stage == null) return;
+                double k = Insel.Gross(state) ? Large : Small;
+                if (calm) stage.K.Setze(k); else stage.K.Ziel(k);
+                stage.Insel.Gehe(state, calm);
+                Settle();
+                stage.Wecke();
             }
 
-            void Frame()
+            /// <summary>„Bewegung reduzieren“: vorspulen, bis alles steht, und nur das Endbild zeigen.</summary>
+            void Settle()
             {
-                double dt = Math.Min(0.06, (DateTime.Now - last).TotalSeconds);
-                last = DateTime.Now;
-                time += dt;
-                GameArt.T += dt;
-                fade = Math.Min(1, fade + dt * 2.6);
-                if (fade >= 1) before = null;
-                pulse.Step(dt);
-                InvalidateVisual();
+                if (!calm || stage?.Insel == null) return;
+                for (int i = 0; i < 3; i++) { stage.Insel.Schritt(2); stage.Schritt(0); }
             }
 
-            protected override void OnRender(DrawingContext dc)
-            {
-                double w = ActualWidth, h = ActualHeight;
-                if (look == null || w < 60 || h < 60) return;
-                var clip = new RectangleGeometry(new Rect(0, 0, w, h), 27, 27);
-                clip.Freeze();
-                dc.PushClip(clip);
-                if (before != null) GameScenes.Draw(dc, w, h, before, time, false);
-                dc.PushOpacity(fade);
-                GameScenes.Draw(dc, w, h, look, time, false);
-
-                // Island und Kreis in Vorschau-Einheiten (Pille 72 hoch); die Island bleibt in der Mitte und wird beim Hinweis breiter
-                const double k = 0.62, high = 72;
-                double act = Pinsel.Ease(pulse.Act), wide = 430 + 130 * act;
-                dc.PushTransform(new MatrixTransform(k, 0, 0, k, w / 2 - wide * k / 2 - 14, 30));
-                Shape(dc, wide, false);
-                Say(dc, look.Style.Title, null, wide, 1 - act * 2);
-                Say(dc, "Claude ist fertig", "insel · 4 Min", wide, act * 2 - 1);
-                dc.PushTransform(new TranslateTransform(wide + 20, 0));
-                Shape(dc, high, true);
-                dc.PushTransform(new TranslateTransform(13, 13));
-                GameArt.Gauge(dc, look, high - 26, 7, 0.68, false, false);
-                dc.Pop(); dc.Pop(); dc.Pop();
-                dc.Pop(); dc.Pop();
-            }
-
-            void Shape(DrawingContext dc, double w, bool ring)
-            {
-                const double h = 72;
-                var r = new CornerRadius(h / 2);
-                var outline = GameArt.Outline(w, h, r, 0);
-                look.Tinted(() => look.Skin?.Behind(new Pinsel(dc), SkinFrame.Of(look, w, h, r, pulse, ring)));
-                GameArt.Body(dc, look, w, h, r, pulse, ring, outline);
-                GameArt.Edge(dc, look, w, h, r, pulse, ring, "center");
-            }
-
-            /// <summary>Text der Island in der Schrift des Stils: Titel mittig, mit Untertitel zweizeilig.</summary>
-            void Say(DrawingContext dc, string title, string sub, double wide, double alpha)
-            {
-                if (alpha <= 0.02) return;
-                FormattedText Line(string text, double size, Brush color, FontWeight weight) => new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                    new Typeface(look.Font ?? Ui.FontFor(size / 2), look.Slant, weight, FontStretches.Normal), size * look.FontScale, color, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-                dc.PushOpacity(Math.Min(1, alpha));
-                var a = Line(title, 25, Ui.White, FontWeights.SemiBold);
-                var b = sub == null ? null : Line(sub, 20, Ui.Dim, FontWeights.Normal);
-                double y = (72 - a.Height - (b?.Height ?? 0) * 0.92) / 2 - (b == null ? 0 : 2);
-                dc.DrawText(a, new Point((wide - a.Width) / 2, y));
-                if (b != null) dc.DrawText(b, new Point((wide - b.Width) / 2, y + a.Height * 0.94));
-                dc.Pop();
-            }
+            void Remove(Buehne old) { old.Insel = null; Children.Remove(old); }
         }
     }
 }

@@ -8,7 +8,7 @@ using System.Windows.Media;
 namespace DynamicIsland
 {
     /// <summary>Seite „Freie Tage“: Feiertage (grün), Schulferien (blau) und mögliche Brückentage (orange) der nächsten zwölf Monate.</summary>
-    public sealed class FreeDaysActivity : Activity, IToolPage
+    public sealed partial class FreeDaysActivity : Activity, IToolPage
     {
         public const string Glyph = "\uE80F";
         public static readonly Color Tint = Ui.Green;
@@ -83,7 +83,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Grüner Ring am Tag vor einem freien Tag; beim Drüberfahren steht „Morgen frei“ daneben.</summary>
-    public sealed class FreeRingActivity : Activity
+    public sealed partial class FreeRingActivity : Activity
     {
         readonly IslandWindow host;
         public readonly FreeNews News;

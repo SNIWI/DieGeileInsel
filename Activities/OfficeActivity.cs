@@ -9,7 +9,7 @@ namespace DynamicIsland
     /// Seite „Büro“: das Claude-Büro (BueroAnsicht.cs) füllt die ganze Seite unter den Seitensymbolen, die Räume stehen nebeneinander.
     /// Die Insel richtet sich nach dem Büro: Mit jedem Raum wird sie breiter, zum Präsentieren höher.
     /// </summary>
-    public sealed class OfficeActivity : Activity
+    public sealed partial class OfficeActivity : Activity
     {
         public const string Glyph = "";   // Gebäude/Büro
 

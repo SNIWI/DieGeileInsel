@@ -44,15 +44,15 @@ namespace DynamicIsland
         public static readonly Group[] Groups =
         {
             new Group { Key = "look", Title = "Aussehen und Farben", Names = L(@"
-                Scale PageScale PageWide LayoutVersion NavIconsColor PageFont PageStyle PageLooks DesignPro CleanAnim IslandFixedCenter IdlePill
+                Scale PageScale PageWide LayoutVersion NavIconsColor PageFont PageStyle PageLooks DesignPro CleanAnim HopMode IslandFixedCenter IdlePill PeekLevel PeekDelay PeekLine MapRim
                 HideInFullscreen AutoHide HideWithActivities HideDelay NotchMode NotchShape NotchCorner NotchHoverOpen FollowNewMonitor
                 Material GlassTint AccentColor AccentScheme SpotifyColor RecentColors CustomSchemes IslandRim AppColors
                 Clock24 ClockSeconds ClockDate ClockStyle ClockSize ClockBattery IdlePlayer IdlePlayerMinutes
-                Lyrics LyricsHome LyricsPill LyricsHomeSize PointerFx SeasonsOn SeasonsOff SeasonStrength GameStyle GameDark GameWorld GameChange GameHearts GameDeco GameInk GameScene GameFont GameSigns RingLook RingLooks") },
+                Lyrics LyricsHome LyricsPill LyricsHomeSize PointerFx SeasonsOn SeasonsOff SeasonStrength GameStyle GameDark GameWorld GameChange GameDeco GameInk LayoutMap LayoutAnims RingLook RingLooks") },
             new Group { Key = "alerts", Title = "Hinweise und Animationen", Names = L(@"
                 ShowVolume ShowClipboard ShowCapsLock ShowBluetooth ShowPrivacy ShowScreenshots ShowDownloads ShowWifiName ShowPowerMode ShowMonitors ShowRadios ShowBatteryTime
                 DoneAnimation AnimEvents AnimModes GlowStyle GlowStyles AlertSize AlertMotion AlertPriority AlertStack AlertStackSide
-                AnimColors AnimSchemes WaitStyles WaitSchemes IconMotion LaptopAnimParts LaptopPlace OrbitLook OrbitEnd
+                AnimColors AnimSchemes WaitStyles WaitSchemes IconMotion LaptopAnimParts LaptopPlace OrbitLook OrbitEnd Light LightEach Lights
                 ChargeAnim ChargeAnimParts ChargeAnimSpeed ChargeColor ChargeScheme ChargePlace
                 BatteryFullAlert BatteryFullAt BatteryCritical BatteryGlow BatteryLow BatteryHigh FeatureVersion
                 MirrorNotifications ReplyApps ReplyAutoSend ReplyBackground ReplyReturn CalendarRemind CalendarSpeak CalendarAtStart TodoReminders TodoSpeak
@@ -66,7 +66,7 @@ namespace DynamicIsland
                 DiscordEnabled TeamsEnabled GitHubEnabled AirPodsEnabled AirPodsAutoPause AirPodsAutoResume AirPodsAutoSwitch AirPodsSwitchCommunications AirPodsRssi AirPodsAap
                 TerminalShell PrompterSpeed PrompterVoice PrompterSize ProfilesOn Profiles AppBubbles FreeLand FreeSchool FreeBridge") },
             new Group { Key = "cats", Title = "Katzen und Begleiter", Names = L(@"
-                ShowCats CatsMode CatsStayVisible CatsCurl CatsWalk CatsVibe CatsMoodAuto Cats CompanionPack SeasonCats") },
+                ShowCats CatsMode CatsSide CatsStayVisible CatsCurl CatsWalk CatsVibe CatsMoodAuto Cats CompanionPack SeasonCats") },
             new Group { Key = DaysKey, Title = "Meine Tage", Names = L("OwnDays OwnDaySoon FeastsChristian FeastsMuslim FeastsJewish MuslimShift") },
         };
 
@@ -78,7 +78,7 @@ namespace DynamicIsland
             GitHubTokenEnc GitHubToken LastFmOn LastFmKey LastFmUser LastFmSecretEnc LastFmSecret LastFmSessionEnc LastFmSession
             SeenApps SeenDevices DeviceColors AirPodsNameFilter AirPodsImported PosX PosY MonitorName MonitorId IntroSeen Extensions ExtensionsSeen
             ObsidianEnabled ObsidianVault ObsidianTarget ObsidianFolder ObsidianNote ObsidianTime PhoneShare PrompterText
-            OwnDayShown CountdownShown FreeShown UpdateCheck UpdateMode UpdateLastCheck UpdateSnoozed UpdateSkipped Unknown");
+            MapMarks OwnDayShown CountdownShown FreeShown UpdateCheck UpdateMode UpdateLastCheck UpdateSnoozed UpdateSkipped Unknown");
 
         const int PhotoMax = 4 * 1024 * 1024;
         static readonly string[] PhotoTypes = { ".jpg", ".jpeg", ".png", ".bmp", ".gif" };

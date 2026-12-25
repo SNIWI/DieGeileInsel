@@ -31,16 +31,56 @@ namespace DynamicIsland
     {
         public string Name { get; set; } = "";
         public string Date { get; set; } = "";
+        /// <summary>Ab hier zählt der Ring (yyyy-MM-dd): am Start leer, am Tag selbst voll. Leer = wird auf heute gesetzt.</summary>
+        public string Start { get; set; } = "";
         /// <summary>Stern: bekommt immer einen eigenen Ring neben der Island.</summary>
         public bool Important { get; set; }
+    }
+
+    /// <summary>Eine Animation im Zelda-Layout nach Wunsch: Hinweis, Öffnen oder Teilchen (Einstellungen › Zelda-Layouts).</summary>
+    public sealed class LayoutAnim
+    {
+        /// <summary>„spiel“ = die eigene des Layouts, sonst ein Schlüssel aus Wahl.Arten.</summary>
+        public string Kind { get; set; } = "spiel";
+        /// <summary>Eigene Farben („#RRGGBB“, leer = die der Welt).</summary>
+        public string A { get; set; } = "";
+        public string B { get; set; } = "";
+        /// <summary>Tempo und Menge von 0,5 bis 2.</summary>
+        public double Speed { get; set; } = 1;
+        public double Amount { get; set; } = 1;
+        internal void Fix() { Kind ??= "spiel"; A ??= ""; B ??= ""; if (!(Speed >= 0.5 && Speed <= 2)) Speed = 1; if (!(Amount >= 0.5 && Amount <= 2)) Amount = 1; }
+        public override string ToString() => FormattableString.Invariant($"{Kind},{A},{B},{Speed},{Amount}");
+    }
+
+    /// <summary>Wie das Licht am Rand läuft (Einstellungen › Animationen › Licht am Rand).</summary>
+    public sealed class LightLook
+    {
+        /// <summary>Wie es ausgeht: „back“ = von hinten nach vorne, „once“ = überall gleichzeitig, „close“ = schließt sich zum Rahmen, „off“ = kein Licht.</summary>
+        public string End { get; set; } = "back";
+        /// <summary>Art: leer = von selbst (Zelda-Layout: das Licht vom Spiel, sonst Komet), sonst ein Schlüssel aus Lights.Choices.</summary>
+        public string Kind { get; set; } = "";
+        /// <summary>„slow“, „normal“ oder „fast“.</summary>
+        public string Speed { get; set; } = "normal";
+        /// <summary>Eigene Farben („#RRGGBB“, leer = die Farbe vom Hinweis).</summary>
+        public string A { get; set; } = "";
+        public string B { get; set; } = "";
+
+        /// <summary>„soft“, „normal“ oder „strong“.</summary>
+        public string Power { get; set; } = "normal";
+        /// <summary>Eigene Art je Anlass („message“, „ask“, „done“, „error“); fehlt einer, gilt Kind.</summary>
+        public Dictionary<string, string> When { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>Kaputte oder unbekannte Werte aus der Datei gelten als leer.</summary>
+        internal void Fix() { End ??= "back"; Kind ??= ""; Speed ??= "normal"; A ??= ""; B ??= ""; Power ??= "normal"; When ??= new Dictionary<string, string>(); }
+        public LightLook Copy() { var c = (LightLook)MemberwiseClone(); c.When = new Dictionary<string, string>(When ?? new Dictionary<string, string>()); return c; }
     }
 
     /// <summary>Aussehen der Kreise neben der Island: für alle (Settings.RingLook) oder für eine Art (Settings.RingLooks). Regeln: Services/Kreisstile.cs.</summary>
     public sealed class RingLook
     {
-        /// <summary>„isle“ = wie die Island, „normal“ = ohne Spiel-Stil mit eigenen Farben, „game“ = eigener Spiel-Stil.</summary>
+        /// <summary>„isle“ = wie die Island, „normal“ = ohne Layout mit eigenen Farben, „game“ = eigenes Zelda-Layout.</summary>
         public string Mode { get; set; } = "isle";
-        /// <summary>Spiel-Stil, Welt (leer = die erste) und Dark Mode, wenn Mode „game“ ist.</summary>
+        /// <summary>Zelda-Layout, Welt (leer = die erste) und Dark Mode, wenn Mode „game“ ist.</summary>
         public string Style { get; set; } = "";
         public string World { get; set; } = "";
         public bool Dark { get; set; }
@@ -172,6 +212,8 @@ namespace DynamicIsland
         public string AlertMotion { get; set; } = "slide";
         /// <summary>Clean-Modus: alle Animationen ruhig und schlicht (kein Federn, Hüpfen nur als sanfter Puls, dünnes Licht).</summary>
         public bool CleanAnim { get; set; }
+        /// <summary>Wie stark die Island bei „Hüpfen“ federt: off (gar nicht), soft (kleiner Puls), clear (deutlich, mit Nachfedern). Gilt auch im Clean-Stil.</summary>
+        public string HopMode { get; set; } = "clear";
         /// <summary>Design „Pro“ der Island (siehe Ui.Pro).</summary>
         public bool DesignPro { get; set; }
         /// <summary>Reihenfolge, wenn mehrere Hinweise gleichzeitig kommen (oben = zuerst; höhere Priorität unterbricht).</summary>
@@ -202,6 +244,24 @@ namespace DynamicIsland
         public string OrbitLook { get; set; } = "comet";
         /// <summary>Umlauf-Ende: soft (läuft weich aus und verglüht) oder close (schließt sich zum leuchtenden Rahmen).</summary>
         public string OrbitEnd { get; set; } = "soft";
+        /// <summary>Licht am Rand: überall gleich, oder mit LightEach je Stelle („game“, „plain“, „ring“). OrbitLook und OrbitEnd gelten nur noch unter Linux und macOS.</summary>
+        public LightLook Light { get; set; } = new LightLook();
+        public bool LightEach { get; set; }
+        public Dictionary<string, LightLook> Lights { get; set; } = new Dictionary<string, LightLook>();
+        /// <summary>Zelda-Layouts: Was die runde Karte (oder der Himmelsbogen) zeigt: tag, wetter, akku, musik, timer, system, welt.</summary>
+        public string LayoutMap { get; set; } = "tag";
+        /// <summary>Drüberfahren mit der Maus: off, some (etwas mehr) oder more (mit Knöpfen).</summary>
+        public string PeekLevel { get; set; } = "some";
+        /// <summary>Wartezeit bis zum Ausfalten: now, short oder long.</summary>
+        public string PeekDelay { get; set; } = "short";
+        /// <summary>Zeile beim Ausfalten, wenn gerade nichts läuft: termin, wetter, akku oder datum.</summary>
+        public string PeekLine { get; set; } = "termin";
+        /// <summary>Zelda-Layouts: Uhr, Pins und Bedienung am Rand der runden Karte (Services/Kartenrand.cs).</summary>
+        public MapRim MapRim { get; set; } = new MapRim();
+        /// <summary>Eigene Merker am Rand der Karte, bleiben auf dem PC.</summary>
+        public List<MapMark> MapMarks { get; set; } = new List<MapMark>();
+        /// <summary>Zelda-Layouts: eigene Animationen für „hinweis“, „auf“ (Öffnen) und „teilchen“; fehlt ein Eintrag, gilt die vom Spiel.</summary>
+        public Dictionary<string, LayoutAnim> LayoutAnims { get; set; } = new Dictionary<string, LayoutAnim>();
         /// <summary>Animation des Akku-Symbols beim Einstecken des Ladegeräts.</summary>
         public bool ChargeAnim { get; set; } = true;
         /// <summary>Teile der Lade-Animation: fill (Füllung läuft hoch), bolt (Blitz springt auf), shine (Lichtstreifen).</summary>
@@ -352,6 +412,8 @@ namespace DynamicIsland
         /// <summary>"expanded" = nur wenn die Island groß ist, "always" = immer, "off" = aus.</summary>
         public string CatsMode { get; set; }
         public bool CatsStayVisible { get; set; } = true;
+        /// <summary>Auf welcher Seite die Katzen sitzen: "left", "right" oder "" = noch nicht gewählt (schwarze Island rechts, Zelda-Layout links).</summary>
+        public string CatsSide { get; set; } = "";
         /// <summary>Katzen rollen sich im Schlaf zusammen.</summary>
         public bool CatsCurl { get; set; } = true;
         /// <summary>Katzen neben der Island laufen ab und zu herum.</summary>
@@ -530,22 +592,16 @@ namespace DynamicIsland
         public bool SeasonCats { get; set; } = true;
         /// <summary>Das Claude-Büro schmückt sich im Winter, an Weihnachten, Silvester und Halloween.</summary>
         public bool SeasonOffice { get; set; } = true;
-        /// <summary>Spiel-Stil der Island („himmel“, „wild“, „zwie“, leer = aus) und ob er im Dark Mode läuft (Services/Spielstile.cs).</summary>
+        /// <summary>Zelda-Layout der Island („himmel“, „wild“, „zwie“, leer = aus) und ob er im Dark Mode läuft (Services/Spielstile.cs).</summary>
         public string GameStyle { get; set; } = "";
         public bool GameDark { get; set; } = false;
-        /// <summary>Welt je Spiel-Stil (Stil → Welt aus Services/Spielwelten.cs) und wie sie wechselt („fest“, „tag“, „wetter“); fehlt etwas, gilt die erste Welt und „fest“.</summary>
+        /// <summary>Welt je Layout (Spiel → Welt aus Services/Spielwelten.cs) und wie sie wechselt („fest“, „tag“, „wetter“); fehlt etwas, gilt die erste Welt und „fest“.</summary>
         public Dictionary<string, string> GameWorld { get; set; } = new Dictionary<string, string>();
         public Dictionary<string, string> GameChange { get; set; } = new Dictionary<string, string>();
-        /// <summary>Den Akku als fünf Herzen zeigen, solange ein Spiel-Stil an ist.</summary>
-        public bool GameHearts { get; set; } = true;
-        /// <summary>Wie viel im Spiel-Stil fliegt: „dezent“, „normal“ oder „viel“.</summary>
+        /// <summary>Wie oft sich im Layout von selbst etwas bewegt: „dezent“ (alle 10 Minuten), „normal“ (5) oder „viel“ (2).</summary>
         public string GameDeco { get; set; } = "dezent";
         /// <summary>Eigene Leuchtfarben im Dark Mode je Stil („#RRGGBB #RRGGBB“, „-“ = die vom Spiel); fehlt der Stil, gelten seine eigenen.</summary>
         public Dictionary<string, string> GameInk { get; set; } = new Dictionary<string, string>();
-        /// <summary>Landschaft hinter den großen Seiten, Schrift des Spiels und Zeichen im Hintergrund.</summary>
-        public bool GameScene { get; set; } = true;
-        public bool GameFont { get; set; } = true;
-        public bool GameSigns { get; set; } = true;
         public bool FeastsChristian { get; set; } = true;
         public bool FeastsMuslim { get; set; } = false;
         public bool FeastsJewish { get; set; } = false;
@@ -579,8 +635,10 @@ namespace DynamicIsland
         public Dictionary<string, RingLook> RingLooks { get; set; } = new Dictionary<string, RingLook>();
         /// <summary>Rangfolge dessen, was gerade läuft (Schlüssel aus IslandWindow.LiveKinds, oben = am wichtigsten).</summary>
         public List<string> LiveRank { get; set; } = new List<string> { "call", "claude", "music", "memo", "timer", "stopwatch", "focus", "github", "other", "countdown" };
-        /// <summary>Platz pro Eintrag: „auto“ (Island oder Ring), „ring“ (immer Ring), „off“. Fehlt er: Claude und Countdown Ring, sonst auto.</summary>
+        /// <summary>Platz pro Eintrag: „auto“ (Island oder Ring), „ring“ (immer Ring), „off“. Fehlt er, gilt StartsInRing.</summary>
         public Dictionary<string, string> LivePlace { get; set; } = new Dictionary<string, string>();
+        /// <summary>Startet ohne eigene Wahl im kleinen Kreis statt auf der Island: Claude, Musik und Countdown (passend zu Activity.PreferBubble).</summary>
+        public static bool StartsInRing(string key) => key is "claude" or "music" or "countdown";
         /// <summary>Eigene Seite pro Eintrag („left“ oder „right“); fehlt er, gilt RingSide.</summary>
         public Dictionary<string, string> LiveSide { get; set; } = new Dictionary<string, string>();
         /// <summary>Tag, an dem der Hinweis „Heute ist …“ schon kam (yyyy-MM-dd), damit er nur einmal erscheint.</summary>
@@ -735,6 +793,7 @@ namespace DynamicIsland
             s.Cats ??= new List<CatConfig>();
             if (s.OfficeDock is not ("right" or "left" or "bottom" or "off")) s.OfficeDock = "off";
             s.CatsMode ??= s.ShowCats ? "expanded" : "off";
+            if (s.CatsSide is not ("left" or "right")) s.CatsSide = "";
             s.DashboardTiles ??= DashTiles.DefaultKeys();
             if (s.TilesVersion < 2)
             {
@@ -898,6 +957,30 @@ namespace DynamicIsland
                 s.AirPodsEnabled = false;
                 s.FeatureVersion = 1;
             }
+            s.MapRim ??= new MapRim(); s.MapRim.Fix(); s.MapMarks ??= new List<MapMark>(); s.MapMarks.RemoveAll(m => m == null);
+            s.LayoutMap ??= "tag"; s.LayoutAnims ??= new Dictionary<string, LayoutAnim>();
+            foreach (var k in s.LayoutAnims.Where(x => x.Value == null).Select(x => x.Key).ToList()) s.LayoutAnims.Remove(k);
+            foreach (var a in s.LayoutAnims.Values) a.Fix();
+            s.Light ??= new LightLook();
+            if (s.FeatureVersion < 2)
+            {
+                // „Umlauf-Look“ und „Umlauf-Ende“ sind jetzt „Licht am Rand“; weich auslaufen heißt: von hinten nach vorne
+                if (s.OrbitLook == "line") s.Light.Kind = "line";
+                if (s.OrbitEnd == "close") s.Light.End = "close";
+                s.FeatureVersion = 2;
+            }
+            if (s.FeatureVersion < 3)
+            {
+                // Hüpfen auch bei Nachrichten, Claude und Geräten – nur wo noch „App + Licht“ eingestellt ist, eine eigene Wahl bleibt
+                foreach (var k in new[] { "message", "claude", "device" })
+                    if (s.AnimModes.TryGetValue(k, out var am) && am is "app,glow" or "appglow") s.AnimModes[k] = "app,glow,bounce";
+                s.FeatureVersion = 3;
+            }
+            if (s.HopMode is not ("off" or "soft" or "clear")) s.HopMode = "clear";
+            s.Light.Fix();
+            s.Lights ??= new Dictionary<string, LightLook>();
+            foreach (var place in new List<string>(s.Lights.Keys))
+                if (s.Lights[place] == null) s.Lights.Remove(place); else s.Lights[place].Fix();
             // neue Laptop-Ereignisse: Standard-Animation, solange noch nichts gewählt ist
             foreach (var (k, m) in new[] { ("batcrit", "glow,bounce"), ("powermode", "glow"), ("monitor", "bounce"), ("radio", "off") })
                 s.AnimModes.TryAdd(k, m);

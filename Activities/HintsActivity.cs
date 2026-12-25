@@ -33,7 +33,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Seite „Hinweise“: oben, was noch schlummert, darunter der Verlauf von heute (nur im Arbeitsspeicher).</summary>
-    public sealed class HintsActivity : Activity, IToolPage
+    public sealed partial class HintsActivity : Activity, IToolPage
     {
         public const string Glyph = "\uEA8F";
         public static readonly Color Tint = Ui.Orange;
@@ -136,7 +136,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Kleiner Ring in den letzten zehn Minuten, bevor ein geschlummerter Hinweis wiederkommt.</summary>
-    public sealed class SnoozeRingActivity : Activity
+    public sealed partial class SnoozeRingActivity : Activity
     {
         readonly IslandWindow host;
         public readonly SnoozedHint Hint;

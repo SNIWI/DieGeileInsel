@@ -16,7 +16,7 @@ namespace DynamicIsland
     /// Bluetooth in der Island: an/aus, gekoppelte Geräte mit Status, Sprung in die Windows-Einstellungen.
     /// Sind deine AirPods verbunden, zeigt die Island stattdessen das AirPods-Menü.
     /// </summary>
-    public sealed class BluetoothActivity : Activity
+    public sealed partial class BluetoothActivity : Activity
     {
         const string BtGlyph = "";
         const int MaxRows = 3;
@@ -65,7 +65,7 @@ namespace DynamicIsland
             }
             catch (Exception ex) { Program.Log(ex); }
             loaded = true;
-            host.Rebuild(this);
+            host.Rebuild(this); host.LayoutNeu();
         }
 
         public override FrameworkElement BuildExpanded()
@@ -85,19 +85,7 @@ namespace DynamicIsland
             };
             Ui.Pressable(toggle, 0.9);
             toggle.MouseLeftButtonDown += (s, e) => e.Handled = true;
-            toggle.MouseLeftButtonUp += async (s, e) =>
-            {
-                e.Handled = true;
-                if (radio == null) { IslandWindow.Open("ms-settings:bluetooth"); return; }
-                try
-                {
-                    await Radio.RequestAccessAsync();
-                    await radio.SetStateAsync(on ? RadioState.Off : RadioState.On);
-                }
-                catch (Exception ex) { Program.Log(ex); IslandWindow.Open("ms-settings:bluetooth"); }
-                await Task.Delay(600);
-                Reload();
-            };
+            toggle.MouseLeftButtonUp += (s, e) => { e.Handled = true; SchalteFunk(); };
             int connected = devices.Count(d => d.connected);
             var title = Ui.Text("Bluetooth", 17, Ui.White);
             var sub = Ui.Text(radio == null && loaded ? "Kein Adapter gefunden"
@@ -183,6 +171,20 @@ namespace DynamicIsland
             links.Margin = new Thickness(2, 2, 0, 0);
             if (!clean) root.Children.Add(links);
             return root;
+        }
+
+        /// <summary>Bluetooth an- oder ausschalten; ohne Adapter die Windows-Einstellungen öffnen.</summary>
+        async void SchalteFunk()
+        {
+            if (radio == null) { IslandWindow.Open("ms-settings:bluetooth"); return; }
+            try
+            {
+                await Radio.RequestAccessAsync();
+                await radio.SetStateAsync(radio.State == RadioState.On ? RadioState.Off : RadioState.On);
+            }
+            catch (Exception ex) { Program.Log(ex); IslandWindow.Open("ms-settings:bluetooth"); }
+            await Task.Delay(600);
+            Reload();
         }
 
         // Geräteklasse (Bluetooth Class of Device): Hauptklasse in Bit 8–12

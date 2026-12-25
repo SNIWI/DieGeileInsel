@@ -51,7 +51,7 @@ namespace DynamicIsland
                 name.TextTrimming = TextTrimming.CharacterEllipsis;
                 name.VerticalAlignment = VerticalAlignment.Center;
 
-                string place = s.LivePlace.TryGetValue(key, out var p) ? p : key == "claude" || key == "countdown" ? "ring" : "auto";
+                string place = s.LivePlace.TryGetValue(key, out var p) ? p : Settings.StartsInRing(key) ? "ring" : "auto";
                 string side = s.LiveSide.TryGetValue(key, out var sd) ? sd : "";
                 var chips = Ui.HStack(6,
                     MenuChip(LivePlaces, place, v => { s.LivePlace[key] = v; Apply(); Again(); }),
@@ -88,7 +88,7 @@ namespace DynamicIsland
             })));
             root.Children.Add(Card(list));
             root.Children.Add(Footer("Oben ist am wichtigsten. „Automatisch“: der oberste kommt in die Island, die nächsten werden Ringe. " +
-                                     "„Immer Ring“: nie in der Island, außer du tippst den Ring an. „Aus“: läuft weiter, wird aber nicht gezeigt. " +
+                                     "„Immer Ring“: nie in der Island, außer du tippst den Ring an. So starten Claude, Musik und Countdown. „Aus“: läuft weiter, wird aber nicht gezeigt. " +
                                      "Kurze Hinweise haben ihre eigene Reihenfolge auf der Seite „Hinweise“."));
         }
 

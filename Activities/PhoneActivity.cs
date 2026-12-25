@@ -12,7 +12,7 @@ namespace DynamicIsland
     /// „Aufs Handy“: QR-Code mit dem Link zur Freigabe im eigenen WLAN (PhoneShare). Handy-Kamera drauf, Datei laden.
     /// Klein: „Aufs Handy · 9:42“ (Restzeit). Endet nach 10 Minuten oder mit „Beenden“.
     /// </summary>
-    public sealed class PhoneActivity : Activity
+    public sealed partial class PhoneActivity : Activity
     {
         public const string Glyph = "\uE8EA";   // Handy
         public static readonly Color Tint = Color.FromRgb(48, 209, 88);

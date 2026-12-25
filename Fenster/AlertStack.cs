@@ -147,7 +147,7 @@ namespace DynamicIsland
         StackPill BuildStackPill(Activity a)
         {
             FrameworkElement content;
-            using var font = GameFont();
+            if (LayoutOn) return LayoutStackPill(a);   // ZeldaKreis.cs
             try { content = a.BuildCompact(); }
             catch (Exception ex) { Program.Log(ex); return null; }
             if (content == null) return null;
@@ -160,9 +160,15 @@ namespace DynamicIsland
                 Background = Brushes.Black,
                 CornerRadius = new CornerRadius(Ui.Pro && h > 60 ? Ui.ProPanelRadius : Math.Min(h / 2, 30)),
                 ClipToBounds = true,
-                Child = GameWrap(content, new CornerRadius(Ui.Pro && h > 60 ? Ui.ProPanelRadius : Math.Min(h / 2, 30))),
+                Child = content,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Opacity = 0.35, Color = Colors.Black }
             };
+            return StackView(a, p, inner, w);
+        }
+
+        /// <summary>Bewegung, Lage und Antippen einer Pille unter oder neben der Island; w = Breite ohne Verkleinerung.</summary>
+        StackPill StackView(Activity a, StackPill p, FrameworkElement inner, double w)
+        {
             var view = new Border
             {
                 Child = inner,

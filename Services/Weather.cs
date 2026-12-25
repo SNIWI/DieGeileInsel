@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace DynamicIsland
 {
     public sealed class WeatherHour { public DateTime Time; public double Temp; public int Code; public bool Day; public int Rain; }
-    public sealed class WeatherDay { public DateTime Date; public double Max, Min; public int Code; public int Rain; }
+    public sealed class WeatherDay { public DateTime Date; public DateTime? Sunrise, Sunset; public double Max, Min; public int Code; public int Rain; }
 
     /// <summary>
     /// Wetter von Open-Meteo (kostenlos, ohne Konto/Schlüssel).
@@ -64,7 +64,7 @@ namespace DynamicIsland
                 string url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.ToString(Inv) + "&longitude=" + lon.ToString(Inv) +
                              "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m" +
                              "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
-                             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+                             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
                              "&timezone=auto&forecast_days=7";
                 var j = JsonNode.Parse(await http.GetStringAsync(url));
                 var cur = j["current"];
@@ -102,6 +102,7 @@ namespace DynamicIsland
                     Days.Add(new WeatherDay
                     {
                         Date = DateTime.Parse(dt[i].GetValue<string>(), Inv),
+                        Sunrise = Sun(d["sunrise"]?[i]), Sunset = Sun(d["sunset"]?[i]),
                         Max = D(d["temperature_2m_max"][i]),
                         Min = D(d["temperature_2m_min"][i]),
                         Code = (int)D(d["weather_code"][i]),
@@ -125,6 +126,27 @@ namespace DynamicIsland
             }
         }
 
+        /// <summary>Erfundenes Wetter für Bilder und Tests (/test?event=weather): wolkiger Morgen, Schauer am Mittag, klarer Abend.</summary>
+        public void FillDemo()
+        {
+            int[] codes = { 2, 3, 61, 61, 95, 3, 1, 0 };
+            var start = DateTime.Today.AddHours(DateTime.Now.Hour);
+            Hours.Clear(); AllHours.Clear(); Days.Clear();
+            for (int i = -start.Hour; i < 168; i++)
+            {
+                var t = start.AddHours(i);
+                int k = ((i % 8) + 8) % 8;
+                var h = new WeatherHour { Time = t, Temp = 6 + 5 * Math.Sin((t.Hour - 9) / 24.0 * 2 * Math.PI), Code = codes[k], Day = t.Hour >= 8 && t.Hour < 17, Rain = k is >= 2 and <= 4 ? 70 : 10 };
+                AllHours.Add(h);
+                if (i >= 0 && Hours.Count < 12) Hours.Add(h);
+            }
+            for (int i = 0; i < 7; i++) Days.Add(new WeatherDay { Date = DateTime.Today.AddDays(i), Sunrise = DateTime.Today.AddDays(i).AddHours(8.2), Sunset = DateTime.Today.AddDays(i).AddHours(16.05), Max = 9 + i % 3, Min = 1 + i % 4, Code = codes[i], Rain = i is 2 or 3 or 4 ? 70 : 10 });
+            Temp = 8; Feels = 5; Wind = 14; Humidity = 71; Code = codes[0]; IsDay = Hours[0].Day; Place = "Musterstadt";
+            HasData = true; Error = ""; fails = 0; LastUpdate = DateTime.Now;
+            Changed?.Invoke();
+        }
+
+        static DateTime? Sun(JsonNode n) => n != null && DateTime.TryParse(n.GetValue<string>(), Inv, DateTimeStyles.None, out var t) ? t : (DateTime?)null;
         static double D(JsonNode n)
         {
             if (n == null) return 0;

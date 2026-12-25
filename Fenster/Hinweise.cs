@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace DynamicIsland
 {
@@ -231,12 +232,26 @@ namespace DynamicIsland
                     (contentHost.Parent as Panel)?.Children.Add(snoozeLayer);
                 }
                 snoozeLayer.Children.Clear();
+                // Im Zelda-Layout erst, wenn der Auftritt des Hinweises vorbei ist (Quadrate, Fäden, Wellen)
+                double rest = LayoutOn && show != null && !Ui.ReduceMotion ? layout.Spiel.Auftritt - (DateTime.Now - show.CreatedAt).TotalSeconds : 0;
+                snoozeLayer.BeginAnimation(OpacityProperty, rest <= 0 ? null : new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { BeginTime = TimeSpan.FromSeconds(rest), FillBehavior = FillBehavior.HoldEnd });
+                snoozeLayer.Opacity = rest <= 0 ? 1 : 0;
                 if (pick) snoozeLayer.Children.Add(SnoozePicker(show, h));
-                else if (moon) snoozeLayer.Children.Add(MoonButton(show, h));
+                else if (moon)
+                {
+                    if (LayoutOn)   // der Text läuft unter dem Mond ins Dunkle aus
+                        snoozeLayer.Children.Add(new Border
+                        {
+                            Width = 74, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, HintRight, 6), IsHitTestVisible = false,
+                            Background = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, 0x0C, 0x12, 0x14), 0), new GradientStop(Color.FromRgb(0x0C, 0x12, 0x14), 0.5) }, 0)
+                        });
+                    snoozeLayer.Children.Add(MoonButton(show, h));
+                }
                 contentHost.Margin = new Thickness(0, 0, moon ? SnoozeMoonW : 0, 0);
                 contentHost.Opacity = pick ? 0 : 1;
                 contentHost.IsHitTestVisible = !pick;
             }
+            if (LayoutOn) return 0;   // Mond und Auswahl liegen über dem Text, die Karte bleibt stehen
             return pick ? Math.Max(0, SnoozePickW - w) : moon ? SnoozeMoonW : 0;
         }
 
@@ -250,7 +265,7 @@ namespace DynamicIsland
 
         FrameworkElement MoonButton(Activity a, double h)
         {
-            double box = Math.Min(30, h - 8);
+            double box = Math.Min(LayoutOn ? 26 : 30, h - 8);
             var b = Ui.RoundButton("\uE708", box * 0.44, () =>
             {
                 snoozePick = a;
@@ -261,7 +276,7 @@ namespace DynamicIsland
             b.ToolTip = "Später erinnern";
             b.HorizontalAlignment = HorizontalAlignment.Right;
             b.VerticalAlignment = VerticalAlignment.Center;
-            b.Margin = new Thickness(0, 0, Math.Max(6, (h - box) / 2), 0);
+            b.Margin = new Thickness(0, 0, LayoutOn ? HintRight + 5 : Math.Max(6, (h - box) / 2), 0);
             return b;
         }
 
@@ -278,7 +293,7 @@ namespace DynamicIsland
                 var t = Ui.Text(text, 12.5, Ui.White, true, true);
                 t.HorizontalAlignment = HorizontalAlignment.Center;
                 t.VerticalAlignment = VerticalAlignment.Center;
-                var chip = new Border { Height = box, CornerRadius = new CornerRadius(box / 2), Background = Ui.Br(Colors.White, 38), Padding = new Thickness(13, 0, 13, 0), Margin = new Thickness(0, 0, 7, 0), Cursor = Cursors.Hand, Child = t };
+                var chip = new Border { Height = box, CornerRadius = new CornerRadius(box / 2), Background = Ui.Br(Colors.White, 38), Padding = new Thickness(LayoutOn ? 10 : 13, 0, LayoutOn ? 10 : 13, 0), Margin = new Thickness(0, 0, LayoutOn ? 5 : 7, 0), Cursor = Cursors.Hand, Child = t };
                 if (choice == "morgen") chip.ToolTip = "Kommt um 9 Uhr wieder";
                 Ui.Pressable(chip, 0.94);
                 chip.MouseLeftButtonDown += (s, e) => e.Handled = true;
@@ -290,6 +305,9 @@ namespace DynamicIsland
             row.Children.Add(close);
             // durchsichtiger Grund: ein Klick daneben soll nicht den Hinweis öffnen
             var back = new Grid { Background = Brushes.Transparent };
+            if (LayoutOn)   // deckt nur den Text vom Hinweis zu, Karte und Rahmen bleiben zu sehen
+                back.Children.Add(new Border { Background = Ui.Br(Color.FromRgb(0x0C, 0x12, 0x14)), CornerRadius = new CornerRadius(Math.Min(14, h / 2 - 5)), Margin = new Thickness(6, 6, 0, 6) });
+            back.Margin = new Thickness(0, 0, HintRight, 0);
             back.MouseLeftButtonDown += (s, e) => e.Handled = true;
             back.MouseLeftButtonUp += (s, e) => e.Handled = true;
             back.Children.Add(row);

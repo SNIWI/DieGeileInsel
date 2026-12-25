@@ -24,7 +24,7 @@ namespace DynamicIsland
 
         /// <summary>Passende optische Größe der Systemschrift für eine Schriftgröße.</summary>
         public static FontFamily FontFor(double size) => StyleFont ?? (size < 12 ? SmallFont : size < 19 ? BodyFont : TextFont);
-        /// <summary>Schrift eines Spiel-Stils; gilt nur, solange die Island ihren Inhalt baut (IslandWindow.GameFont).</summary>
+        /// <summary>Schrift eines Zelda-Layouts; gilt nur, solange die Island eine gewohnte Ansicht für dessen Rahmen baut (IslandWindow.GameFont).</summary>
         public static FontFamily StyleFont;
         /// <summary>Breite Stil-Schriften werden etwas kleiner gesetzt, damit nichts abgeschnitten wird.</summary>
         public static double StyleScale = 1;
@@ -180,7 +180,7 @@ namespace DynamicIsland
             s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         }
 
-        static void Fade(UIElement el, double to, int ms) =>
+        internal static void Fade(UIElement el, double to, int ms) =>
             el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)));
 
         // ---------- Menüs im macOS-Stil (dunkles Glas, runde Ecken, blaue Auswahl) ----------
@@ -866,7 +866,6 @@ namespace DynamicIsland
         readonly TextBlock bolt;
         readonly ScaleTransform boltScale = new ScaleTransform(1, 1);
         readonly double innerW;
-        readonly HeartsView hearts;   // Spiel-Stil: Herzen statt Akku
 
         public BatteryIcon(double w = 26, double h = 13)
         {
@@ -915,9 +914,6 @@ namespace DynamicIsland
                 VerticalAlignment = VerticalAlignment.Center
             });
             innerW = w - 4.4;
-            if (GameLook.Now == null || !GameLook.Hearts) return;
-            Children.Clear();
-            Children.Add(hearts = new HeartsView(h * 0.76));
         }
 
         /// <param name="anim">Beim Laden: Teile der Animation, kommagetrennt – fill (Füllung läuft hoch), bolt (Blitz springt auf),
@@ -928,7 +924,6 @@ namespace DynamicIsland
         {
             StopAnimations();
             pct = Math.Max(0, Math.Min(100, pct));
-            if (hearts != null) { hearts.Set(pct, charging); return; }
             double target = Math.Max(1.5, innerW * pct / 100.0);
             fill.Width = target;
             fill.Background = charging ? (ChargeColors != null && ChargeColors.Length >= 2 ? Schemes.Gradient(ChargeColors) : (Brush)Ui.Br(chargeColor ?? Ui.Green)) : pct <= 20 ? Ui.Br(Ui.Red) : Ui.White;

@@ -20,7 +20,7 @@ namespace DynamicIsland
     /// Fokus-Sitzung als Live-Aktivität: Mond-Symbol, Ring mit der Restzeit (oder ohne Ende: die vergangene Zeit),
     /// Zähler der zurückgehaltenen Hinweise. Groß: Dauer wählen (25/50/90/∞), +5 min, Beenden.
     /// </summary>
-    public sealed class FocusActivity : Activity
+    public sealed partial class FocusActivity : Activity
     {
         public const string Glyph = "";   // Mond
         public static readonly Color Tint = Color.FromRgb(0x7D, 0x7A, 0xFF);   // Indigo
@@ -121,11 +121,11 @@ namespace DynamicIsland
                     ToolTip = m == 0 ? "Ohne Ende – bis du Fokus beendest" : $"Fokus für {m} Minuten (ab jetzt)",
                 };
                 b.MouseLeftButtonDown += (s, e) => e.Handled = true;
-                b.MouseLeftButtonUp += (s, e) => { e.Handled = true; host.Settings.FocusMinutes = m; host.Settings.Save(); SetMinutes(m); };
+                b.MouseLeftButtonUp += (s, e) => { e.Handled = true; Pick(m); };
                 chipRow.Children.Add(Ui.Pressable(b, 0.94));
                 chips.Add((m, b));
             }
-            var plus5 = Ui.RoundButton("+5", 12, () => { if (Ends.HasValue) { Ends = Ends.Value.AddMinutes(5); total += TimeSpan.FromMinutes(5); Refresh(); } }, 36, Ui.Faint, Ui.White, Ui.TextFont);
+            var plus5 = Ui.RoundButton("+5", 12, AddFive, 36, Ui.Faint, Ui.White, Ui.TextFont);
             plus5.ToolTip = "5 Minuten mehr";
             var stop = Ui.RoundButton("", 13, () => host.StopFocus(true), 36, Ui.Br(Ui.Red, 60), Ui.Br(Ui.Red));
             stop.ToolTip = "Fokus beenden";
@@ -144,6 +144,9 @@ namespace DynamicIsland
             Refresh();
             return g;
         }
+
+        void Pick(int minutes) { host.Settings.FocusMinutes = minutes; host.Settings.Save(); SetMinutes(minutes); }
+        void AddFive() { if (Ends.HasValue) { Ends = Ends.Value.AddMinutes(5); total += TimeSpan.FromMinutes(5); Refresh(); } }
 
         public override void Update()
         {
@@ -175,7 +178,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Nach dem Fokus: Liste der zurückgehaltenen Hinweise; antippen führt die ursprüngliche Aktion aus.</summary>
-    public sealed class FocusSummaryActivity : Activity
+    public sealed partial class FocusSummaryActivity : Activity
     {
         readonly IslandWindow host;
         readonly List<FocusMissed> items;
@@ -201,7 +204,7 @@ namespace DynamicIsland
         {
             var root = new StackPanel { Margin = new Thickness(22, 12, 22, 12) };
             root.Children.Add(Ui.PageHead("Während Fokus", $"{(int)Math.Max(1, duration.TotalMinutes)} min · {Summary(items)}",
-                ("", "Liste leeren", () => { items.Clear(); Finished = true; host.Relayout(); })));
+                ("", "Liste leeren", Clear)));
             if (items.Count == 0) root.Children.Add(Ui.EmptyState("", "Nichts verpasst"));
             foreach (var m in items.OrderByDescending(x => x.At).Take(5))
             {
@@ -227,13 +230,19 @@ namespace DynamicIsland
                 b.MouseLeftButtonUp += (s, e) =>
                 {
                     e.Handled = true;
-                    try { if (item.Source != null && item.Source.OnTap()) return; } catch (Exception ex) { Program.Log(ex); }
-                    host.ReplayMissed(item);
+                    Open(item);
                 };
                 root.Children.Add(b);
             }
             if (items.Count > 5) root.Children.Add(Ui.Text($"+ {items.Count - 5} ältere", 11.5, Ui.Dim, false));
             return root;
+        }
+
+        void Clear() { items.Clear(); Finished = true; host.Relayout(); }
+        void Open(FocusMissed item)
+        {
+            try { if (item.Source != null && item.Source.OnTap()) return; } catch (Exception ex) { Program.Log(ex); }
+            host.ReplayMissed(item);
         }
 
         /// <summary>„4 Nachrichten, 1 Download“.</summary>
