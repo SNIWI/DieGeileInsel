@@ -80,7 +80,7 @@ Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom 
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/layout-drueber.gif" alt="Mit der Maus auf der Island faltet sie sich ein Stück auf" width="100%"><br><sub><b>Drüberfahren</b> · zeigt den nächsten Termin oder die Musik, auch ohne Layout</sub></td>
-<td width="50%" align="center"><img src="docs/bilder/layout-lichter.gif" alt="Zwölf Lichter: vier je Spiel für Nachricht, Claude fragt, Fertig und Fehler" width="100%"><br><sub><b>Zwölf Lichter</b> · für jeden Anlass eins, frei zuzuordnen</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/layout-lichter.gif" alt="Zwölf Lichter: vier je Spiel für Nachricht, Claude fragt, Fertig und Fehler" width="100%"><br><sub><b>Zwölf Lichter</b> · für jeden Anlass eins, frei zuzuordnen; dazu fünf freie, auch ohne Layout</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/layout-seiten.gif" alt="Mehrere Seiten der Island in den drei Zelda-Layouts" width="100%"><br><sub><b>Alle Seiten</b> · rund 34, vom Player bis GitHub und Büro, je Spiel eigens gestaltet</sub></td>

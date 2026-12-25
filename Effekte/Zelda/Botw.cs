@@ -37,12 +37,12 @@ namespace DynamicIsland.Zelda
         static readonly Dictionary<string, string> HELL = Lies("t:#F4F8F9 t2:#B9C8CF akku:#6FE67F pfeil:#FFE08A aufblau:#06222D auforange:#2A1500 s1:#5A6572 s2:#363E48 s3:#252B33 kante:#8E9CAC gravur:#FFFFFF gravurA:.085 tief:#10171C tief2:#1D3039 rille:#13181D rand:#5C6773 h1:#14212C h2:#1F3947 h3:#3B6A72 fern:#294754 fernL:#3B6070 mitte:#1F3A42 mitteL:#2A4C55 nah:#152A30 gras:#2B5247 gras2:#1C3A35 wolke:#A9CBD6 feld:#0C1418 feldA:.72 strichA:0 reif:#F2FAFF");
         static readonly Dictionary<string, Dictionary<string, string>> WELT = new Dictionary<string, Dictionary<string, string>>
         {
-            ["hyrule"] = new Dictionary<string, string>(),
-            ["gerudo"] = Lies("t:#FBF6EE t2:#DCCDB9 s1:#A07F5B s2:#64492F s3:#40301F kante:#D0AF84 gravurA:.12 tief:#1B130D tief2:#3E2C1C rille:#24190F rand:#8A6C4C h1:#2A2B3D h2:#5B4446 h3:#96684A fern:#6B4636 fernL:#8A5C40 mitte:#59402C mitteL:#80603F nah:#372719 gras:#6A5433 gras2:#4C3B25 wolke:#E0B790 feld:#17100A feldA:.7"),
+            ["hyrule"] = Lies("t2:#BCCBBE s1:#4F6350 s2:#2F3F33 s3:#1F2B23 kante:#8FAF92 tief:#0E1711 tief2:#1C3625 rille:#111A14 rand:#4F6854 h1:#10211A h2:#1C3B2C h3:#3F6E52 fern:#264A38 fernL:#356350 mitte:#1C3D2B mitteL:#28523A nah:#12291D gras:#2A5C3A gras2:#1A4029 wolke:#A5C7B2 feld:#0A130D"),
+            ["gerudo"] = Lies("t:#FCF8EC t2:#DFD2B2 s1:#B08F4E s2:#71572A s3:#48361A kante:#E6C882 gravurA:.12 tief:#1C150A tief2:#453415 rille:#261C0C rand:#9A7B42 h1:#2E2A2C h2:#6E5430 h3:#C08F3E fern:#7C5D2C fernL:#A8823F mitte:#6A5124 mitteL:#96763A nah:#403112 gras:#7A6428 gras2:#574719 wolke:#F0D28E feld:#171106 feldA:.7"),
             ["hebra"] = Lies("t2:#C4D2E0 s1:#8298AE s2:#46586C s3:#2B384A kante:#D5E6F6 gravurA:.13 tief:#0E1620 tief2:#22384F rille:#18222E rand:#7389A0 h1:#0B1424 h2:#17304A h3:#3B6684 fern:#2A4560 fernL:#9DBBD2 mitte:#2E4D69 mitteL:#6F92AE nah:#1D3449 gras:#16293A gras2:#20384D wolke:#C6DAEA feld:#0A121B feldA:.72"),
-            ["eldin"] = Lies("t:#FBF4F1 t2:#D3C0B9 s1:#4F4542 s2:#2A2322 s3:#171212 kante:#86685F gravurA:.07 tief:#120C0B tief2:#351A14 rille:#0B0707 rand:#5E4641 h1:#170C10 h2:#3B1718 h3:#78301E fern:#36191A fernL:#5B2A22 mitte:#261415 mitteL:#472220 nah:#150C0D gras:#24191A gras2:#1A1112 wolke:#8A5A50 feld:#0F0909 feldA:.74"),
+            ["eldin"] = Lies("t:#FCF3EF t2:#DDBDB2 s1:#5E3A34 s2:#35201D s3:#1D1110 kante:#A8604F gravurA:.08 tief:#150A08 tief2:#451A12 rille:#0D0605 rand:#7A4336 h1:#1C0A0C h2:#521A16 h3:#A8371F fern:#451A18 fernL:#74291F mitte:#301413 mitteL:#5C231D nah:#1A0C0B gras:#3A1B17 gras2:#281211 wolke:#A85A48 feld:#120807 feldA:.74"),
             ["zora"] = Lies("t2:#BCD3E2 s1:#5E8CA6 s2:#2B526B s3:#1A3448 kante:#A8DCEE gravurA:.12 tief:#0A1722 tief2:#133A52 rille:#0F2231 rand:#4E7F99 h1:#0B1830 h2:#143E5E h3:#2D7690 fern:#1E4C68 fernL:#4B8CA8 mitte:#14415C mitteL:#2C6D88 nah:#0C2638 gras:#1C5B74 gras2:#134359 wolke:#9CCFE6 feld:#07131D feldA:.72"),
-            ["faron"] = Lies("t2:#C3D3BF s1:#6C7A5B s2:#3D4A37 s3:#263023 kante:#A5BA88 gravurA:.09 tief:#0E1711 tief2:#1C3526 rille:#141C13 rand:#617254 h1:#101F20 h2:#1D4137 h3:#4A7560 fern:#25503F fernL:#3A6A52 mitte:#1A3D2C mitteL:#2E5C3E nah:#10271C gras:#2F6A3C gras2:#1C4A2B wolke:#A7C9B8 feld:#0A130D feldA:.72"),
+            ["faron"] = Lies("t2:#C4D6B4 s1:#5F7F48 s2:#36502C s3:#1F3019 kante:#A8D47C gravurA:.09 tief:#0C170A tief2:#1B3D18 rille:#121D0E rand:#5C7F42 h1:#102413 h2:#1E4F26 h3:#57924A fern:#2A6432 fernL:#3F8040 mitte:#1A4A22 mitteL:#2F6D2C nah:#0F2C12 gras:#3B8430 gras2:#235A1F wolke:#B4D8A4 feld:#0A1408 feldA:.72"),
             ["korok"] = Lies("t2:#C0D3C8 s1:#647668 s2:#3A483F s3:#242E28 kante:#A3BFAE gravurA:.09 tief:#0D1613 tief2:#1D3A30 rille:#131B17 rand:#5B6F62 h1:#12211F h2:#284B43 h3:#5A8573 fern:#33594E fernL:#4A7566 mitte:#1D3A31 mitteL:#356152 nah:#10231D gras:#295A43 gras2:#183D2E wolke:#BFE0D0 feld:#091310 feldA:.7")
         };
         string Welt => WeltFarben.Von(Key, Isl.Wahl.Welt).Key;
@@ -52,13 +52,14 @@ namespace DynamicIsland.Zelda
         Dictionary<string, string> Werte()
         {
             var w = WeltFarben.Von(Key, Isl.Wahl.Welt); string b = w.A, o = w.B, k = w.Key; var q = new Dictionary<string, string>(HELL); foreach (var e in WELT[k]) q[e.Key] = e.Value;
-            q["b"] = b; q["o"] = o; q["gravur"] = "#FFFFFF"; q["zeichen"] = Mf(b, "#FFFFFF", .74); q["warn"] = k == "hyrule" || k == "gerudo" || k == "eldin" ? o : "#FF9A3C";      // Warten und Auflegen bleiben in jeder Welt eine Warnfarbe, nie Grün oder Eisblau
+            q["b"] = b; q["o"] = o; q["gravur"] = "#FFFFFF"; q["zeichen"] = Mf(b, "#FFFFFF", .74); q["warn"] = k == "hyrule" || k == "eldin" ? o : "#FF9A3C"; q["aufblau"] = Mf(b, "#000000", .86);      // Warten und Auflegen bleiben in jeder Welt eine Warnfarbe, nie Grün oder Eisblau
             if (Isl.Dunkel)       // Dark Mode: schwarz, nur die zwei Leuchtfarben der Welt
             {
                 string Dunkler(double v) => Mf(b, "#000000", v);
-                foreach (var n in "s1 s2 s3 tief tief2 rille h1 h2 h3 fern mitte nah feld".Split(' ')) q[n] = "#000000";
+                foreach (var n in "s1 s2 s3 tief tief2 rille h1 fern mitte nah feld".Split(' ')) q[n] = "#000000";
+                q["h2"] = Dunkler(.93); q["h3"] = Dunkler(.74);      // am Horizont glüht die Farbe der Welt
                 q["t"] = Mf(b, "#FFFFFF", .74); q["t2"] = Mf(b, "#9AA6AC", .5); q["zeichen"] = b; q["akku"] = b; q["pfeil"] = o; q["kante"] = Dunkler(.5); q["gravur"] = b; q["gravurA"] = ".1"; q["rand"] = Dunkler(.66);
-                q["fernL"] = Dunkler(.86); q["mitteL"] = Dunkler(.9); q["gras"] = Dunkler(.76); q["gras2"] = Dunkler(.83); q["wolke"] = Dunkler(.8); q["feldA"] = ".8"; q["strichA"] = ".4"; q["reif"] = Dunkler(.42);
+                q["fernL"] = Dunkler(.78); q["mitteL"] = Dunkler(.86); q["gras"] = Dunkler(.76); q["gras2"] = Dunkler(.83); q["wolke"] = Dunkler(.8); q["feldA"] = ".8"; q["strichA"] = ".4"; q["reif"] = Dunkler(.42);
             }
             string Mit(string farbe, string a) { var c = Farben.Lies(farbe); return I($"rgba({c.R},{c.G},{c.B},{a})"); }
             var r = new Dictionary<string, string>(); foreach (var e in q) if (!e.Key.EndsWith("A")) r["bw-" + e.Key] = e.Value;

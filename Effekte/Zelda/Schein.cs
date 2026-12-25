@@ -15,10 +15,10 @@ namespace DynamicIsland.Zelda
     }
 
     /// <summary>
-    /// Zwölf Lichter, für jeden Anlass eins pro Spiel. Alle sind selbst gezeichnet, angelehnt an die Stimmung der Schreine.
+    /// Zwölf Lichter, für jeden Anlass eins pro Spiel, dazu fünf freie (ScheinFrei.cs). Alle sind selbst entworfen und gezeichnet.
     /// Jedes arbeitet auf dem Rand der Island oder eines Kreises und verlischt von hinten nach vorne. Namen und Regeln stehen in Services/Randlichter.cs.
     /// </summary>
-    public static class Schein
+    public static partial class Schein
     {
         const double P = Math.PI;
         static double K(double v) => R.Klemm(v);
@@ -61,9 +61,10 @@ namespace DynamicIsland.Zelda
 
         static readonly Dictionary<string, (double Sek, Func<C, Action<double>> Baue)> Alle = new Dictionary<string, (double, Func<C, Action<double>>)>
         {
-            ["erwacht"] = (2.7, Erwacht), ["sternbild"] = (3.1, Sternbild), ["huelle"] = (1.95, Huelle), ["zielstrahl"] = (2.5, Zielstrahl),
+            ["erwacht"] = (2.7, Erwacht), ["sternbild"] = (3.1, Sternbild), ["huelle"] = (1.95, Lichtschluss), ["zielstrahl"] = (2.5, Zielstrahl),
             ["spirale"] = (2.5, Spirale), ["bodenringe"] = (2.9, Bodenringe), ["vierlichter"] = (2.6, VierLichter), ["dunst"] = (2.7, Dunst),
-            ["faeden"] = (2.8, Faeden), ["schattenlinien"] = (2.9, Schattenlinien), ["traenen"] = (2.6, Traenen), ["schattentor"] = (2.5, Schattentor)
+            ["faeden"] = (2.8, Faeden), ["schattenlinien"] = (2.9, Schattenlinien), ["traenen"] = (2.6, Traenen), ["schattentor"] = (2.5, Schattentor),
+            ["lichtstoss"] = (2.0, Lichtstoss), ["bluetenfest"] = (2.65, Bluetenfest), ["windstoss"] = (2.1, Windstoss), ["sternschnuppe"] = (2.25, Sternschnuppe), ["wellenschlag"] = (2.6, Wellenschlag)
         };
         public static bool Kennt(string key) => key != null && Alle.ContainsKey(key);
         public static double Sekunden(string key) => Alle.TryGetValue(key, out var q) ? q.Sek : 0;
@@ -145,25 +146,25 @@ namespace DynamicIsland.Zelda
             };
         }
 
-        /// <summary>Blaue Hülle: Lichtplatten legen sich um die Island, bekommen einen Riss und zerspringen von links nach rechts.</summary>
-        static Action<double> Huelle(C c)
+        /// <summary>Lichtschluss: Von oben laufen zwei Lichter links und rechts um die Island und treffen sich unten. Der Ring ist zu, eine Welle geht hinaus, Funken steigen.</summary>
+        static Action<double> Lichtschluss(C c)
         {
-            bool kl = c.Klein; var r = R.Zufall(23); int nx = kl ? 4 : 15; double h1 = kl ? 4 : 7; var g = c.G(c.Vorne, c.A, 3); var riss = c.Weg(g, kl ? 1.2 : 1.8, Weiss); var st = new List<(int I, int J, int K, Kn E, double Vx, double Vy, double Dr, double D)>();
-            var platten = c.I.G(c.Vorne); platten.Attr("stroke-linejoin", "round");   // ohne Leuchten: sechzig Platten mit Hof wären zu viel für jedes Bild
-            for (int i = 0; i < nx; i++) for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) st.Add((i, j, k, c.Weg(platten, .7, Weiss, c.A), (r() - .5) * 26 + ((double)i / (nx - 1) - .5) * 42, (j == 1 ? 1 : -1) * (12 + r() * 26), (r() - .5) * 420, .1 * r()));
-            var ecken = new Point[3][]; Wegtafel rissWeg = null;
+            bool kl = c.Klein; var g = c.G(c.Vorne, c.A); var hof = c.G(c.Hinten, c.A, 6); double dick = kl ? 2 : 2.8; int nf = kl ? 5 : 12; var r = R.Zufall(23);
+            var seiten = new[] { 1, -1 }.Select(v => (V: v, Spur: c.Weg(g, dick, c.A), Kopf: c.Kreis(g, kl ? 2.2 : 3.4, Weiss))).ToArray(); var wellen = new[] { 0.0, .17 }.Select(v => (V: v, E: c.Weg(hof, kl ? 1 : 1.6, c.A))).ToArray(); var blitz = c.Weg(g, kl ? 3 : 4.4, Weiss);
+            var funken = Enumerable.Range(0, nf).Select(i => (X: ((i + .5) / nf - .5) * 2, H: .5 + r() * .5, D: r() * .16, E: c.Kreis(hof, (kl ? 1 : 1.5) + r() * .9, i % 3 == 0 ? c.B : c.A))).ToArray(); double oben = 0;
             return t =>
             {
-                double w = c.W, h = c.H;
-                if (c.Neu) { var q = R.Zufall(7); double[] y = { -h1, h / 2, h + h1 }; for (int j = 0; j < 3; j++) { ecken[j] = new Point[nx + 1]; for (int i = 0; i <= nx; i++) ecken[j][i] = new Point(-h1 + (w + 2 * h1) * i / nx + (i > 0 && i < nx ? (q() - .5) * 9 : 0), y[j] + (j == 1 ? (q() - .5) * h * .3 : 0)); } rissWeg = new Wegtafel(Zug(ecken[1]), false); }
-                double da = S(t, 0, .3), ri = R.Sinus(S(t, .42, .72)); if (Deck(riss, ri > .01 ? 1 - S(t, .74, .95) : 0)) riss.D = rissWeg.Part(0, rissWeg.Length * ri);
-                foreach (var s in st)
+                double u = c.U, w = c.W, h = c.H; if (c.Neu) oben = Bei(c.T, w / 2, 0);
+                double vor = R.Weich(S(t, .02, .66)), zu = R.Sinus(S(t, 1.15, 1.9)); var ton = Mi(c.B, c.A, S(t, .5, .74));
+                foreach (var q in seiten)
                 {
-                    double v = (double)s.I / nx, fl = S(t, .74 + v * .42 + s.D, 1.36 + v * .42 + s.D), auf = S(da, v * .5, v * .5 + .5); if (!Deck(s.E, auf * (1 - S(fl, .72, 1)))) continue;
-                    Point a = ecken[s.J][s.I], b = ecken[s.J][s.I + 1], cc = ecken[s.J + 1][s.I + 1], d = ecken[s.J + 1][s.I]; var q = s.K == 1 ? new[] { a, b, cc } : new[] { a, cc, d }; double mx = (q[0].X + q[1].X + q[2].X) / 3, my = (q[0].Y + q[1].Y + q[2].Y) / 3, e = R.Aus(fl), gr = M(1, .15, fl) * M(.7, 1, R.Aus(auf));
-                    double c0 = Math.Cos(s.Dr * e * P / 180), s0 = Math.Sin(s.Dr * e * P / 180), x0 = mx + s.Vx * e, y0 = my + s.Vy * e + 26 * fl * fl; s.E.D = Zug(q.Select(p => { double dx = (p.X - mx) * gr, dy = (p.Y - my) * gr; return new Point(x0 + dx * c0 - dy * s0, y0 + dx * s0 + dy * c0); }).ToArray(), true);
-                    s.E.FuellDeck = M(.13 + .1 * Math.Max(0, 1 - Math.Abs(t * 2.2 - v - .3) * 4), .75, S(fl, 0, .12)); s.E.StrichDeck = M(.32, .95, S(fl, 0, .12));
+                    if (Deck(q.Spur, vor > .002 && zu < .998 ? 1 : 0)) { q.Spur.D = Stueck(c.Ort, oben + q.V * zu * u / 2, oben + q.V * vor * u / 2, kl ? 0 : .5); q.Spur.StrichFarbe(ton); }
+                    if (Deck(q.Kopf, S(t, .02, .08) * (1 - S(t, .66, .76)))) { var o = c.Ort(oben + q.V * vor * u / 2); Mitte(q.Kopf, o.X, o.Y); }
                 }
+                // unten geschlossen: heller Schlag, der sich nach beiden Seiten verteilt
+                double sch = S(t, .64, .7) * (1 - S(t, .72, 1.1)), L = M(kl ? 4 : 10, kl ? 16 : 74, R.Aus(S(t, .64, 1.1))); if (Deck(blitz, sch)) blitz.D = Stueck(c.Ort, oben + u / 2 - L, oben + u / 2 + L, kl ? 0 : .5);
+                foreach (var q in wellen) { double v = S(t, .68 + q.V, 1.42 + q.V); if (Deck(q.E, v <= 0 || v >= 1 ? 0 : (1 - v) * (1 - v) * .8)) q.E.D = Stueck(c.Ort, oben, oben + u, R.Aus(v) * (kl ? 6 : 13)); }
+                foreach (var q in funken) { double v = S(t, .68 + q.D, 1.62 + q.D); if (!Deck(q.E, v <= 0 ? 0 : S(v, 0, .1) * (1 - S(v, .55, 1)))) continue; double e = R.Aus(v), f = 4 * v * (1 - v); Mitte(q.E, w / 2 + q.X * (kl ? 15 : w * .34) * e, h + 3 + (kl ? 9 : 22) * q.H * f + (kl ? 3 : 8) * v); }
             };
         }
 

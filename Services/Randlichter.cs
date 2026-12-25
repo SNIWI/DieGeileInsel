@@ -39,15 +39,19 @@ namespace DynamicIsland
         /// <summary>Lichter der Zelda-Layouts: für welches Spiel und welchen Anlass sie gedacht sind. Gezeichnet werden sie in Effekte/Zelda/Schein.cs.</summary>
         public static readonly (string Key, string Name, string Game, string Why)[] Special =
         {
-            ("erwacht", "Schrein erwacht", "wild", Message), ("sternbild", "Sternbild", "wild", Ask), ("huelle", "Blaue Hülle", "wild", Done), ("zielstrahl", "Zielstrahl", "wild", Error),
+            ("erwacht", "Schrein erwacht", "wild", Message), ("sternbild", "Sternbild", "wild", Ask), ("huelle", "Lichtschluss", "wild", Done), ("zielstrahl", "Zielstrahl", "wild", Error),
             ("spirale", "Lichtspirale", "himmel", Message), ("bodenringe", "Bodenringe", "himmel", Ask), ("vierlichter", "Vier Lichter", "himmel", Done), ("dunst", "Roter Dunst", "himmel", Error),
-            ("faeden", "Goldene Fäden", "zwie", Message), ("schattenlinien", "Schattenlinien", "zwie", Ask), ("traenen", "Lichttränen", "zwie", Done), ("schattentor", "Schattentor", "zwie", Error)
+            ("faeden", "Goldene Fäden", "zwie", Message), ("schattenlinien", "Schattenlinien", "zwie", Ask), ("traenen", "Lichttränen", "zwie", Done), ("schattentor", "Schattentor", "zwie", Error),
+            // frei: gehören zu keinem Spiel und keinem Anlass, laufen nur, wenn man sie aussucht
+            ("lichtstoss", "Lichtstoß", "", ""), ("bluetenfest", "Blütenfest", "", ""), ("windstoss", "Windstoß", "", ""), ("sternschnuppe", "Sternschnuppe", "", ""), ("wellenschlag", "Wellenschlag", "", "")
         };
         /// <summary>„Rundlauf vom Spiel“: das eigene Licht des Layouts, das einmal um den Rand läuft.</summary>
         public const string Round = "round";
         /// <summary>Alles, was sich als Art aussuchen lässt.</summary>
         public static readonly (string Key, string Name)[] Choices = Kinds.Concat(new[] { (Round, "Rundlauf vom Spiel") }).Concat(Special.Select(x => (x.Key, x.Name))).ToArray();
         public static bool IsSpecial(string kind) => Special.Any(x => x.Key == kind);
+        /// <summary>Freies Licht: nimmt die Farben des Layouts, das gerade an ist, sonst die Farbe des Hinweises.</summary>
+        public static bool IsFree(string kind) => Special.Any(x => x.Key == kind && x.Game == "");
 
         /// <summary>Anlass eines Ereignisses. red = in der Fehlerfarbe, waits = Claude wartet auf dich. null = kein besonderer Anlass.</summary>
         public static string WhyOf(string evt, bool red, bool waits) =>

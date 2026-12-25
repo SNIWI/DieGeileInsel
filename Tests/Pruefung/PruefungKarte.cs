@@ -178,6 +178,43 @@ namespace DynamicIsland.Pruefung
             Same("Unbekannte Wahl zählt nicht", "sparks", Lights.Pick(l, "ask", "wild"));
             Ok("Stärke wächst", Lights.PowerOf(new LightLook { Power = "soft" }) < Lights.PowerOf(new LightLook()) && Lights.PowerOf(new LightLook()) < Lights.PowerOf(new LightLook { Power = "strong" }));
             Same("Jede Art nur einmal", Lights.Choices.Length, Lights.Choices.Select(c => c.Key).Distinct().Count());
+
+            // Freie Lichter: laufen nur, wenn man sie aussucht, dann überall
+            var free = Lights.Special.Where(x => x.Game == "").Select(x => x.Key).ToArray();
+            Same("Fünf freie Lichter", 5, free.Length);
+            Ok("Kein freies Licht von selbst", GameStyles.All.Select(g => g.Key).Append(null).All(g => Lights.Occasions.Select(o => o.Key).Append(null).All(o => !Lights.IsFree(Lights.Pick(new LightLook(), o, g)))));
+            foreach (var key in free)
+            {
+                var own = new LightLook { When = new Dictionary<string, string> { ["done"] = key } };
+                Ok("Freies Licht wählbar: " + key, Lights.Pick(own, "done", "wild") == key && Lights.Pick(own, "done", null) == key && Lights.Pick(own, "message", null) == "");
+            }
+            LightRunTest();
+        }
+
+        /// <summary>Jedes Licht läuft einmal ganz durch, an der Island und am kleinen Kreis, und räumt danach auf.</summary>
+        static void LightRunTest()
+        {
+            var bad = OnUi(LightRuns);
+            Ok("Lichter: kein Fehler beim Zeichnen", bad == null, bad?.Message);
+        }
+        static void LightRuns()
+        {
+            foreach (var x in Lights.Special)
+                foreach (bool ring in new[] { false, true })
+                {
+                    string what = x.Name + (ring ? " am Kreis" : " an der Island");
+                    var isl = new Zelda.Insel(new Zelda.Botw(), Zelda.Daten.Beispiel(), new Zelda.Wahl(), false, "ruhe", ring);
+                    var front = isl.G(isl.Wurzel); var back = isl.G(isl.Wurzel);
+                    double w = ring ? 34 : 210, h = ring ? 34 : 38; bool ended = false; string fault = "";
+                    var at = new Zelda.Scheinort { Vorne = front, Hinten = back, W = () => w, H = () => h, Rand = () => Wegtafel.Pill(w, h, h / 2, 1), Klein = ring };
+                    try
+                    {
+                        Ok("Bekannt: " + what, Zelda.Schein.Los(isl, x.Key, at, "botw", null, null, null, 1, 1, false, () => ended = true) != null);
+                        for (int i = 0; i < 260 && !ended; i++) { if (i == 40) w += ring ? 0 : 60; isl.Schritt(1 / 60.0); isl.Bild(); Zelda.Kn.Fertig(); }
+                    }
+                    catch (Exception ex) { fault = ex.GetType().Name + " " + ex.Message; }
+                    Ok("Läuft durch und endet: " + what, fault == "" && ended, fault);
+                }
         }
     }
 }

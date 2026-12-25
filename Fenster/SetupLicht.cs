@@ -36,7 +36,8 @@ namespace DynamicIsland
         static (string, string)[] LightChoices(string first)
         {
             string Of(string game) => GameStyles.Find(game)?.Title ?? game;
-            return Lights.Kinds.Skip(1).Prepend(("", first)).Append((Lights.Round, "Rundlauf vom Spiel")).Concat(Lights.Special.Select(x => (x.Key, x.Name + " · " + Of(x.Game)))).ToArray();
+            return Lights.Kinds.Skip(1).Prepend(("", first)).Concat(Lights.Special.Where(x => x.Game == "").Select(x => (x.Key, x.Name)))
+                .Append((Lights.Round, "Rundlauf vom Spiel")).Concat(Lights.Special.Where(x => x.Game != "").Select(x => (x.Key, x.Name + " · " + Of(x.Game)))).ToArray();
         }
 
         /// <summary>„Von selbst“ mit dem Namen des Lichts, das dann läuft, wenn ein Zelda-Layout an ist.</summary>

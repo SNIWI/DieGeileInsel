@@ -45,7 +45,7 @@ namespace DynamicIsland
             var game = st.Ring ? st.Look?.Invoke() : LayoutOn ? layoutLook : null;
             string end = Lights.EndOf(look), kind = Lights.Pick(look, why, game?.Style.Key);
             if (end == Lights.Off) end = Lights.Back;
-            if (Lights.IsSpecial(kind)) { GlowSpecial(st, kind, look, game, end == Lights.Once); return; }
+            if (Lights.IsSpecial(kind)) { GlowSpecial(st, kind, look, game, end == Lights.Once, c); return; }
             bool own = !st.Ring && LayoutOn;
             double power = Lights.PowerOf(look);
             if (own && kind == Lights.Round && LayoutLight(glowCols?[0] ?? c, glowCols != null ? glowCols[^1] : c, Lights.SpeedOf(look), power, end == Lights.Once)) return;
@@ -75,11 +75,13 @@ namespace DynamicIsland
         }
 
         // ---------------- Lichter der Zelda-Layouts ----------------
-        /// <summary>Eins der zwölf Anlass-Lichter: im Layout direkt in dessen Zeichnung, sonst auf zwei eigenen Ebenen vor und hinter der Form.</summary>
-        void GlowSpecial(FxStage st, string kind, LightLook look, GameLook game, bool once)
+        /// <summary>Ein Anlass-Licht oder ein freies: im Layout direkt in dessen Zeichnung, sonst auf zwei eigenen Ebenen vor und hinter der Form.</summary>
+        void GlowSpecial(FxStage st, string kind, LightLook look, GameLook game, bool once, Color c)
         {
-            string of = Lights.Special.First(x => x.Key == kind).Game, spiel = of switch { "himmel" => "totk", "zwie" => "tp", _ => "botw" };
+            bool free = Lights.IsFree(kind);
+            string of = free ? game?.Style.Key : Lights.Special.First(x => x.Key == kind).Game, spiel = of switch { "himmel" => "totk", "zwie" => "tp", _ => "botw" };
             Color? a = CatStyle.TryColor(look.A, out var ca) ? ca : null, b = CatStyle.TryColor(look.B, out var cb) ? cb : null;
+            if (free && game == null) { a ??= c; b ??= glowCols != null ? glowCols[^1] : Farben.Mische(c, Colors.White, 0.45); }   // ohne Layout: die Farbe des Hinweises
             double tempo = Lights.SpeedOf(look), power = Lights.PowerOf(look);
             var layer = st.Layer;
             if (!st.Ring && LayoutOn && layoutState != "strich")

@@ -683,23 +683,24 @@ flowchart LR
   - **Stellen:** überall gleich (`Light`) oder mit `LightEach` einzeln (`Lights`): `game` (Zelda-Layouts), `plain` (schwarze Island), `ring` (kleine Kreise)
   - **Ausgehen** (`End`): `back` von hinten nach vorne (Standard: das Ende holt den Anfang ein) · `once` alles auf einmal (fester Schweif, verblasst überall gleichzeitig) · `close` Rahmen schließen (das Ende bleibt stehen, bis der Rand ganz leuchtet) · `off` kein Licht. Kreise mit dem Stil „Nur Licht“ leuchten trotzdem, sonst käme der Hinweis nicht an
   - **Art** (`Kind`): Komet `comet`, Streifen `line`, Faden `thread`, Leiterbahn `trace`, Quadrate `squares`, Funkenflug `sparks`, Doppelt `double`; leer = von selbst: im Zelda-Layout das Licht vom Spiel, sonst Komet, im Clean-Modus Streifen. Das Licht vom Spiel kennt nur `back` und `once`
-  - **Anlass** (`When`, Regeln `Lights.WhyOf` und `Lights.Pick`): Nachricht `message`, Claude fragt `ask`, Fertig `done` und Fehler `error` können je ein eigenes Licht haben, aus den sieben Arten, dem Rundlauf vom Spiel `round` und den zwölf Lichtern der Layouts. Ohne Wahl gilt die allgemeine Art, ohne diese im Zelda-Layout das Licht des Spiels für den Anlass
+  - **Anlass** (`When`, Regeln `Lights.WhyOf` und `Lights.Pick`): Nachricht `message`, Claude fragt `ask`, Fertig `done` und Fehler `error` können je ein eigenes Licht haben, aus den sieben Arten, den fünf freien Lichtern, dem Rundlauf vom Spiel `round` und den zwölf Lichtern der Layouts. Ohne Wahl gilt die allgemeine Art, ohne diese im Zelda-Layout das Licht des Spiels für den Anlass
   - **Zwölf Lichter** (`Effekte/Zelda/Schein.cs`), auch an der schwarzen Island und an Kreisen:
 
     | Anlass | Breath of the Wild | Tears of the Kingdom | Twilight Princess |
     | --- | --- | --- | --- |
     | Nachricht | `erwacht` Schrein erwacht | `spirale` Lichtspirale | `faeden` Goldene Fäden |
     | Claude fragt | `sternbild` Sternbild | `bodenringe` Bodenringe | `schattenlinien` Schattenlinien |
-    | Fertig | `huelle` Blaue Hülle | `vierlichter` Vier Lichter | `traenen` Lichttränen |
+    | Fertig | `huelle` Lichtschluss | `vierlichter` Vier Lichter | `traenen` Lichttränen |
     | Fehler | `zielstrahl` Zielstrahl | `dunst` Roter Dunst | `schattentor` Schattentor |
 
+  - **Freie Lichter** (`Effekte/Zelda/ScheinFrei.cs`, `Lights.IsFree`): `lichtstoss` Lichtstoß, `bluetenfest` Blütenfest, `windstoss` Windstoß, `sternschnuppe` Sternschnuppe, `wellenschlag` Wellenschlag. Sie gehören zu keinem Spiel und keinem Anlass, laufen also nie von selbst. Farben: im Zelda-Layout die der Welt, sonst die des Hinweises, eigene gehen vor
   - **Stärke** (`Power`): `soft` 0,6-fach, `normal`, `strong` 1,5-fach (Leuchten und Menge)
   - **Tempo** (`Speed`): `slow` 0,6-fach, `normal`, `fast` 1,7-fach
   - **Farben** (`A`, `B`): leer = die Farbe vom Hinweis; eigene gelten für jeden Hinweis an dieser Stelle
   - Um einen geschlossenen Rand läuft der Kopf 1,25 Runden (Doppelt 0,75, Rahmen schließen genau eine), weich los und weich an. Zu sehen ist das Licht bei `normal` 2,4 s (`back`), 2 s (`once`) oder 2,75 s (`close`)
   - Der Weg folgt der Form: runde Ecken, Radius von „Pro“, Notch-Kante (4.4) oder Umriss des Layouts (`LayoutOutline`)
   - Linux und macOS nutzen weiter `OrbitLook` und `OrbitEnd`
-  - Test-Route: `glow&end=back|once|close|off&kind=comet|line|thread|trace|squares|sparks|double&speed=slow|normal|fast&power=soft|normal|strong&a=…&b=…&why=message|ask|done|error` (Farben mit `%23` statt #; stellt das Licht überall gleich um)
+  - Test-Route: `glow&end=back|once|close|off&kind=comet|line|thread|trace|squares|sparks|double|lichtstoss|…&speed=slow|normal|fast&power=soft|normal|strong&a=…&b=…&why=message|ask|done|error` (Farben mit `%23` statt #; stellt das Licht überall gleich um)
 - **Farben:** pro Ereignis (`AnimColors`), pro App bei Nachrichten (`AppColors`), pro Gerät (`DeviceColors`); Reihenfolge: App/Gerät vor Ereignis vor Standard
 - **Farbschemata** (`Effekte/Farbschemata.cs` `Schemes`, `Fenster/Farben.cs`, Einstellungen in `Fenster/SetupFarben.cs`):
   - fertige Schemata `gemini`, `rainbow`, `sunset`, `ocean`, `forest`, `aurora`, `neon`, `fire`, `ice`, `pastel`, `galaxy`, `sakura`, `gold`, `mint`, `lava`, `autumn`, `midnight`, `candy`, `synth`, dazu `accent` (Akzentfarbe hell/dunkel) und eigene (`CustomSchemes`: Name + 2–5 Hex-Farben, Schlüssel `c:Name`)
@@ -938,7 +939,7 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
   - Test-Route: `maprim&demo=1&near=28` (Beispiel-Pins für 5 Minuten), `&mark=3&text=…`, `&clear=1`, `&on= &hours= &ticks= &note= &size= &pulse= &click= &small=`, `&at=Grad,Halbmesser` mit `&tap=1`, `&right=1` oder `&roll=1|-1`, `&beat=1`, `&wheel=1`; Einstellungsseite: `gamesetup&sub=karte`
 - **Dark Mode** (`GameDark`): schwarzer Grund, gezeichnet wird nur mit den beiden Leuchtfarben der Welt. Beide lassen sich je Spiel ersetzen (`GameInk`, „#A #B“, „-“ = die der Welt), das gilt nur im Dark Mode.
 - **Welten** (`Services/Spielwelten.cs`, ohne Oberfläche): 16 Welten, jede mit eigenen Farben, eigener Landschaft und eigenem Material. Die erste ist das normale Aussehen.
-  - `wild`: Hyrule Field, Gerudo Desert, Hebra, Eldin, Zora’s Domain, Faron, Korok Forest
+  - `wild`: Hyrule Field (dunkelgrün), Gerudo Desert (gelb), Hebra (eisweiß), Eldin (rot), Zora’s Domain (blau), Faron (sattgrün), Korok Forest (türkis). Die Hauptfarbe färbt Rand, Zeichen und Knöpfe, im Dark Mode dazu den Horizont. Warnungen bleiben in jeder Welt orange oder gelb
   - `himmel`: Sky Islands, Hyrule, The Depths, Thunderhead Isles
   - `zwie`: Twilight Realm, Faron Woods, Snowpeak, Arbiter’s Grounds, Lake Hylia
 - **Wechsel der Welt** (je Spiel, `GameWorlds.Pick`): `fest` (am Anfang), `tag` (jeden Tag die nächste) oder `wetter` (nach Wettercode, Temperatur und Tageszeit aus dem Wetter der Island, `GameWorlds.Moods`). Als Abend zählt es ab 18 Uhr, solange es hell ist, und im Dunkeln von 15 bis 20 Uhr (im Winter also ab der Dämmerung); im Dunkeln gilt außerdem immer die Nacht. Passt keine Welt zum Wetter, fehlen die Daten oder ist das Wetter ausgeschaltet, bleibt die ausgesuchte.
@@ -1199,7 +1200,8 @@ DynamicIsland/
 │  │  ├─ Daten.cs, Beispiele.cs  Inhalte und Seiten als Daten, erfundene Beispielseiten
 │  │  ├─ Baukasten.cs, Zeichen.cs  eigene Animationen, gemeinsame Zeichen und Weltfarben
 │  │  ├─ Kartenrand.cs     Rand der Karte: Pins, Uhr, Puls, Schnellrad
-│  │  ├─ Mehr.cs, Schein.cs  Ausfalten beim Drüberfahren, zwölf Lichter
+│  │  ├─ Mehr.cs           Ausfalten beim Drüberfahren
+│  │  ├─ Schein.cs, ScheinFrei.cs  zwölf Lichter der Layouts, fünf freie Lichter
 │  │  ├─ Botw*.cs          Breath of the Wild
 │  │  ├─ Totk*.cs          Tears of the Kingdom
 │  │  └─ Tp*.cs            Twilight Princess
