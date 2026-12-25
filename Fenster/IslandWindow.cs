@@ -3906,7 +3906,7 @@ namespace DynamicIsland
 
         /// <summary>Die Schritte der Vorführung: Name, Dauer bis zum nächsten Schritt (s), was gezeigt wird.
         /// Läuft in der aktuellen Form (Island, Notch, Ecken-Notch) und mit den aktuellen Einstellungen.</summary>
-        List<(string Name, double Secs, Action Run)> AnimTourSteps() => GameTourSteps().Concat(new List<(string, double, Action)>
+        List<(string Name, double Secs, Action Run)> AnimTourSteps() => GameTourSteps().Concat(FreeLightSteps()).Concat(new List<(string, double, Action)>
         {
             ("Licht: Umlauf", 3.4, () => Glow(Ui.Accent, "orbit")),
             ("Licht: Schein", 2.0, () => Glow(Ui.Accent, "halo")),

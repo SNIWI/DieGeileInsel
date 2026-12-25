@@ -14,7 +14,23 @@ namespace DynamicIsland
     public partial class IslandWindow
     {
         string LightPlace(FxStage st) => st.Ring ? Lights.Ring : LayoutOn ? Lights.Game : Lights.Plain;
-        LightLook LightOf(FxStage st) => Lights.For(Settings, LightPlace(st));
+        LightLook lightDemo;   // Vorführung: dieses Licht statt des eingestellten, nur für einen Aufruf
+        LightLook LightOf(FxStage st) => lightDemo != null && !st.Ring ? lightDemo : Lights.For(Settings, LightPlace(st));
+
+        /// <summary>Ein bestimmtes Licht vorführen, ohne die Einstellung zu ändern.</summary>
+        public void ShowLight(string kind, Color c)
+        {
+            lightDemo = new LightLook { Kind = kind };
+            try { Glow(c, "orbit"); } finally { lightDemo = null; }
+        }
+
+        /// <summary>Die freien Lichter nacheinander, jedes in einer anderen Farbe: Teil von „Alle Animationen abspielen“ und eigener Knopf in den Einstellungen.</summary>
+        List<(string Name, double Secs, Action Run)> FreeLightSteps()
+        {
+            var cols = new[] { Ui.Blue, Ui.Pink, Ui.Teal, Ui.Yellow, Ui.Accent };
+            return Lights.Special.Where(x => x.Game == "").Select((x, i) => ("Licht: " + x.Name, 3.6, (Action)(() => ShowLight(x.Key, cols[i % cols.Length])))).ToList();
+        }
+        public void PlayFreeLights() => PlayTour(FreeLightSteps(), false);
 
         /// <summary>Wunsch aus den Einstellungen anwenden: eigene Farben statt der vom Hinweis. false = hier läuft kein Licht.</summary>
         bool LightWish(FxStage st, ref Color c, ref Color[] cols)
@@ -125,7 +141,7 @@ namespace DynamicIsland
         }
 
         /// <summary>Trägt die hintere Ebene eines Lichts; gezeichnet und getaktet wird sie zusammen mit der vorderen.</summary>
-        sealed class Lichtebene : FrameworkElement
+        internal sealed class Lichtebene : FrameworkElement
         {
             public readonly Kn Blatt;
             public Lichtebene(Insel isl) { Blatt = isl.Neu("g", null); AddVisualChild(Blatt); IsHitTestVisible = false; HorizontalAlignment = HorizontalAlignment.Left; VerticalAlignment = VerticalAlignment.Top; }

@@ -221,6 +221,11 @@ const FOLIEN = [
         { at: 2.4, z: [N ? -106 : -116, 88] }, { at: 3.1, z: [N ? -106 : -116, 88, 1] }, { at: 3.3, z: null, ...Z.uhr(), k: 's3', sats: [sat('spaeter')] }, { at: 4.2, sats: [sat('spaeter', { breit: 1 })] }]; }, still: 3 },
     ] },
 
+  { k: 'licht', t: 'Lichter am Rand', neu: 2.8, sub: 'Fünf Lichter für alles, was ankommt. Welches wann läuft, suchst du selbst aus.', tint: F.blau, l: ['#0B5FC0', '#7A2C9E', '#0B7C86'],
+    sz: [['stoss', 'Lichtstoß schießt links und rechts hinaus', F.blau, 'haken', 'Download fertig', 'Urlaubsfotos.zip', 5.4], ['blueten', 'Blütenfest wächst unten heraus', F.pink, 'torte', 'Heute feiert Lena', 'Geburtstag', 6.8], ['wind', 'Windstoß mit Blättern', F.gruen, 'chat', 'Mama', 'Bringst du Brot mit?', 5.6],
+      ['stern', 'Sternschnuppe läuft einmal herum', F.gelb, 'glocke', 'Timer abgelaufen', 'Pizza', 5.8], ['welle', 'Wellenschlag mit Wasserringen', F.cyan, 'kal', 'Gleich geht es los', 'Schwimmen um 18 Uhr', 6.6]]
+      .map(([k, p, tint, bild, a, b, d]) => ({ p, d, tint, fx: [k], st: () => [{ at: 0, k: 'l' + k, s: B(N ? 300 : 320), h: ban(app(bild, tint), a, b, '') }] })) },
+
   { k: 'ringe', t: 'Ringe und Rangfolge', neu: 1, sub: 'Läuft mehreres gleichzeitig, bekommt alles seinen Platz.', tint: F.indigo, l: L.ringe,
     sz: [
       { p: 'Bis zu 8 kleine Ringe neben der Insel', d: 6.2, st: () => { const a = ['claude', 'timer', 'fokus', 'down', 'lauf', 'termin', 'urlaub', 'frei'], m = N ? 6 : 8, u = Z.uhr(N ? 96 : 200); if (N) u.h = `<div class="reihe" style="justify-content:center"><b class="z" style="font-size:14px">20:15</b></div>`;

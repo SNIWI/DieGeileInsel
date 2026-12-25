@@ -62,6 +62,7 @@ namespace DynamicIsland
                 return;
             }
             if (q["event"] == "battery") { PreviewBatteryGlow(int.TryParse(q["pct"], out var bp) ? Math.Max(0, Math.Min(100, bp)) : 50); return; }   // Licht nach Akkustand vorführen
+            if (q["event"] == "lights") { PlayFreeLights(); return; }   // die fünf freien Lichter nacheinander (erneut = stoppen)
             if (q["event"] == "tour") { PlayAllAnimations(); return; }   // alle Animationen nacheinander (erneut = stoppen)
             if (q["event"] == "pro") { if (q["on"] == "1") { Settings.DesignPro = true; ApplySettings(); } else if (q["on"] == "0") { Settings.DesignPro = false; ApplySettings(); } else TestDesignPro(); return; }   // Design „Pro“ testen bzw. an/aus
             if (q["event"] == "stopall") { StopAllTestAnimations(); return; }   // alle Test-Animationen stoppen

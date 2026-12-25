@@ -78,7 +78,7 @@ namespace DynamicIsland
             c.Children.Add(Divider());
             c.Children.Add(ButtonRow(Lights.Occasions.Select(o => SmallButton(o.Name, () => host.PreviewLight(place, o.Key))).ToArray()));
             c.Children.Add(ButtonRow(
-                SmallButton("Vorschau: sonst", () => host.PreviewLight(place)),
+                SmallButton("Vorschau: sonst", () => host.PreviewLight(place)), SmallButton("Freie Lichter ansehen", host.PlayFreeLights),
                 SmallButton("Zurücksetzen", () => { var n = new LightLook(); l.End = n.End; l.Kind = n.Kind; l.Speed = n.Speed; l.A = n.A; l.B = n.B; l.Power = n.Power; l.When.Clear(); Changed(true); }, true)));
             return c;
         }

@@ -657,7 +657,7 @@ flowchart LR
   - **Testen** (`TestAnimStyle(clean)`, je Kachel, `/test?event=style&clean=1|0`): zeigt ein Beispiel im Stil, ohne die Einstellung zu ändern – Hinweis mit Lichtumlauf, Hüpfer und danach „Bildschirm verbunden“; nach gut 7 s gilt wieder die Einstellung (`cleanDemo`)
 - **Aufbau der Seite:** Stil · Licht (Effekt) · Licht am Rand · Ereignisse · Laden & Laptop · Farben · Alle abspielen
   - Ereignisse, Laden & Laptop und Farben sind aufklappbare Zeilen (`Disclosure`): Symbol bzw. Farbpunkt, Name, Zusammenfassung rechts (z. B. „App + Licht“, „Bewegt · rechts oben“), ▶ spielt das Beispiel ohne Aufklappen; offen bleibt offen, solange das Fenster offen ist (`openSections`)
-- **Alle abspielen** (Einstellungen › Animationen und › Beispiele, Demo-Menü der Island, `/test?event=tour`): `PlayAllAnimations` zeigt nacheinander zuerst die Zelda-Layouts (`GameTourSteps`, 8.27), dann vier Licht-Effekte, Hüpfen, Licht + Hüpfen, Claude fertig, Gerät, Nachricht, Timer, Download, Kopiert, Aufladen, Akku voll, Akkubetrieb, Licht nach Akkustand, WLAN, Akku kritisch, Energiemodus, Energiesparen, Bildschirm, Flugmodus, Bluetooth und zuletzt die Kreise (`RingTourSteps`) – je mit Mindestzeit (Schrittdauer − 1,5 s, mindestens 1,2 s), danach wartet die Vorführung, bis nichts mehr läuft (`AnimBusy`: kein sichtbarer oder wartender Hinweis, kein Licht in `activeGlows`, kein Hüpfer/Tropfen) plus 0,45 s Pause, höchstens 12 s länger; in der aktuellen Form (Island, Notch, Ecke) und mit den aktuellen Einstellungen; erneut drücken stoppt; Fortschritt „Schritt von Anzahl: Name“ unter dem Knopf (`AnimTourProgress`) und in `/state` als `tour`
+- **Alle abspielen** (Einstellungen › Animationen und › Beispiele, Demo-Menü der Island, `/test?event=tour`): `PlayAllAnimations` zeigt nacheinander zuerst die Zelda-Layouts (`GameTourSteps`, 8.27), die fünf freien Lichter (`FreeLightSteps`, allein über `/test?event=lights` oder den Knopf „Freie Lichter ansehen“), dann vier Licht-Effekte, Hüpfen, Licht + Hüpfen, Claude fertig, Gerät, Nachricht, Timer, Download, Kopiert, Aufladen, Akku voll, Akkubetrieb, Licht nach Akkustand, WLAN, Akku kritisch, Energiemodus, Energiesparen, Bildschirm, Flugmodus, Bluetooth und zuletzt die Kreise (`RingTourSteps`) – je mit Mindestzeit (Schrittdauer − 1,5 s, mindestens 1,2 s), danach wartet die Vorführung, bis nichts mehr läuft (`AnimBusy`: kein sichtbarer oder wartender Hinweis, kein Licht in `activeGlows`, kein Hüpfer/Tropfen) plus 0,45 s Pause, höchstens 12 s länger; in der aktuellen Form (Island, Notch, Ecke) und mit den aktuellen Einstellungen; erneut drücken stoppt; Fortschritt „Schritt von Anzahl: Name“ unter dem Knopf (`AnimTourProgress`) und in `/state` als `tour`
 - **Gleichzeitige Animationen** (dürfen sich nicht gegenseitig abbrechen):
   - Zoom beim Drüberfahren (`pillScale`) und Hüpfen/Tropfen (`pillFx`) sind zwei getrennte Ebenen im `TransformGroup` der Pille (auch für Schatten, Licht und Rahmen) → sie multiplizieren sich, statt sich per `BeginAnimation` zu ersetzen
   - Hüpfen während eines Tropfens oder Hüpfers wartet, bis er fertig ist (`FxStage.Until`, `FxStage.Wait`); ein neuer Tropfen bricht ein wartendes Hüpfen ab und startet weich vom aktuellen Wert (40 ms) statt zu springen
@@ -1132,6 +1132,7 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
   - während der Aufnahme bleibt das Fenster voll hoch (`GifRecorder.AnyRunning`, sonst schneidet das kleine Fenster aus `Sparsam.cs` unten ab); die Einführung mit `scale=0.45&w=1600&h=1080` aufnehmen, erst nach dem Start der Einführung
 - **Ablauf** (Test-Instanz mit `INSEL_INSTANZ`, `INSEL_DATEN`, `INSEL_API_PORT`, `/demo?on=1` blendet Musik aus): Modus mit `/test?event=set&…` setzen, `stopall`, Aufnahme starten, nach 0,4 s die Animationen per `/test` auslösen, auf `Datei.txt` warten
 - **Aufnahmen in `docs/bilder/`** (Skalierung 1,1):
+  - `lichter-frei.gif` – die fünf freien Lichter an der schwarzen Island (13 s)
   - `notch.gif` – Notch Mitte: Licht kommt am Rand heran und läuft um die Notch, Tropfen, Hinweis „Claude ist fertig“ (11 s)
   - `notch-ecke.gif` – Ecken-Notch links: Licht fährt die Rundung mit, Hinweis wächst aus der Ecke (9 s)
   - `laden.gif` – Island: Laden mit Lade-Animation, danach „Akku voll“ (9 s)
@@ -1246,6 +1247,7 @@ DynamicIsland/
 │  ├─ TerminalActivity.cs, ConvertActivity.cs, MirrorActivity.cs, PrompterActivity.cs
 │  ├─ IntroActivity.cs     Einführung (17 Kapitel, Übergänge, Finale)
 │  ├─ IntroStile.cs        Einführung: Kapitel zu den Zelda-Layouts
+│  ├─ IntroLichter.cs      Einführung: freie Lichter im Kapitel „Hinweise und Animationen“
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs
@@ -1269,7 +1271,7 @@ DynamicIsland/
 ├─ README.md, CHANGELOG.md, LICENSE, CLAUDE.md
 └─ docs/                   SPEZIFIKATION.md, ERWEITERUNGEN.md (API und Erweiterungen), REGELN.md, FEATURE-ABGLEICH.md
    ├─ index.html           leitet weiter auf rundgang/ (GitHub Pages: Zweig main, Ordner /docs)
-   ├─ rundgang/            Einführung zum Durchklicken: 13 Folien, ohne fremde Abrufe
+   ├─ rundgang/            Einführung zum Durchklicken: 14 Folien, ohne fremde Abrufe
    │                       Quellen in quelle/, neu bauen mit „node docs/rundgang/quelle/bau.mjs“
    │                       buero/: Bildstreifen des Pixel-Büros, 10 Bilder pro Sekunde untereinander
    └─ bilder/              README-Grafiken; einige GIFs sind auch als Beispiele in die EXE eingebaut (13.1)

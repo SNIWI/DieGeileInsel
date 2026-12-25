@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://sniwi.github.io/DieGeileInsel/rundgang/"><img src="docs/bilder/einfuehrung-starten.svg" alt="Einführung starten: 13 Folien zum Durchklicken" width="420"></a><br>
+  <a href="https://sniwi.github.io/DieGeileInsel/rundgang/"><img src="docs/bilder/einfuehrung-starten.svg" alt="Einführung starten: 14 Folien zum Durchklicken" width="420"></a><br>
   <sub>Läuft direkt im Browser: die Insel anklicken und ausprobieren, ohne etwas zu laden.</sub>
 </p>
 
@@ -80,11 +80,14 @@ Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom 
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/layout-drueber.gif" alt="Mit der Maus auf der Island faltet sie sich ein Stück auf" width="100%"><br><sub><b>Drüberfahren</b> · zeigt den nächsten Termin oder die Musik, auch ohne Layout</sub></td>
-<td width="50%" align="center"><img src="docs/bilder/layout-lichter.gif" alt="Zwölf Lichter: vier je Spiel für Nachricht, Claude fragt, Fertig und Fehler" width="100%"><br><sub><b>Zwölf Lichter</b> · für jeden Anlass eins, frei zuzuordnen; dazu fünf freie, auch ohne Layout</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/layout-lichter.gif" alt="Zwölf Lichter: vier je Spiel für Nachricht, Claude fragt, Fertig und Fehler" width="100%"><br><sub><b>Zwölf Lichter</b> · für jeden Anlass eins, frei zuzuordnen</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/layout-seiten.gif" alt="Mehrere Seiten der Island in den drei Zelda-Layouts" width="100%"><br><sub><b>Alle Seiten</b> · rund 34, vom Player bis GitHub und Büro, je Spiel eigens gestaltet</sub></td>
 <td width="50%" align="center"><img src="docs/bilder/layout-dark.gif" alt="Die drei Zelda-Layouts im Dark Mode" width="100%"><br><sub><b>Dark Mode</b> · schwarz mit zwei Leuchtfarben, die du selbst wählst</sub></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/bilder/lichter-frei.gif" alt="Fünf freie Lichter an der schwarzen Island: Lichtstoß, Blütenfest, Windstoß, Sternschnuppe und Wellenschlag" width="70%"><br><sub><b>Fünf freie Lichter</b> · Lichtstoß, Blütenfest, Windstoß, Sternschnuppe und Wellenschlag, auch ohne Layout</sub></td>
 </tr>
 </table>
 
