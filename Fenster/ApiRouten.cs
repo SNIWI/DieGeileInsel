@@ -165,6 +165,7 @@ namespace DynamicIsland
                 ApplySettings();
                 return;
             }
+            if (q["event"] == "strom") { testAc = q["ac"] switch { "1" => true, "0" => false, _ => (bool?)null }; PollPower(); return; }   // Netzteil vortäuschen: ?ac=1 an, 0 ab, ohne = wie echt
             if (q["event"] == "hold") { testHold = q["on"] != "0"; if (!testHold && expandedAct != null) collapseTimer.Start(); return; }   // Seite offen lassen, zum Fotografieren
             if (q["event"] == "weather") { Weather.FillDemo(); return; }   // erfundenes Wetter für Bilder
             if (q["event"] == "layout" && q["path"] != null) { LayoutDump(q["page"], q["tipp"], q["path"]); return; }   // Seite als Text für die Zelda-Layouts prüfen (ZeldaLayout.cs)

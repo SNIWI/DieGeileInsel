@@ -72,6 +72,8 @@ namespace DynamicIsland
         public static readonly string[] Amounts = { "dezent", "normal", "viel" };
         /// <summary>So viele Minuten ist Ruhe, dann bewegt sich 20 Sekunden lang etwas.</summary>
         public static int RestMinutes(string amount) => amount switch { "viel" => 2, "normal" => 5, _ => 10 };
+        /// <summary>So viele Sekunden bewegt sich der Schmuck einer offenen Seite noch, wenn niemand die Maus rührt.</summary>
+        public static int OpenSeconds(string amount) => amount switch { "viel" => 30, "normal" => 14, _ => 7 };
         /// <summary>Menge umgestellt: Die geplante nächste Bewegung kommt höchstens eine neue Pause später, nicht erst nach der alten.</summary>
         public static DateTime NextMove(DateTime planned, DateTime now, string amount)
         {

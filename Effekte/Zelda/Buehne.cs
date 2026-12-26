@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace DynamicIsland.Zelda
 {
@@ -47,18 +48,38 @@ namespace DynamicIsland.Zelda
         }
 
         // ---------------- Takt ----------------
-        public void Wecke() { if (takt || isl == null || !IsLoaded) return; takt = true; letzte = -1; CompositionTarget.Rendering += Tick; }
-        void Schlafe() { if (!takt) return; takt = false; CompositionTarget.Rendering -= Tick; }
+        // Schnell: im Bildtakt von Windows, solange Größe oder Inhalt fahren. Sanft: ein eigener Zeitgeber, wenn sich nur noch Schmuck bewegt –
+        // wer am Bildtakt hängt, lässt Windows sonst 60-mal in der Sekunde alles neu zusammensetzen, auch ohne Änderung.
+        const double SanftSek = 1 / 25.0;
+        bool sanft; DispatcherTimer zeitgeber; readonly System.Diagnostics.Stopwatch uhr = new System.Diagnostics.Stopwatch();
+        public void Wecke() { if (isl == null || !IsLoaded || takt && !sanft) return; if (sanft) Halte(); takt = true; letzte = -1; CompositionTarget.Rendering += Tick; }
+        void Schlafe() { if (!takt) return; takt = false; if (sanft) Halte(); else CompositionTarget.Rendering -= Tick; }
+        void Halte() { sanft = false; zeitgeber.Stop(); }
+        void Sanft()
+        {
+            CompositionTarget.Rendering -= Tick; sanft = true;
+            if (zeitgeber == null) { zeitgeber = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromSeconds(SanftSek) }; zeitgeber.Tick += SanftTick; }
+            uhr.Restart(); zeitgeber.Start();
+        }
+        void SanftTick(object s, EventArgs e)
+        {
+            if (!sanft || isl == null) return; double dt = uhr.Elapsed.TotalSeconds; if (dt < SanftSek * .6) return; uhr.Restart();
+            if (Muss) { Wecke(); return; }
+            Schritt(Math.Min(.08, dt)); if (Lebendig) rest = .15; else if ((rest -= dt) <= 0) Schlafe();
+        }
+        /// <summary>Nur wecken, wenn sich wirklich etwas bewegt: für Aufrufe, die regelmäßig vorbeikommen.</summary>
+        public void Schau() { if (isl != null && !takt && Muss) Wecke(); }
         public bool Wach => takt;
         void Tick(object s, EventArgs e)
         {
             double t = ((RenderingEventArgs)e).RenderingTime.TotalSeconds; if (letzte < 0) { letzte = t; return; }
             double dt = t - letzte; if (dt <= 0) return;
-            bool muss = Muss; if (dt < (muss ? 1 / 75.0 : 1 / 32.0)) return;   // Schmuck allein: halbes Tempo reicht
+            bool muss = Muss; if (dt < (muss ? 1 / 75.0 : 1 / 32.0)) return;
             letzte = t; bool erstes = isl.T == isl.Seit; Schritt(Math.Min(.05, dt));
             if (erstes) { CompositionTarget.Rendering -= Tick; CompositionTarget.Rendering += Tick; }   // ab jetzt nach der Feder der Island rechnen, sonst hinkt die Form ein Bild hinterher
-            if (muss || Lebt()) rest = .15; else if ((rest -= dt) <= 0) Schlafe();
+            if (muss) { rest = .15; return; } if (Lebendig) { rest = .15; Sanft(); } else if ((rest -= dt) <= 0) Schlafe();
         }
+        bool Lebendig => Lebt() || isl.Pendelt;
         bool Muss => isl.Laeuft || !K.Ruht || !Ecke.Ruht || Pille != null && Pille() is var p && (Math.Abs(p.Width - war.Width) > .02 || Math.Abs(p.Height - war.Height) > .02);
         Size war;
         /// <summary>Ein Bild rechnen und malen.</summary>
@@ -111,7 +132,7 @@ namespace DynamicIsland.Zelda
         static void Faerbe(FrameworkElement el, Kn platz) { Brush f = null; for (var k = platz; k != null && f == null; k = k.Eltern) f = k.Farbe; if (f != null && el is Control c && c.Foreground != f) { c.Foreground = f; if (el is TextBox t) t.CaretBrush = f; } }
         TextBox NeuesFeld(Insel.Haenger h)
         {
-            var t = new TextBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center, FontSize = h.Platz.Gr, FocusVisualStyle = null, Tag = h.Eingabe, SelectionBrush = Brushes.White, SelectionOpacity = .25 };
+            var t = new TextBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center, FontSize = h.Platz.GrEcht, FocusVisualStyle = null, Tag = h.Eingabe, SelectionBrush = Brushes.White, SelectionOpacity = .25 };
             var ff = h.Platz.Schriftart; if (ff != null) t.FontFamily = ff;
             t.PreviewMouseLeftButtonDown += (s, e) => TippenAn?.Invoke(t);
             t.TextChanged += (s, e) => { (t.Tag as Eingabe)?.Tippt?.Invoke(t.Text); Wecke(); };

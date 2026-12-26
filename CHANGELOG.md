@@ -36,6 +36,9 @@ Diese Version kommt für Windows (Tag `v2.8.0`) und Linux (Tag `linux-v2.8.0`). 
 - **Licht am Rand** (Einstellungen › Animationen): Das Licht bei Hinweisen verlischt jetzt von hinten nach vorne, das Ende holt den Anfang ein. Du kannst es auch auf einmal ausgehen lassen, zum Rahmen schließen oder ganz ausschalten. Dazu gibt es sieben Arten vom Komet bis zum Funkenflug, drei Tempos und zwei eigene Farben, überall gleich oder einzeln für Zelda-Layouts, schwarze Island und kleine Kreise.
 - **Hüpfen in drei Stärken** (Einstellungen › Animationen › Hüpfen): „Aus“, „Sanft“ oder „Deutlich“. Am Anfang hüpft die Island wieder deutlich, auch im ruhigen Stil „Clean“ und auch bei Nachrichten, Claude und Geräten.
 - **Seite der Katzen** (Einstellungen › Katzen › Anzeigen): links oder rechts, in der großen Island, neben ihr und in den Zelda-Layouts. Ohne Auswahl bleibt es wie bisher: rechts, in einem Zelda-Layout links.
+- **Startseite ohne Termine:** Ist heute nichts mehr los, stehen in den Zelda-Layouts dort der laufende Timer, die Musik, deine Aufgaben, der erste Termin von morgen oder der nächste Regen. Ein Klick öffnet die passende Seite. Abschalten kannst du das unter Zelda-Layouts › Aussehen.
+- **Großer Player in den Farben des Layouts:** Knöpfe, Balken, Reiter und Hintergrund nehmen die zwei Farben deiner Welt, das Cover bleibt, wie es ist. Auch das lässt sich dort abschalten.
+- **Schrift pro Seite wirkt jetzt auch in den Zelda-Layouts:** „Schrift in den Seiten“ und die Schrift einzelner Seiten vergrößern die Texte, soweit Platz ist. Sehr kleine Beschriftungen sind von Haus aus etwas größer.
 - **Starttag beim Countdown:** Ab diesem Tag schließt sich der Ring. Beim Anlegen ist es der heutige Tag, mit dem Stift änderst du ihn.
 
 ### Geändert
@@ -54,6 +57,7 @@ Diese Version kommt für Windows (Tag `v2.8.0`) und Linux (Tag `linux-v2.8.0`). 
 - **Schalter „Akku als Herzen“, „Landschaft auf den großen Seiten“, „Schrift des Spiels“ und „Zeichen im Hintergrund“:** Das gehört jetzt fest zum Layout.
 
 ### Behoben
+- **Zelda-Layouts brauchen weniger Leistung:** Eine offene Seite zeichnete bisher ununterbrochen. Jetzt bewegt sich der Schmuck noch ein paar Sekunden und steht dann still, bis du die Maus bewegst oder sich etwas ändert.
 - **GitHub-Vorschau:** Endete sie mitten in einer Abfrage, landete ein Fehler im Protokoll. Das passiert nicht mehr.
 - **Tippen auf die runde Karte:** Bei Tears of the Kingdom passierte nichts. Jetzt öffnet die Karte in allen drei Layouts die passende Seite: Kalender, Wetter, Akku, Player, Timer, System oder Weltuhr. „Timer“ ging vorher in keinem Layout auf.
 - **Licht läuft nicht mehr neben dem Rand:** Es folgt der Island, auch wenn sie währenddessen größer oder kleiner wird, und im Design „Pro“ den engeren Ecken der großen Seiten.

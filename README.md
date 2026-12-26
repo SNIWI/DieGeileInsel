@@ -94,6 +94,8 @@ Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom 
 <p align="center"><img src="docs/bilder/layout-welten.gif" alt="Die Welten der drei Zelda-Layouts nacheinander" width="100%"><br><sub><b>16 Welten</b> · jede mit eigenen Farben, eigener Landschaft und eigenem Material</sub></p>
 
 - **Welt nach Wahl:** fest, jeden Tag eine andere oder passend zum Wetter
+- **Startseite ohne Leerlauf:** Stehen keine Termine an, zeigt sie Timer, Musik, Aufgaben, den ersten Termin von morgen oder den nächsten Regen
+- **Großer Player** in den Farben deiner Welt, auf Wunsch wie ohne Layout
 - **Runde Karte nach Wahl:** Mein Tag, Wetter, Akku, Musik, Timer, System oder Landkarte (bei Twilight Princess auf dem Himmelsbogen); Pins, Farben, Puls, Klick und Mausrad stellst du selbst ein
 - **Eigene Animationen:** Art, Farben und Tempo für Hinweise, Öffnen und Teilchen
 - **Licht am Rand:** verlischt von hinten nach vorne, auch ohne Layout; überall gleich oder für Layout, schwarze Island und kleine Ringe einzeln

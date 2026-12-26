@@ -800,13 +800,20 @@ namespace DynamicIsland.Zelda
             var k = box.K; Text(k, 21, 60, "font-size:13.5px;line-height:18px;" + SCHMAL, Tagtext(D.Datum, "font-size:13.5px;" + SCHMAL, 220 + DX), "t", (HatWetter ? 220 : 370) + DX);
             // Termine wie Einträge im Abenteuer-Buch: Punkt, Zeit, Text; eine gerade Linie verbindet sie
             int zahl = punkte.Count; double y0 = 105 + DY * .25, ab0 = 24 + DY * .22; if (zahl > 1) Isl.Svg("path", k, "d", new Weg().M(27, y0).V(y0 + ab0 * (zahl - 1)), "fill", "none", "stroke-width", 1, "opacity", .55, "stroke", F("o"));
+            double tx = Math.Max(64, 34 + Breit(Isl, "font-size:13.5px;line-height:22px;" + SCHMAL, "00:00"));   // große Schrift: der Text rückt hinter die Uhrzeit
             for (int n = 0; n < zahl; n++)
             {
                 int i = n; var q = D.Termine[i]; double y = y0 + i * ab0; bool dran = punkte[i].Min <= jetzt, erst = i == naechster; var g = Isl.G(k); g.Attr("fill", F(dran ? "b" : "o")); g.Innen(I($"<circle r=\"7.5\" opacity=\"{(erst ? .28 : 0)}\"/><circle r=\"{(erst ? 4 : 3.3)}\"/><circle r=\"{(erst ? 1.5 : 1.7)}\" fill=\"var(--bw-tief)\"/>")).Lage(27, y);
                 var z = Isl.El(I($"left:14px;top:{y - 11}px;width:{378 + DX}px;height:22px;line-height:22px;font-size:13.5px"), k); z.Geh = "s:calendar"; Text(z, 27, 0, SCHMAL, q.H + ":" + q.M.ToString("00"), erst ? "t" : "t2"); int bis = punkte[i].Min - jetzt; var rest = erst ? Text(z, 0, 0, "font-size:12.5px;" + SCHMAL, bis < 90 ? "in " + bis + " Min." : "in " + (bis + 30) / 60 + " Std.", "o") : null;
-                double max = 310 + DX - (rest != null ? rest.Textbreite + 11 : 0); var te = Text(z, 64, 0, erst ? "font-weight:600" : "", q.Text, "t", max); if (rest != null) rest.Links = 64 + Math.Min(max, te.Textbreite) + 11; z.Rein = () => { if (i < punkte.Count) punkte[i].Auf.Ziel(1); }; z.Raus = () => { if (i < punkte.Count) punkte[i].Auf.Ziel(0); };
+                double max = 374 - tx + DX - (rest != null ? rest.Textbreite + 11 : 0); var te = Text(z, tx, 0, erst ? "font-weight:600" : "", q.Text, "t", max); if (rest != null) rest.Links = tx + Math.Min(max, te.Textbreite) + 11; z.Rein = () => { if (i < punkte.Count) punkte[i].Auf.Ziel(1); }; z.Raus = () => { if (i < punkte.Count) punkte[i].Auf.Ziel(0); };
             }
-            if (zahl == 0) Text(k, 22, y0 + 7, "font-size:13.5px;line-height:18px", "Heute steht nichts mehr an", "t2");
+            // Freie Zeilen: was sonst gerade ansteht, mit seiner Rune statt eines Punkts
+            int frei = zahl; if (zahl == 0 && D.Statt.Count < 3) { Text(k, 22, y0 + (D.Statt.Count == 0 ? 7 : -9), "font-size:13.5px;line-height:18px", "Heute steht nichts mehr an", "t2"); frei = 1; }
+            foreach (var q in D.Statt.Take(3 - frei))
+            {
+                double y = y0 + frei++ * ab0; Rune(k, KachelRune(q.Z), 15, 19.5, y - 7.5, "b"); var z = Isl.El(I($"left:14px;top:{y - 11}px;width:{378 + DX}px;height:22px;line-height:22px;font-size:13.5px"), k); z.Klick = q.Tipp; z.Zeiger = true;
+                var re = string.IsNullOrEmpty(q.R) ? null : Text(z, 0, 0, "font-size:12.5px;" + SCHMAL, q.R, "t2"); double max = 347 + DX - (re != null ? re.Textbreite + 11 : 0); var te = Text(z, 27, 0, "", q.T, "t", max); if (re != null) re.Links = 27 + Math.Min(max, te.Textbreite) + 11;
+            }
             Text(k, 410 + DX, Isl.Wahl.Rand.Dots ? 147 : 141, "text-align:center;font-size:12px;line-height:16px;" + SCHMAL, D.Ort, "t2", 124);
             // Runen: ein waagerechtes Band quadratischer Felder
             int m = Math.Min(8, D.Kacheln.Count); bool eigen = Baukasten.Eigen(Isl, "auf") && !Isl.Ruhig; var fe = new Feldbild[m];

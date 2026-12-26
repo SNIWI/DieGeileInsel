@@ -56,6 +56,7 @@ namespace DynamicIsland.Pruefung
                 Run("Was im Kreis startet", RingStartTest);
                 Run("Hüpfen und Seite der Katzen", HopTest);
                 Run("Zelda-Layouts: Größe", LayoutSizeTest);
+                Run("Seiten der Layouts", PagesTest);
                 Run("Karte als Uhr", RimRulesTest);
                 Run("Karte mit der Maus", RimMouseTest);
                 Run("Ausfalten beim Drüberfahren", PeekTest);

@@ -31,7 +31,7 @@ namespace DynamicIsland.Zelda
         /// <summary>Text auf die Breite max umbrechen (Wortbreiten werden gemerkt).</summary>
         List<string> Umbruch(string text, string stil, double max)
         {
-            Kn p = null; if (wortBreite.Count > 6000) wortBreite.Clear(); double B(string w) { string key = stil + "|" + w; if (!wortBreite.TryGetValue(key, out var b)) { p ??= Isl.El("white-space:nowrap;font-family:" + SCHRIFT + ";" + stil, null, ""); p.Text = w; wortBreite[key] = b = p.Textbreite; } return b; }
+            Kn p = null; if (wortBreite.Count > 6000) wortBreite.Clear(); double B(string w) { string key = Isl.Seitenschrift + stil + "|" + w; if (!wortBreite.TryGetValue(key, out var b)) { p ??= Isl.El("white-space:nowrap;font-family:" + SCHRIFT + ";" + stil, null, ""); p.Text = w; wortBreite[key] = b = p.Textbreite; } return b; }
             double luft = B(" "); var l = new List<string>(); foreach (var absatz in (text ?? "").Replace("\r", "").Split('\n'))
             {
                 string z = ""; double br = 0; foreach (var wort in absatz.Split(' '))

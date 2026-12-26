@@ -64,6 +64,8 @@ namespace DynamicIsland
             Add(SeasonRow(now.Key == "zwie" ? "Was der Himmelsbogen zeigt" : "Was die Karte zeigt", now.Key == "zwie" ? "Der Bogen links an der Island" : "Die runde Karte rechts an der Island", 16,
                 MenuChip(Wahl.Karten, map, v => { s.LayoutMap = v; host.GameChanged(); host.TestApi("/test?event=game&move=8"); })));
             if (now.Key != "zwie") Add(SeasonRow("Uhr und Pins am Rand der Karte", "Termine, Regen, Merker, Schnellrad und Mausrad", 16, SmallButton("Anpassen ›", () => ShowGame(RimSub))));
+            Add(TextToggleRow("Freie Zeilen der Startseite füllen", "Ohne Termine stehen dort Musik, Aufgaben und was morgen ansteht", s.LayoutFill, v => { s.LayoutFill = v; host.GameChanged(); host.LayoutReload(); }));
+            Add(TextToggleRow("Großer Player in den Farben des Layouts", "Knöpfe, Balken und Hintergrund. Das Cover bleibt, wie es ist", s.LayoutPlayer, v => { s.LayoutPlayer = v; host.GameChanged(); }));
             Add(SegmentRow("Wie oft sich etwas bewegt", new[] { "Selten", "Normal", "Oft" }, Math.Max(0, Array.IndexOf(GameStyles.Amounts, s.GameDeco)), i => { s.GameDeco = GameStyles.Amounts[i]; host.GameChanged(); }));
             Add(GamePreviews());
             root.Children.Add(Card(look));

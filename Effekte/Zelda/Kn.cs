@@ -56,26 +56,26 @@ namespace DynamicIsland.Zelda
         bool riesig, mitSchrift;
         /// <summary>
         /// Was sich seit zwei Bildern nicht geändert hat, bleibt als fertiges Bild liegen. Beim Öffnen und Schließen schiebt WPF es dann nur noch,
-        /// statt Landschaft, Rahmen und Schein sechzig Mal in der Sekunde neu zu zeichnen. Schrift liegt nur als Bild da, solange sich die Island bewegt
-        /// (faehrt); steht sie, wird sie wieder scharf gezeichnet.
+        /// statt Landschaft, Rahmen und Schein sechzig Mal in der Sekunde neu zu zeichnen. Solange sich die Island bewegt (faehrt), darf das Bild etwas
+        /// zu grob oder zu fein sein; steht sie, wird es einmal in genau der richtigen Größe gemacht, Schrift dazu auf ganze Bildpunkte gesetzt: So bleibt sie scharf.
         /// </summary>
         internal void Merke(double mass, bool faehrt, int tiefe = 0)
         {
             if (zu || deck < .002) return;
-            bool ruht = tiefe > 0 && !riesig && bildNr - geregt >= 2 && !(VisualCacheMode != null && mitSchrift && !faehrt);
+            bool ruht = tiefe > 0 && !riesig && bildNr - geregt >= 2;
             if (ruht && VisualCacheMode == null)
             {
                 var (teile, schrift, hoefe) = Umfang();
                 mitSchrift = schrift;
-                if (schrift ? !faehrt : teile < 2 && hoefe == 0) ruht = false;
+                if (!schrift && teile < 2 && hoefe == 0) ruht = false;
                 else { var q = DescendantBounds; q.Union(ContentBounds); if (q.IsEmpty) ruht = false; else if (q.Width * q.Height * mass * mass > 2600000) { riesig = true; ruht = false; } }
             }
             if (ruht)
             {
                 // Wächst ein Teil weiter oben noch, wäre das Bild bald zu grob: dann in der neuen Größe noch einmal
-                if (VisualCacheMode is BitmapCache c && mass < c.RenderAtScale * 1.2 && mass > c.RenderAtScale * .5) return;
+                if (VisualCacheMode is BitmapCache c && (faehrt ? mass < c.RenderAtScale * 1.2 && mass > c.RenderAtScale * .5 : Math.Abs(mass - c.RenderAtScale) < 1e-4 && c.SnapsToDevicePixels == mitSchrift)) return;
                 foreach (var k in Kinder) k.Vergiss();
-                VisualCacheMode = new BitmapCache(mass); return;
+                VisualCacheMode = new BitmapCache(mass) { SnapsToDevicePixels = mitSchrift && !faehrt }; return;
             }
             if (VisualCacheMode != null) VisualCacheMode = null;
             foreach (var k in Kinder) k.Merke(mass * Math.Max(Math.Max(Math.Abs(k.sx), Math.Abs(k.sy)) * k.VorMass, .2), faehrt, tiefe + 1);
@@ -219,6 +219,20 @@ namespace DynamicIsland.Zelda
         string text; double? gr; string familie; FontWeight? fett; FontStretch? streck; FontStyle? kursiv; double? zeile; string buendig; bool? umbruch, punkte; double? sperr; string anker; string linie; int zeilen;
         public string Text { get => text; set => Satz(ref text, value); }
         public double Gr { get => Erb(k => k.gr) ?? 13; set => Satz(ref gr, value, true); }
+        /// <summary>Schrift-Faktor der Seite, gilt für alles darunter. Beschriftungen in SVG (Karte, Ringe) sind eingepasst und bleiben.</summary>
+        public double? Seitenschrift { get => seitenschrift; set => Satz(ref seitenschrift, value, true); }
+        double? seitenschrift;
+        /// <summary>Größe, in der wirklich geschrieben wird. Teile ohne Eltern messen nur: Für sie gilt der Faktor der Seite, die gerade gebaut wird.</summary>
+        public double GrEcht
+        {
+            get
+            {
+                double g = Gr; if (Art == "text") return g;
+                double? f = null; Kn k = this; for (; ; k = k.Eltern) { if (k.seitenschrift.HasValue) { f = k.seitenschrift; break; } if (k.Eltern == null) break; }
+                if (f == null && k != Isl.Wurzel) f = Isl.Seitenschrift;
+                return f.HasValue ? LayoutPages.FontSize(g, f.Value, Erb(q => q.zeile) ?? 0) : g;
+            }
+        }
         /// <summary>Höchstens so viele Zeilen (0 = beliebig viele, wenn der Text umbricht).</summary>
         public int Zeilen { get => zeilen; set => Satz(ref zeilen, value); }
 
@@ -469,7 +483,7 @@ namespace DynamicIsland.Zelda
         {
             string f = ErbO(k => k.familie) ?? "Segoe UI Variable Text,Segoe UI,sans-serif";
             if (!familien.TryGetValue(f, out var ff)) familien[f] = ff = new FontFamily(string.Join(", ", f.Split(',').Select(q => q.Trim(' ', '"', '\'')).Select(q => q == "sans-serif" ? "Segoe UI" : q == "serif" ? "Georgia" : q == "monospace" ? "Consolas" : q)));
-            var x = new FormattedText(t, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(ff, Erb(k => k.kursiv) ?? FontStyles.Normal, Erb(k => k.fett) ?? FontWeights.Normal, Erb(k => k.streck) ?? FontStretches.Normal), Math.Max(.5, Gr), p, Isl.Dichte);
+            var x = new FormattedText(t, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(ff, Erb(k => k.kursiv) ?? FontStyles.Normal, Erb(k => k.fett) ?? FontWeights.Normal, Erb(k => k.streck) ?? FontStretches.Normal), Math.Max(.5, GrEcht), p, Isl.Dichte);
             if (max > 0) { x.MaxTextWidth = max; x.MaxLineCount = 1; x.Trimming = TextTrimming.CharacterEllipsis; }
             if (linie == "line-through") x.SetTextDecorations(TextDecorations.Strikethrough); else if (linie == "underline") x.SetTextDecorations(TextDecorations.Underline);
             return x;

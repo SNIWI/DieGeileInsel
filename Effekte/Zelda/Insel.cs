@@ -14,12 +14,14 @@ namespace DynamicIsland.Zelda
         public Feder Ziel(double z, double antwort = 0, double daempf = 0) { Z = z; if (antwort > 0) Antwort = antwort; if (daempf > 0) Daempf = daempf; return this; }
         public void Setze(double x) { V = Z = x; G = 0; }
         public bool Ruht => V == Z && G == 0;
+        /// <summary>Pendelt nur zur Zierde: hält die Zeichnung nicht im schnellen Takt und kommt früher zur Ruhe.</summary>
+        public bool Schmuck;
         internal void Schritt(double dt, bool ruhig)
         {
             if (Ruht) return;
             double da = ruhig ? Math.Max(1, Daempf) : Daempf, k = 2 * Math.PI / Antwort;
             for (double r = dt; r > 1e-6;) { double h = Math.Min(.004, r); G += (-k * k * (V - Z) - 2 * da * k * G) * h; V += G * h; r -= h; }
-            if (Math.Abs(V - Z) < .002 && Math.Abs(G) < .01) { V = Z; G = 0; }
+            if (Math.Abs(V - Z) < (Schmuck ? .05 : .002) && Math.Abs(G) < (Schmuck ? .3 : .01)) { V = Z; G = 0; }
         }
     }
 
@@ -203,10 +205,13 @@ namespace DynamicIsland.Zelda
         /// <summary>Eine alte Box endgültig wegnehmen. Wer Wechsel() selbst macht, muss das am Ende rufen.</summary>
         public void Entferne(Box b) { b.K.Fort(); Haengt.RemoveAll(h => h.Box == b); gehende.Remove(b); b.Weg?.Invoke(); b.Weg = null; federn.RemoveAll(f => f.Box == b); }
 
+        /// <summary>Schrift-Faktor der offenen Seite (Einstellungen › Seiten), null in der kleinen Island.</summary>
+        internal double? Seitenschrift; public Func<double> SchriftFaktor;
         Box BaueBox(string z, Mass m, Seite seite, Box alt)
         {
             var b = new Box { Zustand = z, M = m, Seite = seite, Seit = alt?.Seit ?? T, Neubau = alt != null, Bau = seite?.Bauplan };
-            b.K = El(null, Inhalt); b.K.B = m.W; b.K.H = m.H; b.K.Links = W.V / 2 - m.W / 2;
+            Seitenschrift = z is "start" or "wetter" || seite != null ? SchriftFaktor?.Invoke() ?? 1 : (double?)null;
+            b.K = El(null, Inhalt); b.K.Seitenschrift = Seitenschrift; b.K.B = m.W; b.K.H = m.H; b.K.Links = W.V / 2 - m.W / 2;
             imBau = b; alteFedern = alt != null && alt.Bau == b.Bau ? alt.Federn : null; try { Spiel.Inhalt(b, z, seite); } finally { imBau = null; alteFedern = null; }
             return b;
         }
@@ -249,7 +254,11 @@ namespace DynamicIsland.Zelda
 
         // ================= Takt =================
         /// <summary>Bewegt sich noch etwas von selbst (nicht nur Schmuck)?</summary>
-        public bool Laeuft => laeufe.Count > 0 || Box != null && T - Box.Seit < Spiel.Auftritt || gezogen != null || federn.Any(f => !f.Ruht);
+        public bool Laeuft => laeufe.Count > 0 || Box != null && T - Box.Seit < Spiel.Auftritt || gezogen != null || federn.Any(f => !f.Ruht && !f.Schmuck);
+        /// <summary>Etwas pendelt noch zur Zierde aus.</summary>
+        public bool Pendelt => federn.Any(f => f.Schmuck && !f.Ruht);
+        /// <summary>Für die Test-Route gameinfo: was die Zeichnung gerade wach hält.</summary>
+        public string Wovon => "Läufe " + laeufe.Count + ", Auftritt " + (Box != null && T - Box.Seit < Spiel.Auftritt) + ", Federn " + string.Join(" ", federn.Where(f => !f.Ruht).Take(4).Select(f => f.V.ToString("0.###") + ">" + f.Z.ToString("0.###")));
         public void Schritt(double dt)
         {
             // Clean: Die Island ist nach 0,17 s fast am Ziel. Beim Wechsel ziehen die Teile mit, sonst stünden sie außerhalb der Form.
