@@ -42,6 +42,7 @@ namespace DynamicIsland
 
         public bool HasBattery;
         public int BatteryPct = -1;
+        bool? testAc;   // Test-Route „strom“: Netzteil vortäuschen
         public bool OnAc;
         /// <summary>Restzeit, Akku-Zustand, Verlauf, Energiemodus.</summary>
         public readonly PowerInfo Power = new PowerInfo();
@@ -2243,7 +2244,7 @@ namespace DynamicIsland
                 && !(expandedAct is AiActivity ai2 && ai2.Sticky) && !(expandedAct is PrompterActivity) && !(expandedAct is IntroActivity) && !(expandedAct is BigPlayerActivity) && !OfficeHolds)
             {
                 if (expandedIdleSince == DateTime.MinValue) expandedIdleSince = DateTime.Now;
-                else if ((DateTime.Now - expandedIdleSince).TotalSeconds > 6)
+                else if (!testHold && (DateTime.Now - expandedIdleSince).TotalSeconds > 6)
                 {
                     expandedIdleSince = DateTime.MinValue;
                     Collapse();
@@ -3906,7 +3907,7 @@ namespace DynamicIsland
 
         /// <summary>Die Schritte der Vorführung: Name, Dauer bis zum nächsten Schritt (s), was gezeigt wird.
         /// Läuft in der aktuellen Form (Island, Notch, Ecken-Notch) und mit den aktuellen Einstellungen.</summary>
-        List<(string Name, double Secs, Action Run)> AnimTourSteps() => GameTourSteps().Concat(new List<(string, double, Action)>
+        List<(string Name, double Secs, Action Run)> AnimTourSteps() => GameTourSteps().Concat(FreeLightSteps()).Concat(new List<(string, double, Action)>
         {
             ("Licht: Umlauf", 3.4, () => Glow(Ui.Accent, "orbit")),
             ("Licht: Schein", 2.0, () => Glow(Ui.Accent, "halo")),
@@ -6567,7 +6568,7 @@ namespace DynamicIsland
             if (!Native.GetSystemPowerStatus(out var ps)) return;
             HasBattery = ps.BatteryFlag != 128 && ps.BatteryFlag != 255 && ps.BatteryLifePercent != 255;
             BatteryPct = ps.BatteryLifePercent == 255 ? -1 : ps.BatteryLifePercent;
-            OnAc = ps.ACLineStatus == 1;
+            OnAc = testAc ?? ps.ACLineStatus == 1;
             Ui.SaveEnergy = HasBattery && !OnAc;   // Akkubetrieb: Endlos-Animationen sparsamer
             Power.Update(HasBattery, BatteryPct, OnAc, ps.BatteryLifeTime);
             PollPowerMode();

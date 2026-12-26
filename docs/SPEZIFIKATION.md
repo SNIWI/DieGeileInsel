@@ -1,12 +1,12 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.8.0 (Windows, noch nicht veröffentlicht, Download: 2.7.0), 2.5.0 (Linux, macOS und Android)
-- **Stand:** 24.12.2026
+- **Version:** 2.8.0 (Windows und Linux, noch nicht veröffentlicht, Download: 2.7.0 und 2.5.0), 2.5.0 (macOS und Android)
+- **Stand:** 25.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
-- **Linux-Version:** deckungsgleich (übertragene Oberfläche), eigene Spezifikation mit derselben Gliederung: [Linux/SPEZIFIKATION.md](../Linux/SPEZIFIKATION.md)
+- **Linux-Version:** übertragene Oberfläche, ab 2.8 ohne Zelda-Layouts und Kostüme zum Aussuchen, eigene Spezifikation mit derselben Gliederung: [Linux/SPEZIFIKATION.md](../Linux/SPEZIFIKATION.md)
 
 ---
 
@@ -180,7 +180,7 @@ flowchart LR
 
 - Ist eins gewählt (`GameStyle`), zeichnet das Spiel Pille, Hinweise, Seiten und Kreise selbst: eigene Form, Anordnung, Zeichen und Bewegungen (Abschnitt 8.27)
 - Schwarzer Grund, Schatten, eigener Rand und Notch ruhen so lange und kommen beim Ausschalten zurück
-- Einführung und großer Player sehen aus wie ohne Layout
+- Die Einführung sieht aus wie ohne Layout. Der große Player behält seinen Aufbau, nimmt aber die zwei Farben der Welt für Knöpfe, Balken, Reiter und Hintergrund (`LayoutPlayer`, an)
 
 ---
 
@@ -657,7 +657,7 @@ flowchart LR
   - **Testen** (`TestAnimStyle(clean)`, je Kachel, `/test?event=style&clean=1|0`): zeigt ein Beispiel im Stil, ohne die Einstellung zu ändern – Hinweis mit Lichtumlauf, Hüpfer und danach „Bildschirm verbunden“; nach gut 7 s gilt wieder die Einstellung (`cleanDemo`)
 - **Aufbau der Seite:** Stil · Licht (Effekt) · Licht am Rand · Ereignisse · Laden & Laptop · Farben · Alle abspielen
   - Ereignisse, Laden & Laptop und Farben sind aufklappbare Zeilen (`Disclosure`): Symbol bzw. Farbpunkt, Name, Zusammenfassung rechts (z. B. „App + Licht“, „Bewegt · rechts oben“), ▶ spielt das Beispiel ohne Aufklappen; offen bleibt offen, solange das Fenster offen ist (`openSections`)
-- **Alle abspielen** (Einstellungen › Animationen und › Beispiele, Demo-Menü der Island, `/test?event=tour`): `PlayAllAnimations` zeigt nacheinander zuerst die Zelda-Layouts (`GameTourSteps`, 8.27), dann vier Licht-Effekte, Hüpfen, Licht + Hüpfen, Claude fertig, Gerät, Nachricht, Timer, Download, Kopiert, Aufladen, Akku voll, Akkubetrieb, Licht nach Akkustand, WLAN, Akku kritisch, Energiemodus, Energiesparen, Bildschirm, Flugmodus, Bluetooth und zuletzt die Kreise (`RingTourSteps`) – je mit Mindestzeit (Schrittdauer − 1,5 s, mindestens 1,2 s), danach wartet die Vorführung, bis nichts mehr läuft (`AnimBusy`: kein sichtbarer oder wartender Hinweis, kein Licht in `activeGlows`, kein Hüpfer/Tropfen) plus 0,45 s Pause, höchstens 12 s länger; in der aktuellen Form (Island, Notch, Ecke) und mit den aktuellen Einstellungen; erneut drücken stoppt; Fortschritt „Schritt von Anzahl: Name“ unter dem Knopf (`AnimTourProgress`) und in `/state` als `tour`
+- **Alle abspielen** (Einstellungen › Animationen und › Beispiele, Demo-Menü der Island, `/test?event=tour`): `PlayAllAnimations` zeigt nacheinander zuerst die Zelda-Layouts (`GameTourSteps`, 8.27), die fünf freien Lichter (`FreeLightSteps`, allein über `/test?event=lights` oder den Knopf „Freie Lichter ansehen“), dann vier Licht-Effekte, Hüpfen, Licht + Hüpfen, Claude fertig, Gerät, Nachricht, Timer, Download, Kopiert, Aufladen, Akku voll, Akkubetrieb, Licht nach Akkustand, WLAN, Akku kritisch, Energiemodus, Energiesparen, Bildschirm, Flugmodus, Bluetooth und zuletzt die Kreise (`RingTourSteps`) – je mit Mindestzeit (Schrittdauer − 1,5 s, mindestens 1,2 s), danach wartet die Vorführung, bis nichts mehr läuft (`AnimBusy`: kein sichtbarer oder wartender Hinweis, kein Licht in `activeGlows`, kein Hüpfer/Tropfen) plus 0,45 s Pause, höchstens 12 s länger; in der aktuellen Form (Island, Notch, Ecke) und mit den aktuellen Einstellungen; erneut drücken stoppt; Fortschritt „Schritt von Anzahl: Name“ unter dem Knopf (`AnimTourProgress`) und in `/state` als `tour`
 - **Gleichzeitige Animationen** (dürfen sich nicht gegenseitig abbrechen):
   - Zoom beim Drüberfahren (`pillScale`) und Hüpfen/Tropfen (`pillFx`) sind zwei getrennte Ebenen im `TransformGroup` der Pille (auch für Schatten, Licht und Rahmen) → sie multiplizieren sich, statt sich per `BeginAnimation` zu ersetzen
   - Hüpfen während eines Tropfens oder Hüpfers wartet, bis er fertig ist (`FxStage.Until`, `FxStage.Wait`); ein neuer Tropfen bricht ein wartendes Hüpfen ab und startet weich vom aktuellen Wert (40 ms) statt zu springen
@@ -683,23 +683,24 @@ flowchart LR
   - **Stellen:** überall gleich (`Light`) oder mit `LightEach` einzeln (`Lights`): `game` (Zelda-Layouts), `plain` (schwarze Island), `ring` (kleine Kreise)
   - **Ausgehen** (`End`): `back` von hinten nach vorne (Standard: das Ende holt den Anfang ein) · `once` alles auf einmal (fester Schweif, verblasst überall gleichzeitig) · `close` Rahmen schließen (das Ende bleibt stehen, bis der Rand ganz leuchtet) · `off` kein Licht. Kreise mit dem Stil „Nur Licht“ leuchten trotzdem, sonst käme der Hinweis nicht an
   - **Art** (`Kind`): Komet `comet`, Streifen `line`, Faden `thread`, Leiterbahn `trace`, Quadrate `squares`, Funkenflug `sparks`, Doppelt `double`; leer = von selbst: im Zelda-Layout das Licht vom Spiel, sonst Komet, im Clean-Modus Streifen. Das Licht vom Spiel kennt nur `back` und `once`
-  - **Anlass** (`When`, Regeln `Lights.WhyOf` und `Lights.Pick`): Nachricht `message`, Claude fragt `ask`, Fertig `done` und Fehler `error` können je ein eigenes Licht haben, aus den sieben Arten, dem Rundlauf vom Spiel `round` und den zwölf Lichtern der Layouts. Ohne Wahl gilt die allgemeine Art, ohne diese im Zelda-Layout das Licht des Spiels für den Anlass
+  - **Anlass** (`When`, Regeln `Lights.WhyOf` und `Lights.Pick`): Nachricht `message`, Claude fragt `ask`, Fertig `done` und Fehler `error` können je ein eigenes Licht haben, aus den sieben Arten, den fünf freien Lichtern, dem Rundlauf vom Spiel `round` und den zwölf Lichtern der Layouts. Ohne Wahl gilt die allgemeine Art, ohne diese im Zelda-Layout das Licht des Spiels für den Anlass
   - **Zwölf Lichter** (`Effekte/Zelda/Schein.cs`), auch an der schwarzen Island und an Kreisen:
 
     | Anlass | Breath of the Wild | Tears of the Kingdom | Twilight Princess |
     | --- | --- | --- | --- |
     | Nachricht | `erwacht` Schrein erwacht | `spirale` Lichtspirale | `faeden` Goldene Fäden |
     | Claude fragt | `sternbild` Sternbild | `bodenringe` Bodenringe | `schattenlinien` Schattenlinien |
-    | Fertig | `huelle` Blaue Hülle | `vierlichter` Vier Lichter | `traenen` Lichttränen |
+    | Fertig | `huelle` Lichtschluss | `vierlichter` Vier Lichter | `traenen` Lichttränen |
     | Fehler | `zielstrahl` Zielstrahl | `dunst` Roter Dunst | `schattentor` Schattentor |
 
+  - **Freie Lichter** (`Effekte/Zelda/ScheinFrei.cs`, `Lights.IsFree`): `lichtstoss` Lichtstoß, `bluetenfest` Blütenfest, `windstoss` Windstoß, `sternschnuppe` Sternschnuppe, `wellenschlag` Wellenschlag. Sie gehören zu keinem Spiel und keinem Anlass, laufen also nie von selbst. Farben: im Zelda-Layout die der Welt, sonst die des Hinweises, eigene gehen vor
   - **Stärke** (`Power`): `soft` 0,6-fach, `normal`, `strong` 1,5-fach (Leuchten und Menge)
   - **Tempo** (`Speed`): `slow` 0,6-fach, `normal`, `fast` 1,7-fach
   - **Farben** (`A`, `B`): leer = die Farbe vom Hinweis; eigene gelten für jeden Hinweis an dieser Stelle
   - Um einen geschlossenen Rand läuft der Kopf 1,25 Runden (Doppelt 0,75, Rahmen schließen genau eine), weich los und weich an. Zu sehen ist das Licht bei `normal` 2,4 s (`back`), 2 s (`once`) oder 2,75 s (`close`)
   - Der Weg folgt der Form: runde Ecken, Radius von „Pro“, Notch-Kante (4.4) oder Umriss des Layouts (`LayoutOutline`)
-  - Linux und macOS nutzen weiter `OrbitLook` und `OrbitEnd`
-  - Test-Route: `glow&end=back|once|close|off&kind=comet|line|thread|trace|squares|sparks|double&speed=slow|normal|fast&power=soft|normal|strong&a=…&b=…&why=message|ask|done|error` (Farben mit `%23` statt #; stellt das Licht überall gleich um)
+  - Linux nutzt dieselben Einstellungen (`Linux/Port/Licht.cs`, `FreieLichter.cs`), ohne die Lichter der Zelda-Layouts
+  - Test-Route: `glow&end=back|once|close|off&kind=comet|line|thread|trace|squares|sparks|double|lichtstoss|…&speed=slow|normal|fast&power=soft|normal|strong&a=…&b=…&why=message|ask|done|error` (Farben mit `%23` statt #; stellt das Licht überall gleich um)
 - **Farben:** pro Ereignis (`AnimColors`), pro App bei Nachrichten (`AppColors`), pro Gerät (`DeviceColors`); Reihenfolge: App/Gerät vor Ereignis vor Standard
 - **Farbschemata** (`Effekte/Farbschemata.cs` `Schemes`, `Fenster/Farben.cs`, Einstellungen in `Fenster/SetupFarben.cs`):
   - fertige Schemata `gemini`, `rainbow`, `sunset`, `ocean`, `forest`, `aurora`, `neon`, `fire`, `ice`, `pastel`, `galaxy`, `sakura`, `gold`, `mint`, `lava`, `autumn`, `midnight`, `candy`, `synth`, dazu `accent` (Akzentfarbe hell/dunkel) und eigene (`CustomSchemes`: Name + 2–5 Hex-Farben, Schlüssel `c:Name`)
@@ -918,13 +919,16 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
   - `Spiel` ist die Basis der drei Klassen `Botw`, `Totk` und `Tp`: Maße je Zustand (`Mass`), Umriss (`Formweg`, `Lichtweg`), Überstand von Karte und Spitzen (`Ueberstand`), Farben, Inhalt, Kreise und eigenes Licht. `Botw3.cs`, `Totk3.cs` und `Tp3.cs` enthalten die Welten, `BotwSeiten.cs`, `TotkSeiten.cs` und `TpSeiten.cs` die Seiten
   - `Kn` ist ein Knoten der Zeichnung (Form, Text oder Gruppe) mit Angaben wie in SVG, `Weg` baut die Wege dazu
   - `Palette` hält die Farben unter Namen. Beim Wechsel der Welt färben sich deshalb alle fertigen Zeichnungen weich um, ohne neu gebaut zu werden
-  - `Buehne` ist das WPF-Element dazu: trägt die Zeichnung, folgt der Größe der Pille und legt echte Textfelder an ihre Plätze. Der Takt läuft nur, solange sich etwas bewegt (höchstens 75 Bilder/s, Schmuck allein 32), danach schläft sie
+  - `Buehne` ist das WPF-Element dazu: trägt die Zeichnung, folgt der Größe der Pille und legt echte Textfelder an ihre Plätze. Der Takt läuft nur, solange sich etwas bewegt: im Bildtakt von Windows (höchstens 75 Bilder/s), solange Größe oder Inhalt fahren, mit eigenem Zeitgeber (etwa 20 Bilder/s), wenn sich nur Schmuck bewegt (`Feder.Schmuck`, z. B. das Pendeln der kleinen Laterne), danach schläft sie. Regelmäßige Aufrufe ohne Änderung wecken sie nicht (`Schau`)
   - `Daten.cs`: alles, was ein Layout anzeigt (`Daten`), und Seiten als Daten (`Seite`). `Zeichen.cs`: gemeinsame Zeichen (24 × 24) und die Farben der Welten. `Beispiele.cs`: erfundene Seiten für Bilder und Prüfungen
 - **Seiten als Daten:** `Activity.Layout()` liefert eine `Seite` aus Bausteinen (Liste, Regler, Raster, Knöpfe, Kurve, Ringe, Textfeld, Chat, Eingabe, Monat, Uhren, Player, Eigen), dazu die wichtigste Zahl für Karte oder Himmelsbogen (`Haupt`). Jedes Spiel zeichnet dieselben Bausteine auf seine Weise. Die Daten der Seiten stehen in `Activities/Layout/`.
   - Rund 34 Seiten: Player, Ton, Helligkeit, Akku, Bluetooth, System, Downloads, Zwischenablage, Ablage, Apps, Kurzbefehle, Kalender, To Do, Notiz, Weltuhr, Countdown, Freie Tage, Timer, Fokus, Nachrichten, Anruf, Discord, Teams, Hinweise, Claude, Büro, KI, GitHub, GitHub-Lauf, Terminal, Umwandeln, Spiegel, Teleprompter, Widgets. Übersicht und Wetter sind eigene Zustände
   - Liefert eine Seite keine Daten oder tippt man auf „Alles“, steht die gewohnte Ansicht im Rahmen des Spiels (`LayoutFrame`, `LayoutKlassisch`)
   - **Größe:** Seiten sind auf den Pixel so groß wie die der schwarzen Island, also 420 × `PageWide` mal 248, verkleinert um `PageScale` (`LayoutFit`). Gezeichnet wird mindestens 484 breit, schmalere Seiten werden als Ganzes verkleinert. Nur Ranken, Spitzen und die kleine Laterne von `zwie` stehen ein paar Pixel über; die runde Karte bleibt innen. Auf der Büro-Seite rückt sie klein in die Kopfzeile, damit das Büro die ganze Breite füllt; präsentiert dort jemand, wird die Seite höher
-  - **Flüssig beim Öffnen:** Solange die Pille fährt (`Insel.Faehrt`), werden fertige Teile der Zeichnung als Bild bewegt (`Kn.Merke`, `BitmapCache`), in Ruhe wieder scharf gezeichnet
+  - **Flüssig beim Öffnen:** Solange die Pille fährt (`Insel.Faehrt`), werden fertige Teile der Zeichnung als Bild bewegt (`Kn.Merke`, `BitmapCache`). Steht sie, wird jedes Bild einmal in genau der richtigen Größe gemacht und Schrift auf ganze Bildpunkte gesetzt, so bleibt sie scharf
+  - **Offene Seite:** Der Schmuck bewegt sich nach dem Öffnen und nach jeder Mausbewegung noch 7, 14 oder 30 Sekunden (`GameStyles.OpenSeconds`, nach `GameDeco`), danach steht die Zeichnung still. Auf der Player-Seite läuft er weiter, solange Musik spielt
+  - **Schrift** (`Services/Layoutseiten.cs`, `LayoutPages`): `PageFont` und die Schrift einzelner Seiten gelten auch hier, 1,2 ist die gezeichnete Größe. Kleines wächst voll mit, ab 28 px nichts mehr, und kein Text wird höher als seine Zeile (`Kn.GrEcht`). Beschriftungen in Karte und Ringen bleiben
+  - **Freie Zeilen der Startseite** (`LayoutFill`, an): bis zu drei Zeilen zusammen mit den Terminen, in dieser Reihenfolge: Timer, Musik, Aufgaben (höchstens zwei), erster Termin von morgen, nächster Regen. Im Demo-Modus erfundene
 - **Verbindung** (`Fenster/ZeldaLayout.cs`): wählt den Zustand (`LayoutState`), füllt die echten Daten ein (`FillLayout`) und gibt Maus und Tastatur weiter. Offene Seiten werden viermal, die Pille zweimal pro Sekunde geprüft; ist der Inhalt als Text gleich (`Stand`), wird nichts neu gezeichnet. Uhrzeit, Akku und Wetter werden bei jeder Änderung und bei jedem Wechsel der Ansicht nachgezogen (`LayoutFresh`), auch wenn das Wetter mitten im Öffnen ankommt. Eingesetzte Teile wie das Claude-Büro sind auf die Form beschnitten und blenden beim Zuklappen in 0,12 s aus. Beim Wischen hängt nur der Inhalt an der Maus, Rahmen und Karte bleiben stehen.
 - **Runde Karte** (`LayoutMap`): `tag` Mein Tag (am Anfang), `wetter`, `akku`, `musik`, `timer`, `system` oder `welt` Landkarte. Bei `zwie` gilt es für den Himmelsbogen. Auf Seiten zeigt sie deren wichtigste Zahl. Ohne Akku oder Wetter zeigt sie „Mein Tag“. Ein Klick auf der Startseite öffnet die passende Seite (`Wahl.KartenSeite`), ohne Akku, Wetter oder Musik den Kalender. Test: `test?event=game&tap=x,y` tippt ins Layout, x und y von 0 bis 1.
 - **Karte als Uhr** (`MapRim`, nur `wild` und `himmel` mit „Mein Tag“; Regeln `Services/Kartenrand.cs`, Zeichnung `Effekte/Zelda/Kartenrand.cs`, Daten `Fenster/Karte.cs`, Einstellungen `Fenster/SetupKarte.cs`):
@@ -938,7 +942,7 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
   - Test-Route: `maprim&demo=1&near=28` (Beispiel-Pins für 5 Minuten), `&mark=3&text=…`, `&clear=1`, `&on= &hours= &ticks= &note= &size= &pulse= &click= &small=`, `&at=Grad,Halbmesser` mit `&tap=1`, `&right=1` oder `&roll=1|-1`, `&beat=1`, `&wheel=1`; Einstellungsseite: `gamesetup&sub=karte`
 - **Dark Mode** (`GameDark`): schwarzer Grund, gezeichnet wird nur mit den beiden Leuchtfarben der Welt. Beide lassen sich je Spiel ersetzen (`GameInk`, „#A #B“, „-“ = die der Welt), das gilt nur im Dark Mode.
 - **Welten** (`Services/Spielwelten.cs`, ohne Oberfläche): 16 Welten, jede mit eigenen Farben, eigener Landschaft und eigenem Material. Die erste ist das normale Aussehen.
-  - `wild`: Hyrule Field, Gerudo Desert, Hebra, Eldin, Zora’s Domain, Faron, Korok Forest
+  - `wild`: Hyrule Field (dunkelgrün), Gerudo Desert (gelb), Hebra (eisweiß), Eldin (rot), Zora’s Domain (blau), Faron (sattgrün), Korok Forest (türkis). Die Hauptfarbe färbt Rand, Zeichen und Knöpfe, im Dark Mode dazu den Horizont. Warnungen bleiben in jeder Welt orange oder gelb
   - `himmel`: Sky Islands, Hyrule, The Depths, Thunderhead Isles
   - `zwie`: Twilight Realm, Faron Woods, Snowpeak, Arbiter’s Grounds, Lake Hylia
 - **Wechsel der Welt** (je Spiel, `GameWorlds.Pick`): `fest` (am Anfang), `tag` (jeden Tag die nächste) oder `wetter` (nach Wettercode, Temperatur und Tageszeit aus dem Wetter der Island, `GameWorlds.Moods`). Als Abend zählt es ab 18 Uhr, solange es hell ist, und im Dunkeln von 15 bis 20 Uhr (im Winter also ab der Dämmerung); im Dunkeln gilt außerdem immer die Nacht. Passt keine Welt zum Wetter, fehlen die Daten oder ist das Wetter ausgeschaltet, bleibt die ausgesuchte.
@@ -947,13 +951,13 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
   - `teilchen`: `funken` (Glühwürmchen), `blaetter`, `schnee`, `quadrate`, `tropfen` (Lichttropfen), `aus`, mit zwei Farben, Tempo und Menge
   - `auf` (Öffnen, beim Schließen rückwärts): `kreis`, `vorhang`, `bloecke`, `streifen`, `ruhig`, mit Tempo
 - **Kreise** (`Fenster/ZeldaKreis.cs`): `LayoutRingView` liegt im Kreis der Island und folgt dessen Zustand (klein, breit, Hinweis); darüber stehen nur Mond und Schlummer-Auswahl. Die Hinweis-Stile „Breit“ und „Groß“ sehen im Layout gleich aus. Jeder Kreis kann ein eigenes Spiel haben (8.22). Die Karte ragt über die Pille hinaus, deshalb halten die Kreise mehr Abstand (`LayoutOver`).
-- **Ruhe und Bewegung** (`Fenster/Spielstil.cs`, `GameDeco`): `dezent` alle 10, `normal` alle 5, `viel` alle 2 Minuten bewegt sich 20 s lang etwas, dazu beim Drüberfahren und auf offenen Seiten. Pause bei Vollbild, im Fokus und im Akkubetrieb. Im Clean-Modus und bei „Animationen aus“ federt nichts nach.
+- **Ruhe und Bewegung** (`Fenster/Spielstil.cs`, `GameDeco`): `dezent` alle 10, `normal` alle 5, `viel` alle 2 Minuten bewegt sich 20 s lang etwas, dazu beim Drüberfahren und auf offenen Seiten für ein paar Sekunden. Pause bei Vollbild, im Fokus und im Akkubetrieb. Im Clean-Modus und bei „Animationen aus“ federt nichts nach.
 - **Vorrang:** Feiertage, Silvester, Halloween und eigene Tage behalten ihre Deko. Winter, Frühling, Sommer und Herbst machen dem Layout Platz (`GameStyles.OwnsDeco`).
 - **Tippen:** Solange jemand tippt oder eine Antwort offen ist, warten ein anderes Spiel und der Dark Mode, weil der Neubau das Eingabefeld wegnähme.
 - **Katzen im Layout:** In großen Seiten sitzen sie auf einem eigenen kleinen Stück unten neben der Seite (`LayoutCatHouse`), damit die Karte frei bleibt; ohne Auswahl links, sonst auf der Seite aus `CatsSide` (8.13).
 - **Katzenkostüme** (`Activities/Kostueme.cs`, Tabelle `GameStyles.Wardrobe`): dreißig Kostüme aus 23 Spielen, unabhängig vom Layout (Zonai, Construct, Link; Guardian, Champion, Korok, Hylian Hood; Wolf Link, Midna, Link; Lumafly; Phantom Thief; Celestial Brush; Traveler; Splat Roller; Miner; Wind Waker; Inkwell; Netrunner; Wastelander; Strawberry; Underworld; Sacred Geometry; Resident; Sheik; Skull Kid; Loftwing; Bunny Link; Marin; Ezlo). Jede Katze hat ihr eigenes `Costume` (Schlüssel wie `wolf`, leer = keins, unbekannt = keins) und `CostumeDark` (Dark-Mode-Farben des Spiels). Ausgesucht wird auf der Seite „Katzen“ (`Fenster/SetupKostuem.cs`), die Seite „Zelda-Layouts“ führt nur dorthin. Ein Kostüm geht vor `Accessory` und vor den Kostümen der Feiertage. Katzen mit eigenem Foto und eigene Begleiter tragen keins.
 - **Vorführung:** eigenes Kapitel in der Einführung und die ersten Schritte von „Alle Animationen abspielen“ (`GameTourSteps`). Während der Vorführung geht das Layout auch Feiertagen vor, danach gilt wieder die eigene Einstellung.
-- **Einstellungen** (Persönlich › Zelda-Layouts): `GameStyle` (leer = aus, unbekannt = aus), `GameDark`, `GameInk`, `GameWorld` und `GameChange` (je Spiel: ausgesuchte Welt und Wechsel), `GameDeco` (mehr Deko zieht die nächste Bewegung vor, `GameStyles.NextMove`), `LayoutMap`, `MapRim`, `MapMarks`, `LayoutAnims`; pro Katze `Costume` und `CostumeDark`
+- **Einstellungen** (Persönlich › Zelda-Layouts): `GameStyle` (leer = aus, unbekannt = aus), `GameDark`, `GameInk`, `GameWorld` und `GameChange` (je Spiel: ausgesuchte Welt und Wechsel), `GameDeco` (mehr Deko zieht die nächste Bewegung vor, `GameStyles.NextMove`), `LayoutMap`, `LayoutFill`, `LayoutPlayer`, `MapRim`, `MapMarks`, `LayoutAnims`; pro Katze `Costume` und `CostumeDark`
 - **Test-Routen:** `game&key=wild|himmel|zwie|off&dark=0|1&deco=…&move=Sekunden&alert=1[&kind=…]&low=35` (Akkustand vortäuschen), `&world=hebra&change=fest|tag|wetter&mood=snow` (Wetter vortäuschen), `&map=tag|wetter|akku|musik|timer|system|welt`, `&anim=hinweis|auf|teilchen&art=wellen&a=FF2D95&b=7A5CFF&speed=1&amount=1` (ohne `art` = zurück zum Spiel); `gamesetup[&sub=wild]` (Einstellungsseite und Welten), `gameinfo&path=…` (Zustand als Text), `layout&page=…[&tipp=…]&path=…` (Seite als Text speichern, vorher einen Eintrag antippen), `weather` (erfundenes Wetter), `costume&key=wolf,waechter&dark=0|1[&open=1]` (Kostüme reihum anziehen, Auswahl öffnen)
 
 ## 9. Schnittstellen
@@ -1131,6 +1135,7 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
   - während der Aufnahme bleibt das Fenster voll hoch (`GifRecorder.AnyRunning`, sonst schneidet das kleine Fenster aus `Sparsam.cs` unten ab); die Einführung mit `scale=0.45&w=1600&h=1080` aufnehmen, erst nach dem Start der Einführung
 - **Ablauf** (Test-Instanz mit `INSEL_INSTANZ`, `INSEL_DATEN`, `INSEL_API_PORT`, `/demo?on=1` blendet Musik aus): Modus mit `/test?event=set&…` setzen, `stopall`, Aufnahme starten, nach 0,4 s die Animationen per `/test` auslösen, auf `Datei.txt` warten
 - **Aufnahmen in `docs/bilder/`** (Skalierung 1,1):
+  - `lichter-frei.gif` – die fünf freien Lichter an der schwarzen Island (13 s)
   - `notch.gif` – Notch Mitte: Licht kommt am Rand heran und läuft um die Notch, Tropfen, Hinweis „Claude ist fertig“ (11 s)
   - `notch-ecke.gif` – Ecken-Notch links: Licht fährt die Rundung mit, Hinweis wächst aus der Ecke (9 s)
   - `laden.gif` – Island: Laden mit Lade-Animation, danach „Akku voll“ (9 s)
@@ -1199,7 +1204,8 @@ DynamicIsland/
 │  │  ├─ Daten.cs, Beispiele.cs  Inhalte und Seiten als Daten, erfundene Beispielseiten
 │  │  ├─ Baukasten.cs, Zeichen.cs  eigene Animationen, gemeinsame Zeichen und Weltfarben
 │  │  ├─ Kartenrand.cs     Rand der Karte: Pins, Uhr, Puls, Schnellrad
-│  │  ├─ Mehr.cs, Schein.cs  Ausfalten beim Drüberfahren, zwölf Lichter
+│  │  ├─ Mehr.cs           Ausfalten beim Drüberfahren
+│  │  ├─ Schein.cs, ScheinFrei.cs  zwölf Lichter der Layouts, fünf freie Lichter
 │  │  ├─ Botw*.cs          Breath of the Wild
 │  │  ├─ Totk*.cs          Tears of the Kingdom
 │  │  └─ Tp*.cs            Twilight Princess
@@ -1244,6 +1250,7 @@ DynamicIsland/
 │  ├─ TerminalActivity.cs, ConvertActivity.cs, MirrorActivity.cs, PrompterActivity.cs
 │  ├─ IntroActivity.cs     Einführung (17 Kapitel, Übergänge, Finale)
 │  ├─ IntroStile.cs        Einführung: Kapitel zu den Zelda-Layouts
+│  ├─ IntroLichter.cs      Einführung: freie Lichter im Kapitel „Hinweise und Animationen“
 │  └─ Demos.cs             Vorführ-Aktivitäten
 ├─ Services/
 │  ├─ MediaService.cs, Spotify.cs, AudioService.cs
@@ -1260,6 +1267,7 @@ DynamicIsland/
 │  ├─ GitHub.cs, SystemMonitor.cs, Lyrics.cs, AppUpdate.cs, LastFm.cs, FileTools.cs, AppVolume.cs
 │  ├─ ScreenOcr.cs, SystemTools.cs, Native.cs, LiquidGlass.cs
 │  ├─ Kartenrand.cs, Drueberfahren.cs  Karte als Uhr und Ausfalten beim Drüberfahren (Regeln)
+│  ├─ Layoutseiten.cs      Schriftgröße und freie Zeilen der Startseite in den Zelda-Layouts (Regeln)
 │  ├─ Randlichter.cs      Licht am Rand: Stellen, Arten, wo Anfang und Ende gerade sind
 │  ├─ Spielstile.cs, Spielwelten.cs  Zelda-Layouts, Welten und Kostüme (Tabellen und Regeln)
 │  ├─ Takt.cs             Haupttakt im Leerlauf (langsamer, aber nie stehen bleiben)
@@ -1267,7 +1275,7 @@ DynamicIsland/
 ├─ README.md, CHANGELOG.md, LICENSE, CLAUDE.md
 └─ docs/                   SPEZIFIKATION.md, ERWEITERUNGEN.md (API und Erweiterungen), REGELN.md, FEATURE-ABGLEICH.md
    ├─ index.html           leitet weiter auf rundgang/ (GitHub Pages: Zweig main, Ordner /docs)
-   ├─ rundgang/            Einführung zum Durchklicken: 13 Folien, ohne fremde Abrufe
+   ├─ rundgang/            Einführung zum Durchklicken: 14 Folien, ohne fremde Abrufe
    │                       Quellen in quelle/, neu bauen mit „node docs/rundgang/quelle/bau.mjs“
    │                       buero/: Bildstreifen des Pixel-Büros, 10 Bilder pro Sekunde untereinander
    └─ bilder/              README-Grafiken; einige GIFs sind auch als Beispiele in die EXE eingebaut (13.1)
@@ -1311,7 +1319,8 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 - Wetter-Tagesansicht für andere Tage nur in 2-Stunden-Schritten
 - Nachrichten-Verlauf geht beim Beenden verloren (gewollt)
 - WLAN-Name braucht die Standortfreigabe für Desktop-Apps (Windows 11); ohne sie nur „Online“
-- Lade-Animation, Pille am Rand, WLAN-Name und Notch-Modus bisher nur unter Windows (Linux und macOS noch nicht übertragen)
-- Zelda-Layouts, Katzenkostüme und „Licht am Rand“ gibt es nur unter Windows
+- Laptop-Lade-Animation, Pille am Rand, WLAN-Name und Notch-Modus bisher nur unter Windows (Linux und macOS noch nicht übertragen)
+- Zelda-Layouts und Katzenkostüme zum Aussuchen gibt es nur unter Windows; Linux bekommt sie mit Absicht nicht
+- Linux 2.8 ist gebaut und unter Windows gestartet, aber auf keinem echten Linux-Gerät geprüft ([Testliste](../Linux/TESTLISTE.md))
 - Neu in 2.3 noch nicht mit echten Daten geprüft: Kamera (Spiegel), Teilen-Dialog, Schütteln beim echten Ziehen (erkannt am Mauszeiger), Last.fm-Anmeldung und Scrobbeln, „folgt der Stimme“, Live-Vorschau der App-Bubbles; Abstecken eines echten Bildschirms nur nachgestellt
-- Funktionen aus 2.3 außer Songtexten und mitwippenden Katzen gibt es unter Linux und macOS noch nicht
+- Was Linux aus den Versionen 2.3 bis 2.8 hat und was fehlt, steht im Anhang der [Linux-Spezifikation](../Linux/SPEZIFIKATION.md)

@@ -59,6 +59,14 @@ namespace DynamicIsland.Pruefung
                 // Auswahl und Zeichnung führen eigene Tabellen: gleiche Welten, gleiche Namen, gleiche Farben
                 Same(g.Title + ": Welten der Zeichnung", string.Join(" ", w.Select(o => $"{o.Key}={o.Title},{o.A ?? g.A},{o.B ?? g.B}")), string.Join(" ", WeltFarben.Alle[g.Key].Select(o => $"{o.Key}={o.Name},{o.A},{o.B}")));
             }
+            // Breath of the Wild: Die Hauptfarben müssen sich auf einen Blick unterscheiden (Abstand im Farbkreis oder deutlich blasser)
+            var main = WeltFarben.Alle["wild"].Select(o => (o.Name, Q: Farbtausch.Hsv(Farben.Lies(o.A)))).ToArray();
+            for (int i = 0; i < main.Length; i++)
+                for (int j = i + 1; j < main.Length; j++)
+                {
+                    double d = Math.Abs(main[i].Q.H - main[j].Q.H) % 360;
+                    Ok($"Hauptfarben verschieden: {main[i].Name} und {main[j].Name}", Math.Min(d, 360 - d) >= 25 || Math.Abs(main[i].Q.S - main[j].Q.S) >= 0.35, $"{Math.Min(d, 360 - d):0}°");
+                }
             Same("Die Zeichnung kennt keine weiteren Spiele", GameStyles.All.Length, WeltFarben.Alle.Count);
 
             // Einführung und Vorführung: jedes Spiel, jede gezeigte Welt muss es geben

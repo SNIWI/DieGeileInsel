@@ -162,16 +162,40 @@ namespace DynamicIsland
             if (body != null) ShowTab(true);
         }
 
+        // ---------- Farben des Layouts ----------
+        (Color A, Color B)? ink; GradientStop[] shadeStops; readonly List<(Border Knob, TextBlock Sign)> solid = new List<(Border, TextBlock)>();
+        static Color Dim(Color c, double f, byte a = 255) => Color.FromArgb(a, (byte)(c.R * f), (byte)(c.G * f), (byte)(c.B * f));
+        static readonly Color InkDark = Color.FromRgb(0x1A, 0x10, 0x20);
+        /// <summary>Eingeschaltetes (Reiter, Zufall, Haken): weiß, mit Layout ein heller Ton seiner Farbe.</summary>
+        Brush On => ink is { } i ? Ui.Br(Zelda.Farben.Mische(i.A, Colors.White, .45)) : Ui.White;
+        /// <summary>Fläche hinter Ausgewähltem.</summary>
+        Brush Pick(byte alpha) => ink is { } i ? Ui.Br(i.A, (byte)Math.Min(255, alpha * 1.7)) : Ui.Br(Colors.White, alpha);
+        /// <summary>Knöpfe, Balken und Abdunklung in den zwei Farben des Layouts; ohne Layout wie immer.</summary>
+        void Tint()
+        {
+            ink = host.PlayerInk;
+            foreach (var (knob, sign) in solid) { knob.Background = ink is { } i ? Ui.Br(i.A) : Ui.White; sign.Foreground = Ui.Br(ink is { } q ? Dim(q.A, .16) : InkDark); }
+            seek.Bar.Fill = ink is { } b ? new LinearGradientBrush(b.A, b.B, 0) : Ui.Br(Colors.White, 225);
+            var shadow = new byte[] { 150, 70, 70, 170 }; var tinted = new byte[] { 178, 118, 118, 200 };
+            for (int n = 0; n < 4; n++) shadeStops[n].Color = ink is { } s ? Dim(s.A, n is 1 or 2 ? .2 : .1, tinted[n]) : Color.FromArgb(shadow[n], 0, 0, 0);
+            Base();
+        }
+        /// <summary>Grund hinter dem Cover: aus dem Cover, ohne Cover aus den Farben des Layouts.</summary>
+        void Base()
+        {
+            var c = ink is { } i && shownArt as ImageSource == null ? i.A : accent;
+            bgFallback.Background = FallbackBrush(c); root.Background = new SolidColorBrush(Dim(c, .3));
+        }
+
         public override FrameworkElement BuildExpanded()
         {
+            solid.Clear(); ink = host.PlayerInk;
             root = new Grid { Width = IslandWindow.BigW, Height = IslandWindow.BigH, ClipToBounds = true, Background = Brushes.Black };
             root.Children.Add(Backdrop());
             // abdunkeln, oben und unten etwas mehr – damit Schrift und Knöpfe auf jedem Cover lesbar bleiben
             var shade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            shade.GradientStops.Add(new GradientStop(Color.FromArgb(150, 0, 0, 0), 0));
-            shade.GradientStops.Add(new GradientStop(Color.FromArgb(70, 0, 0, 0), 0.3));
-            shade.GradientStops.Add(new GradientStop(Color.FromArgb(70, 0, 0, 0), 0.7));
-            shade.GradientStops.Add(new GradientStop(Color.FromArgb(170, 0, 0, 0), 1));
+            shadeStops = new[] { new GradientStop(Colors.Black, 0), new GradientStop(Colors.Black, 0.3), new GradientStop(Colors.Black, 0.7), new GradientStop(Colors.Black, 1) };
+            foreach (var stop in shadeStops) shade.GradientStops.Add(stop);
             root.Children.Add(new Border { Background = shade });
 
             var g = new Grid { Margin = new Thickness(26, 18, 26, 14) };
@@ -192,6 +216,7 @@ namespace DynamicIsland
 
             shownArt = this; shownSong = null; shownToast = null;   // „this“ = noch nichts gezeigt (auch „kein Cover“ ist ein Zustand)
             lyrics = null;
+            Tint();
             ShowTab(false);
             Update();
             return root;
@@ -305,6 +330,7 @@ namespace DynamicIsland
             prev = Ui.RoundButton("", 19, () => { PlayerUi.Nudge(prev, -1); Prev(); }, 44, Brushes.Transparent, Ui.White);
             var play = Ui.RoundButton("", 20, PlayPause, 46, Ui.White, Ui.Br(Color.FromRgb(0x1A, 0x10, 0x20)));
             playG = (TextBlock)play.Child;
+            solid.Add((play, playG));
             next = Ui.RoundButton("", 19, () => { PlayerUi.Nudge(next, 1); Next(); }, 44, Brushes.Transparent, Ui.White);
             var extra = Ui.RoundButton("", 16, Extra, 36, Brushes.Transparent, Ui.Br(Colors.White, 170));
             extraG = (TextBlock)extra.Child;
@@ -328,8 +354,8 @@ namespace DynamicIsland
             foreach (var kv in tabButtons)
             {
                 bool on = kv.Key == tab;
-                kv.Value.Background = on ? Ui.Br(Colors.White, 46) : Brushes.Transparent;
-                ((TextBlock)kv.Value.Child).Foreground = on ? Ui.White : Ui.Br(Colors.White, 190);
+                kv.Value.Background = on ? Pick(46) : Brushes.Transparent;
+                ((TextBlock)kv.Value.Child).Foreground = on ? On : Ui.Br(Colors.White, 190);
             }
             FrameworkElement el;
             switch (tab)
@@ -396,7 +422,7 @@ namespace DynamicIsland
             return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(r), Background = Ui.Br(Colors.White, 34), Child = Ui.Glyph(glyph, size * 0.38, Ui.Br(Colors.White, 200)) };
         }
 
-        static Border Row(FrameworkElement icon, string main, string sub, string right, bool selected, Action click)
+        Border Row(FrameworkElement icon, string main, string sub, string right, bool selected, Action click)
         {
             var t1 = Ui.Text(main, 14, Ui.White, selected);
             t1.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -416,7 +442,7 @@ namespace DynamicIsland
                 CornerRadius = new CornerRadius(12),
                 Padding = new Thickness(8, 0, 12, 0),
                 Cursor = Cursors.Hand,
-                Background = selected ? Ui.Br(Colors.White, 38) : Brushes.Transparent,
+                Background = selected ? Pick(38) : Brushes.Transparent,
                 Child = Ui.Row3(icon, texts, r, new Thickness(0))
             };
             row.MouseEnter += (o, e) => { if (!selected) row.Background = Ui.Br(Colors.White, 22); };
@@ -476,6 +502,7 @@ namespace DynamicIsland
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             var playAll = Ui.RoundButton("", 15, async () => { if (pl.Uri != null) await S.PlayContextAsync(pl.Uri); SetTab("lyrics"); }, 40, Ui.White, Ui.Br(Color.FromRgb(0x1A, 0x10, 0x20)));
             playAll.ToolTip = "Playlist abspielen";
+            if (ink is { } own) { playAll.Background = Ui.Br(own.A); ((TextBlock)playAll.Child).Foreground = Ui.Br(Dim(own.A, .16)); }
             var mid = Ui.VStack(2, backLink, name);
             mid.Margin = new Thickness(14, 0, 10, 0);
             mid.VerticalAlignment = VerticalAlignment.Center;
@@ -653,6 +680,7 @@ namespace DynamicIsland
         public override void Update()
         {
             if (root == null) return;
+            if (ink != host.PlayerInk) { Tint(); ShowTab(false); }   // Welt gewechselt oder in den Einstellungen umgestellt
             var t = Title ?? "";
             var a = Artist ?? "";
             title.Text = t.Length > 0 ? t : "Nichts läuft";
@@ -669,14 +697,12 @@ namespace DynamicIsland
                     void Apply()
                     {
                         try { var c = MediaService.AccentOf(bs); if (c != Colors.White) accent = c; } catch { }
-                        bgFallback.Background = FallbackBrush(accent);
-                        root.Background = new SolidColorBrush(Color.FromRgb((byte)(accent.R * 0.3), (byte)(accent.G * 0.3), (byte)(accent.B * 0.3)));
+                        Base();
                     }
                     if (bs is BitmapImage bi && bi.IsDownloading) bi.DownloadCompleted += (s, e) => Apply();
                     else Apply();
                 }
-                bgFallback.Background = FallbackBrush(accent);
-                root.Background = new SolidColorBrush(Color.FromRgb((byte)(accent.R * 0.3), (byte)(accent.G * 0.3), (byte)(accent.B * 0.3)));
+                Base();
                 smallBox.Child = art != null ? smallArt : (UIElement)Ui.Glyph("", 17, Ui.Br(Colors.White, 200));
             }
 
@@ -690,9 +716,9 @@ namespace DynamicIsland
                 seek.Bar.Value = dur.TotalSeconds > 0 ? Math.Min(1, p.TotalSeconds / dur.TotalSeconds) : 0;
             }
             bool shuf = Sp ? S.Shuffle : M.Shuffle;
-            shuffleG.Foreground = shuf ? Ui.White : Ui.Br(Colors.White, 130);
+            shuffleG.Foreground = shuf ? On : Ui.Br(Colors.White, 130);
             if (Sp) { extraG.Text = S.Liked ? "" : ""; extraG.Foreground = S.Liked ? Ui.SpotifyBrush : Ui.Br(Colors.White, 190); }
-            else { extraG.Text = M.Repeat == 1 ? "" : ""; extraG.Foreground = M.Repeat != 0 ? Ui.White : Ui.Br(Colors.White, 130); }
+            else { extraG.Text = M.Repeat == 1 ? "" : ""; extraG.Foreground = M.Repeat != 0 ? On : Ui.Br(Colors.White, 130); }
 
             if (lyrics != null)
             {

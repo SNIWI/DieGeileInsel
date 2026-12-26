@@ -47,8 +47,8 @@ namespace DynamicIsland
                 Points = new[] { "Songtext-Zeile läuft mit", "Als Nächstes: die nächsten Titel antippen", "Großer Player: Songtext über die ganze Breite, Playlists, Suche", "Ruhe-Player mit großem Cover, wenn du weg bist" },
                 Tint = Ui.Pink, Seconds = 8, Enter = "drop", Visual = i => i.RealPage("player", Ui.Pink) },
             new Chapter { Key = "alerts", Title = "Hinweise und Animationen", Sub = "Jeder Hinweis bekommt seine eigene Bewegung.",
-                Points = new[] { "Nachricht mit App-Logo", "Laden mit Akkufüllung und Blitz", "Lichtring um die Insel", "Mehrere Hinweise gleichzeitig" },
-                Tint = Ui.Orange, Seconds = 15, Enter = "flip", Visual = i => i.AlertsLive() },
+                Points = new[] { "Nachricht mit App-Logo", "Laden mit Akkufüllung und Blitz", "Mehrere Hinweise gleichzeitig", "Lichter am Rand, die du selbst aussuchst" },
+                Tint = Ui.Orange, Seconds = 22, Enter = "flip", Visual = i => i.AlertsLive() },
             new Chapter { Key = "rings", Title = "Ringe und Rangfolge", Sub = "Läuft mehreres gleichzeitig, bekommt alles seinen Platz.",
                 Points = new[] { "Das Wichtigste in der Insel, bis zu 8 kleine Ringe daneben", "Drüberfahren zeigt mehr, Antippen holt es nach vorn", "Hinweise gehen im passenden Ring auf", "Rangfolge, Seite, Stil und Farben stellst du selbst ein" },
                 Tint = FocusActivity.Tint, Seconds = 21, Enter = "drop", Visual = i => i.RingsLive() },
@@ -923,6 +923,9 @@ namespace DynamicIsland
                 At(0.5, () => DeskStack(d, new GenericActivity { Glyph = "", Accent = Ui.Blue, LeftText = "Lautstärke", RightFactory = () => Ui.Text("60 %", 13.5, Ui.Br(Ui.Blue), true, true), CompactW = 230 }));
                 At(1.0, () => DeskStack(d, new GenericActivity { Glyph = G("clipboard", ""), Accent = Ui.Teal, LeftText = "Kopiert", RightFactory = () => Ui.Text("Link", 13.5, Ui.Br(Ui.Teal), true, true), CompactW = 210 }));
             });
+            At(14.2, () => DeskLight(d, "lichtstoss", Ui.Blue));
+            At(16.4, () => DeskLight(d, "bluetenfest", Ui.Pink));
+            At(19.2, () => DeskLight(d, "wellenschlag", Ui.Teal));
             At(13.4, () => { DeskClear(d); DeskShow(d, new GenericActivity { Glyph = "", LeftText = "", CompactW = 110 }, ""); });
             return d.Root;
         }

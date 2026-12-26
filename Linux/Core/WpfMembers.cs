@@ -49,11 +49,18 @@ namespace DynamicIsland
 
     public enum MouseButtonState { Released, Pressed }
 
+    /// <summary>Zeit des Bildes, wie unter WPF.</summary>
+    public sealed class RenderingEventArgs : EventArgs { public TimeSpan RenderingTime; }
+
     /// <summary>Bild-für-Bild-Rückruf wie CompositionTarget.Rendering (läuft nur, solange jemand zuhört).</summary>
     public static class CompositionTarget
     {
         static EventHandler handlers;
+        static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
         static DispatcherTimer timer;
+
+        /// <summary>Wer gerade jedes Bild mitrechnet (Test-Route „last“).</summary>
+        public static string Running() => handlers == null ? "" : string.Join("\n", handlers.GetInvocationList().Select(h => h.Method.DeclaringType?.Name + "." + h.Method.Name));
 
         public static event EventHandler Rendering
         {
@@ -63,7 +70,7 @@ namespace DynamicIsland
                 if (timer == null)
                 {
                     timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
-                    timer.Tick += (s, e) => handlers?.Invoke(null, EventArgs.Empty);
+                    timer.Tick += (s, e) => handlers?.Invoke(null, new RenderingEventArgs { RenderingTime = clock.Elapsed });
                 }
                 if (!timer.IsEnabled) timer.Start();
             }

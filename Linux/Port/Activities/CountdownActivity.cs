@@ -23,8 +23,38 @@ namespace DynamicIsland
         public static readonly Color Tint = Color.FromRgb(255, 55, 95);
         static readonly CultureInfo De = new CultureInfo("de-DE");
 
-        public static DateTime? DateOf(CountdownItem c) =>
-            DateTime.TryParseExact(c?.Date ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.Date : null;
+        static DateTime? Day(string t) => DateTime.TryParseExact(t ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.Date : null;
+        public static DateTime? DateOf(CountdownItem c) => Day(c?.Date);
+        /// <summary>Ab wann der Ring zählt; ohne Angabe ab heute.</summary>
+        public static DateTime StartOf(CountdownItem c) => Day(c?.Start) ?? DateTime.Today;
+
+        /// <summary>So viel ist schon rum: 0 zu Beginn des Starttags, 1 am Tag selbst. Zählt laufend, nicht nur um Mitternacht.</summary>
+        public static double Elapsed(CountdownItem c, DateTime? at = null)
+        {
+            if (DateOf(c) is not DateTime to) return 0;
+            DateTime now = at ?? DateTime.Now, from = StartOf(c);
+            if (now >= to) return 1;
+            return from >= to ? 0 : Math.Max(0, (now - from).TotalDays / (to - from).TotalDays);
+        }
+
+        const double FirstBit = .04;
+        /// <summary>So weit ist der Ring geschlossen. Ab dem Starttag ist immer ein Stück zu sehen, sonst sieht er am Anfang kaputt aus.</summary>
+        public static double Ring(CountdownItem c, DateTime? at = null)
+        {
+            double v = Elapsed(c, at);
+            return DateOf(c) is DateTime to && StartOf(c) < to && StartOf(c) <= (at ?? DateTime.Now) ? Math.Max(FirstBit, v) : v;
+        }
+
+        /// <summary>Tage in der Mitte des kleinen Rings.</summary>
+        public static string Number(int d) => d > 999 ? "…" : Math.Max(0, d).ToString();
+
+        /// <summary>Countdowns ohne Starttag (aus älteren Versionen) zählen ab heute; true = etwas eingetragen.</summary>
+        public static bool FillStarts(Settings s)
+        {
+            bool any = false;
+            foreach (var c in s.Countdowns.Where(c => Day(c.Start) == null)) { c.Start = DateTime.Today.ToString("yyyy-MM-dd"); any = true; }
+            return any;
+        }
 
         public static int DaysLeft(CountdownItem c) => DateOf(c) is DateTime d ? (int)(d - DateTime.Today).TotalDays : int.MinValue;
 
@@ -36,6 +66,25 @@ namespace DynamicIsland
         public static List<CountdownItem> Upcoming(Settings s) =>
             ((Demo != null && DateTime.Now < DemoUntil ? Demo : null) ?? s?.Countdowns ?? new List<CountdownItem>()).Where(c => DaysLeft(c) >= 0).OrderBy(DaysLeft).ToList();
 
+        /// <summary>Schlüssel eines Eintrags (Name und Tag).</summary>
+        public static string KeyOf(CountdownItem c) => c.Name + "|" + c.Date;
+
+        /// <summary>Countdowns mit eigenem Ring: der nächste immer, weitere mit Stern oder wenn höchstens CountdownSoonDays Tage fehlen.</summary>
+        public static List<CountdownItem> WithRing(Settings s) =>
+            Upcoming(s).Where((c, i) => i == 0 || c.Important || DaysLeft(c) <= s.CountdownSoonDays).GroupBy(KeyOf).Select(g => g.First()).ToList();
+
+        /// <summary>Eigene Tage (Geburtstage …) als Einträge: von „from“ bis „to“ Tage im Voraus.</summary>
+        static List<CountdownItem> Own(Settings s, int from, int to) =>
+            s == null || Demo != null && DateTime.Now < DemoUntil ? new List<CountdownItem>()
+            : Feste.OwnList(s).Select(o => (o, d: Feste.NextDay(o, DateTime.Today))).Where(x => (x.d - DateTime.Today).TotalDays is double n && n >= from && n <= to)
+                .Select(x => new CountdownItem { Name = x.o.Me ? "Geburtstag" : Feste.NameOf(x.o), Date = x.d.ToString("yyyy-MM-dd"), Start = Feste.InYear(x.o, x.d.Year - 1).ToString("yyyy-MM-dd") }).ToList();   // zählt ab dem letzten Mal
+
+        /// <summary>Eigene Tage, die bald da sind: Ring neben der Island (am Tag selbst übernimmt die Deko).</summary>
+        public static List<CountdownItem> OwnSoon(Settings s) => Own(s, 1, s?.OwnDaySoon ?? 0);
+
+        /// <summary>Für die Seite: Countdowns und eigene Tage der nächsten 30 Tage.</summary>
+        public static List<CountdownItem> ForPage(Settings s) => Upcoming(s).Concat(Own(s, 0, 30)).OrderBy(DaysLeft).ToList();
+
         public static string DaysText(int d) => d switch { 0 => "Heute", 1 => "Morgen", _ => d + " Tage" };
 
         public static string DateText(CountdownItem c) => DateOf(c) is DateTime d ? d.ToString("ddd, d. MMMM yyyy", De) : "";
@@ -45,7 +94,7 @@ namespace DynamicIsland
     /// Seite „Countdown“: die nächsten Tage, auf die man wartet (Urlaub, Geburtstag …), als Karten mit großer Zahl.
     /// Eintragen unter Einstellungen › Werkzeuge › Countdown.
     /// </summary>
-    public sealed class CountdownActivity : Activity, IToolPage
+    public sealed partial class CountdownActivity : Activity, IToolPage
     {
         readonly IslandWindow host;
         string shownKey;
@@ -65,12 +114,15 @@ namespace DynamicIsland
 
         public override Control BuildMinimal() => Ui.Glyph(Countdowns.Glyph, 14, Ui.Br(Countdowns.Tint));
 
-        static string Key(List<CountdownItem> l) => DateTime.Today.ToString("yyyyMMdd") + string.Join("|", l.Select(c => c.Name + "@" + c.Date));
+        static string Key(List<CountdownItem> l) => DateTime.Today.ToString("yyyyMMdd") + string.Join("|", l.Select(c => c.Name + "@" + c.Date + "@" + c.Start));
+
+        readonly List<(TimerRing Ring, CountdownItem Item)> rings = new List<(TimerRing, CountdownItem)>();
 
         public override Control BuildExpanded()
         {
-            var list = Countdowns.Upcoming(host.Settings).Take(4).ToList();
+            var list = Countdowns.ForPage(host.Settings).Take(4).ToList();
             shownKey = Key(list);
+            rings.Clear();
             var root = new Grid { Margin = new Thickness(24, 10, 24, 12) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -107,17 +159,18 @@ namespace DynamicIsland
         {
             int d = Countdowns.DaysLeft(c);
             bool today = d == 0;
-            var num = Ui.Text(today ? "🎉" : d.ToString(), small ? 24 : 30, Ui.White, false, true);
+            var num = Ui.Text(today ? "🎉" : d.ToString(), today ? 17 : d > 999 ? 12.5 : d > 99 ? 16 : small ? 19 : 21, Ui.White, false, true);
             num.FontWeight = FontWeight.SemiBold;
             num.HorizontalAlignment = HorizontalAlignment.Center;
-            var unit = Ui.Text(today ? "Heute" : d == 1 ? "Tag" : "Tage", 10.5, Ui.Br(Colors.White, 200), false);
+            var unit = Ui.Text(today ? "Heute" : d == 1 ? "Tag" : "Tage", 9, Ui.Br(Colors.White, 200), false);
             unit.HorizontalAlignment = HorizontalAlignment.Center;
-            var badge = new Border
-            {
-                Width = small ? 58 : 66, CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 6, 0, 6),
-                Background = Schemes.Gradient(new[] { Countdowns.Tint, Color.FromRgb(255, 159, 10) }, 0, 255, 45),
-                Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { num, unit } }
-            };
+            // Der Ring zeigt, wie viel seit dem Anlegen schon rum ist
+            double size = small ? 56 : 62;
+            var badge = new TimerRing(size, 4, Countdowns.Tint) { Margin = new Thickness(0, 5, 0, 5), VerticalAlignment = VerticalAlignment.Center }.Shine(Color.FromRgb(255, 159, 10));
+            badge.Set(Countdowns.Ring(c), false);
+            rings.Add((badge, c));
+            badge.SetValue(ToolTip.TipProperty, "Zählt ab " + Countdowns.StartOf(c).ToString("d. MMMM yyyy", new CultureInfo("de-DE")));
+            badge.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Children = { num, unit } });
             var name = Ui.Text(c.Name, small ? 13.5 : 15, Ui.White);
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             var date = Ui.Text(Countdowns.DateText(c), small ? 11 : 12, Ui.Dim, false);
@@ -131,30 +184,35 @@ namespace DynamicIsland
             Grid.SetColumn(texts, 1);
             g.Children.Add(badge);
             g.Children.Add(texts);
-            return new Border { CornerRadius = new CornerRadius(16), Background = Ui.Br(Colors.White, 14), Padding = new Thickness(7, 0, 10, 0), Margin = new Thickness(4, 3, 4, 3), Child = g };
+            return new Border { CornerRadius = new CornerRadius(16), Background = Ui.Br(Colors.White, 14), Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(4, 3, 4, 3), Child = g };
         }
 
         public override void Update()
         {
             // um Mitternacht oder nach Änderungen in den Einstellungen neu aufbauen
-            if (host.IsShown(this) && Key(Countdowns.Upcoming(host.Settings).Take(4).ToList()) != shownKey) host.Rebuild(this);
+            if (host.IsShown(this) && Key(Countdowns.ForPage(host.Settings).Take(4).ToList()) != shownKey) host.Rebuild(this);
+            else foreach (var (ring, item) in rings) ring.Set(Countdowns.Ring(item), false);
         }
     }
 
     /// <summary>
-    /// Nächster Countdown als kleiner Ring neben der Island: Tage in der Mitte, der Ring leert sich in den letzten 30 Tagen.
-    /// Drüberfahren zeigt „Urlaub · 3 Tage“, Antippen öffnet die Seite. Wichtigeres (Claude, Timer …) bekommt den Ring zuerst.
+    /// Ein Countdown als kleiner Ring neben der Island: Tage in der Mitte, der Ring füllt sich vom Starttag bis zum Tag selbst.
+    /// Drüberfahren zeigt „Urlaub · 3 Tage“, Antippen öffnet die Seite. Welche einen Ring bekommen: Countdowns.WithRing.
     /// </summary>
-    public sealed class CountdownPillActivity : Activity
+    public sealed partial class CountdownPillActivity : Activity
     {
         readonly IslandWindow host;
         string shown;
+        TimerRing live;   // schließt sich laufend weiter
 
-        public CountdownPillActivity(IslandWindow h)
+        public readonly CountdownItem Item;
+
+        public CountdownPillActivity(IslandWindow h, CountdownItem item)
         {
             host = h;
-            Id = "countdown-pill";
-            Priority = 0;
+            Item = item;
+            Id = "countdown-pill|" + Countdowns.KeyOf(item);
+            Priority = -Math.Max(0, Countdowns.DaysLeft(item));   // der nächste zuerst
         }
 
         public override bool CanExpand => false;
@@ -162,9 +220,9 @@ namespace DynamicIsland
         public override double CompactWidth => 230;
         public override double BubbleHoverWidth => 200;
 
-        CountdownItem Next => Countdowns.Upcoming(host.Settings).FirstOrDefault();
+        CountdownItem Next => Item;
 
-        string Text(CountdownItem c) => c == null ? "" : c.Name + "|" + Countdowns.DaysText(Countdowns.DaysLeft(c));
+        string Text(CountdownItem c) => c == null ? "" : c.Name + "|" + Countdowns.DaysText(Countdowns.DaysLeft(c)) + "|" + c.Start;
 
         public override Control BuildCompact()
         {
@@ -181,9 +239,10 @@ namespace DynamicIsland
             var c = Next;
             shown = Text(c);   // sonst baut Update den Ring in jedem Takt neu
             int d = c == null ? 0 : Countdowns.DaysLeft(c);
-            var ring = new TimerRing(28, 2.6, Countdowns.Tint);
-            ring.Set(Math.Min(d, 30) / 30.0, false);
-            var num = Ui.Text(d > 999 ? "…" : d.ToString(), d > 99 ? 8.5 : 11, Ui.White, true, true);
+            var ring = new TimerRing(28, 2.6, Countdowns.Tint).Shine(Color.FromRgb(255, 159, 10));
+            ring.Set(Countdowns.Ring(c), false);
+            live = ring;
+            var num = Ui.Text(Countdowns.Number(d), d > 99 ? 8.5 : 11, Ui.White, true, true);
             num.HorizontalAlignment = HorizontalAlignment.Center;
             num.VerticalAlignment = VerticalAlignment.Center;
             ring.Children.Add(num);
@@ -206,6 +265,7 @@ namespace DynamicIsland
         public override void Update()
         {
             if (Text(Next) != shown) host.Rebuild(this);
+            else live?.Set(Countdowns.Ring(Next), false);
         }
 
         public override bool OnTap() { host.ShowCountdown(); return true; }

@@ -20,11 +20,14 @@ namespace DynamicIsland
     /// Spulen, Zufall, Wiederholen, Lautstärke des Spotify-Geräts, Gerät wechseln, Playlists.
     /// Funktioniert auch, wenn die Musik auf Handy oder Lautsprecher läuft.
     /// </summary>
-    public sealed class SpotifyActivity : Activity
+    public sealed partial class SpotifyActivity : Activity
     {
         /// <summary>Farbe des Spotify-Players (in den Einstellungen wählbar, Standard Spotify-Grün).</summary>
         public static Color Green => Ui.SpotifyAccent;
         static SolidColorBrush GreenBrush => Ui.SpotifyBrush;
+
+        /// <summary>Startet wie jede Musik im kleinen Kreis (Settings.StartsInRing).</summary>
+        public override bool PreferBubble => true;
 
         readonly IslandWindow host;
         readonly SpotifyService sp;
@@ -238,7 +241,7 @@ namespace DynamicIsland
     }
 
     /// <summary>Liste der Spotify-Geräte oder Playlists (eine Seite in der großen Island).</summary>
-    public sealed class SpotifyListActivity : Activity
+    public sealed partial class SpotifyListActivity : Activity
     {
         readonly IslandWindow host;
         readonly SpotifyService sp;
@@ -264,7 +267,7 @@ namespace DynamicIsland
                 else playlists = await sp.PlaylistsAsync();
             }
             catch (Exception ex) { Program.Log(ex); }
-            host.Rebuild(this);
+            host.Rebuild(this); host.LayoutNeu();
         }
 
         int Count => Devices ? devices?.Count ?? 0 : playlists?.Count ?? 0;

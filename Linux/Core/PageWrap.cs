@@ -21,10 +21,10 @@ namespace DynamicIsland
             Factor = factor;
         }
 
-        /// <summary>Verkleinerung (1 = keine).</summary>
+        /// <summary>Vergrößerung oder Verkleinerung (1 = keine).</summary>
         public double Factor
         {
-            set => LayoutTransform = value < 0.999 ? new ScaleTransform(value, value) : null;
+            set => LayoutTransform = System.Math.Abs(value - 1) > 0.001 ? new ScaleTransform(value, value) : null;
         }
 
         public double InnerWidth { get => Inner.Width; set => Inner.Width = value; }

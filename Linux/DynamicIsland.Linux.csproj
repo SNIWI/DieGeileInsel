@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>DynamicIsland</RootNamespace>
     <AssemblyName>die-geile-insel</AssemblyName>
-    <Version>2.5.0</Version>
+    <Version>2.8.0</Version>
     <RollForward>Major</RollForward>
     <InvariantGlobalization>false</InvariantGlobalization>
     <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
@@ -49,6 +49,23 @@
     <Compile Include="../Services/QrCode.cs" Link="Shared/QrCode.cs" />
     <Compile Include="../Services/PhoneShare.cs" Link="Shared/PhoneShare.cs" />
     <Compile Include="../Services/LastFm.cs" Link="Shared/LastFm.cs" />
+    <Compile Include="../Effekte/PixelDaten.cs" Link="Shared/PixelDaten.cs" />
+    <Compile Include="../Effekte/PixelBuero.cs" Link="Shared/PixelBuero.cs" />
+    <Compile Include="../Services/BueroFensterwahl.cs" Link="Shared/BueroFensterwahl.cs" />
+    <Compile Include="../Services/BueroSeite.cs" Link="Shared/BueroSeite.cs" />
+    <Compile Include="../Services/BueroKlappe.cs" Link="Shared/BueroKlappe.cs" />
+    <Compile Include="../Services/BueroTexte.cs" Link="Shared/BueroTexte.cs" />
+    <Compile Include="../Services/Buero.cs" Link="Shared/Buero.cs" />
+    <Compile Include="../Services/BueroModell.cs" Link="Shared/BueroModell.cs" />
+    <Compile Include="../Services/Takt.cs" Link="Shared/Takt.cs" />
+    <Compile Include="../Services/Sicherung.cs" Link="Shared/Sicherung.cs" />
+    <Compile Include="../Services/FreieTage.cs" Link="Shared/FreieTage.cs" />
+    <Compile Include="../Services/Festtage.cs" Link="Shared/Festtage.cs" />
+    <Compile Include="../Services/Schlummern.cs" Link="Shared/Schlummern.cs" />
+    <Compile Include="../Services/Drueberfahren.cs" Link="Shared/Drueberfahren.cs" />
+    <Compile Include="../Services/Randlichter.cs" Link="Shared/Randlichter.cs" />
+    <Compile Include="../Services/Kreisstile.cs" Link="Shared/Kreisstile.cs" />
+    <Compile Include="../Services/Kreishinweise.cs" Link="Shared/Kreishinweise.cs" />
   </ItemGroup>
 
   <ItemGroup>

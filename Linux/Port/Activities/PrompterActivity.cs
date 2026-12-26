@@ -18,7 +18,7 @@ namespace DynamicIsland
     /// Tempo +/−, Pause (Antippen oder Leertaste nach einem Klick), Kürzel startet/hält an.
     /// „Folgt der Stimme“: läuft nur, solange ins Mikrofon gesprochen wird. Bleibt über Vollbild sichtbar.
     /// </summary>
-    public sealed class PrompterActivity : Activity
+    public sealed partial class PrompterActivity : Activity
     {
         public const string Glyph = "";   // Lesen
         public static readonly Color Tint = Color.FromRgb(255, 214, 10);
@@ -153,9 +153,10 @@ namespace DynamicIsland
             UpdateInfo();
         }
 
-        void SetSpeed(double d)
+        void SetSpeed(double d) => SpeedTo(Speed + d);
+        void SpeedTo(double v)
         {
-            host.Settings.PrompterSpeed = Math.Round(Math.Clamp(Speed + d, 0.3, 4), 1);
+            host.Settings.PrompterSpeed = Math.Round(Math.Clamp(v, 0.3, 4), 1);
             host.Settings.Save();
             UpdateInfo();
         }

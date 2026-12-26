@@ -60,9 +60,11 @@ namespace DynamicIsland
             if (anims != layoutAnims) { layoutAnims = anims; layout.Waehle("teilchen"); }
             if (map != layoutMap) { layoutMap = map; layout.Waehle("karte"); }
             if (world != layoutWorld) { layoutWorld = world; layout.Waehle("welt"); }
-            layoutStage.Wecke();
+            string look = $"{key}|{world}|{map}|{anims}|{layoutLook.InkA}|{layoutLook.InkB}|{layout.Ruhig}";
+            if (look != layoutLast) { layoutLast = look; layoutStage.Wecke(); } else layoutStage.Schau();   // kommt jede Sekunde vorbei
             return true;
         }
+        string layoutLast;   // womit zuletzt gezeichnet wurde; null = nach einer Einstellung auf jeden Fall neu zeichnen
 
         Wahl LayoutChoice(Wahl w, string world)
         {
@@ -92,6 +94,7 @@ namespace DynamicIsland
             }
             BuildLayoutHost();
             layout = new Insel(LayoutGame(key), LayoutDaten(), wahl, dark, seiteB: LayoutPageW, seiteH: LayoutPageH) { Ruhig = Ui.Clean || Ui.ReduceMotion };
+            layout.SchriftFaktor = () => LayoutPages.FontFactor(PageFontFor(layoutAct));
             HookRim(layout);   // Karte.cs
             layoutState = layoutStand = layoutFixed = ""; layoutAct = null;
             layoutStage.Insel = layout; layoutHost.Visibility = Visibility.Visible;
@@ -107,12 +110,21 @@ namespace DynamicIsland
             {
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Felder = layoutFields, Fehler = Program.Log,
                 Pille = () => new Size(double.IsNaN(pill.Width) ? pill.ActualWidth : pill.Width, double.IsNaN(pill.Height) ? pill.ActualHeight : pill.Height),
-                Lebt = () => layout != null && !GameResting && !Ui.ReduceMotion && (hovering || expandedAct != null || DateTime.Now < gameUntil),
+                Lebt = () => layout != null && !GameResting && !Ui.ReduceMotion && (DateTime.Now < gameUntil || (hovering || expandedAct != null) && (DateTime.Now < layoutCalm || LayoutPlays)),
                 TippenAn = t => BeginTyping(t), TippenAus = () => EndTyping(true)
             };
             layoutHost = new Grid { Children = { layoutStage, layoutFields } };
             ((Panel)pillInner.Parent).Children.Insert(((Panel)pillInner.Parent).Children.IndexOf(pillInner), layoutHost);   // unter dem gewohnten Inhalt, nicht zugeschnitten: Die Karte ragt heraus
         }
+
+        /// <summary>Die zwei Farben des Layouts für den großen Player, null = ohne.</summary>
+        internal (Color A, Color B)? PlayerInk => LayoutOn && Settings.LayoutPlayer ? (layoutLook.A, layoutLook.B) : null;
+
+        DateTime layoutCalm;
+        /// <summary>Hier ist gerade jemand: Der Schmuck bewegt sich noch eine Weile, danach steht die Zeichnung still, bis sich etwas ändert oder die Maus wiederkommt.</summary>
+        void LayoutBusy() => layoutCalm = DateTime.Now.AddSeconds(GameStyles.OpenSeconds(Settings.GameDeco));
+        /// <summary>Auf der Player-Seite läuft Musik: Dort bleibt die Bewegung an.</summary>
+        bool LayoutPlays => layoutState == "s:player" && layout?.D.Musik?.Spielt == true;
 
         /// <summary>Schwarze Fläche, Schatten und Notch-Ohren gehören zur gewohnten Island; das Layout hat seine eigene Form.</summary>
         void LayoutShape()
@@ -186,7 +198,7 @@ namespace DynamicIsland
             if (layout == null) return;
             if (!expanded) { layoutClassic = null; layoutPage = null; }
             string z = LayoutSkips(show) ? "strich" : LayoutState(show, expanded);
-            bool other = show != layoutAct, was = layoutState != z;
+            bool other = show != layoutAct, was = layoutState != z, neu = was || other;
             bool strip = z == "strich", stripWas = layoutState is "strich" or "";
             layoutState = z;
             if (strip != stripWas) LayoutShape();
@@ -200,6 +212,7 @@ namespace DynamicIsland
             layoutStage.Ecke.Ziel(m.R, .42, 1);
             if (was || other || page != null && page.Key != layoutPage)
             {
+                neu = true; LayoutBusy();
                 if (expanded && other) { try { show.LayoutAuf(); } catch (Exception ex) { Program.Log(ex); } if (page != null) page = LayoutPage(show) ?? page; }
                 layoutStand = LayoutStand(page);
                 layoutPage = page?.Key;
@@ -207,7 +220,7 @@ namespace DynamicIsland
                 layout.Gehe(z, stripWas, page, true);
             }
             if (!expanded && show != null && show.IsAlert && other) GameMove(6);
-            layoutStage.Wecke();
+            if (neu) layoutStage.Wecke(); else layoutStage.Schau();   // Relayout kommt auch ohne Änderung ein paar Mal pro Sekunde vorbei
         }
 
         /// <summary>Seite als Daten. Gibt es keine (oder wurde „Alles“ gewählt), steht die gewohnte Ansicht im Rahmen des Spiels.</summary>
@@ -232,6 +245,8 @@ namespace DynamicIsland
         }
 
         /// <summary>Die offene Seite gleich neu zeichnen (nach einem Klick, wenn neue Daten da sind).</summary>
+        /// <summary>Auch Termine, Kacheln und freie Zeilen sofort neu holen, nicht erst nach fünf Sekunden.</summary>
+        public void LayoutReload() { layoutSlow = DateTime.MinValue; LayoutNeu(); }
         public void LayoutNeu() { if (layout == null) return; layoutData = DateTime.MinValue; Dispatcher.BeginInvoke(new Action(LayoutTick), DispatcherPriority.Background); }
         /// <summary>Die offene Seite in der gewohnten Ansicht zeigen, vom Spiel nur eingerahmt (Knopf „Alles“).</summary>
         public void LayoutKlassisch() { if (layout == null || expandedAct == null) return; layoutClassic = expandedAct; currentKey = ""; Relayout(); }
@@ -379,6 +394,7 @@ namespace DynamicIsland
             d.Termine.Clear();
             if (!Demo) foreach (var e in Calendar.Upcoming(12, 24).Where(e => !e.AllDay && e.Start.Date == now.Date && e.Start > now).Take(3)) d.Termine.Add(new TerminDaten { H = e.Start.Hour, M = e.Start.Minute, Text = e.Title });
             FillRim(d, now);   // Karte.cs
+            FillFree(d, now);
             d.Kacheln.Clear();
             foreach (var t in DashTiles.Selected(Settings).Concat(DashTiles.All.Where(x => LayoutTiles.Contains(x.Key))).Distinct().Take(7).Append(DashTiles.More))
             {
@@ -404,6 +420,23 @@ namespace DynamicIsland
             foreach (var x in w.Days.Take(6)) d.Tage.Add(new TagDaten { Tag = x.Date.Date == now.Date ? "Heute" : x.Date.ToString("ddd", Ui.De), Code = x.Code, Max = (int)Math.Round(x.Max), Min = (int)Math.Round(x.Min) });
         }
 
+        /// <summary>Freie Zeilen der Startseite: Timer, Musik, Aufgaben, der erste Termin von morgen, Regen. Im Demo-Modus erfundene.</summary>
+        void FillFree(Daten d, DateTime now)
+        {
+            d.Statt.Clear();
+            int free = 3 - d.Termine.Count;
+            if (!Settings.LayoutFill || free <= 0) return;
+            List<LayoutPages.Line> lines;
+            if (Demo) lines = LayoutPages.Fill(free, "Nachtflug · Die Lampions", true, null, new[] { ("Geschenke einpacken", (DateTime?)now) }, (now.Date.AddDays(1).AddHours(9), "Frühstück bei Mia"), null, now);
+            else
+            {
+                var m = d.Musik; var next = Calendar.Upcoming(30, 48).FirstOrDefault(e => !e.AllDay && e.Start.Date == now.Date.AddDays(1));
+                lines = LayoutPages.Fill(free, m == null || string.IsNullOrEmpty(m.Titel) ? null : m.Titel + (string.IsNullOrEmpty(m.Wer) ? "" : " · " + m.Wer), m?.Spielt == true, activities.OfType<TimerActivity>().FirstOrDefault(t => !t.Finished) is { } run ? LayoutPages.Left(run.Remaining) : null,
+                    Todo.Connected ? Todo.Open(2).Select(t => (t.Title, t.Due)) : null, next == null ? null : (next.Start, next.Title), LayoutPages.Rain(d.Stunden.Skip(1).Select(s => (s.H, s.Code)).ToList()), now);
+            }
+            foreach (var l in lines) { var page = l.Page; d.Statt.Add(new Zeile { Z = l.Icon, T = l.Text, R = l.Right, Tipp = () => OpenPage(page) }); }
+        }
+
         static string LayoutTime(TimeSpan t) => t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{(int)t.TotalMinutes}:{t.Seconds:00}";
 
         /// <summary>Alles, was in Pille, Übersicht oder Seite zu sehen ist, als Text: Gleicher Text = nichts zu tun.</summary>
@@ -418,7 +451,8 @@ namespace DynamicIsland
             foreach (var p in d.Pins) b.Append('|').Append(p.Stand);
             HinweisDaten h = layoutState switch { "hinweis" => d.Nachricht, "warten" => d.Warten, "laden" => d.Laden, _ => null };
             if (h != null) b.Append('|').Append(h.Wer).Append('·').Append(h.Text).Append('·').Append(h.Z).Append('·').Append(h.Wert?.ToString("0.00")).Append(h.Fehler).Append(h.Gut).Append(h.Farbe).Append(h.Bild?.GetHashCode());
-            if (layoutState == "start") { foreach (var t in d.Termine) b.Append('|').Append(t.Zeit).Append(t.Text); foreach (var f in d.Kacheln) b.Append('|').Append(f.T); }
+            if (layoutState == "start") { foreach (var t in d.Termine) b.Append('|').Append(t.Zeit).Append(t.Text); foreach (var z in d.Statt) b.Append('|').Append(z.T).Append(z.R); foreach (var f in d.Kacheln) b.Append('|').Append(f.T); }
+            if (layout.Seitenschrift != null) b.Append('|').Append(PageFontFor(layoutAct));
             if (s != null) b.Append('|').Append(s.Stand);
             if (MehrDaten.Ist(layoutState)) b.Append('|').Append(d.Mehr?.Stand).Append(d.AkkuRest);
             return b.ToString();
@@ -515,7 +549,7 @@ namespace DynamicIsland
             pill.MouseMove += (s, e) =>
             {
                 if (!LayoutMouse || mouseDown && !layoutGrab) return;
-                layout.Bewege(LayoutPoint(e)); pill.Cursor = layout.Hand ? Cursors.Hand : null; layoutStage.Wecke();
+                LayoutBusy(); layout.Bewege(LayoutPoint(e)); pill.Cursor = layout.Hand ? Cursors.Hand : null; layoutStage.Wecke();
             };
             pill.MouseLeave += (s, e) => { if (LayoutMouse && !layoutGrab) { layout.Verlasse(); layoutStage.Wecke(); } };
         }

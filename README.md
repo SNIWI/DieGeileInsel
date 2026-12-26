@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://sniwi.github.io/DieGeileInsel/rundgang/"><img src="docs/bilder/einfuehrung-starten.svg" alt="Einführung starten: 13 Folien zum Durchklicken" width="420"></a><br>
+  <a href="https://sniwi.github.io/DieGeileInsel/rundgang/"><img src="docs/bilder/einfuehrung-starten.svg" alt="Einführung starten: 14 Folien zum Durchklicken" width="420"></a><br>
   <sub>Läuft direkt im Browser: die Insel anklicken und ausprobieren, ohne etwas zu laden.</sub>
 </p>
 
@@ -65,7 +65,7 @@
 ## Zelda-Layouts
 
 > [!NOTE]
-> Kommt mit Version 2.8, vorerst nur unter Windows. Der Download oben ist noch 2.7.0, dort gibt es stattdessen 23 einfachere Spiel-Stile. Linux, macOS und Android stehen bei 2.5.0.
+> Kommt mit Version 2.8 und nur unter Windows. Der Download oben ist noch 2.7.0, dort gibt es stattdessen 23 einfachere Spiel-Stile. Linux bekommt 2.8 ohne die Zelda-Layouts, der Download steht dort noch bei 2.5.0, ebenso macOS und Android.
 
 Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom und Twilight Princess. Jedes hat eine eigene Form, eigene Zeichen, eigene Wetter-Symbole und eigene Bewegungen. Uhrzeit, Akku, Wetter und Karte wandern beim Öffnen an ihren neuen Platz, statt überzublenden. Dabei bleibt die Island genauso groß wie ohne Layout. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Zelda-Layouts.
 
@@ -86,11 +86,16 @@ Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom 
 <td width="50%" align="center"><img src="docs/bilder/layout-seiten.gif" alt="Mehrere Seiten der Island in den drei Zelda-Layouts" width="100%"><br><sub><b>Alle Seiten</b> · rund 34, vom Player bis GitHub und Büro, je Spiel eigens gestaltet</sub></td>
 <td width="50%" align="center"><img src="docs/bilder/layout-dark.gif" alt="Die drei Zelda-Layouts im Dark Mode" width="100%"><br><sub><b>Dark Mode</b> · schwarz mit zwei Leuchtfarben, die du selbst wählst</sub></td>
 </tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/bilder/lichter-frei.gif" alt="Fünf freie Lichter an der schwarzen Island: Lichtstoß, Blütenfest, Windstoß, Sternschnuppe und Wellenschlag" width="70%"><br><sub><b>Fünf freie Lichter</b> · Lichtstoß, Blütenfest, Windstoß, Sternschnuppe und Wellenschlag, auch ohne Layout</sub></td>
+</tr>
 </table>
 
 <p align="center"><img src="docs/bilder/layout-welten.gif" alt="Die Welten der drei Zelda-Layouts nacheinander" width="100%"><br><sub><b>16 Welten</b> · jede mit eigenen Farben, eigener Landschaft und eigenem Material</sub></p>
 
 - **Welt nach Wahl:** fest, jeden Tag eine andere oder passend zum Wetter
+- **Startseite ohne Leerlauf:** Stehen keine Termine an, zeigt sie Timer, Musik, Aufgaben, den ersten Termin von morgen oder den nächsten Regen
+- **Großer Player** in den Farben deiner Welt, auf Wunsch wie ohne Layout
 - **Runde Karte nach Wahl:** Mein Tag, Wetter, Akku, Musik, Timer, System oder Landkarte (bei Twilight Princess auf dem Himmelsbogen); Pins, Farben, Puls, Klick und Mausrad stellst du selbst ein
 - **Eigene Animationen:** Art, Farben und Tempo für Hinweise, Öffnen und Teilchen
 - **Licht am Rand:** verlischt von hinten nach vorne, auch ohne Layout; überall gleich oder für Layout, schwarze Island und kleine Ringe einzeln
@@ -115,7 +120,7 @@ Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom 
 ## Neu in 2.6
 
 > [!NOTE]
-> Die Neuheiten aus 2.6 gibt es vorerst nur unter Windows. Linux, macOS und Android stehen bei 2.5.0.
+> Unter Linux kommen diese Neuheiten mit Version 2.8, der Download dort ist noch 2.5.0. macOS und Android stehen weiter bei 2.5.0.
 
 ### Claude-Büro in Pixel-Art
 

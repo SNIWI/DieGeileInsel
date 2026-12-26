@@ -507,6 +507,11 @@ const FOLIEN = [
         { at: 2.4, z: [N ? -106 : -116, 88] }, { at: 3.1, z: [N ? -106 : -116, 88, 1] }, { at: 3.3, z: null, ...Z.uhr(), k: 's3', sats: [sat('spaeter')] }, { at: 4.2, sats: [sat('spaeter', { breit: 1 })] }]; }, still: 3 },
     ] },
 
+  { k: 'licht', t: 'Lichter am Rand', neu: 2.8, sub: 'Fünf Lichter für alles, was ankommt. Welches wann läuft, suchst du selbst aus.', tint: F.blau, l: ['#0B5FC0', '#7A2C9E', '#0B7C86'],
+    sz: [['stoss', 'Lichtstoß schießt links und rechts hinaus', F.blau, 'haken', 'Download fertig', 'Urlaubsfotos.zip', 5.4], ['blueten', 'Blütenfest wächst unten heraus', F.pink, 'torte', 'Heute feiert Lena', 'Geburtstag', 6.8], ['wind', 'Windstoß mit Blättern', F.gruen, 'chat', 'Mama', 'Bringst du Brot mit?', 5.6],
+      ['stern', 'Sternschnuppe läuft einmal herum', F.gelb, 'glocke', 'Timer abgelaufen', 'Pizza', 5.8], ['welle', 'Wellenschlag mit Wasserringen', F.cyan, 'kal', 'Gleich geht es los', 'Schwimmen um 18 Uhr', 6.6]]
+      .map(([k, p, tint, bild, a, b, d]) => ({ p, d, tint, fx: [k], st: () => [{ at: 0, k: 'l' + k, s: B(N ? 300 : 320), h: ban(app(bild, tint), a, b, '') }] })) },
+
   { k: 'ringe', t: 'Ringe und Rangfolge', neu: 1, sub: 'Läuft mehreres gleichzeitig, bekommt alles seinen Platz.', tint: F.indigo, l: L.ringe,
     sz: [
       { p: 'Bis zu 8 kleine Ringe neben der Insel', d: 6.2, st: () => { const a = ['claude', 'timer', 'fokus', 'down', 'lauf', 'termin', 'urlaub', 'frei'], m = N ? 6 : 8, u = Z.uhr(N ? 96 : 200); if (N) u.h = `<div class="reihe" style="justify-content:center"><b class="z" style="font-size:14px">20:15</b></div>`;
@@ -618,7 +623,7 @@ addEventListener('load', () => setTimeout(() => FOLIEN.find(f => f.k === 'buero'
   /* ---------- Folien aufbauen ---------- */
   const folienEl = FOLIEN.map((f, i) => {
     const s = document.createElement('section'); s.className = 'folie'; s.dataset.k = f.k; s.setAttribute('aria-roledescription', 'Folie'); s.setAttribute('aria-label', `${i + 1} von ${FOLIEN.length}: ${f.t}`);
-    const h = i ? 'h2' : 'h1', neu = '<span class="neu">Neu in 2.6</span>';
+    const h = i ? 'h2' : 'h1', neu = `<span class="neu">Neu in ${f.neu > 1 ? f.neu : '2.6'}</span>`;
     s.innerHTML = `<div class="inhalt"><${h}>${f.t}</${h}><p class="sub">${f.sub}${f.neu ? neu : ''}</p>` +
       (f.sz.length > 1 ? `<ul class="pkte">${f.sz.map((z, j) => `<li><button class="pkt" data-z="${j}" aria-pressed="false"><span class="lauf"><i></i></span><span class="w">${z.p}${z.neu ? neu : ''}</span></button></li>`).join('')}</ul>` : '') +
       (f.ziel ? `<div class="ziel"><a class="gross blau" href="https://github.com/SNIWI/DieGeileInsel/releases/latest">Zum Download</a><a class="gross glas" href="https://github.com/SNIWI/DieGeileInsel">Zum Projekt auf GitHub</a></div><p class="fakten">Für Windows 10 und 11. Eine Datei, kein Konto nötig, keine Telemetrie.</p>` : '') + '</div>';
@@ -771,14 +776,67 @@ addEventListener('load', () => setTimeout(() => FOLIEN.find(f => f.k === 'buero'
   const seite = (x, y) => [GX + (x + schwenk.v) * K, OBEN + y * K];
 
   /* ---------- Effekte (Zeichenfläche) ---------- */
-  const fxH = $('#fxHinten'), fxV = $('#fxVorn'), fx = { schnee: 0, lichter: 0, feuer: 0, fleder: 0, party: 0, konfetti: 0 };
+  const fxH = $('#fxHinten'), fxV = $('#fxVorn'), fx = { schnee: 0, lichter: 0, feuer: 0, fleder: 0, party: 0, konfetti: 0, stoss: 0, blueten: 0, wind: 0, stern: 0, welle: 0 };
+  /* Freie Lichter: Dauer in Sekunden, zwei Farben */
+  const RANDLICHT = { stoss: [2.3, F.blau, '#BFE0FF'], blueten: [3, F.pink, '#FFD3DB'], wind: [2.4, F.gruen, '#CFF7DA'], stern: [2.5, F.gelb, '#FFF3C4'], welle: [2.9, F.cyan, '#DDF7FF'] };
+  let lichtZeit = 0;
   let fxLeer = false, fxAn = [], teile = [], flocken = [], ballons = [], tiere = [], naechste = 0;
   const BUNT = [F.rot, F.gelb, F.gruen, F.cyan, F.lila, F.orange, F.pink];
   function setzeFx(l) {
     if (l.includes('konfetti') && !fxAn.includes('konfetti') && !ruhig) konfetti(N ? 90 : 170);
     if (l.includes('feuer') && !fxAn.includes('feuer')) naechste = 0;
     if (l.includes('party') && !fxAn.includes('party')) { ballons = []; if (!ruhig) konfetti(N ? 40 : 80); }
+    if (l.some(k => RANDLICHT[k] && !fxAn.includes(k))) lichtZeit = -.35;
     fxAn = l;
+  }
+  const glatt = (t, a, b) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+  /* Punkt auf dem Rand der Pille, u = 0 oben in der Mitte, im Uhrzeigersinn */
+  function randPunkt(u, x0, y0, w, h, r) {
+    const g = w - 2 * r, k = h - 2 * r, b = Math.PI * r / 2, l = 2 * (g + k) + 4 * b; let s = ((u % 1) + 1) % 1 * l;
+    const teil = [[g / 2, q => [x0 + w / 2 + q, y0]], [b, q => [x0 + w - r + r * Math.sin(q / r), y0 + r - r * Math.cos(q / r)]], [k, q => [x0 + w, y0 + r + q]], [b, q => [x0 + w - r + r * Math.cos(q / r), y0 + h - r + r * Math.sin(q / r)]],
+      [g, q => [x0 + w - r - q, y0 + h]], [b, q => [x0 + r - r * Math.sin(q / r), y0 + h - r + r * Math.cos(q / r)]], [k, q => [x0, y0 + h - r - q]], [b, q => [x0 + r - r * Math.cos(q / r), y0 + r - r * Math.sin(q / r)]], [g / 2 + 1, q => [x0 + r + q, y0]]];
+    for (const [n, f] of teil) { if (s <= n) return f(s); s -= n; } return [x0 + w / 2, y0];
+  }
+  function randStueck(c, a, b, x0, y0, w, h, r) { c.beginPath(); const n = Math.max(6, Math.ceil(Math.abs(b - a) * 90)); for (let i = 0; i <= n; i++) { const p = randPunkt(a + (b - a) * i / n, x0, y0, w, h, r); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); } c.stroke(); }
+  function freiesLicht(c, k, t, deck, x0, y0, w, h, r) {
+    const [, A, B] = RANDLICHT[k], mx = x0 + w / 2, uy = y0 + h; c.save(); c.lineCap = c.lineJoin = 'round'; c.shadowColor = A; c.shadowBlur = 11 * K; c.strokeStyle = A; c.lineWidth = 2.6 * K;
+    const deckt = o => { c.globalAlpha = Math.max(0, Math.min(1, o)) * deck; };
+    if (k === 'stoss') {                                             // Licht sammelt sich links und rechts und schießt hinaus
+      const q = glatt(t, 0, .95), weg = 1 - glatt(t, .95, 1.25), s = glatt(t, .95, 1.25), aus = 1 - glatt(t, 1.35, 2.1);
+      deckt(weg); for (const m of [0, .5]) for (const v of [1, -1]) randStueck(c, m + v * .25 * Math.max(0, q - .35), m + v * .25 * q, x0, y0, w, h, r);
+      for (const v of [1, -1]) {
+        const x = v > 0 ? x0 + w : x0, y = y0 + h / 2, l = 150 * K * s; c.fillStyle = B;
+        deckt(q * (1 - glatt(t, 1.2, 1.7))); c.beginPath(); c.arc(x, y, (2 + 4 * q) * K, 0, 7); c.fill();
+        if (s > 0) { deckt(aus); const g = c.createLinearGradient(x, y, x + v * l, y); g.addColorStop(0, B); g.addColorStop(.25, A); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.beginPath(); c.moveTo(x, y - 4.5 * K * aus); c.quadraticCurveTo(x + v * l * .3, y - 1.4 * K, x + v * l, y); c.quadraticCurveTo(x + v * l * .3, y + 1.4 * K, x, y + 4.5 * K * aus); c.fill();
+          const e = glatt(t, .98, 1.7); deckt(1 - e); c.lineWidth = 1.6 * K; c.beginPath(); c.arc(x, y, (6 + 22 * e) * K, 0, 7); c.stroke(); c.lineWidth = 2.6 * K; }
+      }
+    } else if (k === 'blueten') {                                     // Ranken wachsen herunter, Blüten springen auf und wippen
+      const n = N ? 7 : 9, zu = glatt(t, 2.45, 2.95), br = w - r * 1.3;
+      deckt(1 - zu); c.beginPath(); c.moveTo(mx - br / 2 * glatt(t, 0, .4), uy); c.lineTo(mx + br / 2 * glatt(t, 0, .4), uy); c.stroke();
+      for (let i = 0; i < n; i++) {
+        const a = i / (n - 1) - .5, d = Math.abs(a) * .5, wa = glatt(t, .15 + d, .8 + d) * (1 - zu), f = glatt(t, .6 + d, .95 + d), auf = (f + .35 * Math.sin(f * Math.PI)) * (1 - zu); if (wa < .03) continue;
+        const wipp = Math.sin((t + i * .13) * 5.2) * 4 * glatt(t, .9, 1.3), l = (17 + (i * 7 % 5) * 3) * K * wa, xa = mx + a * br, xb = xa + (Math.sin(i * 2.1) * 3 + wipp) * K, yb = uy + l;
+        deckt(.9); c.strokeStyle = A; c.lineWidth = 1.5 * K; c.beginPath(); c.moveTo(xa, uy); c.quadraticCurveTo(xa - (xb - xa) * .4, uy + l * .6, xb, yb); c.stroke();
+        if (auf > .02) { const g = 2.9 * K * auf; c.fillStyle = i % 2 ? B : A; for (let j = 0; j < 5; j++) { const q = j * 1.2566 + i + wipp * .05; c.beginPath(); c.arc(xb + Math.cos(q) * g * 1.15, yb + Math.sin(q) * g * 1.15, g, 0, 7); c.fill(); } c.fillStyle = '#fff'; c.beginPath(); c.arc(xb, yb, g * .62, 0, 7); c.fill(); }
+      }
+    } else if (k === 'wind') {                                        // Böen ziehen vorbei, Blätter fliegen mit
+      for (let i = 0; i < 5; i++) {
+        const s = glatt(t, i * .14, 1.5 + i * .14), e = glatt(t, .45 + i * .14, 1.95 + i * .14), oben = i === 4, y = oben ? y0 - 9 * K : uy + (9 + i * 8) * K, l0 = x0 - 60 * K + i * 14 * K, br = w + 110 * K - i * 22 * K; if (s - e < .01) continue;
+        const wo = u => [l0 + br * u, y + Math.sin(u * 5 + i) * 3.2 * K]; deckt(.85); c.strokeStyle = i % 2 ? B : A; c.lineWidth = (2.2 - i * .2) * K; c.beginPath(); for (let j = 0; j <= 40; j++) { const p = wo(e + (s - e) * j / 40); j ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }
+        if (s > .97) { const p = wo(1), z = 5 * K; for (let j = 1; j <= 16; j++) { const q = j / 16 * 5; c.lineTo(p[0] + Math.sin(q) * z * (1 - j / 26), p[1] - z + Math.cos(q) * z * (1 - j / 26)); } } c.stroke();
+      }
+      for (let i = 0; i < 8; i++) { const u = t * .62 - i * .07, o = glatt(u, 0, .12) * (1 - glatt(u, .8, 1)); if (o <= 0) continue; const x = x0 - 50 * K + (w + 100 * K) * u, y = uy + (6 + i * 5 % 32 + Math.sin(t * 5 + i * 2) * 5) * K; deckt(o); c.fillStyle = i % 2 ? A : B; c.save(); c.translate(x, y); c.rotate(t * 4 + i); c.beginPath(); c.ellipse(0, 0, 4 * K, 1.8 * K, 0, 0, 7); c.fill(); c.restore(); }
+    } else if (k === 'stern') {                                       // Ein Stern läuft einmal herum und zerstiebt
+      const u = glatt(t, .05, 1.6), p = randPunkt(u, x0, y0, w, h, r), da = 1 - glatt(t, 1.55, 1.7);
+      for (let i = 0; i < 9; i++) { const a = u - (i + 1) * .028, b = u - i * .028; if (b <= 0) break; deckt((1 - i / 9) * da); c.lineWidth = (3.4 - i * .3) * K; c.strokeStyle = i < 2 ? B : A; randStueck(c, Math.max(0, a), b, x0, y0, w, h, r); }
+      deckt(da); c.fillStyle = '#fff'; c.save(); c.translate(p[0], p[1]); c.rotate(t * 5); c.beginPath(); for (let i = 0; i < 10; i++) { const q = i * Math.PI / 5, g = (i % 2 ? 3 : 7) * K; c.lineTo(Math.cos(q) * g, Math.sin(q) * g); } c.closePath(); c.fill(); c.restore();
+      const z = glatt(t, 1.6, 2.4); if (z > 0) for (let i = 0; i < 16; i++) { const q = i * .3927, l = (12 + i * 11 % 26) * K * Math.sqrt(z); deckt(1 - z); c.fillStyle = i % 3 ? A : B; c.beginPath(); c.arc(p[0] + Math.cos(q) * l, p[1] + Math.sin(q) * l + 14 * K * z * z, 1.9 * K, 0, 7); c.fill(); }
+    } else {                                                          // Ein Tropfen fällt, Wasserringe laufen auseinander
+      const f = glatt(t, .1, .75), ty = uy + 30 * K; deckt(1 - glatt(t, .72, .8)); c.fillStyle = B; c.beginPath(); c.ellipse(mx, uy + 30 * K * f * f, 2.6 * K, 3.8 * K, 0, 0, 7); c.fill();
+      for (let i = 0; i < 4; i++) { const z = glatt(t, .74 + i * .22, 2.1 + i * .22); if (z <= 0) continue; deckt((1 - z) * .95); c.strokeStyle = i % 2 ? B : A; c.lineWidth = 1.9 * K; c.beginPath(); c.ellipse(mx, ty, (8 + 92 * z) * K, (2.4 + 13 * z) * K, 0, 0, 7); c.stroke(); }
+      const q = glatt(t, .8, 1.5); if (q > 0) { deckt(1 - glatt(t, 1.7, 2.6)); c.strokeStyle = A; c.lineWidth = 2.4 * K; for (const v of [1, -1]) { c.beginPath(); for (let i = 0; i <= 60; i++) { const p = randPunkt(.5 + v * .5 * q * i / 60, x0, y0, w, h, r), s = Math.sin(i * .5 - t * 9) * 1.7 * K * (1 - q * i / 80); i ? c.lineTo(p[0], p[1] + s) : c.moveTo(p[0], p[1] + s); } c.stroke(); } }
+    }
+    c.restore();
   }
   function konfetti(n) { const p = seite(0, 40); for (let i = 0; i < n; i++) { const w = zufall(Math.PI * 2), v = zufall(VW * .62, 120); teile.push({ a: 'konf', x: p[0], y: p[1], vx: Math.cos(w) * v, vy: Math.sin(w) * v * .5 - 130, l: zufall(3.6, 2), z: 0, g: zufall(9, 5), c: BUNT[i % 7], w: zufall(6), dw: zufall(9, -9) }); } }
   function rakete() {
@@ -812,6 +870,9 @@ addEventListener('load', () => setTimeout(() => FOLIEN.find(f => f.k === 'buero'
           const g = v.createRadialGradient(px, py, 0, px, py, 17 * K); g.addColorStop(0, c); g.addColorStop(1, 'transparent'); v.globalAlpha = a * hell * .6; v.fillStyle = g; v.fillRect(px - 17 * K, py - 17 * K, 34 * K, 34 * K); v.globalAlpha = a; v.fillStyle = c; v.beginPath(); v.ellipse(px, py, 2.9 * K, 4 * K, 0, 0, 7); v.fill(); v.globalAlpha = a * hell * .8; v.fillStyle = '#fff'; v.beginPath(); v.arc(px - .7 * K, py - 1 * K, 1.1 * K, 0, 7); v.fill(); }
       } v.globalAlpha = 1;
     }
+    /* Freie Lichter */
+    if (!pause) lichtZeit += dt;
+    for (const k in RANDLICHT) if (fx[k] > .01) { const [d] = RANDLICHT[k]; freiesLicht(v, k, ruhig ? d * .5 : Math.max(0, lichtZeit % (d + .5)), fx[k], x0, iy, iw, ih, r); }
     /* Feuerwerk */
     if (fx.feuer > .5 && !ruhig && !pause && fxAn.includes('feuer')) { naechste -= dt; if (naechste <= 0) { rakete(); naechste = zufall(.62, .24); } }
     /* Fledermäuse */

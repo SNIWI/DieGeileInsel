@@ -18,7 +18,7 @@ namespace DynamicIsland
     /// Seite „System“: sechs Kacheln mit Wert und kleinem Verlauf (90 s) – CPU, Arbeitsspeicher, GPU,
     /// Datenträger, Netzwerk und Laufzeit. Ohne Adminrechte, keine Temperaturen.
     /// </summary>
-    public sealed class SystemActivity : Activity
+    public sealed partial class SystemActivity : Activity
     {
         public const string Glyph = "";   // Diagramm
         public static readonly Color Tint = Ui.Teal;
@@ -228,7 +228,7 @@ namespace DynamicIsland
                 var fp = new Points(pts) { new Point(pts[pts.Count - 1].X, h), new Point(pts[0].X, h) };
                 fill.Points = fp;
             }
-            else fill.Points = null;
+            else fill.Points = new Points();   // ohne Punkte (null) stürzt Avalonia beim Messen ab
         }
     }
 }

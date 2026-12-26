@@ -31,13 +31,13 @@ namespace DynamicIsland
             },
             ["wild"] = new[]
             {
-                new GameWorld { Key = "hyrule", Title = "Hyrule Field", When = "clear" },
-                new GameWorld { Key = "gerudo", Title = "Gerudo Desert", A = "#5AD8FF", B = "#FFB13D", When = "hot" },
-                new GameWorld { Key = "hebra", Title = "Hebra", A = "#5AD8FF", B = "#BFD9FF", When = "snow" },
-                new GameWorld { Key = "eldin", Title = "Eldin", A = "#5AD8FF", B = "#FF5A2B", When = "night" },
-                new GameWorld { Key = "zora", Title = "Zora’s Domain", A = "#5AD8FF", B = "#8FA8FF", When = "rain" },
-                new GameWorld { Key = "faron", Title = "Faron", A = "#5AD8FF", B = "#A6E05A", When = "storm" },
-                new GameWorld { Key = "korok", Title = "Korok Forest", A = "#8FF0C8", B = "#C9E86A", When = "fog" }
+                new GameWorld { Key = "hyrule", Title = "Hyrule Field", A = "#4FC47E", B = "#FF9A3C", When = "clear" },
+                new GameWorld { Key = "gerudo", Title = "Gerudo Desert", A = "#FFD040", B = "#45D6C4", When = "hot" },
+                new GameWorld { Key = "hebra", Title = "Hebra", A = "#CBEBFF", B = "#6FB4FF", When = "snow" },
+                new GameWorld { Key = "eldin", Title = "Eldin", A = "#FF5A3C", B = "#FFC23D", When = "night" },
+                new GameWorld { Key = "zora", Title = "Zora’s Domain", A = "#45C4FF", B = "#B49CFF", When = "rain" },
+                new GameWorld { Key = "faron", Title = "Faron", A = "#8EE63C", B = "#FFE14D", When = "storm" },
+                new GameWorld { Key = "korok", Title = "Korok Forest", A = "#70F0E0", B = "#E6C66A", When = "fog" }
             },
             ["zwie"] = new[]
             {

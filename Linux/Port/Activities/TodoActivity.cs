@@ -16,7 +16,7 @@ using Avalonia.Threading;
 namespace DynamicIsland
 {
     /// <summary>Seite „To Do“: offene Aufgaben abhaken und neue hinzufügen (Microsoft To Do).</summary>
-    public sealed class TodoActivity : Activity
+    public sealed partial class TodoActivity : Activity
     {
         public const string Glyph = "";   // Kontrollkästchen
         const int MaxRows = 3;
@@ -235,7 +235,7 @@ namespace DynamicIsland
             string t = (draft ?? "").Trim();
             if (t.Length == 0) return;
             draft = "";
-            input.Text = "";
+            if (input != null) input.Text = "";
             bool ok = await host.Todo.AddAsync(t);
             if (!ok) { draft = t; host.Rebuild(this); }
         }

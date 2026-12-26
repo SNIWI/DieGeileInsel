@@ -31,6 +31,8 @@ namespace DynamicIsland
             new ToolPageInfo { Key = "terminal", Title = "Terminal", Glyph = TerminalActivity.Glyph, Color = TerminalActivity.Tint, Is = a => a is TerminalActivity, Open = h => h.ShowTerminal() },
             new ToolPageInfo { Key = "countdown", Title = "Countdown", Glyph = Countdowns.Glyph, Color = Countdowns.Tint, Is = a => a is CountdownActivity, Open = h => h.ShowCountdown() },
             new ToolPageInfo { Key = "prompter", Title = "Teleprompter", Glyph = PrompterActivity.Glyph, Color = PrompterActivity.Tint, Is = a => a is PrompterActivity, Open = h => h.ShowPrompter() },
+            new ToolPageInfo { Key = "hints", Title = "Hinweise", Glyph = HintsActivity.Glyph, Color = HintsActivity.Tint, Is = a => a is HintsActivity, Open = h => h.ShowHints() },
+            new ToolPageInfo { Key = "freedays", Title = "Freie Tage", Glyph = FreeDaysActivity.Glyph, Color = FreeDaysActivity.Tint, Is = a => a is FreeDaysActivity, Open = h => h.ShowFreeDays() },
         };
 
         /// <summary>Ist diese Seite gerade groß zu sehen?</summary>
@@ -256,7 +258,7 @@ namespace DynamicIsland
             if (activities.Contains(a)) { if (!a.Typing) Rebuild(a); }
             else Add(a);
             Expand(a);
-            if (focus) Dispatcher.UIThread.Post(a.FocusInput, DispatcherPriority.Loaded);
+            if (focus) FocusPage(a.FocusInput);
         }
     }
 }

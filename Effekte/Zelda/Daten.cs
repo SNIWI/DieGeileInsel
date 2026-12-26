@@ -22,6 +22,8 @@ namespace DynamicIsland.Zelda
         public List<TagDaten> Tage = new List<TagDaten>();
         /// <summary>Termine von heute, die noch kommen (höchstens drei).</summary>
         public List<TerminDaten> Termine = new List<TerminDaten>();
+        /// <summary>Was in den Zeilen steht, die ohne Termin frei wären (höchstens drei zusammen mit den Terminen).</summary>
+        public List<Zeile> Statt = new List<Zeile>();
         /// <summary>null = es läuft nichts.</summary>
         public MusikDaten Musik;
         /// <summary>Der Hinweis im Zustand „hinweis“.</summary>

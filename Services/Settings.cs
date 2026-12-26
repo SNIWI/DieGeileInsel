@@ -250,6 +250,10 @@ namespace DynamicIsland
         public Dictionary<string, LightLook> Lights { get; set; } = new Dictionary<string, LightLook>();
         /// <summary>Zelda-Layouts: Was die runde Karte (oder der Himmelsbogen) zeigt: tag, wetter, akku, musik, timer, system, welt.</summary>
         public string LayoutMap { get; set; } = "tag";
+        /// <summary>Layouts: freie Zeilen der Startseite mit Musik, Aufgaben und dem ersten Termin von morgen füllen.</summary>
+        public bool LayoutFill { get; set; } = true;
+        /// <summary>Layouts: Der große Player nimmt die Farben des Layouts.</summary>
+        public bool LayoutPlayer { get; set; } = true;
         /// <summary>Drüberfahren mit der Maus: off, some (etwas mehr) oder more (mit Knöpfen).</summary>
         public string PeekLevel { get; set; } = "some";
         /// <summary>Wartezeit bis zum Ausfalten: now, short oder long.</summary>

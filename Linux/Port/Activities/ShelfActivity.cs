@@ -16,7 +16,7 @@ namespace DynamicIsland
     /// Kopieren-Knopf = in die Zwischenablage (im Dateimanager einfügen), × = entfernen.
     /// Hinein: „Aus Zwischenablage“, „Datei wählen“ oder die API – Ziehen zwischen Programmen kennt Avalonia unter X11 nicht.
     /// </summary>
-    public sealed class ShelfActivity : Activity
+    public sealed partial class ShelfActivity : Activity
     {
         public const string Glyph = "";   // Paket
         public static readonly Color Tint = Color.FromRgb(0x5E, 0x5C, 0xE6);   // Indigo

@@ -291,7 +291,7 @@ namespace DynamicIsland
             var all = new List<GhRun>();
             foreach (var repo in repos)
             {
-                var (_, json, _) = await GetAsync($"/repos/{repo}/actions/runs?per_page=6&actor={Uri.EscapeDataString(Login)}");
+                var (_, json, _) = await GetAsync($"/repos/{repo}/actions/runs?per_page=6&actor={Uri.EscapeDataString(Login ?? "")}");
                 if (!(json?["workflow_runs"] is JsonArray wr)) continue;
                 foreach (var r in wr)
                 {
@@ -363,6 +363,7 @@ namespace DynamicIsland
 
         async Task PollPrsAsync()
         {
+            if (Login == null) return;   // Zugang gerade getrennt oder Vorschau beendet
             var login = Uri.EscapeDataString(Login);
             var (_, mine, _) = await GetAsync($"/search/issues?q=is:pr+is:open+author:{login}&per_page=30&sort=updated");
             var (_, rev, _) = await GetAsync($"/search/issues?q=is:pr+is:open+review-requested:{login}&per_page=30&sort=updated");

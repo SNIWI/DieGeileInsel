@@ -14,7 +14,7 @@ using Avalonia.Threading;
 namespace DynamicIsland
 {
     /// <summary>Auf eine Nachricht direkt aus der Island antworten.</summary>
-    public sealed class ReplyActivity : Activity
+    public sealed partial class ReplyActivity : Activity
     {
         readonly IslandWindow host;
         public readonly string App, Sender, Message, IconUrl, ChannelId, Aumid;
@@ -107,7 +107,7 @@ namespace DynamicIsland
                 if (e.Key == Key.Enter) { e.Handled = true; Send(); }
                 else if (e.Key == Key.Escape) { e.Handled = true; Cancel(); }
             });
-            input.Loaded += (s, e) => host.BeginTyping(input);
+            input.Loaded += (s, e) => { host.BeginTyping(input); input.CaretIndex = input.Text.Length; };   // nach einem Neubau hinter dem Text weiterschreiben
 
             var send = Ui.RoundButton("", 13, Send, 30, Ui.Br(Accent), Ui.White);
             send.SetValue(ToolTip.TipProperty, "Senden (Enter)");

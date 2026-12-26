@@ -42,7 +42,7 @@ namespace DynamicIsland
         }
 
         /// <summary>Bühnen haben eine eigene feste Größe, keine Seitensymbole und werden als Ganzes vergrößert.</summary>
-        static bool IsStage(Activity a) => a is BigPlayerActivity;
+        static bool IsStage(Activity a) => a is IntroActivity || a is BigPlayerActivity;
 
         /// <summary>Spielt gerade der eingebaute Spotify-Player (sonst der Windows-Player)?</summary>
         public bool BigUsesSpotify => PlayerAct() is SpotifyActivity;
@@ -79,7 +79,7 @@ namespace DynamicIsland
             if (on == bigWindow) return;
             bigWindow = on;
             var r = MonRect;
-            Width = on ? Math.Max(1600, Math.Ceiling(r.Width)) : 1600;
+            Width = on ? Math.Max(1600, Math.Ceiling(r.Width)) : WantedW(r.Width);
             Height = on ? Math.Max(580, Math.Ceiling(r.Height)) : 580;
             RePlace();
         }

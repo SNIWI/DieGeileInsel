@@ -48,7 +48,7 @@ namespace DynamicIsland
                 HideInFullscreen AutoHide HideWithActivities HideDelay NotchMode NotchShape NotchCorner NotchHoverOpen FollowNewMonitor
                 Material GlassTint AccentColor AccentScheme SpotifyColor RecentColors CustomSchemes IslandRim AppColors
                 Clock24 ClockSeconds ClockDate ClockStyle ClockSize ClockBattery IdlePlayer IdlePlayerMinutes
-                Lyrics LyricsHome LyricsPill LyricsHomeSize PointerFx SeasonsOn SeasonsOff SeasonStrength GameStyle GameDark GameWorld GameChange GameDeco GameInk LayoutMap LayoutAnims RingLook RingLooks") },
+                Lyrics LyricsHome LyricsPill LyricsHomeSize PointerFx SeasonsOn SeasonsOff SeasonStrength GameStyle GameDark GameWorld GameChange GameDeco GameInk LayoutMap LayoutFill LayoutPlayer LayoutAnims RingLook RingLooks") },
             new Group { Key = "alerts", Title = "Hinweise und Animationen", Names = L(@"
                 ShowVolume ShowClipboard ShowCapsLock ShowBluetooth ShowPrivacy ShowScreenshots ShowDownloads ShowWifiName ShowPowerMode ShowMonitors ShowRadios ShowBatteryTime
                 DoneAnimation AnimEvents AnimModes GlowStyle GlowStyles AlertSize AlertMotion AlertPriority AlertStack AlertStackSide

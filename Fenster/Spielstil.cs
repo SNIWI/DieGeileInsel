@@ -64,6 +64,7 @@ namespace DynamicIsland
         /// <summary>Aus den Einstellungen: sofort übernehmen statt erst zur nächsten Sekunde.</summary>
         public void GameChanged()
         {
+            layoutLast = null;
             Settings.Save();
             SeasonSecond();
             gameNext = GameStyles.NextMove(gameNext, DateTime.Now, Settings.GameDeco);
@@ -138,7 +139,7 @@ namespace DynamicIsland
             if (evt == "gamesetup") { OpenSetup("game"); if (q["sub"] != null) setupWin?.ShowGame(q["sub"]); return true; }
             if (evt == "gameinfo")
             {
-                System.IO.File.AppendAllText(q["path"], $"{(LayoutOn ? layoutLook.Key : "aus")}, Zustand: {layoutState}, Karte: {layoutMap}, Größe: {targetW:0}×{targetH:0} (Layout {layoutW:0}×{layoutH:0}, Soll {(LayoutOn ? layout.Spiel.Mass(layout, layoutState).W : 0):0}), Wetter: {layout?.D.Wetter?.Grad}/{layout?.D.Stunden.Count}, wach: {layoutStage?.Wach == true}, Kreise wach: {GameFaces.Count(f => f.Awake)}" + Environment.NewLine);
+                System.IO.File.AppendAllText(q["path"], $"{(LayoutOn ? layoutLook.Key : "aus")}, Zustand: {layoutState}, Karte: {layoutMap}, Größe: {targetW:0}×{targetH:0} (Layout {layoutW:0}×{layoutH:0}, Soll {(LayoutOn ? layout.Spiel.Mass(layout, layoutState).W : 0):0}), Wetter: {layout?.D.Wetter?.Grad}/{layout?.D.Stunden.Count}, wach: {layoutStage?.Wach == true}, Bilder: {layoutStage?.Bilder}, Rechenzeit: {layoutStage?.Zeit:0} ms, {layout?.Wovon}, Kreise wach: {GameFaces.Count(f => f.Awake)}" + Environment.NewLine);
                 return true;
             }
             if (PeekTestRoute(evt, q)) return true;   // Drueberfahren.cs

@@ -536,12 +536,20 @@ namespace DynamicIsland.Zelda
             bool wetter = HatWetter(D); double re = (D.HatAkku ? 190 : 270) + DX; var (tag, dat, gruss) = Tagtext(13.5, re); Text(b, 124, 15, tag, 13.5, gruss ? "o" : "w", FETT, .16, 6, re); Text(b, 124, 32, dat, 12.5, "t2", "", .19, 6, re);
             if (D.HatAkku) Text(b, 328 + DX, 38, D.Akku + " %", 11.5, "g", ZAHL + FETT + "width:70px;text-align:center;", .2, 4);
             double y0 = wetter ? 92 + DY * .35 : 66, breit = (wetter ? 196 : 300) + DX, ab = 22 + DY * .12; int i = 0;
+            double tx = Max(56, 24 + Isl.El("font-size:13px;line-height:20px;" + ZAHL + FETT, null, "00:00").Textbreite);   // große Schrift: der Text rückt hinter die Uhrzeit
             foreach (var t in D.Termine.Take(3))
             {
                 var z = Isl.El(I($"left:24px;top:{y0 + i * ab}px;width:{256 + DX}px;height:20px;font-size:12.5px;line-height:20px"), b.K); z.Geh = "s:calendar"; Fl(z, Weg.Aus("M5,17 C4.2,12.6 .4,11.2 .4,7.4 A4.6,4.6 0 0 1 9.6,7.4 C9.6,11.2 5.8,12.6 5,17 Z"), i > 0 ? "o" : "w"); Kr(z, 5, 7.4, 1.7, "s2");
-                Wort(z, 18, 1.5, t.H + ":" + t.M.ToString("00"), 13, "w", ZAHL + FETT + "line-height:20px;"); Wort(z, 56, 0, t.Text, 12.5, "w", "line-height:20px;", breit); Stueck_(b, .2 + i * .045, Sanft(z, 10)); i++;
+                Wort(z, 18, 1.5, t.H + ":" + t.M.ToString("00"), 13, "w", ZAHL + FETT + "line-height:20px;"); Wort(z, tx, 0, t.Text, 12.5, "w", "line-height:20px;", breit + 56 - tx); Stueck_(b, .2 + i * .045, Sanft(z, 10)); i++;
             }
-            if (i == 0) { Text(b, 24, y0 + 12, "Heute keine Termine mehr", 12.5, "t2", "", .2, 10, (wetter ? 170 : 280) + DX); }
+            // Freie Zeilen: was sonst gerade ansteht
+            if (i == 0 && D.Statt.Count < 3) { Text(b, 24, y0 + (D.Statt.Count == 0 ? 12 : 1), "Heute keine Termine mehr", 12.5, "t2", "", .2, 10, (wetter ? 170 : 280) + DX); i = 1; }
+            foreach (var q in D.Statt.Take(3 - i).ToList())
+            {
+                var z = Isl.El(I($"left:24px;top:{y0 + i * ab}px;width:{256 + DX}px;height:20px;font-size:12.5px;line-height:20px"), b.K); z.Klick = q.Tipp; z.Zeiger = true; Zeichne(z, q.Z, 5, 10, 14, "g", 1.6);
+                var hin = string.IsNullOrEmpty(q.R) ? null : Wort(z, 0, 0, q.R, 11.5, "t2", "line-height:20px;"); double max = breit + 38 - (hin != null ? hin.Textbreite + 10 : 0); var te = Wort(z, 18, 0, q.T, 12.5, "w", "line-height:20px;", max); if (hin != null) hin.Links = 18 + Min(max, te.Textbreite) + 10;
+                Stueck_(b, .2 + i * .045, Sanft(z, 10)); i++;
+            }
             if (wetter) { var (was, wann) = Regen(); Text(b, 337 + DX, 108 + DY * .3, was, 13, "w", FETT, .26, 6, 80); Text(b, 337 + DX, 124 + DY * .3, wann, 12, "t2", "", .29, 6, 84); }
             // Bogen der Kacheln: ein Stück eines großen Auswahl-Rads, jede Kachel eine kleine schwebende Insel
             const double R0 = 1700; double halb = BB / 2 - 17; Point Ort(double v) => new Point(BB / 2 + v, 201 + DY - (R0 - Sqrt(R0 * R0 - v * v))); Point p0 = Ort(-halb), p1 = Ort(halb); double lang = 2 * R0 * Asin(halb / R0);

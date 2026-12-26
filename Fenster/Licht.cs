@@ -14,7 +14,23 @@ namespace DynamicIsland
     public partial class IslandWindow
     {
         string LightPlace(FxStage st) => st.Ring ? Lights.Ring : LayoutOn ? Lights.Game : Lights.Plain;
-        LightLook LightOf(FxStage st) => Lights.For(Settings, LightPlace(st));
+        LightLook lightDemo;   // Vorführung: dieses Licht statt des eingestellten, nur für einen Aufruf
+        LightLook LightOf(FxStage st) => lightDemo != null && !st.Ring ? lightDemo : Lights.For(Settings, LightPlace(st));
+
+        /// <summary>Ein bestimmtes Licht vorführen, ohne die Einstellung zu ändern.</summary>
+        public void ShowLight(string kind, Color c)
+        {
+            lightDemo = new LightLook { Kind = kind };
+            try { Glow(c, "orbit"); } finally { lightDemo = null; }
+        }
+
+        /// <summary>Die freien Lichter nacheinander, jedes in einer anderen Farbe: Teil von „Alle Animationen abspielen“ und eigener Knopf in den Einstellungen.</summary>
+        List<(string Name, double Secs, Action Run)> FreeLightSteps()
+        {
+            var cols = new[] { Ui.Blue, Ui.Pink, Ui.Teal, Ui.Yellow, Ui.Accent };
+            return Lights.Special.Where(x => x.Game == "").Select((x, i) => ("Licht: " + x.Name, 3.6, (Action)(() => ShowLight(x.Key, cols[i % cols.Length])))).ToList();
+        }
+        public void PlayFreeLights() => PlayTour(FreeLightSteps(), false);
 
         /// <summary>Wunsch aus den Einstellungen anwenden: eigene Farben statt der vom Hinweis. false = hier läuft kein Licht.</summary>
         bool LightWish(FxStage st, ref Color c, ref Color[] cols)
@@ -45,7 +61,7 @@ namespace DynamicIsland
             var game = st.Ring ? st.Look?.Invoke() : LayoutOn ? layoutLook : null;
             string end = Lights.EndOf(look), kind = Lights.Pick(look, why, game?.Style.Key);
             if (end == Lights.Off) end = Lights.Back;
-            if (Lights.IsSpecial(kind)) { GlowSpecial(st, kind, look, game, end == Lights.Once); return; }
+            if (Lights.IsSpecial(kind)) { GlowSpecial(st, kind, look, game, end == Lights.Once, c); return; }
             bool own = !st.Ring && LayoutOn;
             double power = Lights.PowerOf(look);
             if (own && kind == Lights.Round && LayoutLight(glowCols?[0] ?? c, glowCols != null ? glowCols[^1] : c, Lights.SpeedOf(look), power, end == Lights.Once)) return;
@@ -75,11 +91,13 @@ namespace DynamicIsland
         }
 
         // ---------------- Lichter der Zelda-Layouts ----------------
-        /// <summary>Eins der zwölf Anlass-Lichter: im Layout direkt in dessen Zeichnung, sonst auf zwei eigenen Ebenen vor und hinter der Form.</summary>
-        void GlowSpecial(FxStage st, string kind, LightLook look, GameLook game, bool once)
+        /// <summary>Ein Anlass-Licht oder ein freies: im Layout direkt in dessen Zeichnung, sonst auf zwei eigenen Ebenen vor und hinter der Form.</summary>
+        void GlowSpecial(FxStage st, string kind, LightLook look, GameLook game, bool once, Color c)
         {
-            string of = Lights.Special.First(x => x.Key == kind).Game, spiel = of switch { "himmel" => "totk", "zwie" => "tp", _ => "botw" };
+            bool free = Lights.IsFree(kind);
+            string of = free ? game?.Style.Key : Lights.Special.First(x => x.Key == kind).Game, spiel = of switch { "himmel" => "totk", "zwie" => "tp", _ => "botw" };
             Color? a = CatStyle.TryColor(look.A, out var ca) ? ca : null, b = CatStyle.TryColor(look.B, out var cb) ? cb : null;
+            if (free && game == null) { a ??= c; b ??= glowCols != null ? glowCols[^1] : Farben.Mische(c, Colors.White, 0.45); }   // ohne Layout: die Farbe des Hinweises
             double tempo = Lights.SpeedOf(look), power = Lights.PowerOf(look);
             var layer = st.Layer;
             if (!st.Ring && LayoutOn && layoutState != "strich")
@@ -123,7 +141,7 @@ namespace DynamicIsland
         }
 
         /// <summary>Trägt die hintere Ebene eines Lichts; gezeichnet und getaktet wird sie zusammen mit der vorderen.</summary>
-        sealed class Lichtebene : FrameworkElement
+        internal sealed class Lichtebene : FrameworkElement
         {
             public readonly Kn Blatt;
             public Lichtebene(Insel isl) { Blatt = isl.Neu("g", null); AddVisualChild(Blatt); IsHitTestVisible = false; HorizontalAlignment = HorizontalAlignment.Left; VerticalAlignment = VerticalAlignment.Top; }
