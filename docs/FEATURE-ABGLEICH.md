@@ -1,6 +1,6 @@
 # Feature-Abgleich: Die Geile Insel gegen typische Smart-Island-Funktionen
 
-Stand: 14.12.2026, Branch `version-2.3.0`, Windows-Version. Geprüft im Code und in der SPEZIFIKATION, nicht jede Funktion am laufenden Programm. Am 24.12.2026 nachgetragen, nur für 2.8 (noch nicht veröffentlicht): Mini-Begleiter, Themes und Licht am Rand.
+Stand: 14.12.2026, Branch `version-2.3.0`, Windows-Version. Geprüft im Code und in der SPEZIFIKATION, nicht jede Funktion am laufenden Programm. Am 24.12.2026 nachgetragen, nur für 2.8: Mini-Begleiter, Themes und Licht am Rand.
 
 ✅ vorhanden · 🟡 teilweise · ❌ fehlt
 

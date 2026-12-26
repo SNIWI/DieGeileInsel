@@ -65,7 +65,7 @@
 ## Zelda-Layouts
 
 > [!NOTE]
-> Kommt mit Version 2.8 und nur unter Windows. Der Download oben ist noch 2.7.0, dort gibt es stattdessen 23 einfachere Spiel-Stile. Linux bekommt 2.8 ohne die Zelda-Layouts, der Download steht dort noch bei 2.5.0, ebenso macOS und Android.
+> Neu in Version 2.8 und nur unter Windows. Linux hat 2.8 als Vorabversion ohne die Zelda-Layouts, macOS und Android stehen weiter bei 2.5.0.
 
 Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom und Twilight Princess. Jedes hat eine eigene Form, eigene Zeichen, eigene Wetter-Symbole und eigene Bewegungen. Uhrzeit, Akku, Wetter und Karte wandern beim Öffnen an ihren neuen Platz, statt überzublenden. Dabei bleibt die Island genauso groß wie ohne Layout. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Zelda-Layouts.
 
@@ -120,7 +120,7 @@ Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom 
 ## Neu in 2.6
 
 > [!NOTE]
-> Unter Linux kommen diese Neuheiten mit Version 2.8, der Download dort ist noch 2.5.0. macOS und Android stehen weiter bei 2.5.0.
+> Unter Linux gibt es diese Neuheiten ab Version 2.8 (Vorabversion). macOS und Android stehen weiter bei 2.5.0.
 
 ### Claude-Büro in Pixel-Art
 
@@ -228,7 +228,7 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/licht-effekte.gif" alt="Licht-Effekte" width="100%"><br><sub><b>Licht-Effekte</b> · Umlauf, Schein, Glanz, Rahmen</sub></td>
-<td width="50%" align="center"><img src="docs/bilder/lichtring.gif" alt="Licht am Rand in sieben Arten" width="100%"><br><sub><b>Licht am Rand</b> · sieben Arten, verlischt von hinten nach vorne (kommt mit 2.8)</sub></td>
+<td width="50%" align="center"><img src="docs/bilder/lichtring.gif" alt="Licht am Rand in sieben Arten" width="100%"><br><sub><b>Licht am Rand</b> · sieben Arten, verlischt von hinten nach vorne (neu in 2.8)</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/bilder/notch.gif" alt="Notch-Modus" width="100%"><br><sub><b>Notch</b> · direkt am Bildschirmrand, der Hinweis wächst aus ihr heraus</sub></td>
@@ -286,9 +286,9 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 | **Fokus** | Hinweise für 25, 50 oder 90 Minuten zurückhalten, am Ende sehen, was verpasst wurde; pro App eine eigene Startseite |
 | **System** | CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf |
 | **Dateien** | auf die Island ziehen zum Ablegen, Teilen, Umwandeln (JPG, PNG, PDF, ZIP) oder per QR-Code aufs Handy, ohne Cloud |
-| **Zelda-Layouts** | Breath of the Wild, Tears of the Kingdom und Twilight Princess für die ganze Island, mit 16 Welten, Dark Mode und eigenen Animationen · *ab 2.8* |
+| **Zelda-Layouts** | Breath of the Wild, Tears of the Kingdom und Twilight Princess für die ganze Island, mit 16 Welten, Dark Mode und eigenen Animationen · *2.8*, nur Windows |
 | **Katzen** | bis zu vier eigene, 30 Kostüme aus 23 Spielen · *2.7*, links oder rechts · *2.8*, oder eigene Begleiter |
-| **Aussehen** | Größe, Farben, eigene Farbverläufe, Animationen, Notch, Clean-Modus, Tastenkürzel; Licht am Rand mit eigener Art, eigenen Farben und eigenem Tempo · *ab 2.8* |
+| **Aussehen** | Größe, Farben, eigene Farbverläufe, Animationen, Notch, Clean-Modus, Tastenkürzel; Licht am Rand mit eigener Art, eigenen Farben und eigenem Tempo · *2.8* |
 | **Erweiterungen** | eigene Skripte über die lokale Schnittstelle und eigene Begleiter ([Anleitung](docs/ERWEITERUNGEN.md)) |
 
 ## Bedienung
