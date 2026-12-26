@@ -2,6 +2,9 @@
 
 Die Linux-Version der Insel: eine schwarze Pille oben in der Mitte des Bildschirms, die mit Federanimationen zu einer großen Island mit Seiten aufklappt und kurze Hinweise einblendet.
 
+> [!NOTE]
+> Version 2.8 ist eine Vorabversion: gebaut und unter Windows ausprobiert, aber noch auf keinem Linux-Rechner gestartet. Was zu prüfen ist, steht in der [Testliste](TESTLISTE.md). Zelda-Layouts, Kostüme zum Aussuchen und die Notch gibt es nur unter Windows.
+
 Ab Version 2.0 ist die Linux-Version **deckungsgleich mit der Windows-Version**. Oberfläche, Seiten, Hinweise, Animationen und Einstellungen sind dieselben Quelldateien, die von WPF nach [Avalonia](https://avaloniaui.net) übertragen werden. Nur der Zugriff auf das System ist für Linux neu geschrieben (D-Bus, BlueZ, PipeWire/PulseAudio, X11). Was unter Linux anders läuft, steht im [Abgleich der Spezifikation](SPEZIFIKATION.md#anhang-abgleich-mit-der-windows-version).
 
 ## Funktionen

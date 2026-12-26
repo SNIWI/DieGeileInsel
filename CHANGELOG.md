@@ -2,9 +2,9 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [2.8.0] – noch nicht veröffentlicht
+## [2.8.0] – 27.12.2026
 
-Diese Version kommt für Windows (Tag `v2.8.0`) und Linux (Tag `linux-v2.8.0`). Bis dahin ist der Download 2.7.0 für Windows und 2.5.0 für Linux. macOS und Android bleiben vorerst bei 2.5.0.
+Diese Version gibt es für Windows (Tag `v2.8.0`) und als Vorabversion für Linux (Tag `linux-v2.8.0`). macOS und Android bleiben vorerst bei 2.5.0.
 
 ### Linux
 - **Von 2.5 auf 2.8:** mehrere Ringe mit Rangfolge, Hinweise im Kreis, Schlummern, Aussehen der Kreise, Claude-Büro als Seite, Jahreszeiten, Feste und eigene Tage, Freie Tage, Einstellungen sichern, Drüberfahren, Licht am Rand mit den fünf freien Lichtern, Hüpfen in drei Stärken, Clean-Stil, Seite der Katzen und Countdown-Ringe ab dem Starttag.
@@ -38,7 +38,8 @@ Diese Version kommt für Windows (Tag `v2.8.0`) und Linux (Tag `linux-v2.8.0`). 
 - **Seite der Katzen** (Einstellungen › Katzen › Anzeigen): links oder rechts, in der großen Island, neben ihr und in den Zelda-Layouts. Ohne Auswahl bleibt es wie bisher: rechts, in einem Zelda-Layout links.
 - **Startseite ohne Termine:** Ist heute nichts mehr los, stehen in den Zelda-Layouts dort der laufende Timer, die Musik, deine Aufgaben, der erste Termin von morgen oder der nächste Regen. Ein Klick öffnet die passende Seite. Abschalten kannst du das unter Zelda-Layouts › Aussehen.
 - **Großer Player in den Farben des Layouts:** Knöpfe, Balken, Reiter und Hintergrund nehmen die zwei Farben deiner Welt, das Cover bleibt, wie es ist. Auch das lässt sich dort abschalten.
-- **Schrift pro Seite wirkt jetzt auch in den Zelda-Layouts:** „Schrift in den Seiten“ und die Schrift einzelner Seiten vergrößern die Texte, soweit Platz ist. Sehr kleine Beschriftungen sind von Haus aus etwas größer.
+- **Sparsam:** Auf einer offenen Seite im Zelda-Layout bewegt sich der Schmuck ein paar Sekunden und steht dann still, bis du die Maus bewegst oder sich etwas ändert.
+- **Schrift pro Seite gilt auch in den Zelda-Layouts:** „Schrift in den Seiten“ und die Schrift einzelner Seiten vergrößern die Texte, soweit Platz ist. Sehr kleine Beschriftungen sind von Haus aus etwas größer.
 - **Starttag beim Countdown:** Ab diesem Tag schließt sich der Ring. Beim Anlegen ist es der heutige Tag, mit dem Stift änderst du ihn.
 
 ### Geändert
@@ -57,9 +58,7 @@ Diese Version kommt für Windows (Tag `v2.8.0`) und Linux (Tag `linux-v2.8.0`). 
 - **Schalter „Akku als Herzen“, „Landschaft auf den großen Seiten“, „Schrift des Spiels“ und „Zeichen im Hintergrund“:** Das gehört jetzt fest zum Layout.
 
 ### Behoben
-- **Zelda-Layouts brauchen weniger Leistung:** Eine offene Seite zeichnete bisher ununterbrochen. Jetzt bewegt sich der Schmuck noch ein paar Sekunden und steht dann still, bis du die Maus bewegst oder sich etwas ändert.
 - **GitHub-Vorschau:** Endete sie mitten in einer Abfrage, landete ein Fehler im Protokoll. Das passiert nicht mehr.
-- **Tippen auf die runde Karte:** Bei Tears of the Kingdom passierte nichts. Jetzt öffnet die Karte in allen drei Layouts die passende Seite: Kalender, Wetter, Akku, Player, Timer, System oder Weltuhr. „Timer“ ging vorher in keinem Layout auf.
 - **Licht läuft nicht mehr neben dem Rand:** Es folgt der Island, auch wenn sie währenddessen größer oder kleiner wird, und im Design „Pro“ den engeren Ecken der großen Seiten.
 - **Farbiger Rand hüpft mit:** Rand und Lichtring wachsen beim Hüpfen vom selben Punkt aus wie die Island, vorher liefen sie kurz auseinander. Die Kreise daneben weichen im selben Takt aus.
 - **Katzen bremsen das Öffnen nicht mehr:** Sie sitzen still, solange die Island aufgeht, und begrüßen dich danach.

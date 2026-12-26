@@ -1,7 +1,7 @@
 # Spezifikation – Die Geile Insel für Linux
 
 - **Produkt:** Dynamic Island für den Linux-Desktop
-- **Version:** 2.8.0 (noch nicht veröffentlicht, Download: 2.5.0)
+- **Version:** 2.8.0 (Vorabversion)
 - **Stand:** 25.12.2026
 - **Vorbild:** [Windows-Spezifikation](../docs/SPEZIFIKATION.md). Diese Datei folgt derselben Gliederung (gleiche Kapitel und Nummern) und beschreibt nur, was unter Linux anders läuft.
 - **Änderungen je Version:** [../CHANGELOG.md](../CHANGELOG.md)
