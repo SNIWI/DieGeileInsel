@@ -1,0 +1,34 @@
+name: Idee vorschlagen
+description: Eine neue Funktion, ein neues Aussehen oder eine Verbesserung.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Was wünschst du dir?
+    validations:
+      required: true
+  - type: textarea
+    id: nutzen
+    attributes:
+      label: Wobei hilft es dir?
+      description: Zum Beispiel, wann du es benutzen würdest.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Für welches System?
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - Android
+        - macOS
+    validations:
+      required: true
+  - type: textarea
+    id: skizze
+    attributes:
+      label: Skizze oder Beispiel
+      description: Eine schnelle Zeichnung reicht. Bitte keine privaten Daten zeigen, das hier ist öffentlich.

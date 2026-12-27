@@ -1273,6 +1273,7 @@ DynamicIsland/
 │  ├─ Takt.cs             Haupttakt im Leerlauf (langsamer, aber nie stehen bleiben)
 │  └─ Settings.cs
 ├─ README.md, CHANGELOG.md, LICENSE, CLAUDE.md
+├─ .github/               Mitmachen, Verhaltensregeln, Sicherheit, Vorlagen für Issues und Pull Requests, workflows/
 └─ docs/                   SPEZIFIKATION.md, ERWEITERUNGEN.md (API und Erweiterungen), REGELN.md, FEATURE-ABGLEICH.md
    ├─ index.html           leitet weiter auf rundgang/ (GitHub Pages: Zweig main, Ordner /docs)
    ├─ rundgang/            Einführung zum Durchklicken: 14 Folien, ohne fremde Abrufe

@@ -324,5 +324,7 @@ Alle Tastenkürzel lassen sich ändern. Unter Einstellungen › Hinweise › Bei
 
 - [Changelog](CHANGELOG.md): Änderungen je Version
 - [Spezifikation](docs/SPEZIFIKATION.md): vollständige technische Beschreibung
-- [Fehler und Wünsche](https://github.com/SNIWI/DieGeileInsel/issues)
+- [Fehler und Wünsche](https://github.com/SNIWI/DieGeileInsel/issues/new/choose)
+- [Mitmachen](.github/CONTRIBUTING.md) und [Verhaltensregeln](.github/CODE_OF_CONDUCT.md)
+- [Sicherheit](.github/SECURITY.md): Lücken bitte privat melden
 - Lizenz: [MIT](LICENSE)
