@@ -125,6 +125,7 @@ namespace DynamicIsland
         {
             shownKey = Key();   // sonst meldet Changed() bei jedem Funkpaket eine Änderung
             var st = St; var eng = host.AirPods; var aap = eng?.Aap; var c = host.Settings; bool live = c.AirPodsEnabled && aap != null && aap.Connected;
+            var can = aap?.Model != null ? aap.Can : PodModels.Of(st?.Model); bool full = live && aap.Full;
             int? tief = st?.LowestBattery;
             var s = new Seite("bluetooth", st?.Model ?? "AirPods", "kopf") { Haupt = new Haupt { Z = "kopf", Wert = tief / 100.0, Text = tief.HasValue ? tief + " %" : "–", Unter = st == null ? "nicht da" : st.InEarCount > 0 ? "im Ohr" : st.AnyPodInCase ? "im Case" : "nicht im Ohr" } };
             if (st != null)
@@ -136,20 +137,23 @@ namespace DynamicIsland
             if (live)
             {
                 var k = new Knoepfe();
-                foreach (var (t, m, z) in new[] { ("Aus", AapLink.ModeOff, "ton"), ("ANC", AapLink.ModeAnc, "kopf"), ("Transparenz", AapLink.ModeTransparency, "welt"), ("Adaptiv", AapLink.ModeAdaptive, "funke") })
-                { var modus = m; bool an = aap.ListeningMode == modus; k.Felder.Add(new Feld { Z = z, T = t, An = an, Haupt = an, Tipp = LayoutHilfe.Und(host, () => _ = aap.SetListeningModeAsync(modus)) }); }
-                if (!k.Felder.Any(f => f.Haupt)) k.Felder[0].Haupt = true;
-                s.Dazu(k);
+                foreach (var (t, m) in PodModels.Modes(can))
+                { var modus = m; var z = m == PodMode.Off ? "ton" : m == PodMode.Anc ? "kopf" : m == PodMode.Transparency ? "welt" : "funke"; bool an = aap.ListeningMode == modus; k.Felder.Add(new Feld { Z = z, T = t, An = an, Haupt = an, Tipp = LayoutHilfe.Und(host, () => _ = aap.SetListeningModeAsync(modus)) }); }
+                if (k.Felder.Count > 0) { if (!k.Felder.Any(f => f.Haupt)) k.Felder[0].Haupt = true; s.Dazu(k); }
             }
 
             var l = new Liste();
             if (!c.AirPodsEnabled) l.Zeilen.Add(new Zeile { Z = "kopf", T = "AirPods-Funktionen", U = "Akku und Ohr-Erkennung", Schalter = false, Umlegen = () => Uebernimm(() => c.AirPodsEnabled = true) });
             else if (st == null) l.Zeilen.Add(new Zeile { Z = "kopf", T = "Öffne das Case neben dem PC", U = StateText(st, eng) });
             else l.Zeilen.Add(new Zeile { Z = "kopf", T = StateText(st, eng), An = true });
-            if (!live && c.AirPodsEnabled && aap != null && aap.State == AapLink.LinkState.Busy) l.Zeilen.Add(new Zeile { Z = "link", T = "Verbindung übernehmen", U = "WPods hält sie gerade", Tipp = LayoutHilfe.Und(host, () => Verbinde(aap)) });
+            if (!live && c.AirPodsEnabled && aap != null && aap.State == AapLink.LinkState.Busy) l.Zeilen.Add(new Zeile { Z = "link", T = "Verbindung übernehmen", U = "wair-pods hält sie gerade", Tipp = LayoutHilfe.Und(host, () => aap.SetTakeOver(true)) });
+            if (st != null && !host.AirPodsConnected) l.Zeilen.Add(new Zeile { Z = "link", T = "Mit diesem PC verbinden", Tipp = Connect });
             if (c.AirPodsEnabled)
             {
-                if (live) l.Zeilen.Add(new Zeile { Z = "chat", T = "Konversation", U = "leiser, wenn du sprichst", Schalter = aap.Conversation == true, Umlegen = () => Uebernimm(() => _ = aap.SetConversationAsync(aap.Conversation != true)) });
+                if (full && can.HasFlag(PodCan.Personal)) l.Zeilen.Add(new Zeile { Z = "ton", T = "Lautstärke anpassen", U = "je nach Umgebung", Schalter = aap.IsOn(AapLink.PersonalId) == true, Umlegen = () => Uebernimm(() => _ = aap.SetOnAsync(AapLink.PersonalId, aap.IsOn(AapLink.PersonalId) != true)) });
+                if (full && can.HasFlag(PodCan.OneBud)) l.Zeilen.Add(new Zeile { Z = "kopf", T = "ANC auch mit einem AirPod", Schalter = aap.IsOn(AapLink.OneBudId) == true, Umlegen = () => Uebernimm(() => _ = aap.SetOnAsync(AapLink.OneBudId, aap.IsOn(AapLink.OneBudId) != true)) });
+                if (live && aap.Shared) l.Zeilen.Add(new Zeile { Z = "link", T = "wair-pods öffnen", U = "Mikrofon, Mixer und Bedienung", Tipp = () => WairPods.Show() });
+                if (full && can.HasFlag(PodCan.Talk)) l.Zeilen.Add(new Zeile { Z = "chat", T = "Konversation", U = "leiser, wenn du sprichst", Schalter = aap.Conversation == true, Umlegen = () => Uebernimm(() => _ = aap.SetConversationAsync(aap.Conversation != true)) });
                 l.Zeilen.Add(new Zeile { Z = "ton", T = "Auto-Ton", U = "Ton folgt dem Ohr", Schalter = c.AirPodsAutoSwitch, Umlegen = () => Uebernimm(() => c.AirPodsAutoSwitch = !c.AirPodsAutoSwitch) });
                 l.Zeilen.Add(new Zeile { Z = "akku", T = "Akku-Karte", U = "beim Öffnen des Case", Schalter = c.AirPodsPopup, Umlegen = () => Uebernimm(() => c.AirPodsPopup = !c.AirPodsPopup) });
                 l.Zeilen.Add(new Zeile { Z = "glocke", T = "Warnung", U = "bei wenig Akku", Schalter = c.AirPodsLowBattery, Umlegen = () => Uebernimm(() => c.AirPodsLowBattery = !c.AirPodsLowBattery) });

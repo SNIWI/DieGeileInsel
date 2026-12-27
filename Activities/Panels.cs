@@ -463,7 +463,7 @@ namespace DynamicIsland
             new DashTile { Key = "stopwatch",  Label = "Stoppuhr",      Glyph = "", Tint = Ui.Orange, Run = h => h.ToggleStopwatch() },
             new DashTile { Key = "memo",       Label = "Memo",          Glyph = "", Tint = Ui.Red,    Run = h => h.ToggleMemo() },
             new DashTile { Key = "pomodoro",   Label = "Pomodoro",      Glyph = "\uE916", Tint = Ui.Red,    Run = h => h.StartPomodoro(true, 1) },
-            new DashTile { Key = "focus",      Label = "Fokus",         Glyph = FocusActivity.Glyph, Tint = FocusActivity.Tint, Run = h => h.ToggleFocus() },
+            new DashTile { Key = "focus",      Label = "Modi",          Glyph = FocusActivity.Glyph, Tint = FocusActivity.Tint, Run = h => h.ShowModes() },
             new DashTile { Key = "screenshot", Label = "Screenshot",    Glyph = "", Tint = Ui.Teal,   Run = h => IslandWindow.Open("ms-screenclip:") },
             new DashTile { Key = "player",     Label = "Player",        Glyph = "\uE8D6", Tint = Ui.Pink,   Run = h => h.ShowPlayer() },
             new DashTile { Key = "apps",       Label = "Apps",          Glyph = "\uE7C4", Tint = Ui.Blue,   Run = h => h.ShowApps() },

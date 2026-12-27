@@ -482,6 +482,7 @@ namespace DynamicIsland
             if (a is GenericActivity b && h.Ja == null && h.Nein == null) b.Antworten(h);   // Annehmen, Antworten, Auflegen …
             string cat = CategoryOf(a);
             if (h.Z == "glocke" || string.IsNullOrEmpty(h.Z)) h.Z = LayoutCatIcon(a, cat);
+            if (a is GenericActivity { LayoutZ: { } zeichen }) { h.Z = zeichen; h.Bild = null; }
             if (cat is "claude" or "claudewait") { h.Z = "claude"; h.Bild = null; }   // das Zeichen vom Layout statt des Logos
             if (h.Farbe is Color c) { if (c == Ui.Red) h.Fehler = true; else if (c == Ui.Green) h.Gut = true; }
             return h;
@@ -510,7 +511,7 @@ namespace DynamicIsland
         {
             "player" => "musik", "sound" => "ton", "brightness" => "sonne", "battery" => "akku", "airpods" or "bluetooth" => "kopf", "system" => "chip", "downloads" => "laden", "clipboard" => "kopieren", "shelf" => "ordner",
             "apps" => "apps", "shortcuts" => "link", "weather" => "sonne", "calendar" => "kalender", "todo" => "haken", "note" => "stift", "worldclock" => "welt", "countdown" => "sanduhr", "freedays" => "stern", "timer" or "stopwatch" or "pomodoro" => "uhr",
-            "focus" => "mond", "messages" => "chat", "call" => "anruf", "hints" => "glocke", "claude" or "claudevoice" or "claudelimits" => "claude", "office" => "buero", "ai" => "funke", "github" or "ci" => "zweig", "terminal" => "terminal", "convert" => "rechner",
+            "focus" or "modes" => "mond", "messages" => "chat", "call" => "anruf", "hints" => "glocke", "claude" or "claudevoice" or "claudelimits" => "claude", "office" => "buero", "ai" => "funke", "github" or "ci" => "zweig", "terminal" => "terminal", "convert" => "rechner",
             "mirror" => "mensch", "prompter" => "text", "memo" => "mikro", "lock" => "schloss", "screenshot" => "bild", "ocr" => "text", "logitech" => "maus", "cats" => "herz", "settings" => "zahnrad", "help" => "glocke", "quit" => "weg", "demos" => "stern", "more" => "mehr", "dashboard" => "karte", _ => "kreis"
         };
 

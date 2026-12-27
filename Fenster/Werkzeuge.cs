@@ -34,6 +34,7 @@ namespace DynamicIsland
             new ToolPageInfo { Key = "countdown", Title = "Countdown", Glyph = Countdowns.Glyph, Color = Countdowns.Tint, Is = a => a is CountdownActivity, Open = h => h.ShowCountdown() },
             new ToolPageInfo { Key = "prompter", Title = "Teleprompter", Glyph = PrompterActivity.Glyph, Color = PrompterActivity.Tint, Is = a => a is PrompterActivity, Open = h => h.ShowPrompter() },
             new ToolPageInfo { Key = "hints", Title = "Hinweise", Glyph = HintsActivity.Glyph, Color = HintsActivity.Tint, Is = a => a is HintsActivity, Open = h => h.ShowHints() },
+            new ToolPageInfo { Key = "modes", Title = "Modi", Glyph = ModesActivity.Glyph, Color = ModesActivity.Tint, Is = a => a is ModesActivity, Open = h => h.ShowModePicker() },
             new ToolPageInfo { Key = "freedays", Title = "Freie Tage", Glyph = FreeDaysActivity.Glyph, Color = FreeDaysActivity.Tint, Is = a => a is FreeDaysActivity, Open = h => h.ShowFreeDays() },
         };
 
@@ -164,18 +165,6 @@ namespace DynamicIsland
                     Prompter?.Close();
                     ShowPrompter(q["start"] != "0");
                     return true;
-                case "profile":  // Profil vortäuschen: ?name=Coding (leer = keins) – danach Island antippen wie per Maus
-                {
-                    var p = (Settings.Profiles ?? new List<AppProfile>()).FirstOrDefault(x => x.Name == q["name"]);
-                    if (p != null) { p = new AppProfile { Name = p.Name, Apps = p.Apps, FirstPage = p.FirstPage, Hold = p.Hold, On = true }; }
-                    bool keep = Settings.ProfilesOn;
-                    Settings.ProfilesOn = true;
-                    SetProfile(p);
-                    Collapse();
-                    ExpandStart();
-                    if (!keep) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) }; t.Tick += (s, e) => { t.Stop(); Settings.ProfilesOn = false; SetProfile(null); }; t.Start(); }
-                    return true;
-                }
                 case "bubbles":  // erfundene Fenster als Bubbles; &hover=1 zeigt die Vorschau der ersten, &snap=pfad speichert nur Bubbles + Vorschau
                 {
                     BubblesWindow.Demo = new List<(string, string, string, Color)>
@@ -303,22 +292,14 @@ namespace DynamicIsland
             var slow = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             slow.Tick += (s, e) =>
             {
-                try { ProfileTick(); } catch (Exception ex) { Program.Log(ex); }
+                try { ModeTick(); } catch (Exception ex) { Program.Log(ex); }
                 try { IdlePlayerTick(); } catch (Exception ex) { Program.Log(ex); }
                 try { ScrobbleTick(); } catch (Exception ex) { Program.Log(ex); }
             };
             slow.Start();
         }
 
-        // ---- App-Profile ----
-        AppProfile activeProfile, profileCandidate;
-        DateTime profileCandidateSince, profileStarted;
-
-        /// <summary>Gerade gültiges Profil (null = keins).</summary>
-        public AppProfile ActiveProfile => Settings.ProfilesOn ? activeProfile : null;
-        /// <summary>Was das Profil zurückhält (wie beim Fokus), sonst null.</summary>
-        List<string> ProfileHold => ActiveProfile?.Hold is { Count: > 0 } h ? h : null;
-
+        // ---- Welche App ist vorne? (Modi.cs) ----
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 
@@ -332,47 +313,10 @@ namespace DynamicIsland
             try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); return p.ProcessName; } catch { return null; }
         }
 
-        /// <summary>Jede Sekunde: Ist eine Profil-App 3 s lang vorne, gilt ihr Profil.</summary>
-        void ProfileTick()
-        {
-            if (!Settings.ProfilesOn || Settings.Profiles == null) { if (activeProfile != null) SetProfile(null); return; }
-            var exe = ForegroundExe();
-            if (exe == null) return;   // Island / Einstellungen vorne: nichts ändern
-            var match = Settings.Profiles.FirstOrDefault(p => p.On && p.Apps != null && p.Apps.Any(a => string.Equals(a?.Trim().Replace(".exe", ""), exe, StringComparison.OrdinalIgnoreCase)));
-            if (match != profileCandidate) { profileCandidate = match; profileCandidateSince = DateTime.Now; return; }
-            if (match != activeProfile && (DateTime.Now - profileCandidateSince).TotalSeconds >= 3) SetProfile(match);
-        }
-
-        void SetProfile(AppProfile p)
-        {
-            var old = activeProfile;
-            var dur = DateTime.Now - profileStarted;
-            activeProfile = p;
-            profileStarted = DateTime.Now;
-            // Profil mit zurückgehaltenen Hinweisen ist vorbei (und kein Fokus an): Zusammenfassung wie beim Fokus
-            if (old != null && !FocusOn && focusMissed.Count > 0 && (p == null || p.Hold == null || p.Hold.Count == 0))
-            {
-                var missed = focusMissed.ToList();
-                focusMissed.Clear();
-                var sum = new FocusSummaryActivity(this, missed, dur) { Host = this, ExpiresAt = DateTime.Now.AddMinutes(15) };
-                foreach (var o in activities.OfType<FocusSummaryActivity>().ToList()) o.Finished = true;
-                activities.Add(sum);
-                Alert("focus-done", 10, g =>
-                {
-                    g.Banner = true; g.Glyph = FocusActivity.Glyph; g.Accent = FocusActivity.Tint;
-                    g.Title = "Profil „" + old.Name + "“ vorbei";
-                    g.Subtitle = "Verpasst: " + FocusSummaryActivity.Summary(missed);
-                    g.TapAction = () => { if (activities.Contains(sum)) Expand(sum); return true; };
-                });
-            }
-        }
-
-        /// <summary>Island antippen / Notch-Hover: erste Seite des Profils, sonst die Übersicht.</summary>
+        /// <summary>Island antippen / Notch-Hover: erste Seite des Modus, sonst die Übersicht.</summary>
         void ExpandStart()
         {
-            var k = ActiveProfile?.FirstPage;
-            if (!string.IsNullOrEmpty(k) && k != "dashboard" && PageKeys().Contains(k)) { OpenPage(k); return; }
-            Expand(dashboard);
+            if (!OpenModePage()) Expand(dashboard);
         }
 
         // ---- Hilfen für Fenster neben der Island (Mauszeiger, Bubbles) ----

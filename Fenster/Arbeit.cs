@@ -50,9 +50,6 @@ namespace DynamicIsland
         void WorkTick()
         {
             SysMon.Tick(Stats, Settings.SysWarn);
-            // Pomodoro beendet (Stopp-Knopf) → Fokus endet mit
-            if (focusPomodoro != null && (focusPomodoro.Finished || !activities.Contains(focusPomodoro)) && !activities.OfType<TimerActivity>().Any(t => t.Pomodoro && t.Label.StartsWith("Fokus")))
-                StopFocus(true);
             if (++workTicks % 3600 == 0) _ = CheckUpdateAsync(TimeSpan.Zero);   // stündlich nachsehen, ob der Tag um ist
         }
 
@@ -155,118 +152,7 @@ namespace DynamicIsland
             });
         }
 
-        // =================================================================
-        //  Fokus-Modus
-        // =================================================================
-        FocusActivity focusAct;
-        TimerActivity focusPomodoro;   // Fokus läuft mit einer Pomodoro-Fokusrunde
-        DateTime focusStarted;
-        readonly List<FocusMissed> focusMissed = new List<FocusMissed>();
-        public bool FocusOn => focusAct != null || focusPomodoro != null;
-        public int FocusMissedCount => focusMissed.Count;
-
-        public void ToggleFocus()
-        {
-            if (FocusOn) StopFocus(true);
-            else { StartFocus(Settings.FocusMinutes); if (focusAct != null) Expand(focusAct); }
-        }
-
-        /// <summary>Fokus starten (minutes 0 = ohne Ende). Mit Pomodoro: keine eigene Pille.</summary>
-        public void StartFocus(int minutes, TimerActivity pomodoro = null)
-        {
-            if (!FocusOn) { focusMissed.Clear(); focusStarted = DateTime.Now; }
-            if (pomodoro != null)
-            {
-                focusPomodoro = pomodoro;
-                if (focusAct != null) { focusAct.Finished = true; focusAct = null; }
-            }
-            else if (focusAct != null) focusAct.SetMinutes(minutes);
-            else
-            {
-                focusAct = new FocusActivity(this, minutes) { Host = this };
-                Add(focusAct);
-            }
-            Alert("focus-on", 2.2, g =>
-            {
-                g.Glyph = FocusActivity.Glyph; g.Accent = FocusActivity.Tint;
-                g.LeftText = "Fokus"; g.RightText = minutes > 0 ? minutes + " min" : "An";
-                g.RightColor = Color.FromArgb(170, 255, 255, 255);
-                g.CompactW = 220;
-            });
-            Relayout();
-        }
-
-        /// <summary>Fokus beenden; mit Zusammenfassung der zurückgehaltenen Hinweise.</summary>
-        public void StopFocus(bool summary)
-        {
-            if (!FocusOn) return;
-            var dur = DateTime.Now - focusStarted;
-            if (focusAct != null) { focusAct.Finished = true; if (expandedAct == focusAct) expandedAct = null; }
-            focusAct = null;
-            focusPomodoro = null;
-            var missed = focusMissed.ToList();
-            focusMissed.Clear();
-            Relayout();
-            if (!summary) return;
-            if (missed.Count == 0)
-            {
-                Alert("focus-done", 4, g =>
-                {
-                    g.Banner = true; g.Glyph = FocusActivity.Glyph; g.Accent = FocusActivity.Tint;
-                    g.Title = $"Fokus vorbei · {(int)Math.Max(1, dur.TotalMinutes)} min";
-                    g.Subtitle = "Nichts verpasst";
-                });
-                return;
-            }
-            var sum = new FocusSummaryActivity(this, missed, dur) { Host = this, ExpiresAt = DateTime.Now.AddMinutes(15) };
-            foreach (var old in activities.OfType<FocusSummaryActivity>().ToList()) old.Finished = true;
-            activities.Add(sum);
-            Alert("focus-done", 10, g =>
-            {
-                g.Banner = true; g.Glyph = FocusActivity.Glyph; g.Accent = FocusActivity.Tint;
-                g.Title = $"Fokus vorbei · {(int)Math.Max(1, dur.TotalMinutes)} min";
-                g.Subtitle = "Verpasst: " + FocusSummaryActivity.Summary(missed);
-                g.TapAction = () => { if (activities.Contains(sum)) Expand(sum); return true; };
-            });
-        }
-
-        /// <summary>Wird dieser Hinweis gerade zurückgehalten?</summary>
-        bool FocusHolds(Activity a)
-        {
-            if ((!FocusOn && ProfileHold == null) || a == null || !a.IsAlert || Transient(a)) return false;   // Fokus oder App-Profil (Werkzeuge.cs)
-            var id = a.Id ?? "";
-            if (id.StartsWith("focus") || a is HintAgainActivity { Asked: true }) return false;
-            string cat = CategoryOf(a);
-            // kommt immer durch: Anrufe, Timer-Ende, Claude-Erlaubnisanfragen, Akku fast leer, CI-Ergebnisse
-            if (cat == "call" || cat == "timer") return false;
-            if (a.Category == "claudewait" || id == "claude-wait") return false;
-            if (id == "nye") return false;   // Silvester-Countdown
-            if (id == "lowbat" || id == "batcrit") return false;
-            if (id.StartsWith("gh-ci-")) return false;
-            return (FocusOn && Settings.FocusHold != null && Settings.FocusHold.Contains(cat)) || (ProfileHold?.Contains(cat) ?? false);
-        }
-
-        void RememberMissed(Activity a)
-        {
-            string title = null, sub = null;
-            if (a is GenericActivity g) { title = g.Title ?? g.LeftText; sub = g.Subtitle ?? g.RightText; }
-            title ??= a.GetType().Name.Replace("Activity", "");
-            // gleicher Hinweis (gleiche Id) ersetzt den alten Eintrag
-            focusMissed.RemoveAll(m => m.Source != null && m.Source.Id == a.Id && !(a is GenericActivity ga && ga.Category == "message"));
-            focusMissed.Add(new FocusMissed { At = DateTime.Now, Category = CategoryOf(a), Title = Ui.OneLine(title), Subtitle = Ui.OneLine(sub), Source = a });
-            if (focusAct != null && currentAct == focusAct) focusAct.Update();
-        }
-
-        /// <summary>Eintrag der Zusammenfassung nochmal als Hinweis zeigen.</summary>
-        public void ReplayMissed(FocusMissed m)
-        {
-            if (m.Source == null) return;
-            m.Source.Finished = false;
-            m.Source.ExpiresAt = DateTime.Now.AddSeconds(6);
-            m.Source.CreatedAt = DateTime.Now;
-            Collapse();
-            Add(m.Source);
-        }
+        // Fokus und App-Profile sind jetzt Modi: Fenster/Modi.cs
 
         // =================================================================
         //  Update-Hinweis (Windows-EXE)

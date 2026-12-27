@@ -21,7 +21,8 @@ namespace DynamicIsland
             if (path.StartsWith("/test")) { TestRoute(path, q); return; }
             if (path.StartsWith("/claude-limits")) { Claude.HandleLimits(body); return; }   // Statuszeile: Nutzungs-Limits
             if (path.StartsWith("/logitech")) { ShowLogitech(); return; }                       // Akku von Maus & Tastatur zeigen
-            if (path.StartsWith("/focus")) { if (q["on"] == "0" || (q["on"] == null && FocusOn)) StopFocus(true); else StartFocus(int.TryParse(q["min"], out var am) ? am : Settings.FocusMinutes); return; }   // Fokus an/aus: ?on=1&min=50
+            if (path.StartsWith("/focus")) { if (q["on"] == "0" || (q["on"] == null && FocusOn)) StopFocus(true); else StartFocus(int.TryParse(q["min"], out var am) ? am : -1); return; }   // Fokus an/aus: ?on=1&min=50
+            if (path.StartsWith("/mode")) { if (q["on"] == "0") StopFocus(true); else if (q["name"] is string mn && ModeRules.Find(Settings, mn) is { } mo) StartMode(mo.Key, int.TryParse(q["min"], out var mm) ? mm : -1); else ToggleFocus(); return; }   // Modus: ?name=Lernen&min=50, ?on=0 beendet, ohne Namen der letzte
             if (path.StartsWith("/shelf"))   // Ablage: ?add=Pfad (mehrfach), ?text=…, ?clear=1, sonst Seite öffnen
             {
                 if (q["clear"] == "1") Shelf.Clear();
@@ -117,7 +118,7 @@ namespace DynamicIsland
                     Alert("dl-done", 5, g => { g.Banner = true; g.Glyph = ""; g.Accent = Ui.Green; g.Title = "Download fertig"; g.Subtitle = "bericht.pdf"; });
                     return;
                 }
-                StartFocus(int.TryParse(q["min"], out var fm) ? fm : Settings.FocusMinutes);
+                StartFocus(int.TryParse(q["min"], out var fm) ? fm : -1);
                 if (focusAct != null && q["open"] == "1") Expand(focusAct);
                 return;
             }

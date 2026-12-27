@@ -70,7 +70,7 @@ namespace DynamicIsland
             Add(GamePreviews());
             root.Children.Add(Card(look));
             root.Children.Add(Footer($"Bei „Selten“ bewegt sich alle {GameStyles.RestMinutes("dezent")} Minuten etwas, bei „Normal“ alle {GameStyles.RestMinutes("normal")}, bei „Oft“ alle {GameStyles.RestMinutes("viel")}, " +
-                                     "dazu bei Hinweisen und mit der Maus auf der Island. Pause ist bei Vollbild, im Fokus und im Akkubetrieb. " +
+                                     "dazu bei Hinweisen und mit der Maus auf der Island. Pause ist bei Vollbild, in ruhigen Modi und im Akkubetrieb. " +
                                      "An Feiertagen kommt deren Deko dazu. Das Layout hat seine eigene Form, die Notch gilt nur ohne Layout."));
 
             // ---- Animationen ----

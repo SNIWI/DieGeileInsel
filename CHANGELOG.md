@@ -2,6 +2,32 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+Bisher nur für Windows.
+
+### Neu
+- **Modi wie am iPhone** (Kachel „Modi“, Einstellungen › Modi): Nicht stören, Arbeiten, Lernen, Spielen, Schlafen, Lesen, Film und Freizeit, dazu eigene mit Name, Symbol und Farbe.
+  - **Was durchkommt:** je Modus einzelne Personen, Apps und Arten von Hinweisen, Anrufe von allen, nur von deinen Personen oder gar nicht. Am Ende zeigt die Island, was du verpasst hast, jede Nachricht einzeln.
+  - **AirPods:** Ein Modus schaltet auf Wunsch auf ANC, Adaptiv oder Transparenz und am Ende wieder zurück.
+  - **Aussehen:** eigene Seite beim Antippen, kein Licht, keine Kreise, schlafende Katzen, gedimmt oder ganz versteckt.
+  - **Von selbst:** nach Uhrzeit und Wochentag, bei einer App, während eines Termins oder im Vollbild (Spiel oder Video). Am Anfang ist das überall aus, und was du von Hand einschaltest, geht vor.
+- **AirPods zusammen mit wair-pods:** Die Island zeigt Akku, Ohr-Status und Geräuschkontrolle aus der freien App wair-pods und schaltet darüber zwischen Transparenz, Adaptiv und ANC um. wair-pods läuft dabei weiter.
+  - **Karte beim Öffnen des Case** mit Akku für links, rechts und Case, sowie „Verbinden“, wenn die AirPods noch am Handy sind.
+  - **Bedienung** (Schalter „Insel übernimmt“): Konversation, Lautstärke anpassen, Drücken und Halten am Stiel, ANC mit nur einem AirPod. Solange er an ist, ist wair-pods beendet.
+  - **Kurzer Hinweis**, wenn die Geräuschkontrolle wechselt, und ein freies Tastenkürzel zum Weiterschalten (Vorschlag: Win+Alt+N).
+  - Jedes Modell zeigt nur, was es wirklich kann.
+
+### Geändert
+- **Fokus und App-Profile sind jetzt Modi.** Deine Fokus-Einstellungen stehen in „Arbeiten“. Eingeschaltete und eigene App-Profile sind Modi, die mit ihrer App starten.
+- Die Deko der Jahreszeiten pausiert nur noch in Modi, die Nachrichten zurückhalten.
+
+### Behoben
+- Die Zusammenfassung nach dem Fokus zeigte von mehreren Nachrichten nur die letzte.
+- Eine zurückgehaltene Nachricht konnte eine sichtbare überschreiben, und Licht und Hüpfen kamen trotzdem.
+- Brach man eine Pomodoro-Runde ab, lief der Fokus manchmal weiter.
+- Die Einstellungen rieten bei den AirPods, Secure Boot auszuschalten. Das ist nicht nötig, der Hinweis ist weg.
+
 ## [2.8.0] – 27.12.2026
 
 Diese Version gibt es für Windows (Tag `v2.8.0`) und als Vorabversion für Linux (Tag `linux-v2.8.0`). macOS und Android bleiben vorerst bei 2.5.0.

@@ -64,6 +64,9 @@ namespace DynamicIsland.Pruefung
                 Run("Freie Tage", FreeDaysTest);
                 Run("Hinweise im Kreis", RingHintTest);
                 Run("Schlummern", SnoozeTest);
+                Run("Modi", ModesTest);
+                Run("Modi: Übernahme", ModesMoveTest);
+                Run("AirPods", PodsTest);
                 Run("Sicherung", BackupTest);
                 Run("Büro: Ablauf", OfficeFlow);
                 Run("Büro: Hooks überholen sich", OfficeRaces);
@@ -93,6 +96,9 @@ namespace DynamicIsland.Pruefung
         static void Run(string name, Action test)
         {
             if (Environment.GetEnvironmentVariable("INSEL_NUR") is { Length: > 0 } only && !name.Contains(only)) return;   // nur diesen Teil prüfen
+            // INSEL_TEIL=1, 2 oder 3: drei Läufe gleichzeitig statt eines langen; die langsamen Bilder-Prüfungen sind auf 1 und 2 verteilt
+            string share = name == "Spiel-Stile" ? "1" : name is "Büro: Figuren" or "Zelda-Layouts: Größe" or "Büro: Karte beim Präsentieren" ? "2" : "3";
+            if (Environment.GetEnvironmentVariable("INSEL_TEIL") is { Length: > 0 } part && part != share) return;
             var w = Stopwatch.StartNew(); int g = good, b = bad;
             try { test(); } catch (Exception ex) { bad++; Console.WriteLine("  ABSTURZ: " + ex); }
             Console.WriteLine($"{(bad == b ? "ok    " : "FEHLER")} {name}: {good - g} Prüfungen, {w.ElapsedMilliseconds} ms");

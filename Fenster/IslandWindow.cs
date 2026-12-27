@@ -1005,6 +1005,7 @@ namespace DynamicIsland
                               .ToList();
             Activity primary = alert ?? live.FirstOrDefault(a => !ringHints.ContainsKey(a) && !ringLinger.ContainsKey(a) && (a.Id == pinnedId || LivePlaceOf(a) != "ring"));
             var rings = live.Where(a => a != primary && !IsPanel(a)).ToList();
+            ModeRings(rings);   // „Keine Kreise“ (Modi.cs)
             ringPillW = LayoutOn ? LayoutPillW(primary ?? (hovering || Settings.IdlePill ? clock : null)) : primary != null ? primary.CompactWidth : hovering || Settings.IdlePill ? clock.CompactWidth : 124;
             ringPillW = Math.Max(ringPillW, PeekReserve(primary));   // Platz fürs Ausfalten, damit sich beim Drüberfahren kein Kreis umsortiert
             SplitRings(rings);
@@ -2259,6 +2260,7 @@ namespace DynamicIsland
                         || catsHover || (setupWin != null && setupWin.IsActive)   // nur solange du in den Einstellungen bist
                         || ringHints.Count > 0 || RingHovered || activities.Any(a => !hidden.Contains(a.Id) && KeepsVisible(a))
                         || CursorInZone();
+            if (ModeHides) busy = ModeHideBusy();   // Modus „versteckt sich“ (Modi.cs)
             if (busy) lastActive = DateTime.Now;
             SetTucked(!busy && (DateTime.Now - lastActive).TotalSeconds >= (idleNotch ? 0.6 : HideAfterSeconds));
         }
@@ -2968,12 +2970,12 @@ namespace DynamicIsland
                     int m = Math.Max(1, (int)Math.Round(mins));
                     CalendarAlert(e, $"in {m} Min · {e.Start:HH:mm}");
                     ShowCalendarCountdown(e);
-                    if (Settings.CalendarSpeak) _ = Speaker.SpeakAsync($"Erinnerung: In {m} {(m == 1 ? "Minute" : "Minuten")} beginnt {e.Title}.");
+                    if (Settings.CalendarSpeak && !ModeHoldsEvent("reminder", false)) _ = Speaker.SpeakAsync($"Erinnerung: In {m} {(m == 1 ? "Minute" : "Minuten")} beginnt {e.Title}.");
                 }
                 if (Settings.CalendarAtStart && mins <= 0.5 && mins > -2 && calDone.Add("s|" + e.Key))
                 {
                     CalendarAlert(e, "beginnt jetzt" + (e.End > e.Start ? " · bis " + e.End.ToString("HH:mm") : ""));
-                    if (Settings.CalendarSpeak) _ = Speaker.SpeakAsync($"Jetzt beginnt {e.Title}.");
+                    if (Settings.CalendarSpeak && !ModeHoldsEvent("reminder", false)) _ = Speaker.SpeakAsync($"Jetzt beginnt {e.Title}.");
                 }
             }
         }
@@ -3150,7 +3152,7 @@ namespace DynamicIsland
                     g.CompactW = 380;
                     g.TapAction = () => { ShowTodo(); return true; };
                 });
-                if (Settings.TodoSpeak) _ = Speaker.SpeakAsync("Erinnerung: " + task.Title + ".");
+                if (Settings.TodoSpeak && !ModeHoldsEvent("reminder", false)) _ = Speaker.SpeakAsync("Erinnerung: " + task.Title + ".");
             }
         }
 
@@ -3652,7 +3654,7 @@ namespace DynamicIsland
                 else if (liveAct is DiscordVoiceActivity) icon = Logos.Discord(pro ? 15 : 16, op, mono);
                 else if (liveAct is TeamsActivity) icon = Logos.Teams(pro ? 15 : 16, op, mono);
                 else if (liveAct is CiActivity || key == "github") icon = Logos.GitHub(pro ? 13 : 14, op, mono);
-                else if (liveAct is FocusActivity || liveAct is FocusSummaryActivity) icon = Ui.Glyph(FocusActivity.Glyph, gs, brush);
+                else if (liveAct is FocusActivity || liveAct is FocusSummaryActivity) icon = ModeArt.Icon((liveAct as FocusActivity)?.Mode.Icon ?? "mond", gs + 5, brush);
                 else if (g != null) icon = Ui.Glyph(g, gs, brush);
                 else icon = new System.Windows.Shapes.Ellipse { Width = 6.5, Height = 6.5, Fill = brush };
                 if (pro)
@@ -3749,7 +3751,7 @@ namespace DynamicIsland
             if (live is TeamsActivity) return Logos.TeamsPurple;
             if (live is GenericActivity ga) return ga.Accent;
             if (live is TimerActivity) return Ui.Orange;
-            if (live is FocusActivity) return FocusActivity.Tint;
+            if (live is FocusActivity fa) return ModeArt.Tone(fa.Mode);
             if (live is CiActivity) return Color.FromRgb(0xD2, 0x99, 0x22);
             return Ui.WhiteC;
         }
@@ -4115,11 +4117,12 @@ namespace DynamicIsland
         /// evt = Ereignis (nur wenn eingeschaltet); test = Vorschau aus den Einstellungen (läuft immer).</summary>
         public void Celebrate(Color c, string evt = null, bool test = false, string forceMode = null, Color? exact = null)
         {
+            if (!test && ModeHoldsEvent(evt, evt == "claude" && c == Ui.Yellow)) return;   // der Hinweis dazu wartet (Modi.cs)
             var parts = forceMode != null ? ParseAnim(forceMode) : evt == null ? ParseAnim("glow,bounce") : AnimParts(evt);
             c = exact ?? EventColor(evt, c);   // Farbe pro App/Gerät, sonst eigene Farbe des Ereignisses
             // „App“ ohne eigene Großansicht (z. B. Nachricht-Banner): allein gewählt = kleiner Hüpfer
             if (parts.Remove("app") && parts.Count == 0) parts.Add("bounce");
-            bool glow = parts.Contains("glow"), hop = parts.Contains("bounce");
+            bool glow = parts.Contains("glow") && (test || mode?.LightOff != true), hop = parts.Contains("bounce");
             if ((!glow && !hop) || (Ui.ReduceMotion && !test) || pill == null) return;
             lastActive = DateTime.Now;
             Relayout();
@@ -4131,7 +4134,7 @@ namespace DynamicIsland
                 if (!test && evt != null && ringHints.Values.Any(h => h.Kind == evt && (DateTime.Now - h.Start).TotalSeconds < 1.5)) return;   // der Hinweis dazu läuft im Kreis
                 if (glow) Glow(c, GlowStyleFor(evt), exact.HasValue ? null : SchemeFor(evt), Lights.WhyOf(evt, c == Ui.Red, evt == "claude" && c == Ui.Yellow));   // App-/Gerätefarbe gewinnt vor dem Farbschema
                 if (hop) Bounce();
-                if (!Ui.Clean) foreach (var cat in catViews.Concat(stripCats)) cat.Hop();   // Clean: Katzen bleiben ruhig
+                if (!Ui.Clean && !ModeCats) foreach (var cat in catViews.Concat(stripCats)) cat.Hop();   // Clean: Katzen bleiben ruhig
             };
             t.Start();
         }
@@ -4587,8 +4590,8 @@ namespace DynamicIsland
             if (live is ClaudeActivity) return "Claude";
             if (live is DiscordVoiceActivity) return "Discord";
             if (live is CiActivity) return "GitHub-Lauf";
-            if (live is FocusActivity) return "Fokus";
-            if (live is FocusSummaryActivity) return "Während Fokus";
+            if (live is FocusActivity fo) return fo.Mode.Name;
+            if (live is FocusSummaryActivity) return "Verpasst";
             if (live is TeamsActivity) return "Teams";
             return "Aktivität";
         }
@@ -4799,7 +4802,10 @@ namespace DynamicIsland
             RememberName(Settings.SeenApps, app);
             var appColor = NamedColor(Settings.AppColors, app);
             if (appColor.HasValue) accent = appColor.Value;
-            Celebrate(call ? Ui.Green : accent, "message", exact: call ? null : appColor);
+            // Modus an und diese Nachricht wartet: kein Licht, kein Hüpfen – und nicht über eine legen, die gerade durchgekommen ist
+            string who = WhoWrote(title, body);
+            bool held = ModeRules.Holds(ActiveMode, new ModeHint { Category = "message", Call = call, App = app, Sender = who });
+            if (!held) Celebrate(call ? Ui.Green : accent, "message", exact: call ? null : appColor);
             if (Settings.MessageHistory)
             {
                 MsgHistory.Insert(0, new MsgItem { App = app, Aumid = aumid, Title = title, Body = body, IconUrl = iconUrl, Call = call, IsDiscord = isDiscord, IsWhatsApp = isWhatsApp, Accent = call ? Ui.Green : accent });
@@ -4808,8 +4814,10 @@ namespace DynamicIsland
                 if (panel != null) Rebuild(panel);
             }
 
-            var a = Alert(call ? "call-in" : "msg", call ? 25 : 7, g =>
+            var a = Alert((call ? "call-in" : "msg") + (held ? "-wait-" + Guid.NewGuid().ToString("N") : ""), call ? 25 : 7, g =>
             {
+                g.FromApp = app; g.FromWho = who;
+                if (held) g.Category = call ? "call" : "message";
                 g.Banner = true;
                 g.Glyph = call ? "\uE717" : "\uE8BD";
                 g.GlyphFont = Ui.IconFont;
@@ -5384,18 +5392,15 @@ namespace DynamicIsland
                 // Aber nur, wenn eigene AirPods mit diesem PC gekoppelt sind – sonst klappte die Island
                 // bei jedem fremden AirPods-Case in der Nähe auf („Bluetooth geht ohne Grund auf“).
                 // „Gekoppelt“ reichte nicht: dann klappte jedes fremde Case in der Nähe (oder ein flackerndes eigenes) die
-                // Island auf. Jetzt nur, wenn deine AirPods wirklich mit dem PC verbunden sind – nach dem Öffnen
-                // verbinden sie sich meist innerhalb weniger Sekunden, darum kurz darauf warten.
-                AirPods.CaseOpened += async st =>
-                {
-                    for (int i = 0; i < 5 && !AirPodsConnected; i++) await Task.Delay(1500);
-                    if (AirPodsConnected && expandedAct == null) ShowAirPods(true);
-                };
+                // Island auf. Jetzt nur, wenn es deine sind: verbunden oder an Modell und Akku wiedererkannt (AirPods.cs).
+                AirPods.CaseOpened += OnAirPodsCase;
+                AirPods.Aap.ModeSwitched += OnAirPodsMode;
                 AirPods.StatusChanged += st =>
                 {
                     var a = activities.OfType<AirPodsActivity>().FirstOrDefault();
                     if (a != null && a.Changed()) Rebuild(a);
                     RefreshAirPodsTile();
+                    AirPodsSeen(st);
                 };
                 AirPods.EndpointChanged += name =>
                 {
@@ -5438,6 +5443,7 @@ namespace DynamicIsland
                     if (!string.IsNullOrEmpty(retired)) Program.Log(new Exception("AirPods: " + retired));
                     AirPods.Start();
                 }
+                else OfferAirPods();
             }
             catch (Exception ex) { Program.Log(ex); }
         }
@@ -5613,7 +5619,8 @@ namespace DynamicIsland
         public void ShowAirPods(bool auto = false)
         {
             var a = activities.OfType<AirPodsActivity>().FirstOrDefault() ?? new AirPodsActivity(this);
-            a.ExpiresAt = DateTime.Now.AddSeconds(auto ? 8 : 30);
+            a.Card = auto;
+            a.ExpiresAt = DateTime.Now.AddSeconds(auto ? AirPodsConnected ? 8 : 15 : 30);
             if (activities.Contains(a)) Rebuild(a);
             else Add(a);
             if (auto && (setupWin != null || menuOpen)) return;
@@ -5728,9 +5735,10 @@ namespace DynamicIsland
             (11, "settings",  "Einstellungen öffnen",                 ""),
             (12, "notch",     "Notch-Modus an / aus",                 ""),
             (13, "battery",   "Akkustand zeigen",                     ""),
-            (14, "focus",     "Fokus an / aus",                       ""),
+            (14, "focus",     "Letzten Modus an / aus",               ""),
             (15, "terminal",  "Terminal öffnen",                      ""),
             (16, "prompter",  "Teleprompter starten / anhalten",      ""),
+            (17, "airpods",   "AirPods: Geräuschkontrolle wechseln",  "Win+Alt+N"),
         };
 
         /// <summary>Kürzel einer Funktion: eigenes aus den Einstellungen, sonst der Standard.</summary>
@@ -5754,6 +5762,7 @@ namespace DynamicIsland
             {
                 foreach (var a in HotkeyActions)
                 {
+                    if (a.Key == "airpods" && !AirPodsHotkeyWanted) continue;   // sonst schaltet wair-pods selbst um
                     if (!HotkeyText.TryParse(HotkeyFor(a.Key), out uint mods, out uint vk)) continue;
                     if (!Native.RegisterHotKey(hwnd, a.Id, mods | NoRepeat, vk)) failed.Add(a.Name);
                 }
@@ -5806,6 +5815,7 @@ namespace DynamicIsland
                 case 14: ToggleFocus(); break;
                 case 15: ShowTerminal(true); break;
                 case 16: TogglePrompter(); break;
+                case 17: NextAirPodsMode(); break;
                 case 13:
                     if (HasBattery) ShowChargingAlert(OnAc, BatteryPct);
                     else Alert("nobat", 2, g => { g.Glyph = ""; g.Accent = Ui.Gray; g.LeftText = "Kein Akku"; g.RightText = "Netzbetrieb"; g.RightColor = Ui.Gray; g.CompactW = 230; });
@@ -5888,7 +5898,7 @@ namespace DynamicIsland
             SeasonTick();   // Jahreszeiten, Feiertage, eigene Tage (Jahreszeiten.cs)
             if (tickCount % 4 == 0) UpdateAlertStack();   // Hinweise unter der Island (mehrere gleichzeitig)
             // Musik für die Katzen: läuft etwas (Windows-Player oder Spotify), wie laut gerade
-            bool music = !Demo && (Media.Playing || (Spotify.Connected && Spotify.Playing));
+            bool music = !Demo && !ModeCats && (Media.Playing || (Spotify.Connected && Spotify.Playing));
             if (music && Settings.CatsVibe && tickCount % 10 == 0)
             {
                 // Musik läuft: Katzen wachen auf und machen mit (auch die auf dem Kratzbaum, die erst später erscheinen)
@@ -5908,7 +5918,7 @@ namespace DynamicIsland
                     // (verschlafene Katzen früher, verspielte später – je nach Charakter)
                     double quietFor = (now - lastInteraction).TotalSeconds;
                     bool calm = !hovering && !catsHover && expandedAct == null && !activities.Any(x => x.IsAlert) && !(catsMusic && Settings.CatsVibe);   // bei Musik bleiben sie wach
-                    if (calm) foreach (var c in catViews) if (quietFor > c.SleepAfterSeconds) c.Sleeping = true;
+                    if (calm) foreach (var c in catViews) if (quietFor > (ModeCats ? 4 : c.SleepAfterSeconds)) c.Sleeping = true;
                 }
             }
             if (stripCats.Count > 0)

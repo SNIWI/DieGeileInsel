@@ -91,9 +91,9 @@ namespace DynamicIsland
             new Page { Group = "Planen",            Key = "weather",   Title = "Wetter",       Glyph = WeatherActivity.Glyph, Tint = Ui.Teal, Subtitle = "Wetter jetzt, die nächsten Stunden und Tage" },
             new Page { Group = "Planen",            Key = "worldclock", Title = "Weltuhr",     Glyph = WorldClockActivity.Glyph, Tint = Ui.Orange, Subtitle = "Uhrzeiten in anderen Städten – Uhr in der Übersicht antippen" },
             new Page { Group = "Arbeiten",          Key = "github",    Title = "GitHub",       Glyph = GitHubActivity.Glyph, Logo = s => Logos.GitHub(s), Tint = Color.FromRgb(0x24, 0x29, 0x2F), Subtitle = "CI-Läufe, Pull Requests, Reviews und Benachrichtigungen" },
-            new Page { Group = "Arbeiten",          Key = "focus",     Title = "Fokus",        Glyph = FocusActivity.Glyph, Tint = FocusActivity.Tint, Subtitle = "Hinweise zurückhalten, solange du dich konzentrierst" },
+            new Page { Group = "Arbeiten",          Key = "focus",     Title = "Modi",        Glyph = FocusActivity.Glyph, Tint = FocusActivity.Tint, Subtitle = "Was durchkommt, wie die Insel aussieht und wann es losgeht" },
             new Page { Group = "Arbeiten",          Key = "system",    Title = "Systemmonitor", Glyph = SystemActivity.Glyph, Tint = SystemActivity.Tint, Subtitle = "CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk" },
-            new Page { Group = "Arbeiten",          Key = "tools",     Title = "Werkzeuge",     Glyph = "\uE90F", Tint = Ui.Orange, Subtitle = "Terminal, Umwandeln, Aufs Handy, Countdown, Spiegel, Teleprompter, Profile, Last.fm" },
+            new Page { Group = "Arbeiten",          Key = "tools",     Title = "Werkzeuge",     Glyph = "\uE90F", Tint = Ui.Orange, Subtitle = "Terminal, Umwandeln, Aufs Handy, Countdown, Spiegel, Teleprompter, Last.fm" },
             new Page { Group = "KI",                Key = "ai",       Title = "KI",           Glyph = "\uE8BD", Tint = Ui.Purple, Subtitle = "Gemini-Chat, Text-Drop-Zone und Texterkennung" },
             new Page { Group = "KI",                Key = "claude",    Title = "Claude",       Glyph = "\uE945", Logo = s => Logos.Claude(s, 1, Colors.White), Tint = ClaudeTracker.Orange, Subtitle = "Sehen, was Claude Code gerade macht – und wie lange schon" },
             new Page { Group = "Erweitern",         Key = "extensions", Title = "Erweiterungen", Glyph = "", Tint = Ui.Blue, Subtitle = "Eigene Skripte, die Pillen und Hinweise zeigen und auf die Island reagieren" },
@@ -425,7 +425,7 @@ namespace DynamicIsland
                 case "obsidian": BuildObsidian(root); break;
                 case "extensions": BuildExtensions(root); break;
                 case "github": BuildGitHub(root); break;
-                case "focus": BuildFocus(root); break;
+                case "focus": BuildModes(root); break;   // SetupModi.cs
                 case "system": BuildSystem(root); break;
                 case "tools": BuildTools(root); break;
             }
@@ -2709,12 +2709,12 @@ namespace DynamicIsland
 
             root.Children.Add(Header("AirPods"));
             var c = new StackPanel();
-            c.Children.Add(ToggleRow("AirPods-Funktionen (mit WPods)", s.AirPodsEnabled, v => { s.AirPodsEnabled = v; Apply(); Later(() => ShowPage("airpods")); }, out _));
+            c.Children.Add(ToggleRow("AirPods-Funktionen", s.AirPodsEnabled, v => { s.AirPodsEnabled = v; Apply(); Later(() => ShowPage("airpods")); }, out _));
             if (!s.AirPodsEnabled)
             {
                 root.Children.Add(Card(c));
                 root.Children.Add(Footer("Aus: AirPods zählen als normale Kopfhörer. An: eigene AirPods-Karte mit Akku von links, rechts und Case, " +
-                                         "Ohrerkennung, automatisches Umschalten und – mit WPods – Geräuschkontrolle und Konversationserkennung."));
+                                         "Ohrerkennung, automatisches Umschalten und – zusammen mit der freien App wair-pods – Geräuschkontrolle und Bedienung am Stiel."));
                 return;
             }
             c.Children.Add(Divider());
@@ -2726,34 +2726,10 @@ namespace DynamicIsland
                 SmallButton("Debug-Log", () => new AirPodsDebugWindow(eng) { Owner = this }.Show())));
             root.Children.Add(Card(c));
             root.Children.Add(Footer("Startet automatisch mit der Island – ein eigenes Programm ist nicht mehr nötig. " +
-                                     "Öffnest du das Case neben dem PC und verbinden sich die AirPods, zeigt die Island den Akku von links, rechts und Case. " +
+                                     "Öffnest du das Case neben dem PC, zeigt die Island eine Karte mit dem Akku. Hängen die AirPods gerade am iPhone, holst du sie dort mit „Verbinden“ her. " +
                                      "Die AirPods müssen wie gewohnt in den Windows-Bluetooth-Einstellungen gekoppelt sein."));
 
-            // Direkte Steuerung über den WPods-Dienst
-            root.Children.Add(Header("Geräuschkontrolle & Konversation (über WPods)"));
-            var w = new StackPanel();
-            w.Children.Add(ToggleRow("Direkt mit den AirPods sprechen", s.AirPodsAap, v => { s.AirPodsAap = v; Apply(); Later(() => ShowPage("airpods")); }, out _));
-            w.Children.Add(Divider());
-            w.Children.Add(StatusText("Status: " + (eng?.Aap.StateText ?? "aus")));
-            w.Children.Add(Divider());
-            w.Children.Add(ButtonRow(
-                FilledSmall("WPods herunterladen", () => IslandWindow.Open("https://github.com/FPNDev/wpods/releases/latest")),
-                SmallButton("WPods-App schließen & übernehmen", () =>
-                {
-                    AapLink.CloseWPodsApp();
-                    if (eng != null) { eng.Aap.Stop(); if (s.AirPodsEnabled && s.AirPodsAap) eng.Aap.Start(); }
-                    Later(() => ShowPage("airpods"));
-                }),
-                SmallButton("Neu prüfen", () => Later(() => ShowPage("airpods")))));
-            root.Children.Add(Card(w));
-            root.Children.Add(Footer(
-                "Damit schaltet die Island ANC, Transparenz, Adaptiv und Aus um, steuert die Konversationserkennung und zeigt den Akku auf 1 % genau. " +
-                "Windows lässt normale Apps nicht an diesen AirPods-Kanal – das übernimmt der Dienst der freien App WPods (Open Source, GPL-3.0).\n\n" +
-                "Einrichten: 1. Secure Boot im BIOS ausschalten (BitLocker-Schlüssel bereithalten). 2. WPods-Setup ausführen – es schaltet den Windows-Testmodus ein " +
-                "und installiert Dienst und Treiber. 3. Neu starten. 4. In WPods einmal verbinden, danach im Tray-Menü von WPods „Start with Windows“ ausschalten: " +
-                "Nur ein Programm kann den Kanal gleichzeitig nutzen, und das soll die Island sein (der WPods-Dienst läuft trotzdem).\n\n" +
-                "Hinweis: Im Testmodus lädt Windows auch andere test-signierte Treiber, unten rechts steht „Testmodus“, und manche Spiele mit Anti-Cheat starten nicht. " +
-                "Rückgängig: WPods deinstallieren und den Testmodus ausschalten lassen."));
+            BuildWair(root, eng);   // SetupAirPods.cs
 
             root.Children.Add(Header("Automatik"));
             var a = new StackPanel();
@@ -2780,7 +2756,7 @@ namespace DynamicIsland
                 s.AirPodsNameFilter = t.Length == 0 ? "AirPods" : t;
                 Apply();
             };
-            a.Children.Add(PlainField("Name in Windows", nameBox));
+            a.Children.Add(PlainField("Gerätename", nameBox));
             root.Children.Add(Card(a));
             root.Children.Add(Footer(
                 "„Reichweite“: „Nah“ nimmt nur AirPods direkt am PC – wichtig, wenn andere AirPods in der Nähe sind. " +
@@ -2788,7 +2764,7 @@ namespace DynamicIsland
                 "Pausieren passiert erst, wenn ein AirPod 1,5 Sekunden lang sicher draußen ist, und nur, wenn der Ton gerade über die AirPods läuft. " +
                 "Pakete von fremden AirPods (anderer Akkustand) werden ignoriert." +
                 (eng != null && eng.Aap.Connected ? "" :
-                "\n\nOhne WPods-Verbindung (siehe oben) gehen Geräuschkontrolle, Konversationserkennung und genaue Prozente nicht – dann nur 10er-Schritte.")));
+                "\n\nOhne wair-pods (siehe oben) gehen Geräuschkontrolle, Konversationserkennung und genaue Prozente nicht – dann nur 10er-Schritte.")));
         }
 
         string AirPodsText()

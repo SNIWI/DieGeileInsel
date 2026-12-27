@@ -89,7 +89,7 @@ namespace DynamicIsland
     {
         public static readonly (string Key, string Name)[] Kinds =
         {
-            ("termin", "Termine"), ("regen", "Regen und Schnee"), ("sonne", "Sonnenaufgang und Sonnenuntergang"), ("akku", "Akku leer oder voll"), ("timer", "Timer"), ("fokus", "Ende vom Fokus"), ("eigen", "Eigene Merker")
+            ("termin", "Termine"), ("regen", "Regen und Schnee"), ("sonne", "Sonnenaufgang und Sonnenuntergang"), ("akku", "Akku leer oder voll"), ("timer", "Timer"), ("fokus", "Ende eines Modus"), ("eigen", "Eigene Merker")
         };
         public static readonly int[] Spans = { 6, 12, 24 }, Froms = { 10, 30, 60 }, Earlies = { 0, 5, 10 };
         public static readonly string[] TickKinds = { "off", "dots", "lines", "numbers" }, Notes = { "off", "in", "time", "name" }, Sizes = { "small", "normal", "big" }, Pulses = { "off", "soft", "strong" };

@@ -24,7 +24,7 @@ namespace DynamicIsland
         {
             ("call", "Anrufe & Besprechungen", "\uE717"), ("claude", "Claude", "\uE945"), ("music", "Musik", "\uE8D6"),
             ("memo", "Sprachmemo", "\uE720"), ("timer", "Timer", "\uE916"), ("stopwatch", "Stoppuhr", "\uE916"),
-            ("focus", "Fokus", FocusActivity.Glyph), ("github", "GitHub", GitHubActivity.Glyph),
+            ("focus", "Modus", FocusActivity.Glyph), ("github", "GitHub", GitHubActivity.Glyph),
             ("other", "Termine, Downloads & Erweiterungen", "\uE896"), ("countdown", "Countdown", Countdowns.Glyph),
         };
 
@@ -283,7 +283,7 @@ namespace DynamicIsland
             {
                 var kinds = new (string Name, string Glyph, Color Color)[]
                 {
-                    ("Anruf", "\uE717", Ui.Green), ("Sprachmemo", "\uE720", Ui.Red), ("Timer", "\uE916", Ui.Orange), ("Fokus", FocusActivity.Glyph, FocusActivity.Tint),
+                    ("Anruf", "\uE717", Ui.Green), ("Sprachmemo", "\uE720", Ui.Red), ("Timer", "\uE916", Ui.Orange), ("Modus", FocusActivity.Glyph, FocusActivity.Tint),
                     ("Download", "\uE896", Ui.Blue), ("Termin", "\uE787", Ui.Red), ("Paket", "\uE7B8", Ui.Yellow), ("Backup", "\uE753", Ui.Teal),
                     ("Rendern", "\uE714", Ui.Purple), ("Upload", "\uE898", Ui.Pink),
                 };

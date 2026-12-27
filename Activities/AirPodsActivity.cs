@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -9,7 +10,7 @@ namespace DynamicIsland
 {
     /// <summary>
     /// AirPods in der Island: Akku links / rechts / Case als Ringe (wie die Karte am iPhone),
-    /// Ohrstatus und Audioausgabe. Erscheint von selbst, wenn du das Case neben dem PC öffnest.
+    /// Ohrstatus, Geräuschkontrolle und Bedienung am Stiel. Das Case neben dem PC zu öffnen zeigt eine kleine Karte mit „Verbinden“.
     /// </summary>
     public sealed partial class AirPodsActivity : Activity
     {
@@ -38,7 +39,7 @@ namespace DynamicIsland
         {
             var st = St;
             var aap = host.AirPods?.Aap;
-            string a = aap == null ? "" : $"|{aap.State}|{aap.ListeningMode}|{aap.Conversation}";
+            string a = aap == null ? "" : $"|{aap.State}|{aap.ListeningMode}|{aap.Conversation}|{aap.Value(AapLink.PressId)}|{aap.Value(AapLink.HoldId)}|{aap.Value(AapLink.CycleId)}|{aap.Value(AapLink.OneBudId)}|{aap.Value(AapLink.PersonalId)}|{Here}";
             if (st == null) return "none|" + host.AirPods?.EndpointName + a;
             return $"{st.Model}|{P(st.Left)}|{P(st.Right)}|{st.CaseBattery}{st.CaseCharging}|{host.AirPods?.EndpointName}{a}";
         }
@@ -46,7 +47,7 @@ namespace DynamicIsland
         static string P(PodInfo p) => $"{p.Battery}{(p.Charging ? "c" : "")}{(p.InEar ? "e" : "")}";
 
         public override double CompactWidth => 250;
-        public override Size ExpandedSize => new Size(420, 240);
+        public override Size ExpandedSize => new Size(420, 224);   // genau der Platz unter den Seitensymbolen
 
         public override FrameworkElement BuildCompact()
         {
@@ -63,165 +64,316 @@ namespace DynamicIsland
 
         public override FrameworkElement BuildMinimal() => Ui.Glyph(Glyph, 14, Ui.White);
 
+        /// <summary>Karte beim Öffnen des Case (wie am iPhone): kleiner, mit „Verbinden“, solange die AirPods woanders hängen.</summary>
+        public bool Card;
+        /// <summary>Offener Reiter: Übersicht oder Bedienung.</summary>
+        public bool Controls;
+        bool connecting;
+        string cardNote;
+
+        bool Live => host.Settings.AirPodsEnabled && host.AirPods?.Aap.Connected == true;
+        /// <summary>Vorschau: so tun, als wären sie noch am Handy.</summary>
+        public bool Away;
+        bool Here => !Away && host.AirPodsConnected;
+
         public override FrameworkElement BuildExpanded()
         {
             shownKey = Key();
+            return Card ? BuildCard() : BuildPage();
+        }
+
+        // ---------------- Karte beim Öffnen des Case ----------------
+        FrameworkElement BuildCard()
+        {
+            var st = St;
+            var root = new Grid { Margin = new Thickness(20, 8, 20, 12) };
+            foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) root.RowDefinitions.Add(new RowDefinition { Height = h });
+            var title = Ui.Text(st?.Model ?? "AirPods", 16.5, Ui.White);
+            title.HorizontalAlignment = HorizontalAlignment.Center;
+            var sub = Ui.Text(connecting ? "Verbinde …" : cardNote ?? (Here ? "Mit diesem PC verbunden" : "Nicht mit diesem PC verbunden"), 12, Ui.Dim, false);
+            sub.HorizontalAlignment = HorizontalAlignment.Center;
+            var x = Ui.RoundButton("\uE711", 11, Dismiss, 32, Ui.Faint);
+            x.ToolTip = "Schließen";
+            x.HorizontalAlignment = HorizontalAlignment.Right;
+            var head = new Grid { MinHeight = 36 };
+            var texts = Ui.VStack(1, title, sub);
+            texts.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(texts);
+            head.Children.Add(x);
+            root.Children.Add(head);
+            var rings = Rings(st, true, Here ? 84 : 64);
+            rings.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetRow(rings, 1);
+            root.Children.Add(rings);
+            if (!Here)
+            {
+                var row = new UniformGrid { Columns = 2, Margin = new Thickness(-4, 0, -4, 0) };
+                Grid.SetRow(row, 2);
+                row.Children.Add(Wide(connecting ? "Einen Moment …" : "Verbinden", true, Connect));
+                row.Children.Add(Wide("Nicht jetzt", false, Dismiss));
+                root.Children.Add(row);
+            }
+            return root;
+        }
+
+        void Dismiss() { Finished = true; host.Collapse(); }
+
+        static FrameworkElement Wide(string label, bool main, Action click)
+        {
+            var t = Ui.Text(label, 13.5, main ? Ui.OnAccent : Ui.White);
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            t.VerticalAlignment = VerticalAlignment.Center;
+            var b = new Border { Height = 38, CornerRadius = new CornerRadius(19), Margin = new Thickness(4, 0, 4, 0), Background = main ? (Brush)Ui.AccentBrush : Ui.GlassFill, Cursor = System.Windows.Input.Cursors.Hand, Child = t };
+            Ui.Pressable(b, 0.95);
+            b.MouseLeftButtonDown += (o, e) => e.Handled = true;
+            b.MouseLeftButtonUp += (o, e) => { e.Handled = true; click(); };
+            return b;
+        }
+
+        /// <summary>Verbinden, warten und das Ergebnis zeigen.</summary>
+        async void Connect()
+        {
+            if (connecting) return;
+            connecting = true; cardNote = null;
+            ExpiresAt = DateTime.Now.AddSeconds(20);
+            host.Rebuild(this);
+            await BluetoothAudioConnect.ConnectAsync(host.Settings.AirPodsNameFilter);
+            for (int i = 0; i < 24 && !Here; i++) await System.Threading.Tasks.Task.Delay(500);
+            connecting = false;
+            if (!Here)
+            {
+                cardNote = "Hat nicht geklappt. Liegen sie am iPhone im Ohr?";
+                ExpiresAt = DateTime.Now.AddSeconds(8);
+                if (!Finished) host.Rebuild(this);
+                return;
+            }
+            Finished = true;
+            bool ton = host.AirPods != null && await host.AirPods.EnsureOutputAsync();
+            host.AirPodsHint("Verbunden", ton ? "Ton auf den AirPods" : null, Ui.Green);
+        }
+
+        // ---------------- Seite ----------------
+        FrameworkElement BuildPage()
+        {
             var st = St;
             var eng = host.AirPods;
             var aap = eng?.Aap;
             var s = host.Settings;
-            var root = new StackPanel { Margin = Ui.PageMargin };
+            var can = aap?.Model != null ? aap.Can : PodModels.Of(st?.Model);
+            var root = new StackPanel { Margin = new Thickness(20, 8, 20, 10) };
 
-            // ---------- Kopfzeile: Name + Status, rechts zwei runde Knöpfe ----------
-            var title = Ui.Text(st?.Model ?? "AirPods", 17, Ui.White);
+            var title = Ui.Text(st?.Model ?? "AirPods", 16.5, Ui.White);
             title.TextTrimming = TextTrimming.CharacterEllipsis;
-            var sub = Ui.Text(StateText(st, eng), 12.5, Ui.Dim, false);
+            var sub = Ui.Text(StateText(st, eng), 12, Ui.Dim, false);
             sub.TextTrimming = TextTrimming.CharacterEllipsis;
-            var texts = Ui.VStack(2, title, sub);
+            var texts = Ui.VStack(1, title, sub);
             texts.VerticalAlignment = VerticalAlignment.Center;
-            var toHere = Ui.RoundButton("\uE767", 14, TonHierher, 34, Ui.Faint);
-            toHere.ToolTip = "Ton auf die AirPods";
-            var more = Ui.RoundButton("\uE712", 14, () => host.OpenSetup("airpods"), 34, Ui.Faint);
-            more.ToolTip = "Alle AirPods-Einstellungen";
-            var bt = Ui.RoundButton("\uE702", 14, () => host.ShowBluetooth(true), 34, Ui.Faint);
-            bt.ToolTip = "Andere Bluetooth-Geräte";
-            var btns = Ui.HStack(8, bt, toHere, more);
-            btns.VerticalAlignment = VerticalAlignment.Center;
-            var head = new Grid();
+            var more = Ui.RoundButton("\uE712", 13, () => host.AirPodsMenu(TonHierher), 30, Ui.Faint);
+            more.ToolTip = "Mehr";
+            var tabs = Segments(30, 11.5, ("Übersicht", !Controls, () => Controls = false), ("Bedienung", Controls, () => Controls = true));
+            tabs.Width = 176;
+            var right = Ui.HStack(8, tabs, more);
+            right.VerticalAlignment = VerticalAlignment.Center;
+            var head = new Grid { MinHeight = 34 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(btns, 1);
+            Grid.SetColumn(right, 1);
             head.Children.Add(texts);
-            head.Children.Add(btns);
+            head.Children.Add(right);
             root.Children.Add(head);
 
-            // ---------- Akku als Karten (wie das AirPods-Widget am iPhone) ----------
-            var cards = new Grid { Margin = new Thickness(0, 10, 0, 0), Height = 58 };
+            if (Controls) { root.Children.Add(BuildControls(aap, can)); return root; }
+
             if (st == null)
             {
-                var hint = Ui.Text(eng == null || !eng.Running
-                        ? "AirPods-Funktionen sind aus – unten einschalten"
-                        : "Öffne das Case neben dem PC, dann erscheint hier der Akku",
-                    12.5, Ui.Dim, false);
-                hint.TextWrapping = TextWrapping.Wrap;
-                hint.TextTrimming = TextTrimming.None;
-                hint.TextAlignment = TextAlignment.Center;
-                hint.HorizontalAlignment = HorizontalAlignment.Center;
-                hint.Margin = new Thickness(16, 0, 16, 0);
-                cards.Children.Add(new Border { CornerRadius = new CornerRadius(18), Background = Ui.Br(Colors.White, 20), Child = hint });
+                bool off = eng == null || !eng.Running;
+                var hint = Ui.Text(off ? "Die AirPods-Funktionen sind aus." : "Öffne das Case neben dem PC, dann erscheint hier der Akku.", 13, Ui.Dim, false);
+                hint.TextWrapping = TextWrapping.Wrap; hint.TextTrimming = TextTrimming.None; hint.TextAlignment = TextAlignment.Center;
+                hint.HorizontalAlignment = HorizontalAlignment.Center; hint.VerticalAlignment = VerticalAlignment.Center;
+                root.Children.Add(new Border { Height = 84, Child = hint });
+                var one = new UniformGrid { Columns = off ? 1 : 2, Margin = new Thickness(-4, 8, -4, 0) };
+                if (off) one.Children.Add(Wide("Einschalten", true, () => Uebernimm(() => s.AirPodsEnabled = true)));
+                else { one.Children.Add(Wide("Verbinden", true, () => { Card = true; Connect(); host.Relayout(); })); one.Children.Add(Wide("Andere Geräte", false, () => host.ShowBluetooth(true))); }
+                root.Children.Add(one);
+                return root;
             }
-            else
-            {
-                var list = new System.Collections.Generic.List<FrameworkElement>();
-                if (st.IsHeadphones)
-                    list.Add(BatteryCard("\uE7F6", "Akku", st.Left.Battery ?? st.Right.Battery, st.Left.Charging || st.Right.Charging, false));
-                else
-                {
-                    list.Add(BatteryCard("\uE7F6", "Links", st.Left.Battery, st.Left.Charging, st.Left.InEar));
-                    list.Add(BatteryCard("\uE7F6", "Rechts", st.Right.Battery, st.Right.Charging, st.Right.InEar));
-                    if (st.CaseBattery != null)
-                        list.Add(BatteryCard("\uE7B8", "Case", st.CaseBattery, st.CaseCharging, false));
-                }
-                for (int i = 0; i < list.Count; i++)
-                {
-                    cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    var c = list[i];
-                    c.Margin = new Thickness(i == 0 ? 0 : 4, 0, i == list.Count - 1 ? 0 : 4, 0);
-                    Grid.SetColumn(c, i);
-                    cards.Children.Add(c);
-                }
-            }
-            root.Children.Add(cards);
 
-            // ---------- Geräuschkontrolle (nur mit WPods-Kanal) ----------
-            bool live = s.AirPodsEnabled && aap != null && aap.Connected;
-            if (live)
+            // größere Schrift braucht Höhe, dann werden die Ringe etwas kleiner
+            var rings = Rings(st, st.CaseBattery != null, Math.Max(40, Math.Min(54, 116 - 53 * Ui.TextBoost)));
+            rings.Margin = new Thickness(0, 6, 0, 0);
+            root.Children.Add(rings);
+
+            bool live = Live;
+            var modes = PodModels.Modes(can);
+            if (live && modes.Count > 0)
             {
-                var seg = new Border
-                {
-                    Height = 36,
-                    CornerRadius = new CornerRadius(18),
-                    Background = Ui.Br(Colors.White, 20),
-                    Padding = new Thickness(3),
-                    Margin = new Thickness(0, 8, 0, 0)
-                };
-                var g = new Grid();
-                var modes = new (string label, byte mode)[] { ("Aus", AapLink.ModeOff), ("ANC", AapLink.ModeAnc), ("Transparenz", AapLink.ModeTransparency), ("Adaptiv", AapLink.ModeAdaptive) };
-                for (int i = 0; i < modes.Length; i++)
-                {
-                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    var m = modes[i];
-                    var cell = Segment(m.label, aap.ListeningMode == m.mode, () => _ = aap.SetListeningModeAsync(m.mode));
-                    Grid.SetColumn(cell, i);
-                    g.Children.Add(cell);
-                }
-                seg.Child = g;
+                var seg = Segments(32, 12.5, modes.Select(m => (m.Label, aap.ListeningMode == m.Mode, (Action)(() => _ = aap.SetListeningModeAsync(m.Mode)))).ToArray());
+                seg.Margin = new Thickness(0, 8, 0, 0);
                 root.Children.Add(seg);
             }
 
-            // ---------- Schalter ----------
-            var chips = new UniformGrid { Columns = 3, Margin = new Thickness(-4, live ? 8 : 10, -4, 0) };
-            if (!s.AirPodsEnabled)
-                chips.Children.Add(Chip("\uE7E8", "Einschalten", false, () => s.AirPodsEnabled = true));
-            else if (live)
+            var chips = new UniformGrid { Rows = 1, Margin = new Thickness(-4, 8, -4, 0) };
+            if (live && aap.Full && (can & (PodCan.Talk | PodCan.Personal)) != 0)
             {
-                chips.Children.Add(Chip("\uE8F2", "Konversation", aap.Conversation == true, () => _ = aap.SetConversationAsync(aap.Conversation != true)));
-                chips.Children.Add(Chip("", "Akku-Karte", s.AirPodsPopup, () => s.AirPodsPopup = !s.AirPodsPopup));
-                chips.Children.Add(Chip("\uE8AB", "Auto-Ton", s.AirPodsAutoSwitch, () => s.AirPodsAutoSwitch = !s.AirPodsAutoSwitch));
+                if (can.HasFlag(PodCan.Talk)) chips.Children.Add(Chip("\uE8F2", "Konversation", aap.Conversation == true, () => _ = aap.SetConversationAsync(aap.Conversation != true)));
+                if (can.HasFlag(PodCan.Personal)) chips.Children.Add(Chip("\uE767", "Lautstärke anpassen", aap.IsOn(AapLink.PersonalId) == true, () => _ = aap.SetOnAsync(AapLink.PersonalId, aap.IsOn(AapLink.PersonalId) != true)));
             }
             else
             {
-                if (aap != null && aap.State == AapLink.LinkState.Busy)
-                    chips.Children.Add(Chip("\uE8AB", "Übernehmen", false, () => Verbinde(aap)));
-                chips.Children.Add(Chip("\uE8AB", "Auto-Ton", s.AirPodsAutoSwitch, () => s.AirPodsAutoSwitch = !s.AirPodsAutoSwitch));
-                if (chips.Children.Count < 6)
-                    chips.Children.Add(Chip("\uE83F", "Akku-Karte", s.AirPodsPopup, () => s.AirPodsPopup = !s.AirPodsPopup));
-                if (chips.Children.Count < 6)
-                    chips.Children.Add(Chip("\uE7BA", "Warnung", s.AirPodsLowBattery, () => s.AirPodsLowBattery = !s.AirPodsLowBattery));
+                if (aap?.State == AapLink.LinkState.Busy) chips.Children.Add(Chip("\uE8AB", "Insel übernimmt", false, () => aap.SetTakeOver(true)));
+                chips.Children.Add(Chip("\uE767", "Ton hierher", false, TonHierher));
+                if (aap?.Shared == true) chips.Children.Add(Chip("\uE8A7", "wair-pods öffnen", false, () => WairPods.Show()));
+                else chips.Children.Add(Chip("\uE702", "Andere Geräte", false, () => host.ShowBluetooth(true)));
             }
             root.Children.Add(chips);
             return root;
         }
 
-        /// <summary>Akku-Karte: Symbol + Name, große Prozentzahl, dünner Balken.</summary>
-        static FrameworkElement BatteryCard(string glyph, string label, int? percent, bool charging, bool inEar)
+        /// <summary>Bedienung am Stiel. Geht nur über den eigenen Kanal – sonst steht hier, wer gerade steuert.</summary>
+        FrameworkElement BuildControls(AapLink aap, PodCan can)
         {
-            var color = charging ? Ui.Green : percent is int p && p <= 20 ? Ui.Red : Ui.WhiteC;
-            var top = Ui.HStack(5, Ui.Glyph(glyph, 11, Ui.Dim), Ui.Text(label + (inEar ? " · Ohr" : ""), 11.5, Ui.Dim, false));
-            var val = Ui.Text(percent.HasValue ? percent.Value + " %" : "–", 18, Ui.White, true, true);
-            var valRow = new StackPanel { Orientation = Orientation.Horizontal };
-            valRow.Children.Add(val);
-            if (charging)
+            var root = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            if (aap?.Full != true || !Live)
             {
-                var bolt = Ui.Glyph("\uE945", 12, Ui.Br(Ui.Green));
-                bolt.Margin = new Thickness(5, 2, 0, 0);
-                valRow.Children.Add(bolt);
+                bool shared = aap?.Shared == true, busy = aap?.State == AapLink.LinkState.Busy;
+                var t = Ui.Text(shared || busy
+                        ? "Die Bedienung stellt gerade wair-pods ein – das kann immer nur ein Programm. Übernimmt die Insel, sind Mikrofon-Modi und Mixer von wair-pods so lange aus."
+                        : !WairPods.Installed ? "Dafür braucht Windows den Dienst der freien App wair-pods."
+                        : "Verbinde deine AirPods mit dem PC, dann kannst du hier die Bedienung einstellen.", 13, Ui.Dim, false);
+                t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; t.TextAlignment = TextAlignment.Center;
+                t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center;
+                root.Children.Add(new Border { Height = 100, Padding = new Thickness(14, 0, 14, 0), Child = t });
+                var row = new UniformGrid { Rows = 1, Margin = new Thickness(-4, 4, -4, 0) };
+                if (shared || busy)
+                {
+                    row.Children.Add(Wide("Insel übernimmt", true, () => aap.SetTakeOver(true)));
+                    row.Children.Add(Wide("wair-pods öffnen", false, () => WairPods.Show()));
+                }
+                else if (!WairPods.Installed) row.Children.Add(Wide("Einrichten", true, () => host.OpenSetup("airpods")));
+                if (row.Children.Count > 0) root.Children.Add(row);
+                return root;
             }
-            var bar = new Bar(3, Ui.Br(color)) { Margin = new Thickness(0, 5, 0, 0) };
-            bar.Value = (percent ?? 0) / 100.0;
-            var stack = Ui.VStack(1, top, valRow, bar);
-            return new Border
+            if (can.HasFlag(PodCan.Press)) root.Children.Add(Row("Doppelt drücken", Steps(aap, AapLink.PressId, "Normal", "Langsam", "Sehr langsam")));
+            if (can.HasFlag(PodCan.Hold)) root.Children.Add(Row("Gedrückt halten", Steps(aap, AapLink.HoldId, "Normal", "Kurz", "Sehr kurz")));
+            if (can.HasFlag(PodCan.Hold) && can.HasFlag(PodCan.Modes))
             {
-                CornerRadius = new CornerRadius(18),
-                Background = Ui.Card,
-                Padding = new Thickness(12, 5, 12, 6),
-                Child = stack
-            };
+                int now = aap.Value(AapLink.CycleId) ?? 0;
+                root.Children.Add(Row("Halten wechselt", Segments(30, 11.5, PodModels.Modes(can).Select(m =>
+                    (m.Label, (now & PodMode.Bit(m.Mode)) != 0, (Action)(() =>
+                    {
+                        int next = PodModels.ToggleCycle(now, PodMode.Bit(m.Mode));
+                        if (next != now) _ = aap.SetValueAsync(AapLink.CycleId, (byte)next);
+                    }))).ToArray())));
+            }
+            if (can.HasFlag(PodCan.OneBud)) root.Children.Add(Row("ANC auch mit einem AirPod", new AppleSwitch(aap.IsOn(AapLink.OneBudId) == true, v => _ = aap.SetOnAsync(AapLink.OneBudId, v)) { HorizontalAlignment = HorizontalAlignment.Right }));
+            if (root.Children.Count == 0) root.Children.Add(Ui.EmptyState("\uE7F6", "Dieses Modell hat hier nichts einzustellen"));
+            return root;
         }
 
-        /// <summary>Ein Feld der Geräuschkontrolle – wie der Segment-Schalter in iOS.</summary>
-        FrameworkElement Segment(string label, bool on, Action pick)
+        FrameworkElement Steps(AapLink aap, byte id, params string[] names) =>
+            Segments(30, 11.5, names.Select((n, i) => (n, aap.Value(id) == i, (Action)(() => _ = aap.SetValueAsync(id, (byte)i)))).ToArray());
+
+        static FrameworkElement Row(string label, FrameworkElement control)
+        {
+            var g = new Grid { Height = 38 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var t = Ui.Text(label, 13, Ui.White, false);
+            t.VerticalAlignment = VerticalAlignment.Center;
+            if (control is Border && !(control is AppleSwitch)) control.Width = 240;
+            control.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(control, 1);
+            g.Children.Add(t);
+            g.Children.Add(control);
+            return g;
+        }
+
+        // ---------------- Akku-Ringe ----------------
+        static FrameworkElement Rings(AirPodsStatus st, bool withCase, double size)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            void Add(string label, string art, int? pct, bool charging)
+            {
+                var color = !charging && pct <= 20 ? Ui.Red : Ui.Green;
+                var ring = new TimerRing(size, size > 70 ? 5 : 4, color);
+                ring.Set((pct ?? 0) / 100.0, false);
+                ring.Children.Add(new Viewbox { Width = size, Height = size, Child = PodArt(art) });
+                var text = Ui.HStack(3, Ui.Text(label + " " + Pct(pct), 12, Ui.White));
+                if (charging) text.Children.Add(Ui.Glyph("\uE945", 10, Ui.Br(Ui.Green)));
+                text.HorizontalAlignment = HorizontalAlignment.Center;
+                text.Margin = new Thickness(0, 3, 0, 0);
+                var one = new StackPanel { Width = size + 26, Margin = new Thickness(4, 0, 4, 0) };
+                one.Children.Add(ring);
+                one.Children.Add(text);
+                row.Children.Add(one);
+            }
+            if (st?.IsHeadphones == true) Add("Akku", "max", st.Left.Battery ?? st.Right.Battery, st.Left.Charging || st.Right.Charging);
+            else
+            {
+                Add("L", "left", st?.Left.Battery, st?.Left.Charging == true);
+                Add("R", "right", st?.Right.Battery, st?.Right.Charging == true);
+                if (withCase) Add("Case", "case", st?.CaseBattery, st?.CaseCharging == true);
+            }
+            return row;
+        }
+
+        static readonly Geometry BudShape = Geometry.Parse("M-9,-11C-14,-9 -14,1 -7,4C-5.5,4.6 -4,4.4 -3.2,3.8L-3.2,14C-3.2,15.5 -2.2,16.5 -0.7,16.5C1,16.5 2,15.5 2,14L2,-6C2,-10.5 -3,-13.5 -9,-11z");
+
+        /// <summary>Eigene, schlichte Zeichnung: Ohrhörer, Ladecase oder Kopfhörer.</summary>
+        static FrameworkElement PodArt(string what)
+        {
+            var white = Ui.Br(Color.FromRgb(0xF2, 0xF2, 0xF4));
+            var gray = Ui.Br(Color.FromRgb(0x9A, 0x9A, 0xA0));
+            if (what == "max") { var g = Ui.Glyph("\uE7F6", 24, white); g.HorizontalAlignment = HorizontalAlignment.Center; g.VerticalAlignment = VerticalAlignment.Center; return g; }
+            var d = new DrawingGroup();
+            using (var dc = d.Open())
+            {
+                dc.DrawRectangle(Brushes.Transparent, null, new Rect(-29, -29, 58, 58));
+                if (what == "case")
+                {
+                    dc.DrawRoundedRectangle(white, null, new Rect(-14, -10, 28, 21), 8, 8);
+                    dc.DrawLine(new Pen(Ui.Br(Color.FromRgb(0xC3, 0xC3, 0xC8)), 1), new Point(-14, -3), new Point(14, -3));
+                    dc.DrawEllipse(Ui.Br(Ui.Green), null, new Point(0, 2), 1.3, 1.3);
+                }
+                else
+                {
+                    dc.PushTransform(new MatrixTransform(what == "left" ? 1 : -1, 0, 0, 1, what == "left" ? 5 : -5, -1));
+                    dc.DrawGeometry(white, null, BudShape);
+                    dc.DrawEllipse(gray, null, new Point(-9, -4), 2, 3.4);
+                    dc.Pop();
+                }
+            }
+            d.Freeze();
+            return new Image { Width = 58, Height = 58, Stretch = Stretch.None, Source = new DrawingImage(d) };
+        }
+
+        /// <summary>Segment-Schalter wie in iOS. Mehrere Felder dürfen gleichzeitig an sein („Halten wechselt“).</summary>
+        Border Segments(double height, double size, params (string Label, bool On, Action Pick)[] items)
+        {
+            var g = new Grid();
+            for (int i = 0; i < items.Length; i++)
+            {
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var it = items[i];
+                var cell = Segment(it.Label, it.On, it.Pick, (height - 6) / 2, size);
+                Grid.SetColumn(cell, i);
+                g.Children.Add(cell);
+            }
+            return new Border { Height = height, CornerRadius = new CornerRadius(height / 2), Background = Ui.Br(Colors.White, 20), Padding = new Thickness(3), Child = g };
+        }
+
+        FrameworkElement Segment(string label, bool on, Action pick, double radius, double size)
         {
             var b = new Border
             {
-                CornerRadius = new CornerRadius(15),
+                CornerRadius = new CornerRadius(radius),
                 Background = on ? Ui.Br(Colors.White, 64) : Brushes.Transparent,
                 Cursor = System.Windows.Input.Cursors.Hand,
                 Child = new TextBlock
                 {
                     Text = label,
                     FontFamily = Ui.TextFont,
-                    FontSize = 12.5,
+                    FontSize = size,
                     FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
                     Foreground = on ? Ui.White : Ui.Dim,
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -292,7 +444,6 @@ namespace DynamicIsland
 
         /// <summary>Schalter umlegen, sofort speichern und anwenden.</summary>
         void Uebernimm(Action change) { change(); host.Settings.Save(); host.ApplySettings(); host.LayoutNeu(); }
-        static void Verbinde(AapLink aap) { AapLink.CloseWPodsApp(); aap.Stop(); aap.Start(); }
 
         static string Pct(int? v) => v.HasValue ? v.Value + " %" : "–";
 
