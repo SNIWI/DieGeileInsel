@@ -1,0 +1,66 @@
+name: Fehler melden
+description: Etwas geht nicht, sieht falsch aus oder stürzt ab.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! **Das hier ist öffentlich.** Verdecke auf Bildern Namen, Nachrichten, Termine und Musiktitel.
+        Eine Sicherheitslücke melde bitte [privat](https://github.com/SNIWI/DieGeileInsel/security/policy).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was ist passiert?
+      description: Und was hättest du stattdessen erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Wie kann man es nachmachen?
+      placeholder: |
+        1. Mit der Maus auf die Island gehen
+        2. …
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - Android
+        - macOS
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version der Insel
+      description: Unter Windows steht sie ganz unten in Einstellungen › Allgemein.
+      placeholder: "2.8.0"
+    validations:
+      required: true
+  - type: textarea
+    id: bilder
+    attributes:
+      label: Bilder oder Video
+      description: Zieh sie einfach hier hinein.
+  - type: textarea
+    id: protokoll
+    attributes:
+      label: Fehlerprotokoll
+      description: |
+        Nur die letzten Zeilen. Windows: `%APPDATA%\DynamicIsland\fehler.log`, Linux: `~/.config/die-geile-insel/protokoll.txt`.
+        Schau vorher, ob Namen oder Ordner darin stehen. Die `einstellungen.json` bitte nie anhängen.
+      render: text
+  - type: checkboxes
+    id: geprueft
+    attributes:
+      label: Kurz geprüft
+      options:
+        - label: Ich nutze die neueste Version.
+        - label: Es sind keine privaten Daten zu sehen, auch nicht auf den Bildern.
+          required: true
