@@ -40,7 +40,7 @@ body:
     attributes:
       label: Version der Insel
       description: Unter Windows steht sie ganz unten in Einstellungen › Allgemein.
-      placeholder: "2.8.0"
+      placeholder: "2.9.0"
     validations:
       required: true
   - type: textarea
