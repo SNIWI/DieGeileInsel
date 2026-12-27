@@ -2,9 +2,11 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.9.0] – 27.12.2026
 
-Bisher nur für Windows.
+Diese Version gibt es nur für Windows (Tag `v2.9.0`). Linux bleibt vorerst bei 2.8.0, macOS und Android bei 2.5.0.
+
+Mit echten AirPods ist bisher nur das Anzeigen geprüft. Umschalten, Verbinden und „Insel übernimmt“ liefen nur mit nachgestellten Daten.
 
 ### Neu
 - **Modi wie am iPhone** (Kachel „Modi“, Einstellungen › Modi): Nicht stören, Arbeiten, Lernen, Spielen, Schlafen, Lesen, Film und Freizeit, dazu eigene mit Name, Symbol und Farbe.
