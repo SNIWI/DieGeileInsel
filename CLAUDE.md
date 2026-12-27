@@ -98,7 +98,7 @@ Diese Regeln stammen aus den Vorgaben des Nutzers im Lauf der Sitzungen und aus 
 4. Kurze deutsche Texte in der Oberfläche, ohne Fachchinesisch, mit Erklärung im Footer der Einstellungsseite.
 5. Nicht nerven:
    - Flutbremse (GitHub: höchstens 1 Hinweis pro Thread alle 5 Minuten, Kommentare gebündelt)
-   - Wichtiges kommt im Fokus immer durch: Anrufe, Timer-Ende, Claude-Anfragen, Akku unter 10 %, CI-Ergebnis
+   - Timer-Ende und Akku unter 10 % kommen in jedem Modus durch. Anrufe, Claude-Anfragen und CI-Ergebnis auch, außer der Modus hält sie ausdrücklich zurück (Film: auch Anrufe)
    - Vieles ist standardmäßig nur auf der Seite statt als Hinweis
 6. Bewegungen nur aus `Fenster/Bewegung.cs` nehmen (Größe, Überblenden, Hereingleiten, Zoom, Licht, Hüpfen), damit Island und Kreise gleich aussehen. Keine eigenen Zeiten oder Kurven. Erscheinen und Verschwinden laufen auf demselben Weg, jede Bewegung lässt sich mittendrin umkehren. Die Regeln stehen als Tabelle in der SPEZIFIKATION, 8.14.
 7. Sparsam abfragen: GitHub jede Minute nur, solange ein Lauf aktiv ist, sonst alle 5 Minuten. Detailmessungen (GPU, Datenträger) laufen nur, solange die Seite offen war.

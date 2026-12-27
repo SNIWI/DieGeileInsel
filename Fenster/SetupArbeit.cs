@@ -113,44 +113,6 @@ namespace DynamicIsland
                                      "höchstens ein Hinweis alle 5 Minuten pro Thread. Was du auf GitHub stummgeschaltet hast (Watch), bleibt auch hier still."));
         }
 
-        void BuildFocus(StackPanel root)
-        {
-            root.Children.Add(Header("Fokus"));
-            var c = new StackPanel();
-            int[] mins = { 25, 50, 90, 0 };
-            int sel = Array.IndexOf(mins, s.FocusMinutes);
-            c.Children.Add(SegmentRow("Dauer", new[] { "25 min", "50 min", "90 min", "Ohne Ende" }, sel < 0 ? 0 : sel, i => { s.FocusMinutes = mins[i]; s.Save(); }));
-            c.Children.Add(Divider());
-            c.Children.Add(ToggleRow("Während einer Pomodoro-Fokusrunde automatisch an", s.FocusWithPomodoro, v => { s.FocusWithPomodoro = v; s.Save(); }, out _));
-            c.Children.Add(Divider());
-            c.Children.Add(ButtonRow(
-                FilledSmall(host.FocusOn ? "Fokus beenden" : "Fokus starten", () => { host.ToggleFocus(); Later(() => ShowPage("focus")); }),
-                SmallButton("Vorschau", () => host.TestApi("/test?event=focus&min=25&open=1"))));
-            root.Children.Add(Card(c));
-            root.Children.Add(Footer("Starten über die Kachel „Fokus“ in der Übersicht, ein Tastenkürzel (Einstellungen → Tastenkürzel) oder die lokale API (/focus?on=1&min=50). " +
-                                     "Am Ende zeigt die Island, was du verpasst hast – antippen öffnet die Liste."));
-
-            root.Children.Add(Header("Zurückhalten"));
-            var h = new StackPanel();
-            foreach (var (k, label) in new[]
-            {
-                ("message", "Nachrichten (auch Discord, Teams-Chat)"), ("download", "Downloads & Spiele"), ("github", "GitHub (außer CI-Ergebnissen)"),
-                ("claude", "Claude ist fertig"), ("reminder", "Termine & Erinnerungen"), ("device", "Geräte"), ("copy", "Kopieren"), ("other", "Sonstiges"),
-            })
-            {
-                if (h.Children.Count > 0) h.Children.Add(Divider());
-                var kind = k;
-                h.Children.Add(ToggleRow(label, s.FocusHold.Contains(kind), v =>
-                {
-                    s.FocusHold.Remove(kind);
-                    if (v) s.FocusHold.Add(kind);
-                    s.Save();
-                }, out _));
-            }
-            root.Children.Add(Card(h));
-            root.Children.Add(Footer("Immer durch kommen: Anrufe, Timer-Ende, Claude-Erlaubnisanfragen, Akku fast leer und CI-Ergebnisse. Laufende Dinge (Musik, Timer, CI-Pille) bleiben sichtbar."));
-        }
-
         void BuildSystem(StackPanel root)
         {
             root.Children.Add(Header("Systemmonitor"));
@@ -256,28 +218,6 @@ namespace DynamicIsland
                                      SmallButton("Partikel", () => host.TestApi("/test?event=pointerfx&mode=particles"))));
             root.Children.Add(Card(f));
             root.Children.Add(Footer("Nur wenn die Maus höchstens 60 px von der Island entfernt ist, nie über Vollbild. Klicks gehen durch den Effekt hindurch."));
-
-            // App-Profile
-            root.Children.Add(Header("App-Profile"));
-            var pr = new StackPanel();
-            pr.Children.Add(ToggleRow("Profile verwenden", s.ProfilesOn, v => { s.ProfilesOn = v; s.Save(); }, out _));
-            foreach (var prof in s.Profiles)
-            {
-                var pf = prof;
-                pr.Children.Add(Divider());
-                string what = (string.IsNullOrEmpty(pf.FirstPage) ? "" : "Startseite „" + pf.FirstPage + "“") +
-                              (pf.Hold?.Count > 0 ? (string.IsNullOrEmpty(pf.FirstPage) ? "" : " · ") + "hält Hinweise zurück" : "");
-                pr.Children.Add(ToggleRow(pf.Name + (what.Length > 0 ? "  –  " + what : ""), pf.On, v => { pf.On = v; s.Save(); }, out _));
-                var apps = Field(string.Join(", ", pf.Apps ?? new List<string>()), 13, false);
-                apps.LostFocus += (o, e) => { pf.Apps = apps.Text.Split(',', ';').Select(x => x.Trim().Replace(".exe", "")).Where(x => x.Length > 0).ToList(); s.Save(); };
-                pr.Children.Add(PlainField("Apps", apps));
-            }
-            pr.Children.Add(Divider());
-            pr.Children.Add(ButtonRow(SmallButton("Vorschau: Coding", () => host.TestApi("/test?event=profile&name=Coding")),
-                                      SmallButton("Vorschläge zurücksetzen", () => { s.Profiles = AppProfile.Defaults(); s.Save(); Later(() => ShowPage("tools")); })));
-            root.Children.Add(Card(pr));
-            root.Children.Add(Footer("Ist eine der Apps 3 Sekunden lang vorne, gilt ihr Profil: Die Island öffnet beim Antippen mit dieser Seite und hält Hinweise zurück wie beim Fokus. " +
-                                     "Apps als Programmnamen ohne .exe, mit Komma getrennt. Die drei Vorschläge sind vorbereitet, aber aus."));
 
             // Ruhe-Player
             root.Children.Add(Header("Ruhe-Player"));

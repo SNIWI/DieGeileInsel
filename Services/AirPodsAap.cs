@@ -14,9 +14,12 @@ using Windows.Devices.Enumeration;
 namespace DynamicIsland
 {
     /// <summary>
-    /// Direkter Draht zu den AirPods (Apples AAP-Protokoll auf L2CAP PSM 0x1001) – über den Dienst von WPods
-    /// (github.com/FPNDev/wpods, GPL-3.0). Windows lässt normale Apps diesen Kanal nicht öffnen; der WPods-Dienst
-    /// mit seinen Treibern kann es und reicht ihn über die Named Pipe \\.\pipe\WPods.Aap weiter.
+    /// Draht zu den AirPods, auf zwei Wegen:
+    /// 1. Zusammen mit wair-pods (Standard): Die App läuft weiter, die Island liest ihren Stand (WairPods.cs) und schaltet
+    ///    die Geräuschkontrolle über sie um. State = Shared.
+    /// 2. Direkt (Apples AAP-Protokoll auf L2CAP PSM 0x1001): Windows lässt normale Apps diesen Kanal nicht öffnen; der Dienst
+    ///    von wair-pods bzw. WPods kann es und reicht ihn über die Named Pipe \\.\pipe\WPods.Aap weiter. State = Connected.
+    ///    Den Kanal kann immer nur ein Programm halten – darum nur, wenn wair-pods nicht läuft.
     /// Damit kann die Island Geräuschkontrolle (Aus/ANC/Transparenz/Adaptiv) und Konversationserkennung umschalten
     /// und bekommt genaue Akkuwerte (1 %) und eine schnelle Ohrerkennung.
     ///
@@ -26,16 +29,20 @@ namespace DynamicIsland
     /// </summary>
     public sealed class AapLink : IDisposable
     {
-        public enum LinkState { Off, NoService, NoAirPods, Busy, Connecting, Connected, Failed }
+        public enum LinkState { Off, NoService, NoAirPods, Busy, Connecting, Connected, Failed, Shared }
 
         // ---------------- AAP-Pakete (LibrePods-Dokumentation / WPods) ----------------
         static readonly byte[] Handshake = { 0x00, 0x00, 0x04, 0x00, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
         static readonly byte[] FeatureFlags = { 0x04, 0x00, 0x04, 0x00, 0x4D, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
         static readonly byte[] RequestNotifications = { 0x04, 0x00, 0x04, 0x00, 0x0F, 0x00, 0xFF, 0xFF, 0xFF, 0xFF };
-        static byte[] Setting(byte id, byte value) => new byte[] { 0x04, 0x00, 0x04, 0x00, 0x09, 0x00, id, value, 0x00, 0x00, 0x00 };
+        // Die Lautstärke der Hinweistöne trägt hinter dem Wert noch 0x50, alle anderen Einstellungen Nullen
+        static byte[] Setting(byte id, byte value) => new byte[] { 0x04, 0x00, 0x04, 0x00, 0x09, 0x00, id, value, id == ToneId ? (byte)0x50 : (byte)0x00, 0x00, 0x00 };
 
         public const byte ModeOff = 1, ModeAnc = 2, ModeTransparency = 3, ModeAdaptive = 4;
         const byte ListeningModeId = 0x0D, ConversationId = 0x28, AllowOffId = 0x34;
+        /// <summary>Weitere Einstellungen der AirPods (Nummern aus der LibrePods-Dokumentation). Schalter: 1 an, 2 aus.</summary>
+        public const byte MicId = 0x01, EarId = 0x0A, PressId = 0x17, HoldId = 0x18, CycleId = 0x1A, OneBudId = 0x1B, ToneId = 0x1F, PersonalId = 0x26, StrengthId = 0x2E;
+        readonly byte?[] values = new byte?[256];
 
         const string PipePath = @"\\.\pipe\WPods.Aap";
         const uint PipeAccess = 0x00100183;      // Lesen/Schreiben + Attribute + SYNCHRONIZE (genau das, was die Pipe-ACL erlaubt)
@@ -58,7 +65,15 @@ namespace DynamicIsland
 
         public LinkState State { get; private set; } = LinkState.Off;
         public string StateText { get; private set; } = "Aus";
-        public bool Connected => State == LinkState.Connected;
+        /// <summary>Stand und Geräuschkontrolle sind da (egal auf welchem Weg).</summary>
+        public bool Connected => State == LinkState.Connected || State == LinkState.Shared;
+        /// <summary>Eigener Kanal: Konversation, Lautstärke und Bedienung am Stiel sind einstellbar.</summary>
+        public bool Full => State == LinkState.Connected;
+        /// <summary>wair-pods läuft und hält den Kanal; die Island liest mit.</summary>
+        public bool Shared => State == LinkState.Shared;
+        /// <summary>Modell, wenn der Kanal es meldet (sonst null).</summary>
+        public string Model { get; private set; }
+        public PodCan Can => PodModels.Of(Model);
 
         // Zustand der AirPods (vom Kanal)
         public int? Left, Right, Case, Single;
@@ -71,6 +86,7 @@ namespace DynamicIsland
 
         public event Action Changed;      // irgendetwas Sichtbares
         public event Action EarChanged;   // Ohrstatus (für Auto-Pause)
+        public event Action<byte> ModeSwitched;   // Geräuschkontrolle außerhalb der Island umgeschaltet (Stiel, Tastenkürzel, iPhone)
         public event Action<string> Log;
 
         public AapLink(Settings settings, Dispatcher dispatcher)
@@ -95,7 +111,85 @@ namespace DynamicIsland
             life?.Cancel();
             life = null;
             ClosePipe();
+            Forget();
             SetState(LinkState.Off, "Aus");
+        }
+
+        /// <summary>Verbindung weg: nichts Altes weiter anzeigen.</summary>
+        void Forget()
+        {
+            Left = Right = Case = Single = null;
+            LeftCharging = RightCharging = CaseCharging = false;
+            BatteryAt = DateTime.MinValue;
+            ListeningMode = null; Conversation = null;
+            PrimaryEar = SecondaryEar = -1;
+            primaryLeft = null;
+            Array.Clear(values, 0, values.Length);
+        }
+
+        // ------------------------------------------------------------------
+        //  Zusammen mit wair-pods
+        // ------------------------------------------------------------------
+
+        /// <summary>Soll wair-pods den Kanal behalten? Nur mit „Insel übernimmt“ nicht.</summary>
+        bool Together => !s.AirPodsTakeOver && WairPods.Running;
+
+        async Task FollowWairAsync(CancellationToken ct)
+        {
+            var file = WairPods.StateFile;
+            var seen = DateTime.MinValue;
+            bool first = true;
+            while (!ct.IsCancellationRequested && Together)
+            {
+                DateTime at;
+                try { at = File.GetLastWriteTimeUtc(file); } catch { at = seen; }
+                if (at != seen)
+                {
+                    string text = null;
+                    try { using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); using var rd = new StreamReader(fs); text = await rd.ReadToEndAsync(); }
+                    catch (IOException) { }                 // wird gerade ersetzt → beim nächsten Mal
+                    catch (UnauthorizedAccessException) { }
+                    var st = text == null ? null : WairState.Parse(text);
+                    if (st != null) { seen = at; Take(st, first); first = false; }
+                }
+                await Task.Delay(700, ct);
+            }
+            if (!ct.IsCancellationRequested) { Forget(); SetState(LinkState.Connecting, "Verbinde mit den AirPods …"); }
+        }
+
+        void Take(WairState st, bool first)
+        {
+            if (!st.Connected) { Forget(); SetState(LinkState.NoAirPods, "AirPods nicht mit dem PC verbunden"); return; }
+            Model = st.Model ?? Model;
+            Left = st.Left; Right = st.Right; Case = st.Case; Single = st.Single;
+            LeftCharging = st.LeftCharging || st.SingleCharging; RightCharging = st.RightCharging; CaseCharging = st.CaseCharging;
+            BatteryAt = DateTime.Now;
+            var mode = st.Mode;
+            bool switched = !first && mode.HasValue && ListeningMode.HasValue && mode != ListeningMode && DateTime.Now >= ownSwitchUntil;
+            // kurz nach dem eigenen Umschalten steht in der Datei noch der alte Modus → nicht zurückspringen
+            if (DateTime.Now >= ownSwitchUntil || mode == ListeningMode) ListeningMode = mode;
+            primaryLeft = true;
+            int a = st.LeftInEar == true ? 0 : st.LeftInEar == false ? 1 : -1, b = st.RightInEar == true ? 0 : st.RightInEar == false ? 1 : -1;
+            bool ear = a != PrimaryEar || b != SecondaryEar;
+            PrimaryEar = a; SecondaryEar = b;
+            if (ear) EarAt = DateTime.Now;
+            SetState(LinkState.Shared, "Zusammen mit wair-pods");
+            ui.InvokeAsync(() =>
+            {
+                if (ear) EarChanged?.Invoke();
+                Changed?.Invoke();
+                if (switched) ModeSwitched?.Invoke(mode.Value);
+            });
+        }
+
+        DateTime ownSwitchUntil;
+        bool? primaryLeft;   // welcher AirPod ist der „erste“ in den Ohr-Meldungen (null = unbekannt)
+
+        /// <summary>Steckt dieser AirPod im Ohr? null = die AirPods sagen nicht, welcher es ist.</summary>
+        public bool? InEar(bool left)
+        {
+            if (PrimaryEar < 0 || primaryLeft == null) return null;
+            return (left == primaryLeft.Value ? PrimaryEar : SecondaryEar) == 0;
         }
 
         // ------------------------------------------------------------------
@@ -109,14 +203,17 @@ namespace DynamicIsland
                 catch (OperationCanceledException) { }
                 catch (Exception ex) { Program.Log(ex); SetState(LinkState.Failed, "Fehler: " + ex.Message); }
                 ClosePipe();
-                if (State == LinkState.Connected) SetState(LinkState.Failed, "Verbindung getrennt");
-                try { await Task.Delay(TimeSpan.FromSeconds(State == LinkState.Busy ? 15 : 8), ct); }
+                if (State == LinkState.Connected) { Forget(); SetState(LinkState.Failed, "Verbindung getrennt"); }
+                double wait = Together || State == LinkState.Connecting ? 0.5 : State == LinkState.Busy ? 15 : 8;
+                try { await Task.Delay(TimeSpan.FromSeconds(wait), ct); }
                 catch (OperationCanceledException) { return; }
             }
         }
 
         async Task RunOnceAsync(CancellationToken ct)
         {
+            if (Together) { await FollowWairAsync(ct); return; }
+            if (WairPods.Faked) { await PretendAsync(ct); return; }
             ulong address = await FindAddressAsync(s.AirPodsNameFilter);
             if (address == 0) { SetState(LinkState.NoAirPods, "Keine gekoppelten AirPods gefunden"); return; }
 
@@ -131,7 +228,7 @@ namespace DynamicIsland
             if (err != 0)
             {
                 h.Dispose();
-                SetState(LinkState.NoService, err == 2 ? "WPods ist nicht installiert oder der Dienst läuft nicht" : "WPods-Dienst nicht erreichbar (Fehler " + err + ")");
+                SetState(LinkState.NoService, err == 2 ? "wair-pods ist nicht installiert oder der Dienst läuft nicht" : "Dienst von wair-pods nicht erreichbar (Fehler " + err + ")");
                 return;
             }
 
@@ -157,7 +254,7 @@ namespace DynamicIsland
             {
                 switch (result)
                 {
-                    case 170: SetState(LinkState.Busy, "Die WPods-App nutzt die AirPods gerade"); break;
+                    case 170: SetState(LinkState.Busy, "wair-pods nutzt die AirPods gerade"); break;
                     case 1167: SetState(LinkState.NoAirPods, "AirPods nicht mit dem PC verbunden"); break;
                     case 1225: SetState(LinkState.Failed, "Die AirPods haben abgelehnt"); break;
                     case 121: SetState(LinkState.Failed, "Keine Antwort von den AirPods"); break;
@@ -179,8 +276,14 @@ namespace DynamicIsland
             readyAt = DateTime.Now.AddSeconds(2);   // Einstellungen wirken erst nach ~2 s
             SetState(LinkState.Connected, "Verbunden – Steuerung aktiv");
             await Task.Delay(1000, ct);
-            await WriteAsync(Setting(AllowOffId, 0x01), ct);   // „Aus“ als Modus erlauben
-            await reader;
+            if (Can.HasFlag(PodCan.AllowOff)) await WriteAsync(Setting(AllowOffId, 0x01), ct);   // „Aus“ als Modus erlauben
+            // Startet inzwischen wair-pods, bekommt es den Kanal – sonst ginge dort nichts mehr
+            while (!reader.IsCompleted)
+            {
+                await Task.WhenAny(reader, Task.Delay(3000, ct));
+                if (!reader.IsCompleted && Together) { ClosePipe(); break; }
+            }
+            try { await reader; } catch when (Together) { }
         }
 
         async Task ReadLoopAsync(CancellationToken ct)
@@ -215,8 +318,22 @@ namespace DynamicIsland
             return total;
         }
 
+        /// <summary>Test-Insel: erfundene AirPods statt des echten Kanals. Geschriebenes landet in befehl.txt, nie bei deinen AirPods.</summary>
+        async Task PretendAsync(CancellationToken ct)
+        {
+            var st = File.Exists(WairPods.StateFile) ? WairState.Parse(File.ReadAllText(WairPods.StateFile)) : null;
+            if (st?.Connected != true) { SetState(LinkState.NoAirPods, "AirPods nicht mit dem PC verbunden"); return; }
+            Take(st, true);
+            values[PressId] = 0; values[HoldId] = 1; values[CycleId] = (byte)(PodMode.Bit(PodMode.Anc) | PodMode.Bit(PodMode.Adaptive)); values[OneBudId] = 2; values[PersonalId] = 1; values[ToneId] = 75; values[StrengthId] = 50; values[EarId] = 1; values[MicId] = 0;
+            Conversation = true;
+            SetState(LinkState.Connected, "Verbunden – Steuerung aktiv");
+            _ = ui.InvokeAsync(() => Changed?.Invoke());
+            while (!Together) await Task.Delay(500, ct);
+        }
+
         async Task WriteAsync(byte[] packet, CancellationToken ct)
         {
+            if (WairPods.Faked) { File.AppendAllText(Path.Combine(Path.GetDirectoryName(WairPods.StateFile), "befehl.txt"), Convert.ToHexString(packet) + "\n"); return; }
             await writeLock.WaitAsync(ct);
             try { await pipe.WriteAsync(packet, 0, packet.Length, ct); }
             finally { writeLock.Release(); }
@@ -282,7 +399,7 @@ namespace DynamicIsland
                     if (p.Length < 8) break;
                     int a = p[6] == 0x04 ? PrimaryEar : p[6];
                     int b = p[7] == 0x04 ? SecondaryEar : p[7];
-                    if (a != PrimaryEar || b != SecondaryEar)
+                    if (a != PrimaryEar || b != SecondaryEar)   // Reihenfolge: siehe 0x08
                     {
                         PrimaryEar = a;
                         SecondaryEar = b;
@@ -290,10 +407,24 @@ namespace DynamicIsland
                         ear = changed = true;
                     }
                     break;
+                case 0x08: // Rolle: 1 = der linke AirPod führt, 2 = der rechte
+                    if (p.Length >= 7 && (p[6] == 1 || p[6] == 2)) { primaryLeft = p[6] == 1; changed = true; }
+                    break;
+                case 0x1D: // Geräteangaben als Text, darunter die Modellnummer („A3056“)
+                    var m = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.ASCII.GetString(p, 6, p.Length - 6), "\\bA[0-9]{4}\\b");
+                    if (m.Success && PodModels.ByNumber(m.Value) is string known) { Model = known; changed = true; }
+                    break;
                 case 0x09: // Einstellung: [Id][Wert]
                     if (p.Length < 8) break;
-                    if (p[6] == ListeningModeId) { ListeningMode = p[7]; changed = true; }
+                    values[p[6]] = p[7];
+                    if (p[6] == ListeningModeId)
+                    {
+                        bool other = ListeningMode.HasValue && ListeningMode != p[7] && DateTime.Now >= ownSwitchUntil;
+                        ListeningMode = p[7]; changed = true;
+                        if (other) { byte now = p[7]; ui.InvokeAsync(() => ModeSwitched?.Invoke(now)); }
+                    }
                     else if (p[6] == ConversationId) { Conversation = p[7] == 0x01; changed = true; }
+                    else changed = true;
                     break;
             }
             if (changed || ear)
@@ -312,9 +443,26 @@ namespace DynamicIsland
         public Task SetListeningModeAsync(byte mode)
         {
             ListeningMode = mode;
+            ownSwitchUntil = DateTime.Now.AddSeconds(3);
             Changed?.Invoke();
+            if (Shared) return Task.Run(() => { WairPods.SetMode(mode); });
             return SendSettingAsync(Setting(ListeningModeId, mode));
         }
+
+        /// <summary>Zuletzt gemeldeter oder gesetzter Wert einer Einstellung; null = die AirPods haben noch nichts gesagt.</summary>
+        public byte? Value(byte id) => values[id];
+        public bool? IsOn(byte id) => values[id] is byte v ? v == 1 : null;
+
+        /// <summary>Einstellung der AirPods setzen (nur über den eigenen Kanal). Sie steht danach in den AirPods selbst.</summary>
+        public Task SetValueAsync(byte id, byte value)
+        {
+            if (!Full) return Task.CompletedTask;
+            values[id] = value;
+            Changed?.Invoke();
+            return SendSettingAsync(Setting(id, value));
+        }
+
+        public Task SetOnAsync(byte id, bool on) => SetValueAsync(id, on ? (byte)1 : (byte)2);
 
         public Task SetConversationAsync(bool on)
         {
@@ -326,7 +474,7 @@ namespace DynamicIsland
         // Die AirPods übernehmen eine Einstellung nur ~2 s nach dem Handshake und wenn sie zweimal kommt.
         async Task SendSettingAsync(byte[] packet)
         {
-            if (!Connected || pipe == null) return;
+            if (!Full || pipe == null) return;
             try
             {
                 var wait = readyAt - DateTime.Now;
@@ -340,25 +488,16 @@ namespace DynamicIsland
         }
 
         // ------------------------------------------------------------------
-        //  WPods-App
+        //  Wer steuert?
         // ------------------------------------------------------------------
 
-        /// <summary>Die WPods-App beenden, damit die Island die AirPods steuern kann (der Dienst läuft weiter).</summary>
-        public static bool CloseWPodsApp()
+        /// <summary>„Insel übernimmt“ an: wair-pods beenden, eigener Kanal. Aus: wair-pods wieder starten und mitlesen.</summary>
+        public void SetTakeOver(bool on)
         {
-            bool any = false;
-            foreach (var p in Process.GetProcessesByName("WPods"))
-            {
-                try { p.Kill(); any = true; } catch { }
-                finally { p.Dispose(); }
-            }
-            return any;
-        }
-
-        public static bool ServiceInstalled()
-        {
-            try { return Process.GetProcessesByName("WPods.Service").Length > 0; }
-            catch { return false; }
+            s.AirPodsTakeOver = on;
+            s.Save();
+            var run = Task.Run(() => { if (on) WairPods.Close(); else if (!WairPods.Running) WairPods.Show(); });
+            run.ContinueWith(_ => ui.InvokeAsync(() => { if (life == null) return; Stop(); Start(); }));
         }
 
         void SetState(LinkState st, string text)

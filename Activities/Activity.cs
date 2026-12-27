@@ -101,6 +101,10 @@ namespace DynamicIsland
         public readonly List<ActionButton> Buttons = new List<ActionButton>();
         public Action<GenericActivity> Ticker;
         public Func<bool> TapAction;
+        /// <summary>Nachricht: App und Absender – danach entscheidet ein Modus, ob sie durchkommt.</summary>
+        public string FromApp, FromWho;
+        /// <summary>Zeichen im Zelda-Layout, wenn es nicht aus der Art des Hinweises folgt.</summary>
+        public string LayoutZ;
         public bool Expandable = true;
         public DateTime StartedAt = DateTime.Now;
         public double Seconds => (DateTime.Now - StartedAt).TotalSeconds;

@@ -138,6 +138,7 @@ namespace DynamicIsland
         /// <summary>Zurückgehaltene Hinweis-Arten (wie FocusHold).</summary>
         public List<string> Hold { get; set; } = new List<string>();
 
+        /// <summary>Unter Windows nur noch zum Übernehmen in die Modi (Services/Modi.cs).</summary>
         public static List<AppProfile> Defaults() => new List<AppProfile>
         {
 #if MACOS
@@ -532,6 +533,14 @@ namespace DynamicIsland
         public bool AirPodsImported { get; set; }
         /// <summary>Über WPods direkt mit den AirPods sprechen (ANC, Konversationserkennung, genaue Prozente).</summary>
         public bool AirPodsAap { get; set; } = true;
+        /// <summary>„Insel übernimmt“: eigener Kanal statt zusammen mit wair-pods (dessen Mikrofon-Modi und Mixer sind dann aus).</summary>
+        public bool AirPodsTakeOver { get; set; }
+        /// <summary>Kurzer Hinweis, wenn du am Stiel oder per Kürzel die Geräuschkontrolle umschaltest.</summary>
+        public bool AirPodsModeHint { get; set; } = true;
+        /// <summary>Einmal gefragt, ob die Island die AirPods zeigen soll (wair-pods lief, Funktion war aus).</summary>
+        public bool AirPodsOffered { get; set; }
+        /// <summary>Modellnummer der zuletzt verbundenen eigenen AirPods – damit nur dein Case die Karte öffnet.</summary>
+        public int AirPodsOwnModel { get; set; }
 
         // Spotify (eigene App aus dem Spotify Developer Dashboard; nur lokal gespeichert)
         public string SpotifyClientId { get; set; } = "";
@@ -566,6 +575,14 @@ namespace DynamicIsland
         public bool FocusWithPomodoro { get; set; } = true;
         /// <summary>Zuletzt gewählte Fokus-Dauer in Minuten (0 = ohne Ende).</summary>
         public int FocusMinutes { get; set; } = 25;
+        /// <summary>Modi (Nicht stören, Arbeiten, Lernen …). null = noch nie geladen, ModeRules.Migrate füllt sie.</summary>
+        public List<IslandMode> Modes { get; set; }
+        /// <summary>1 = Fokus und App-Profile sind übernommen.</summary>
+        public int ModesVersion { get; set; }
+        /// <summary>Personen, die durchkommen, je Modus. Getrennt gespeichert: Namen gehören in keine Sicherung.</summary>
+        public Dictionary<string, List<string>> ModePeople { get; set; } = new Dictionary<string, List<string>>();
+        /// <summary>Zuletzt von Hand eingeschalteter Modus (Kürzel „Modus an / aus“).</summary>
+        public string LastMode { get; set; } = "arbeit";
 
         // ---- Werkzeuge (2.3) ----
         /// <summary>Terminal-Seite: "powershell" oder "cmd".</summary>
@@ -1027,6 +1044,8 @@ namespace DynamicIsland
             s.CustomSchemes.RemoveAll(c => c == null || string.IsNullOrWhiteSpace(c.Name));
             foreach (var c in s.CustomSchemes) c.Colors ??= new List<string>();
             s.Profiles ??= AppProfile.Defaults();
+            ModeRules.Migrate(s);
+            ModeRules.Fix(s);
 #if !LINUX
             if (string.IsNullOrEmpty(s.UpdateMode)) s.UpdateMode = "self";
 #endif

@@ -280,10 +280,10 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 | **Ringe** | bis zu 8 neben der Island, Rangfolge, Seite und Platz frei einstellbar, Hinweise direkt im Ring · *2.6*, eigenes Aussehen und eigene Farben je Ring · *2.7* |
 | **Jahreszeiten und Feste** | Schnee, Lichterkette, Feuerwerk, Feiertage aus drei Religionen, eigene Tage, Katzen im passenden Kostüm · *2.6* |
 | **Freie Tage** | gesetzliche Feiertage deines Bundeslands, Brückentage, auf Wunsch Schulferien · *2.6* |
-| **Geräte** | Kopfhörer, AirPods (auf Wunsch), Logitech-Akku, USB-Sticks, Laden, WLAN, externe Bildschirme |
+| **Geräte** | Kopfhörer, AirPods auf Wunsch mit Case-Karte und Geräuschkontrolle über [wair-pods](https://github.com/Yurcek/wair-pods) (*kommt mit 2.9*), Logitech-Akku, USB-Sticks, Laden, WLAN, externe Bildschirme |
 | **Werkzeuge** | Downloads, Zwischenablage-Verlauf, Timer und Pomodoro, KI-Chat, Texterkennung, Obsidian, Terminal, Spiegel (Kamera), Teleprompter |
 | **GitHub** | Läufe, eigene Pull Requests, Reviews und Benachrichtigungen; Lauf als Pille mit Ring, nur lesend |
-| **Fokus** | Hinweise für 25, 50 oder 90 Minuten zurückhalten, am Ende sehen, was verpasst wurde; pro App eine eigene Startseite |
+| **Modi** | Nicht stören, Arbeiten, Lernen, Spielen, Schlafen, Lesen, Film, Freizeit und eigene: was durchkommt, AirPods, Aussehen, Start nach Uhrzeit, App, Termin oder Vollbild; am Ende sehen, was verpasst wurde · *kommt mit 2.9*, bis 2.8 „Fokus“ |
 | **System** | CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf |
 | **Dateien** | auf die Island ziehen zum Ablegen, Teilen, Umwandeln (JPG, PNG, PDF, ZIP) oder per QR-Code aufs Handy, ohne Cloud |
 | **Zelda-Layouts** | Breath of the Wild, Tears of the Kingdom und Twilight Princess für die ganze Island, mit 16 Welten, Dark Mode und eigenen Animationen · *2.8*, nur Windows |

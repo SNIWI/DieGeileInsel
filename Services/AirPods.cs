@@ -630,6 +630,11 @@ namespace DynamicIsland
             var st = b ?? new AirPodsStatus(0, EndpointName ?? "AirPods", empty, empty, null, false, false, 0, "");
             var left = st.Left with { Battery = Aap.Left ?? Aap.Single ?? st.Left.Battery, Charging = Aap.LeftCharging };
             var right = st.Right with { Battery = Aap.Right ?? st.Right.Battery, Charging = Aap.RightCharging };
+#if !LINUX
+            if (Aap.InEar(true) is bool li) left = left with { InEar = li };
+            if (Aap.InEar(false) is bool ri) right = right with { InEar = ri };
+            if (Aap.Model != null) st = st with { Model = Aap.Model };
+#endif
             return st with { Left = left, Right = right, CaseBattery = Aap.Case ?? st.CaseBattery, CaseCharging = Aap.CaseCharging };
         }
 

@@ -30,9 +30,9 @@ namespace DynamicIsland
 
         double SeasonStrengthFactor => Settings.SeasonStrength switch { "viel" => 1.8, "normal" => 1.0, _ => 0.5 };
 
-        /// <summary>Keine Bewegung: Vollbild, Fokus, Akku oder Windows-Animationen aus. Die Vorschau darf trotzdem.</summary>
+        /// <summary>Keine Bewegung: Vollbild, ruhiger Modus, Akku oder Windows-Animationen aus. Die Vorschau darf trotzdem.</summary>
         bool SeasonPaused => tucked || SeasonResting;
-        bool SeasonResting => Ui.ReduceMotion || seasonFull || !Feste.Faked && DateTime.Now >= gamePreview && (FocusOn || Ui.SaveEnergy);
+        bool SeasonResting => Ui.ReduceMotion || seasonFull || !Feste.Faked && DateTime.Now >= gamePreview && (ModeQuiet || Ui.SaveEnergy);
         Rect seasonScreen = Rect.Empty;   // Bildschirm der Island, einmal pro Sekunde
         Rect seasonRest;   // Lage der Pille ohne das Wegfahren
 

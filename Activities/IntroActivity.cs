@@ -77,7 +77,7 @@ namespace DynamicIsland
                 Points = new[] { "CI-Lauf als Pille mit Ring", "Reviews und Benachrichtigungen", "CPU, Speicher, GPU, Netzwerk" },
                 Tint = SystemActivity.Tint, Seconds = 8, Enter = "drop", Visual = i => i.GitHubSystem() },
             new Chapter { Key = "tools", Title = "Werkzeuge", Sub = "Kleine Helfer für jeden Tag.",
-                Points = new[] { "Terminal, Teleprompter, Spiegel", "Fokus hält Hinweise zurück", "Dateien umwandeln beim Ziehen" },
+                Points = new[] { "Terminal, Teleprompter, Spiegel", "Modi halten Hinweise zurück", "Dateien umwandeln beim Ziehen" },
                 Tint = Ui.Orange, Seconds = 7, Enter = "slide", Visual = i => i.ToolsArt() },
             new Chapter { Key = "styles", Title = "Zelda-Layouts", Sub = "Die Insel als Breath of the Wild, Tears of the Kingdom oder Twilight Princess.",
                 Points = StylePoints, Tint = Ui.Teal, Seconds = StyleSeconds, Enter = "zoom", Visual = i => i.StylesLive() },

@@ -23,7 +23,7 @@ namespace DynamicIsland
         static string RingName(string kind) => kind switch
         {
             "call" => "Anruf", "claude" => "Claude", "music" => "Musik", "memo" => "Memo", "timer" => "Timer", "stopwatch" => "Stoppuhr",
-            "focus" => "Fokus", "github" => "GitHub", "countdown" => "Countdown", _ => "Sonstiges"
+            "focus" => "Modus", "github" => "GitHub", "countdown" => "Countdown", _ => "Sonstiges"
         };
 
         /// <summary>Unterseite öffnen; one = diesen Kreis gleich zum Anpassen aufklappen.</summary>

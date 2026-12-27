@@ -62,7 +62,7 @@ namespace DynamicIsland
             if (HasBattery && BatteryPct >= 0 && (OnAc ? Power.TimeToFull : Power.TimeLeft) is TimeSpan left && left.TotalMinutes >= 5)
                 yield return new RimPin { Kind = "akku", At = Five(now + left), Text = OnAc ? "Akku voll" : "Akku leer", Icon = "akku", Go = "s:battery" };
             foreach (var t in activities.OfType<TimerActivity>().Where(t => !t.Finished && !t.Paused)) yield return new RimPin { Kind = "timer", At = Minute(now + t.Remaining).AddMinutes(1), Text = t.Label, Icon = "uhr", Go = "s:timer" };
-            if (focusAct?.Ends is DateTime end) yield return new RimPin { Kind = "fokus", At = Minute(end), Text = "Fokus endet", Icon = "mond", Go = "s:focus" };
+            if (focusAct?.Ends is DateTime end) yield return new RimPin { Kind = "fokus", At = Minute(end), Text = focusAct.Mode.Name + " endet", Icon = focusAct.LayoutZ, Go = "s:focus" };
         }
         static DateTime Minute(DateTime t) => new DateTime(t.Year, t.Month, t.Day, t.Hour, t.Minute, 0);
         /// <summary>Auf fünf Minuten gerundet: Die Schätzung vom Akku schwankt, der Pin soll nicht zappeln.</summary>

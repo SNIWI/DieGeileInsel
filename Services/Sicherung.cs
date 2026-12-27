@@ -56,14 +56,14 @@ namespace DynamicIsland
                 ChargeAnim ChargeAnimParts ChargeAnimSpeed ChargeColor ChargeScheme ChargePlace
                 BatteryFullAlert BatteryFullAt BatteryCritical BatteryGlow BatteryLow BatteryHigh FeatureVersion
                 MirrorNotifications ReplyApps ReplyAutoSend ReplyBackground ReplyReturn CalendarRemind CalendarSpeak CalendarAtStart TodoReminders TodoSpeak
-                LogitechEnabled LogitechWarnAt AirPodsPopup AirPodsLowBattery ClaudeLimitWarn GitHubAlerts GitHubCiPill SysWarn RainAlert
-                FocusHold FocusWithPomodoro FocusMinutes HintLog FreeRing") },
+                LogitechEnabled LogitechWarnAt AirPodsPopup AirPodsLowBattery AirPodsModeHint ClaudeLimitWarn GitHubAlerts GitHubCiPill SysWarn RainAlert
+                FocusHold FocusWithPomodoro FocusMinutes Modes ModesVersion LastMode HintLog FreeRing") },
             new Group { Key = "pages", Title = "Seiten, Ringe und Tastenkürzel", Names = L(@"
                 DashboardTiles TilesVersion Pages WidgetPages PagesVersion Hotkeys Shortcuts DashPlayer KeepPlayer LastTimerSeconds WorldClocks
                 Countdowns CountdownPill CountdownSoonDays RingMax RingSide RingHints RingHintStyle RingHintMain LiveRank LivePlace LiveSide
                 WeatherEnabled CalendarEnabled CalendarWithWeather TodoShowAll ClipHistory MessageHistory ShelfDrop ShakeShelf DropTools
                 AiEnabled GeminiModel AiProvider AiModelFor AiTranslateTo AiMiddleClickOcr ClaudeEnabled OfficeOnPermission OfficeOnTap OfficeDock OfficeSize OfficeFold OfficeOpenOnAsk OfficeQueue SeasonOffice
-                DiscordEnabled TeamsEnabled GitHubEnabled AirPodsEnabled AirPodsAutoPause AirPodsAutoResume AirPodsAutoSwitch AirPodsSwitchCommunications AirPodsRssi AirPodsAap
+                DiscordEnabled TeamsEnabled GitHubEnabled AirPodsEnabled AirPodsAutoPause AirPodsAutoResume AirPodsAutoSwitch AirPodsSwitchCommunications AirPodsRssi AirPodsAap AirPodsTakeOver
                 TerminalShell PrompterSpeed PrompterVoice PrompterSize ProfilesOn Profiles AppBubbles FreeLand FreeSchool FreeBridge") },
             new Group { Key = "cats", Title = "Katzen und Begleiter", Names = L(@"
                 ShowCats CatsMode CatsSide CatsStayVisible CatsCurl CatsWalk CatsVibe CatsMoodAuto Cats CompanionPack SeasonCats") },
@@ -76,9 +76,9 @@ namespace DynamicIsland
             DiscordClientId DiscordClientSecretEnc DiscordClientSecret DiscordClientSecretOld DiscordAccessTokenEnc DiscordAccessToken DiscordAccessTokenOld DiscordRefreshTokenEnc DiscordRefreshToken DiscordRefreshTokenOld DiscordTokenExpires
             TeamsTokenEnc TeamsToken TeamsTokenOld SpotifyClientId SpotifyAccessTokenEnc SpotifyAccessToken SpotifyAccessTokenOld SpotifyRefreshTokenEnc SpotifyRefreshToken SpotifyRefreshTokenOld SpotifyTokenExpires
             GitHubTokenEnc GitHubToken LastFmOn LastFmKey LastFmUser LastFmSecretEnc LastFmSecret LastFmSessionEnc LastFmSession
-            SeenApps SeenDevices DeviceColors AirPodsNameFilter AirPodsImported PosX PosY MonitorName MonitorId IntroSeen Extensions ExtensionsSeen
+            SeenApps SeenDevices DeviceColors AirPodsNameFilter AirPodsImported AirPodsOffered AirPodsOwnModel PosX PosY MonitorName MonitorId IntroSeen Extensions ExtensionsSeen
             ObsidianEnabled ObsidianVault ObsidianTarget ObsidianFolder ObsidianNote ObsidianTime PhoneShare PrompterText
-            MapMarks OwnDayShown CountdownShown FreeShown UpdateCheck UpdateMode UpdateLastCheck UpdateSnoozed UpdateSkipped Unknown");
+            ModePeople MapMarks OwnDayShown CountdownShown FreeShown UpdateCheck UpdateMode UpdateLastCheck UpdateSnoozed UpdateSkipped Unknown");
 
         const int PhotoMax = 4 * 1024 * 1024;
         static readonly string[] PhotoTypes = { ".jpg", ".jpeg", ".png", ".bmp", ".gif" };
@@ -214,6 +214,7 @@ namespace DynamicIsland
                 var p = Prop(name);
                 p.SetValue(target, p.GetValue(fresh));
             }
+            ModeRules.Fix(target);   // hängt die Personen wieder an ihre Modi
             return names.Count;
         }
 

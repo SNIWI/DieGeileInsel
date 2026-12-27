@@ -578,7 +578,7 @@ namespace DynamicIsland
                 t.Tick += (s, e) =>
                 {
                     if (Hint != h || h.Closing || again && !mode.StartsWith("hint|light")) { t.Stop(); return; }
-                    if (glow && !host.tucked && !host.fsHidden) host.Glow(stage, h.Color, h.GlowStyle, h.Cols, h.Why);
+                    if (glow && host.mode?.LightOff != true && !host.tucked && !host.fsHidden) host.Glow(stage, h.Color, h.GlowStyle, h.Cols, h.Why);
                     if (h.Hop) host.Bounce(stage);
                     if (again) t.Interval = TimeSpan.FromMilliseconds(2300); else t.Stop();
                 };

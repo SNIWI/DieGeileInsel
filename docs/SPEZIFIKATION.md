@@ -2,7 +2,7 @@
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
 - **Version:** 2.8.0 (Windows, Linux als Vorabversion), 2.5.0 (macOS und Android)
-- **Stand:** 25.12.2026
+- **Stand:** 27.12.2026 (mit den Neuerungen für 2.9, noch nicht veröffentlicht)
 - **Änderungen je Version:** [CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
@@ -520,10 +520,9 @@ flowchart LR
 - **Kopfhörer-Seite:** Akku-Ring, Name + Status, „Ton läuft hier“ / „Ton hierher holen“, Lautstärke
 - **Kopfhörer als Standard:** alle Kopfhörer (auch AirPods) laufen als normale Kopfhörer; Einstellungsseite „Kopfhörer“ zeigt die verbundenen
 - **AirPods-Funktionen** (`AirPodsEnabled`, Standard aus; Migration `FeatureVersion` 1 schaltet sie einmalig aus):
-  - nur nach Einschalten (Einstellungen → Kopfhörer → „AirPods-Funktionen (mit WPods)“)
-  - BLE: Akku, Case, Ohrerkennung
-  - Auto-Pause/-Weiter, Auto-Umschalten, AAP über WPods (ANC/Transparenz)
-  - Case-Popup nur bei wirklich verbundenen eigenen AirPods (bis 7,5 s gewartet), nicht bei großer Island
+  - nur nach Einschalten (Einstellungen → Kopfhörer → „AirPods-Funktionen“); läuft wair-pods, fragt die Island einmal, ob sie die AirPods zeigen soll
+  - BLE: Akku, Case, Ohrerkennung; Auto-Pause/-Weiter, Auto-Umschalten
+  - Geräuschkontrolle, Case-Karte und Bedienung: siehe 8.28
   - AirPods verbunden (Audiogerät erscheint, nicht in den ersten 15 s nach dem Start) → Animation „Gerät verbunden“
 - **Bluetooth/Controller:** Meldung mit Akku-Ring (ohne bekannten Akku: Haken), pro Gerät max. alle 3 h und nur nach ≥ 20 min Abwesenheit
   - Animation „Gerät verbunden“ in der Gerätefarbe (`DeviceColors`), Symbol in der Gerätefarbe
@@ -804,10 +803,10 @@ flowchart LR
   - Steuerung: Antippen oder „Weiter“, „Zurück“, „Anhalten“, „Überspringen“. Verliert sie die Bühne auf anderem Weg (Klick daneben, Verschieben, Gedrückthalten, Vollbild, andere Seite), beendet `IntroTick` sie genauso sauber; noch einmal abspielen geht unter Einstellungen › Allgemein. Ohne Bewegung (nur Überblenden), wenn Windows-Animationen aus sind.
   - Start: beim ersten Start statt der Begrüßung (`IntroSeen`; bestehende Einstellungsdateien gelten als gesehen), sonst über Allgemein (ganze Einführung oder ein Kapitel aus der Übersicht) und das Halte-Menü.
   - Test: `/test?event=intro&step=0–16` (ab Kapitel), `&key=player` (Kapitel per Schlüssel), `&single=1` (nur dieses Kapitel), `&end=1` (beenden)
-- **GitHub** (Seite `github`, CI-Pille, Hinweise `gh-…`), **Fokus** (`focus`, Zusammenfassung „Verpasst“), **Systemmonitor** (Seite `system`), **Songtexte** (LRCLIB, „Der Geile Player“), **Update-Hinweis** (`AppUpdate`, nur echte Releases)
+- **GitHub** (Seite `github`, CI-Pille, Hinweise `gh-…`), **Fokus** (seit 2.9 Modi, siehe 8.29), **Systemmonitor** (Seite `system`), **Songtexte** (LRCLIB, „Der Geile Player“), **Update-Hinweis** (`AppUpdate`, nur echte Releases)
 - **Lautstärke pro App** (Seite `sound`), **Warteschlange** (Spotify, „Als Nächstes“)
-- **Werkzeuge** (Einstellungsseite `tools`): Terminal (`terminal`), Umwandeln/Teilen beim Ziehen, Schüttel-Ablage, Spiegel (`mirror`), Mauszeiger-Effekte, Teleprompter (`prompter`), App-Profile, Ruhe-Player, Last.fm, App-Bubbles (Testfunktion, aus)
-- Test-Routen: `appvol`, `queue`, `terminal`, `dropzones`, `convert&to=…`, `shake`, `mirror`, `pointerfx&mode=…&snap=…`, `prompter`, `profile&name=…`, `bubbles&hover=1&snap=…`, `idleplayer&snap=…`, `lastfm`, `setupsnap&page=…&path=…`
+- **Werkzeuge** (Einstellungsseite `tools`): Terminal (`terminal`), Umwandeln/Teilen beim Ziehen, Schüttel-Ablage, Spiegel (`mirror`), Mauszeiger-Effekte, Teleprompter (`prompter`), Ruhe-Player, Last.fm, App-Bubbles (Testfunktion, aus)
+- Test-Routen: `appvol`, `queue`, `terminal`, `dropzones`, `convert&to=…`, `shake`, `mirror`, `pointerfx&mode=…&snap=…`, `prompter`, `bubbles&hover=1&snap=…`, `idleplayer&snap=…`, `lastfm`, `setupsnap&page=…&path=…`
 - Keine Test-Route führt Terminal-Befehle aus; Bilder der Test-Routen zeigen nur Fenster der Island, nie den Bildschirm
 
 ### 8.21 Neu in 2.5 (nur Windows)
@@ -861,7 +860,7 @@ flowchart LR
 - **Rangfolge** (`Feste.Current`): eigener Geburtstag, andere eigene Tage, Feiertage, Jahreszeit. Mehrere vom selben Rang wechseln alle 10 Minuten.
 - **Stille Tage** (`Look` „candle“: Karfreitag, Allerheiligen, Aschura, Jom Kippur, eigene Tage mit „Kerze“): keine Bewegung, kein Kostüm.
 - **Zeichnen** (`Effekte/Jahreszeiten.cs`): eigenes durchsichtiges Fenster direkt über der Island, Klicks gehen hindurch. Der Takt (30 Bilder/s) läuft nur bei Bewegung oder wenn sich die Pille verändert. Große Island, Banner und Hinweise darunter blenden die Deko aus. Das Fenster ist 560 Einheiten breit und wächst bei breiten Seiten in 200er-Stufen mit, damit die Schneedecke bis in die Ecken reicht.
-- **Bewegung** (`Fenster/Jahreszeiten.cs`): 20 s alle 10 Minuten und beim Drüberfahren. Pause bei Vollbild, Fokus, Akku und wenn Windows-Animationen aus sind.
+- **Bewegung** (`Fenster/Jahreszeiten.cs`): 20 s alle 10 Minuten und beim Drüberfahren. Pause bei Vollbild, in Modi, die Nachrichten zurückhalten, im Akkubetrieb und wenn Windows-Animationen aus sind.
 - **Wegfahren:** Verschwindet die Island nach oben, fährt die Deko mit derselben Kurve mit (`SeasonTuck` aus `SetTucked`) und kommt auch so zurück. Dabei fallen ein paar Flocken, Blätter oder Konfetti herunter (nicht im Fokus, im Akkubetrieb und an stillen Tagen).
 - **Silvester:** ab 23:59 Hinweis „Noch … Sekunden“ (kommt auch im Fokus durch, nicht über Vollbild), um 0 Uhr „Frohes neues Jahr!“ und 28 s Feuerwerk (`fireUntil`), auch im Akkubetrieb und im Fokus. Es startet, sobald die Island zu sehen ist. Wartet der Countdown unter einem anderen Hinweis, zählt er dort weiter; eine offene Seite geht vor, weggewischt kommt er erst um 0 Uhr wieder.
 - **Eigene Tage** (`OwnDays`, nur auf dem PC gespeichert): Ring ab `OwnDaySoon` Tagen vorher (0 = nie), Hinweis am Tag ab 7 Uhr, sobald jemand am PC ist (`AtPc`: Eingabe in den letzten 2 Minuten), einmal pro Tag (`OwnDayShown`). Die nächsten 30 Tage stehen auch auf der Seite „Countdown“, ihr Ring zählt ab dem letzten Mal (`Feste.InYear`). Der 29. Februar wird in normalen Jahren am 28. gefeiert.
@@ -960,6 +959,45 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
 - **Einstellungen** (Persönlich › Zelda-Layouts): `GameStyle` (leer = aus, unbekannt = aus), `GameDark`, `GameInk`, `GameWorld` und `GameChange` (je Spiel: ausgesuchte Welt und Wechsel), `GameDeco` (mehr Deko zieht die nächste Bewegung vor, `GameStyles.NextMove`), `LayoutMap`, `LayoutFill`, `LayoutPlayer`, `MapRim`, `MapMarks`, `LayoutAnims`; pro Katze `Costume` und `CostumeDark`
 - **Test-Routen:** `game&key=wild|himmel|zwie|off&dark=0|1&deco=…&move=Sekunden&alert=1[&kind=…]&low=35` (Akkustand vortäuschen), `&world=hebra&change=fest|tag|wetter&mood=snow` (Wetter vortäuschen), `&map=tag|wetter|akku|musik|timer|system|welt`, `&anim=hinweis|auf|teilchen&art=wellen&a=FF2D95&b=7A5CFF&speed=1&amount=1` (ohne `art` = zurück zum Spiel); `gamesetup[&sub=wild]` (Einstellungsseite und Welten), `gameinfo&path=…` (Zustand als Text), `layout&page=…[&tipp=…]&path=…` (Seite als Text speichern, vorher einen Eintrag antippen), `weather` (erfundenes Wetter), `costume&key=wolf,waechter&dark=0|1[&open=1]` (Kostüme reihum anziehen, Auswahl öffnen)
 
+### 8.28 AirPods mit wair-pods (nur Windows)
+
+Windows lässt normale Apps nicht an die Geräuschkontrolle der AirPods. Den Zugang gibt der signierte Dienst der freien App wair-pods. Die Island nutzt nur dessen Schnittstellen; Code und Zeichnungen sind eigene (wair-pods steht unter GPL, die Island unter MIT).
+
+- **Zusammen** (Standard, `Services/WairPods.cs`): Läuft wair-pods, liest die Island alle 0,7 s dessen Zustandsdatei (Akku, Ohr, Modus) und schaltet die Geräuschkontrolle über dessen Befehlszeile um. Startet wair-pods später, gibt die Island den eigenen Kanal frei.
+- **„Insel übernimmt“** (`AirPodsTakeOver`, aus): beendet wair-pods und öffnet den Kanal selbst (`AirPodsAap.cs`). Nur dann gehen Konversation, Lautstärke anpassen, Drücktempo, Haltedauer, „Halten wechselt“ (mindestens zwei Modi) und ANC mit einem AirPod. Mikrofon-Modi und Mixer von wair-pods sind so lange aus. Beim Ausschalten startet wair-pods wieder.
+- **Modelle** (`AirPodsModelle.cs`): Tabelle, was jedes Modell kann. Es erscheint nur, was geht, AirPods 4 (ANC) zum Beispiel ohne „Aus“.
+- **Seite** (`AirPodsActivity`): Ringe für links, rechts und Case (rot bis 20 %), Geräuschkontrolle, „Ton hierher“; Reiter „Bedienung“. In den Zelda-Layouts mit denselben Funktionen.
+- **Karte beim Öffnen des Case:** auch für AirPods, die gerade am Handy sind, dann mit „Verbinden“. Fremde AirPods zeigen sie nur selten: Modell und ungefährer Akkustand müssen zu deinen passen. Die Karte von wair-pods schaltet man dort selbst aus.
+- **Hinweis** beim Umschalten (`AirPodsModeHint`, an), auch am Stiel oder in wair-pods; Tastenkürzel „AirPods: nächster Modus“ (Vorschlag Win+Alt+N, am Anfang frei).
+- **Test:** `airpods&mode=page|controls|card|switch|next|offer`, `&away=1` (Karte mit „Verbinden“). Mit der Umgebungsvariable `INSEL_WAIR` (nur Test-Instanz) schreibt `&state=anc&l=85&r=87&c=60` erfundene AirPods; Befehle landen dann in `befehl.txt`, nie bei echten AirPods.
+
+### 8.29 Modi (nur Windows)
+
+Ein Modus hält Hinweise der Island zurück und ändert ihr Aussehen. Regeln ohne Oberfläche in `Services/Modi.cs`, Steuerung in `Fenster/Modi.cs`.
+
+- **Standard:** acht Modi, dazu eigene (zusammen höchstens zwölf). Die acht lassen sich ändern und zurücksetzen, aber nicht löschen.
+
+| Modus | Durch kommt | AirPods | Island |
+| --- | --- | --- | --- |
+| Nicht stören | Anrufe | – | kein Licht |
+| Arbeiten | alles außer Nachrichten (Teams schon), Downloads, GitHub | ANC | Seite „Kalender“, Katzen schlafen |
+| Lernen | Anrufe, Termine, Claude-Fragen | ANC | wie immer |
+| Spielen | Anrufe, Discord, Claude-Fragen | Adaptiv | Seite „System“ |
+| Schlafen | Anrufe deiner Personen | – | gedimmt, kein Licht, keine Kreise, Katzen schlafen |
+| Lesen | Anrufe | Transparenz | kein Licht, keine Kreise, Katzen schlafen |
+| Film | nichts, auch keine Anrufe | ANC | versteckt sich, kein Licht |
+| Freizeit | alles außer Teams, Outlook, Slack und GitHub | – | Seite „Player“ |
+
+- **Immer durch:** Timer-Ende, Akku unter 10 %, eigene Meldungen der Modi, der Silvester-Countdown und Hinweise, die du selbst noch einmal öffnest. Claude-Fragen und CI-Ergebnisse sind je Modus einstellbar.
+- **Personen:** ganzes Wort im Titel oder vor dem Doppelpunkt (Gruppen). „Nur Personen“ ohne eingetragene Personen lässt alle Anrufe durch, damit nichts Wichtiges verloren geht. Namen stehen getrennt in `ModePeople` und in keiner Sicherung.
+- **Zurückgehalten** heißt: kein Hinweis, kein Licht, kein Hüpfen, keine Ansage. Nachrichten und Anrufe zählen einzeln, die Pille zeigt „2 warten“, am Ende kommt die Zusammenfassung (15 Minuten im Kreis).
+- **Von selbst** (`ModeRules.Pick`, `ModeAuto`): App oder Vollbild geht vor Termin, Termin vor Uhrzeit, sonst zählt die Reihenfolge der Liste. Start nach 3 s, Ende 20 s nach dem Verlassen der App. Von Hand geht vor; ein von Hand beendeter Modus bleibt aus, bis sein Auslöser einmal vorbei war. Zeiten über Mitternacht gehören zum Tag, an dem sie beginnen.
+- **AirPods:** einmal pro Modus umschalten, auch wenn sie erst später verbunden werden. Am Ende zurück, außer du hast inzwischen selbst umgeschaltet.
+- **Pomodoro:** „Arbeiten“ läuft in jeder Fokusrunde mit (`FocusWithPomodoro`), außer es ist schon ein anderer Modus an.
+- **Übernahme** (`ModesVersion` 1): `FocusHold` und `FocusMinutes` gehen in „Arbeiten“ auf, das Profil „Spielen“ in „Spielen“, geänderte oder eigene App-Profile werden eigene Modi.
+- **Grenze:** Ein Modus gilt nur für die Island. Die Banner von Windows kommen weiter.
+- **Test:** `mode&key=lernen&min=50`, `&stop=1`, `&open=pick|run`, `&own=4`, `&from=Mia&app=WhatsApp[&call=1]` (erfundene Nachricht), `&auto=time|apps|full|calendar` mit `&at=22:30&day=1–7&exe=…&full=1&title=…` (Lage vortäuschen, `&real=1` beendet das), `&info=Datei` (Zustand anhängen).
+
 ## 9. Schnittstellen
 
 ### 9.1 Lokale API (`http://localhost:7843`, nur dieser PC)
@@ -972,6 +1010,7 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
 - **`/state`** (GET) – JSON: `version`, `expanded`, `page`, `media` (Titel, Interpret, läuft, App; `null` im Demo-Modus), `activities` (eigene `id`s), `shelf` (Anzahl), `tour` (`step`, `count`, `busy` während „Alle Animationen abspielen“, sonst `null`)
 - **`/events`** (GET) – Server-Sent Events: `tap`, `button` (`id`, `index`), `media` (Songwechsel, Play/Pause; nicht im Demo-Modus)
 - **`/shelf`** (GET) – Ablage: `add=Pfad` (mehrfach), `text=…`, `clear=1`, `open=0` (Seite nicht öffnen)
+- **`/mode`** (GET) – Modus: `name=Lernen` (Name oder Schlüssel), `min=50` (0 = ohne Ende), `on=0` beenden, ohne Angaben den letzten an oder aus; `/focus` startet weiter „Arbeiten“
 - Aufrufe aus Webseiten (Kopf `Sec-Fetch-Site` ≠ `none`) werden mit 403 abgelehnt; Skripte, curl und PowerShell senden ihn nicht
 - Beschreibung für Entwickler: [docs/ERWEITERUNGEN.md](ERWEITERUNGEN.md)
 - **`/claude`** (POST) – Claude-Code-Hook-JSON
@@ -1040,7 +1079,8 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
   - Tastenkürzel: `Hotkeys`
   - Hinweise: `AlertSize`, `AlertMotion`, `AlertPriority`, `ShowVolume`, `ShowClipboard`, `ShowCapsLock`, `ShowBluetooth`, `ShowWifiName`, `ShowPrivacy`, `ShowScreenshots`, `MirrorNotifications`, `ReplyAutoSend`, `ReplyBackground`, `ReplyReturn`, `ShowDownloads`, `MessageHistory`, `ReplyApps`
   - Geräte-Licht: `BatteryGlow`, `BatteryLow`, `BatteryHigh`
-  - Kopfhörer/AirPods: `AirPodsEnabled`, `AirPodsAap`, `AirPodsAutoPause`, `AirPodsAutoResume`, `AirPodsAutoSwitch`, `AirPodsNameFilter`
+  - Kopfhörer/AirPods: `AirPodsEnabled`, `AirPodsAap`, `AirPodsAutoPause`, `AirPodsAutoResume`, `AirPodsAutoSwitch`, `AirPodsNameFilter`, `AirPodsTakeOver`, `AirPodsModeHint`
+  - Modi: `Modes`, `ModePeople` (nie in der Sicherung), `ModesVersion`, `LastMode`, `FocusWithPomodoro`
   - Wetter: `WeatherEnabled` (kleine Ansicht), `WeatherCity`, `WeatherUseLocation`
   - Weltuhr: `WorldClocks` (Liste aus Name, Land, IANA-Zeitzone; Standard New York, London, Tokio)
   - Kalender: `CalendarUrls`, `CalendarEnabled`, `CalendarRemind`, `CalendarAtStart`, `CalendarSpeak`, `CalendarWithWeather`
@@ -1161,9 +1201,11 @@ DynamicIsland/
 │  ├─ IslandWindow.cs      Fenster, Layout, Gesten, Takt, Menüs, Ereignisse
 │  ├─ ApiRouten.cs         Befehle der lokalen API und Test-Routen
 │  ├─ SetupWindow.cs       Einstellungsfenster
-│  ├─ Arbeit.cs, SetupArbeit.cs  GitHub, Fokus, System (Island bzw. Einstellungen)
+│  ├─ Arbeit.cs, SetupArbeit.cs  GitHub, System (Island bzw. Einstellungen)
+│  ├─ Modi.cs, SetupModi.cs  Modi: starten, zurückhalten, Automatik, Aussehen, Einstellungsseite
+│  ├─ AirPods.cs, SetupAirPods.cs  Case-Karte, Hinweise, Tastenkürzel, Einstellungen zu wair-pods
 │  ├─ AlertStack.cs        mehrere Hinweise gleichzeitig (Pillen unter der Island)
-│  ├─ Werkzeuge.cs         Werkzeug-Seiten, Profile, Last.fm, Test-Routen der Werkzeuge
+│  ├─ Werkzeuge.cs         Werkzeug-Seiten, Last.fm, Test-Routen der Werkzeuge
 │  ├─ Einfuehrung.cs       Einführung starten/beenden, erster Start
 │  ├─ GrosserPlayer.cs     Großer Player: Bühne, Songtext über die ganze Breite, Reiter
 │  ├─ Songtexte.cs         Songtexte in Player und Pille
@@ -1246,7 +1288,8 @@ DynamicIsland/
 │  ├─ Logos.cs             gezeichnete Claude-/Discord-/Teams-Logos
 │  ├─ TileEditor.cs        Kacheln der Startseite: Wackeln und Umsortieren
 │  ├─ Companions.cs        eigene Begleiter statt Katzen (Pakete, Beispiel „Wüste“)
-│  ├─ GitHubActivity.cs, FocusActivity.cs, SystemActivity.cs
+│  ├─ GitHubActivity.cs, SystemActivity.cs
+│  ├─ FocusActivity.cs, ModesActivity.cs, ModeArt.cs  laufender Modus, Auswahl, eigene Zeichen
 │  ├─ TerminalActivity.cs, ConvertActivity.cs, MirrorActivity.cs, PrompterActivity.cs
 │  ├─ IntroActivity.cs     Einführung (17 Kapitel, Übergänge, Finale)
 │  ├─ IntroStile.cs        Einführung: Kapitel zu den Zelda-Layouts
@@ -1261,7 +1304,9 @@ DynamicIsland/
 │  ├─ Shelf.cs             Ablage (Liste, Bilder, Drag-Daten)
 │  ├─ PhoneShare.cs, QrCode.cs  Freigabe im WLAN (10 Minuten), QR-Code ohne fremdes Paket
 │  ├─ Weather.cs, CalendarService.cs, TodoService.cs, Gemini.cs, Obsidian.cs
-│  ├─ AirPods.cs, AirPodsAap.cs, Logitech.cs, SystemInfo.cs
+│  ├─ AirPods.cs, AirPodsAap.cs, AirPodsModelle.cs, AirPodsVerbinden.cs, WairPods.cs  Akku, Kanal, Fähigkeiten je Modell, Zusammenspiel mit wair-pods
+│  ├─ Modi.cs              Modi: was durchkommt, Zeitfenster, Auswahl, Übernahme (Regeln)
+│  ├─ Logitech.cs, SystemInfo.cs
 │  ├─ PowerInfo.cs        Restzeit, Akku-Zustand, Verlauf, Energiemodus
 │  ├─ Downloads.cs, GameDownloads.cs
 │  ├─ GitHub.cs, SystemMonitor.cs, Lyrics.cs, AppUpdate.cs, LastFm.cs, FileTools.cs, AppVolume.cs
@@ -1303,6 +1348,8 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 ## 15. Bekannte Einschränkungen und offene Punkte
 
 - Sparsam zeichnen: Akkubetrieb und echtes Wechseln oder Abstecken von Bildschirmen mit kleinem Fenster sind ungeprüft; nur unter Windows (Linux und macOS unverändert)
+- AirPods: Geräuschkontrolle, „Verbinden“ und „Insel übernimmt“ sind nur mit erfundenen Daten geprüft, noch nicht mit echten AirPods
+- Modi und die neuen AirPods-Funktionen gibt es nur unter Windows
 - Windows-Mitteilungen brauchen die Freigabe von Windows; ohne sie kein App-Logo und keine Anruf-Knöpfe
 - Eine Island pro Bildschirm nicht umgesetzt (eine Island, frei verschiebbar)
 - WhatsApp-Antworten öffnen den Chat über die Suche – bei ähnlichen Namen evtl. falscher Treffer (Direkt-Senden abschaltbar)
