@@ -218,9 +218,9 @@ namespace DynamicIsland.Pruefung
             Spiel New(string key) => key switch { "wild" => new Botw(), "himmel" => new Totk(), _ => new Tp() };
             Daten Bare() => new Daten { Wetter = null, HatAkku = false, Musik = null, Nachricht = new HinweisDaten(), Warten = new HinweisDaten(), Laden = new HinweisDaten() };
 
-            void Tour(string key, string world, bool dark, bool bare, IEnumerable<string> states)
+            void Tour(string key, string world, bool dark, bool bare, IEnumerable<string> states, bool pro = false)
             {
-                string place = $"{key}/{world}{(dark ? "/dunkel" : "")}{(bare ? "/leer" : "")}", now = "bauen";
+                string place = $"{key}/{world}{(dark ? "/dunkel" : "")}{(bare ? "/leer" : "")}{(pro ? "/pro" : "")}", now = "bauen";
                 void Fault(Exception ex)
                 {
                     // Meldung mit der Zeile in der Zeichnung: So lässt sich der Fehler gleich finden
@@ -228,7 +228,7 @@ namespace DynamicIsland.Pruefung
                     faults.Add($"{place} {now}: {ex.GetType().Name} {ex.Message} {at.Substring(at.LastIndexOfAny(new[] { '\\', '/' }) + 1)}");
                 }
                 Insel isl;
-                try { isl = new Insel(New(key), bare ? Bare() : Daten.Beispiel(), new Wahl { Welt = world }, dark); } catch (Exception ex) { Fault(ex); return; }
+                try { isl = new Insel(New(key), bare ? Bare() : Daten.Beispiel(), new Wahl { Welt = world, Pro = pro }, dark); } catch (Exception ex) { Fault(ex); return; }
                 foreach (var z in states)
                 {
                     now = z;
@@ -236,7 +236,7 @@ namespace DynamicIsland.Pruefung
                     {
                         isl.Gehe(z, false, z.StartsWith("s:") ? Beispiele.Seite(z.Substring(2)) : null);
                         foreach (var dt in new[] { 0.05, 0.05, 0.4, 1.6 }) { isl.Schritt(dt); isl.Bild(); steps++; }
-                        if (!bare) seen.Add(key + (dark ? "/dunkel " : " ") + z);
+                        if (!bare && !pro) seen.Add(key + (dark ? "/dunkel " : " ") + z);
                     }
                     catch (Exception ex) { Fault(ex); }
                 }
@@ -255,6 +255,9 @@ namespace DynamicIsland.Pruefung
                     foreach (var dark in new[] { false, true })
                         for (int i = 0; i < worlds.Length; i++) Tour(g.Key, worlds[i].Key, dark, false, small.Concat(pages.Where((_, n) => n % worlds.Length == i)).Append("ruhe"));
                     Tour(g.Key, worlds[0].Key, false, true, small.Concat(pages).Append("s:gibt-es-nicht").Append("ruhe"));
+                    if (!g.Pro) continue;
+                    foreach (var w in worlds) Tour(g.Key, w.Key, w == worlds[1], false, small.Append("s:player").Append("s:calendar").Append("ruhe"), true);
+                    Tour(g.Key, worlds[0].Key, false, true, small.Append("ruhe"), true);
                 }
             });
             Ok("Zeichnungen laufen ohne Absturz", bad == null, bad?.Message);
@@ -262,6 +265,50 @@ namespace DynamicIsland.Pruefung
             Same("Alle Zustände und Seiten lassen sich zeichnen", GameStyles.All.Length * 2 * (small.Length + pages.Length), seen.Count);
             Same("Danach kommt jedes Layout zur Ruhe", "", restless);
             Ok("… und das dauert nicht zu lange", clock.Elapsed.TotalSeconds < 45, $"{clock.Elapsed.TotalSeconds:0.0} s, {steps} Bilder");
+        }
+
+        /// <summary>Zelda Pro: Tageslinie, Schlüssel und die Pille, die mit dem letzten Termin wieder schmal wird.</summary>
+        static void ProTest()
+        {
+            var day = new[] { new Gipfel(20 * 60, 120), new Gipfel(9 * 60, 60), new Gipfel(15 * 60, 90) };
+            var line = new Tageslinie(day, 14 * 60 + 30);
+            Same("Termine stehen nach Uhrzeit", 9 * 60, line.Alle[0].Ab); Same("Der nächste ist der um 15 Uhr", 1, line.Naechster);
+            Ok("Der nächste Gipfel ist der höchste", line.Hoehe(line.Alle[1].Mitte) > line.Hoehe(line.Alle[2].Mitte) && line.Hoehe(line.Alle[2].Mitte) > line.Hoehe(line.Alle[0].Mitte));
+            Ok("Längere Termine sind breiter", Tageslinie.Hoehe(new Gipfel(600, 180), 600) > Tageslinie.Hoehe(new Gipfel(660, 60), 600));
+            Same("Ein laufender Termin bleibt der nächste", 1, new Tageslinie(day, 16 * 60).Naechster);
+            Ok("Nach dem letzten Termin gibt es keine Linie", !new Tageslinie(day, 22 * 60).Da); Ok("Ohne Termine auch nicht", !new Tageslinie(new Gipfel[0], 600).Da);
+            var early = new Tageslinie(new[] { new Gipfel(5 * 60, 30), new Gipfel(23 * 60, 60) }, 4 * 60);
+            Ok("Frühe und späte Termine passen auf die Linie", early.Ort(5 * 60) > 0 && early.Ort(23 * 60) < 1 && early.Von >= 0 && early.Bis <= 24 * 60);
+            var wild = GameStyles.Find("wild");
+            Ok("Pro baut neu", new GameLook(wild, false, pro: true).Build != new GameLook(wild, false).Build);
+            foreach (var g in GameStyles.All) Ok("Pro gibt es für " + g.Title, new GameLook(g, false, pro: true).Pro && !new GameLook(g, false).Pro);
+            Ok("Pro ist am Anfang aus", !new Settings().GamePro);
+            var bad = OnUi(() =>
+            {
+                void Run(Insel i) { for (int n = 0; n < 40; n++) { i.Schritt(.05); i.Bild(); } }
+                foreach (var g in GameStyles.All)
+                {
+                    string welt = GameWorlds.Of(g.Key)[0].Key; Insel Neu(Daten x, bool pro) => new Insel(IslandWindowGame(g.Key), x, new Wahl { Welt = welt, Pro = pro }, false);
+                    var d = Daten.Beispiel(); var isl = Neu(d, true); Run(isl); double wide = isl.Spiel.Mass(isl, "ruhe").W;
+                    d.Heute.Clear(); isl.Frisch(); Run(isl); Ok("Ohne Termine wird die Pille schmal: " + g.Title, isl.Spiel.Mass(isl, "ruhe").W < wide);
+                    var alt = Neu(Daten.Beispiel(), false); Same("Klassisch bleibt so breit wie immer: " + g.Title, 200.0, alt.Spiel.Mass(alt, "ruhe").W);
+                }
+                // Twilight Princess: Schattenseite, sobald im Fokus etwas wartet
+                var f = Daten.Beispiel(); var tp = new Insel(new Tp(), f, new Wahl { Welt = GameWorlds.Of("zwie")[0].Key, Pro = true }, false); Run(tp); double still = tp.Spiel.Mass(tp, "ruhe").W;
+                f.Fokus = true; tp.Frisch(); Run(tp); Same("Fokus ohne Wartende braucht keinen Platz", still, tp.Spiel.Mass(tp, "ruhe").W);
+                f.Wartend = 12; tp.Frisch(); Run(tp); Ok("Wartende Hinweise bekommen Platz für ihre Zahl", tp.Spiel.Mass(tp, "ruhe").W > still);
+                // Tears of the Kingdom: morgen, heute, Verlauf
+                Ok("Drei Ebenen", Totk.Ebene("s:morgen") == 1 && Totk.Ebene("start") == 0 && Totk.Ebene("s:verlauf") == -1 && Totk.Ebene("s:calendar") == null && Totk.Ebene("ruhe") == null);
+                var tk = new Insel(new Totk(), Daten.Beispiel(), new Wahl { Welt = "sky", Pro = true }, false); Run(tk);
+                foreach (var z in new[] { "start", "s:morgen", "start", "s:verlauf", "s:morgen", "start", "ruhe" })
+                {
+                    tk.Gehe(z, false, z == "s:morgen" || z == "s:verlauf" ? LevelDemo.Page(z == "s:morgen") : null); tk.Schritt(.05); tk.Bild(); Run(tk);
+                    Ok("Ebene steht nach dem Wechsel gerade: " + z, tk.Zustand == z && Math.Abs(tk.Hub.V) < .01 && Math.Abs(tk.Box.K.Deck - 1) < .01);
+                }
+                tk.Gehe("start"); Run(tk); string go = null; for (double y = 138; y < 170 && go != "ebene:1"; y += 1) tk.Klicke(new System.Windows.Point(tk.W.V - 11, y), out go);
+                Same("Der untere Strich führt zu morgen", "ebene:1", go);
+            });
+            Ok("Pro läuft ohne Absturz", bad == null, bad?.ToString());
         }
 
         /// <summary>Auf einem eigenen Oberflächen-Faden laufen lassen; liefert den Fehler oder null.</summary>

@@ -14,9 +14,12 @@ namespace DynamicIsland
         /// <summary>Eigene Leuchtfarben („#RRGGBB“), null = die der Welt.</summary>
         public readonly string InkA, InkB;
 
-        public GameLook(GameStyle style, bool dark, GameWorld world = null, string inkA = null, string inkB = null)
+        /// <summary>Serie „Zelda Pro“, soweit es das Spiel darin gibt.</summary>
+        public readonly bool Pro;
+
+        public GameLook(GameStyle style, bool dark, GameWorld world = null, string inkA = null, string inkB = null, bool pro = false)
         {
-            Style = style; Dark = dark; World = world;
+            Style = style; Dark = dark; World = world; Pro = pro && style.Pro;
             A = (Color)ColorConverter.ConvertFromString(world?.A ?? style.A);
             B = (Color)ColorConverter.ConvertFromString(world?.B ?? style.B);
             if (!dark) return;
@@ -25,8 +28,8 @@ namespace DynamicIsland
         }
         static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
-        /// <summary>Spiel, Dark Mode und eigene Farben: Ändert sich davon etwas, wird neu gebaut. Die Welt wechselt weich.</summary>
-        public string Build => Style.Key + (Dark ? "+dark" : "") + InkA + "/" + InkB;
+        /// <summary>Spiel, Pro, Dark Mode und eigene Farben: Ändert sich davon etwas, wird neu gebaut. Die Welt wechselt weich.</summary>
+        public string Build => Style.Key + (Dark ? "+dark" : "") + (Pro ? "+pro" : "") + InkA + "/" + InkB;
         public string Key => Build + "|" + World?.Key;
     }
 

@@ -85,7 +85,7 @@ namespace DynamicIsland.Zelda
         }
         void Laden_(Fach b)
         {
-            double c = b.B.M.W / 2; var l = D.Laden; bool akku = l == null || l.Akku; var e = Txt(b.K, c - 104, 2.5, 86, "", 14.5, "text", true, "center"); Teil(b, e, .1, .9, 0, 4); Teil(b, Kurz(Txt(b.K, c - 104, 19, 86, akku ? (string.IsNullOrEmpty(l?.Wer) ? "Lädt" : l.Wer) : l.Wer, 10.5, "text2", false, "center")), .3, 1, 0, 4);
+            double c = b.B.M.W / 2; var l = D.Laden; bool akku = l == null || l.Akku; if (Pro) LadenZellen(b, c, l); var e = Txt(b.K, c - 104, 2.5, 86, "", 14.5, "text", true, "center"); Teil(b, e, .1, .9, 0, 4); Teil(b, Kurz(Txt(b.K, c - 104, 19, 86, akku ? (string.IsNullOrEmpty(l?.Wer) ? "Lädt" : l.Wer) : l.Wer, 10.5, "text2", false, "center")), .3, 1, 0, 4);
             void Setze(string s) { if (e.Text == s) return; e.Text = s; e.Gr = 14.5; double br = e.Textbreite; if (br > 84) { e.Gr = Math.Max(10.5, 14.5 * 84 / br); e.Oben = 2.5 + (14.5 - e.Gr) * .7; } Kurz(e); }
             if (akku) b.Leben.Add(t => Setze((int)Math.Round(oel.Z > 0 ? Math.Min(D.Akku, oel.V * 100 + .3) : D.Akku) + " %")); else Setze(string.IsNullOrEmpty(l.Text) && l.Wert is double w ? Math.Round(w * 100) + " %" : l.Text);
         }
@@ -120,7 +120,7 @@ namespace DynamicIsland.Zelda
             if (n > 0) { Beschrifte(wahlKachel); s.Dazu(dinge[wahlKachel].G); } else { name.Text = "Leer"; sub.Text = "keine Kacheln"; }
             // Termine auf dunklem Pergament
             double pw = 222 + DX * (DX < 0 ? .25 : .4), ph = 132 + DY, zz = 30.5 + DY * .3; var pg = Kasten(k, SW - 28 - pw, 100, pw, ph); pg.Geh = "s:calendar"; PfadG(pg, Fest("termine", () => { var r = R.Zufall(5); var li = new List<Point>(); var re = new List<Point>(); for (int i = 0; i <= 14; i++) { double y = 5 + i / 14.0 * (ph - 10); li.Insert(0, new Point(3 + r() * 2.6, y)); re.Add(new Point(pw - 3 - r() * 2.6, y)); } return new Weg().Zug(new[] { new Point(4, 5) }.Concat(re).Concat(li)).Z().Geo(); }), "fill", "url(#perg)", "stroke", "var(--prand)", "stroke-width", .9, "stroke-linejoin", "round");
-            foreach (var y in new[] { 4, ph - 4 }) { Recht(pg, 0, y - 4, pw, 8, 4, "fill", "var(--g5)"); Recht(pg, 1, y - 3, pw - 2, 6, 3, "fill", "url(#perg)", "stroke", "var(--prand)", "stroke-width", .7); foreach (var x in new[] { 2, pw - 2 }) { Rund_(pg, x, y, 4.6, "fill", "var(--g5)"); Rund_(pg, x, y, 3.6, "fill", "url(#ring)"); } }
+            if (!Pro) foreach (var y in new[] { 4, ph - 4 }) { Recht(pg, 0, y - 4, pw, 8, 4, "fill", "var(--g5)"); Recht(pg, 1, y - 3, pw - 2, 6, 3, "fill", "url(#perg)", "stroke", "var(--prand)", "stroke-width", .7); foreach (var x in new[] { 2, pw - 2 }) { Rund_(pg, x, y, 4.6, "fill", "var(--g5)"); Rund_(pg, x, y, 3.6, "fill", "url(#ring)"); } }
             var zl = Fest("terminranke", () => new Ranke(Spirale(4, 0, -.28, 62, .016, .3, 30), 1.5, .7, new[] { new BlattAn(.22, -1, 5), new BlattAn(.42, 1, 4.4) }, 1.3).D()); Txt(pg, 14, 8, pw - 28, D.Termine.Count == 0 && D.Statt.Count > 0 ? "Keine Termine" : D.Termine.Count == 1 ? "Nächster Termin" : "Nächste Termine", 14, "text", true, "center", 700); foreach (var q in new[] { 1, -1 }) PfadG(Ort(pg, pw / 2, 29, q, .42), zl, "fill", "url(#filigran)");
             int zahl = Math.Min(3, D.Termine.Count); if (zahl == 0 && D.Statt.Count == 0) { Traene(pg, pw / 2, 56, 1.6, "gold").Setze(1); Txt(pg, 14, 76, pw - 28, "Heute steht", 13, "text", false, "center"); Txt(pg, 14, 93, pw - 28, "nichts mehr an", 13, "text", false, "center"); }
             double tx = Math.Max(80, 43 + Txt(null, 0, 0, 60, "00:00", 15.5, "text", true).Textbreite);   // große Schrift: der Text rückt hinter die Uhrzeit
@@ -222,7 +222,7 @@ namespace DynamicIsland.Zelda
                 return new Weg().Zug(new[] { new Point(3, 2) }.Concat(re).Concat(li)).Z().Geo();
             }), "fill", "url(#perg)", "stroke", "var(--prand)", "stroke-width", .9, "stroke-linejoin", "round");
             PfadG(g, Fest(key + "f", () => { var r = R.Zufall(saat + 9); var d = new Weg(); for (int i = 0; i < w / 26; i++) { double a = 8 + r() * (w - 30), b = 5 + r() * (h - 10), l = 4 + r() * 12; d.M(a, b).h(l); } return d.Geo(); }), "fill", "none", "stroke", "var(--prand)", "stroke-width", .7, "opacity", .16, "stroke-linecap", "round");
-            if (stab) foreach (var q in new[] { 1.5, h - 1.5 }) { Recht(g, 0, q - 2.6, w, 5.2, 2.6, "fill", "var(--g5)"); Recht(g, 1, q - 1.8, w - 2, 3.6, 1.8, "fill", "url(#perg)", "stroke", "var(--prand)", "stroke-width", .6); foreach (var p in new[] { 1.5, w - 1.5 }) { Rund_(g, p, q, 3.7, "fill", "var(--g5)"); Rund_(g, p, q, 2.8, "fill", "url(#ring)"); } }
+            if (stab && !Pro) foreach (var q in new[] { 1.5, h - 1.5 }) { Recht(g, 0, q - 2.6, w, 5.2, 2.6, "fill", "var(--g5)"); Recht(g, 1, q - 1.8, w - 2, 3.6, 1.8, "fill", "url(#perg)", "stroke", "var(--prand)", "stroke-width", .6); foreach (var p in new[] { 1.5, w - 1.5 }) { Rund_(g, p, q, 3.7, "fill", "var(--g5)"); Rund_(g, p, q, 2.8, "fill", "url(#ring)"); } }
             return g;
         }
         /// <summary>Gefasste Plakette mit eingezogenen Ecken.</summary>

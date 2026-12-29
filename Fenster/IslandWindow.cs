@@ -591,6 +591,7 @@ namespace DynamicIsland
                 if (!swipeTracking || e.LeftButton != MouseButtonState.Pressed) return;
                 var p = e.GetPosition(contentHost);
                 double dx = p.X - swipeStart.X, dy = p.Y - swipeStart.Y;
+                if (LevelMove(dx, dy)) return;   // Ebenen.cs
                 if (!pageDrag)
                 {
                     // ~10 px Schwelle, dann klar waagerecht → Seite greifen
@@ -616,6 +617,7 @@ namespace DynamicIsland
                     e.Handled = true; // kein Klick auf eine Kachel auslösen
                     bool wasDrag = pageDrag;
                     pageDrag = false;
+                    if (levelDrag) LevelDrop(levelFrom + e.GetPosition(contentHost).Y - swipeStart.Y);
                     if (wasDrag) EndPageDrag(e.GetPosition(contentHost).X - swipeStart.X);
                     if (mouseDown) { mouseDown = false; SpringBack(); }   // Pille federt zurück (sonst blieb sie ein paar px verschoben)
                     pill.ReleaseMouseCapture();
@@ -640,6 +642,7 @@ namespace DynamicIsland
             pill.LostMouseCapture += (s, e) =>
             {
                 if (pageDrag) { pageDrag = false; swipeTracking = false; SnapPageBack(0); }
+                if (levelDrag) { levelDrag = layoutSwipe = false; layout?.Hub.Ziel(0, .38, 1); }
                 if (layoutGrab) { layoutGrab = false; layout?.Lasse(new Point(-1, -1)); }
                 if (pulling) { pulling = false; sizeW?.SetTarget(pullBaseW); sizeH?.SetTarget(pullBaseH); }
                 if (mouseDown) { mouseDown = false; holdTimer.Stop(); SpringBack(); }

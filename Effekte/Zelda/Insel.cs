@@ -74,6 +74,8 @@ namespace DynamicIsland.Zelda
         public readonly Feder W, H, R_;
         /// <summary>So weit ist der Inhalt der Seite beim Wischen verschoben.</summary>
         public readonly Feder Zug;
+        /// <summary>Dasselbe senkrecht: Ebenen der Übersicht.</summary>
+        public readonly Feder Hub;
         public readonly Palette Palette = new Palette();
         public Kn Wurzel, KreisEbene, Hinten, Flaeche, Grund, Inhalt, Vorne, LichtBlatt, EffektBlatt, TeilchenBlatt;
         public readonly List<Kreis> Kreise = new List<Kreis>();
@@ -87,7 +89,7 @@ namespace DynamicIsland.Zelda
             SeiteB = seiteB; SeiteH = seiteH;
             Spiel = spiel; Key = spiel.Key; Nr = ++nr; D = d; Wahl = wahl ?? new Wahl(); Dunkel = dunkel; NurKreis = nurKreis;
             Wurzel = new Kn(this, "g", null); KreisEbene = G(Wurzel); Hinten = G(Wurzel); Flaeche = G(Wurzel); Grund = G(Flaeche); Inhalt = G(Flaeche); Vorne = G(Wurzel);
-            var m = spiel.Mass(this, zustand); W = Feder(m.W); H = Feder(m.H); R_ = Feder(m.R); Zug = Feder(0, .38, 1);
+            var m = spiel.Mass(this, zustand); W = Feder(m.W); H = Feder(m.H); R_ = Feder(m.R); Zug = Feder(0, .38, 1); Hub = Feder(0, .38, 1);
             spiel.Isl = this;
             if (!nurKreis) { EffektBlatt = G(Hinten); TeilchenBlatt = G(Hinten); teilchen = new Teilchen(this); }
             Faerbe(); if (nurKreis) { spiel.BaueKreis(); return; }
@@ -278,7 +280,7 @@ namespace DynamicIsland.Zelda
             if (!NurKreis)
             {
                 var g = Spiel.Formweg(w, h, r); if (g != null) Flaeche.Schnitt = g; else { form.Rect = new Rect(0, 0, Math.Max(0, w), Math.Max(0, h)); form.RadiusX = form.RadiusY = Math.Max(0, r); Flaeche.Schnitt = form; }
-                Spiel.Bild(w, h, r); Inhalt.Lage(Zug.V, 0); Inhalt.Deck = 1 - Math.Min(.8, Math.Abs(Zug.V) / 260);
+                Spiel.Bild(w, h, r); Inhalt.Lage(Zug.V, Hub.V); Inhalt.Deck = 1 - Math.Min(.8, Math.Max(Math.Abs(Zug.V), Math.Abs(Hub.V)) / 260);
                 foreach (var b in gehende.ToArray()) { b.K.Links = w / 2 - b.M.W / 2; foreach (var f in b.Takt) f(T - b.Seit, w, h); }
                 if (Box != null) { Box.K.Links = w / 2 - Box.M.W / 2; foreach (var f in Box.Takt) f(T - Box.Seit, w, h); }
                 teilchen.Bild();

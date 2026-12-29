@@ -22,8 +22,12 @@ namespace DynamicIsland.Zelda
         public List<TagDaten> Tage = new List<TagDaten>();
         /// <summary>Termine von heute, die noch kommen (höchstens drei).</summary>
         public List<TerminDaten> Termine = new List<TerminDaten>();
+        /// <summary>Alle Termine von heute mit Uhrzeit, auch die vergangenen: für die Tageslinie.</summary>
+        public List<Gipfel> Heute = new List<Gipfel>();
         /// <summary>Was in den Zeilen steht, die ohne Termin frei wären (höchstens drei zusammen mit den Terminen).</summary>
         public List<Zeile> Statt = new List<Zeile>();
+        /// <summary>Läuft ein Fokus-Modus, und wie viele Hinweise hält er gerade zurück?</summary>
+        public bool Fokus; public int Wartend;
         /// <summary>null = es läuft nichts.</summary>
         public MusikDaten Musik;
         /// <summary>Der Hinweis im Zustand „hinweis“.</summary>
@@ -52,6 +56,7 @@ namespace DynamicIsland.Zelda
             foreach (var (h, c, g) in new[] { (13, 0, 8), (14, 2, 7), (15, 2, 7), (16, 3, 6), (17, 80, 5), (18, 61, 4), (19, 61, 4), (20, 95, 3), (21, 3, 2), (22, 71, 0), (23, 71, -1), (0, 0, -2), (1, 0, -2) }) d.Stunden.Add(new StundeDaten { H = h, Code = c, Grad = g, Tag = h >= 8 && h < 17 });
             foreach (var (t, c, a, i) in new[] { ("Heute", 2, 9, 2), ("Fr", 0, 8, 1), ("Sa", 3, 7, 0), ("So", 61, 6, -1), ("Mo", 95, 5, -2), ("Di", 71, 4, -3) }) d.Tage.Add(new TagDaten { Tag = t, Code = c, Max = a, Min = i });
             d.Termine.AddRange(new[] { new TerminDaten { H = 15, M = 0, Text = "Team-Runde" }, new TerminDaten { H = 17, M = 30, Text = "Zahnarzt" }, new TerminDaten { H = 20, M = 0, Text = "Kino mit Mia" } });
+            d.Heute.AddRange(new[] { new Gipfel(9 * 60, 60), new Gipfel(11 * 60 + 30, 45), new Gipfel(15 * 60, 90), new Gipfel(17 * 60 + 30, 45), new Gipfel(20 * 60, 120) });
             foreach (var (t, z, s) in new[] { ("Notiz", "stift", "note"), ("Timer", "uhr", "timer"), ("Kopieren", "kopieren", "clipboard"), ("GitHub", "zweig", "github"), ("Büro", "buero", "office"), ("Ton", "ton", "sound"), ("Kalender", "kalender", "calendar"), ("Mehr", "mehr", "apps") }) d.Kacheln.Add(new Feld { T = t, Z = z, Geh = "s:" + s });
             return d;
         }

@@ -21,7 +21,7 @@ namespace DynamicIsland
         internal GameLook GameLookOf(GameStyle g, GameWorld world)
         {
             var (a, b) = RingStyles.Inks(Settings, g.Key);
-            return new GameLook(g, Settings.GameDark, world, a, b);
+            return new GameLook(g, Settings.GameDark, world, a, b, Settings.GamePro);
         }
 
         /// <summary>Welt des Spiels: die ausgesuchte, die des Tages oder die zum Wetter (Services/Spielwelten.cs).</summary>
@@ -115,7 +115,7 @@ namespace DynamicIsland
         }
 
         /// <summary>
-        /// Test: game&amp;key=wild|himmel|zwie|off · &amp;world=Welt (hebra, snowpeak …) · &amp;change=fest|tag|wetter · &amp;mood=snow|rain|night … · &amp;dark=0|1 · &amp;deco=dezent|normal|viel
+        /// Test: game&amp;key=wild|himmel|zwie|off · &amp;world=Welt (hebra, snowpeak …) · &amp;change=fest|tag|wetter · &amp;mood=snow|rain|night … · &amp;dark=0|1 · &amp;pro=0|1 · &amp;deco=dezent|normal|viel
         /// · &amp;map=tag|wetter|akku|musik|timer|system|welt · &amp;anim=hinweis|auf|teilchen&amp;art=wellen …&amp;a=FF2D95&amp;b=7A5CFF&amp;speed=1&amp;amount=1 (ohne art = zurücksetzen)
         /// · &amp;move=Sekunden Bewegung · &amp;alert=1 Beispiel-Hinweis (&amp;kind=…) · &amp;low=35 Beispiel für den Akku
         /// costume&amp;key=wolf,waechter zieht den Katzen reihum Kostüme an (leer = aus), &amp;dark=0|1 ihre Farben, &amp;open=1 öffnet die Auswahl
@@ -142,6 +142,7 @@ namespace DynamicIsland
                 System.IO.File.AppendAllText(q["path"], $"{(LayoutOn ? layoutLook.Key : "aus")}, Zustand: {layoutState}, Karte: {layoutMap}, Größe: {targetW:0}×{targetH:0} (Layout {layoutW:0}×{layoutH:0}, Soll {(LayoutOn ? layout.Spiel.Mass(layout, layoutState).W : 0):0}), Wetter: {layout?.D.Wetter?.Grad}/{layout?.D.Stunden.Count}, wach: {layoutStage?.Wach == true}, Bilder: {layoutStage?.Bilder}, Rechenzeit: {layoutStage?.Zeit:0} ms, {layout?.Wovon}, Kreise wach: {GameFaces.Count(f => f.Awake)}" + Environment.NewLine);
                 return true;
             }
+            if (evt == "level") { LevelTest(int.TryParse(q["to"], out int to) ? to : 0, Num(q["drag"], 0)); return true; }   // Ebenen.cs
             if (PeekTestRoute(evt, q)) return true;   // Drueberfahren.cs
             if (RimTestRoute(evt, q)) return true;    // Karte.cs
             if (evt != "game") return false;
@@ -150,6 +151,8 @@ namespace DynamicIsland
             if (GameWorlds.Changes.Contains(q["change"]) && Settings.GameStyle != "") Settings.GameChange[Settings.GameStyle] = q["change"];
             if (q["mood"] != null) gameMoods = q["mood"] == "" ? null : q["mood"].Split(' ');
             if (q["dark"] != null) Settings.GameDark = q["dark"] == "1";
+            if (q["pro"] != null) Settings.GamePro = q["pro"] == "1";
+            if (q["waiting"] != null) levelWaiting = int.TryParse(q["waiting"], out int held) && held >= 0 ? held : null;   // Fokus mit so vielen zurückgehaltenen Hinweisen nachstellen, −1 = echt
             if (GameStyles.Amounts.Contains(q["deco"])) Settings.GameDeco = q["deco"];
             if (Zelda.Wahl.Karten.Any(k => k.Key == q["map"])) Settings.LayoutMap = q["map"];
             if (q["anim"] is string was && Zelda.Wahl.Arten.ContainsKey(was))

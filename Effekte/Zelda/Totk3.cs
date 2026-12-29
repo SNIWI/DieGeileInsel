@@ -133,15 +133,16 @@ namespace DynamicIsland.Zelda
 
         void BaueKarte(Kn wo)
         {
-            var g = karte = Isl.G(wo); Kr(g, 0, 3, 116, "url(#t-schatten)"); Kr(g, 0, 0, 100, "url(#t-s)"); kartePx.Add((Kr(g, 0, 0, 97.6, null, "url(#t-o)"), 1.25, 1.6));
+            var g = karte = Isl.G(wo); Kr(g, 0, 3, 116, "url(#t-schatten)"); Kr(g, 0, 0, 100, "url(#t-s)"); kartePx.Add((Kr(g, 0, 0, 97.6, null, "url(#t-o)"), Je(1.25, .9), Je(1.6, 1)));
             // Karteninneres: einmal klein (wenige kräftige Linien), einmal groß (feine Höhenlinien)
             karteInnen = Isl.G(g); karteInnen.Schnitt = SCHEIBE; Kr(karteInnen, 0, 0, 82, "url(#t-k)"); karteLand = Isl.G(karteInnen); karteBilder = Isl.G(karteInnen); SetzeLand();
             foreach (var (tag, y) in new[] { (false, 66.0), (true, -66) }) { var e = Isl.G(karteBilder); e.Lage(-8, y - 8, 0, .667); e.Fuell = Pi("w"); e.Deck = .85; e.Innen(Zeichen.Wetter("totk", 0, tag)); }
             kartePfeil = Isl.G(karteInnen); var pf = Rand_(Fl(kartePfeil, Weg.Aus("M0,-46 L21,24 L0,11 L-21,24 Z"), "o"), "k2", 4); pf.Attr("stroke-linejoin", "round"); pf.Attr("paint-order", "stroke"); Fl(kartePfeil, Weg.Aus("M0,-46 L0,11 L-21,24 Z"), "w", .4); Li(karteInnen, Bogen(74, -62, -14), "w", 3.4, .09);
+            if (Pro) { kartePfeil.Leeren(); Li(kartePfeil, Weg.Aus("M0,0 V-52"), "w", 6); Kr(kartePfeil, 0, 0, 9, "w"); karteLand.Deck = .55; }   // ein ruhiger Zeiger statt des Pfeils
             karteStapel = Isl.G(g);
             // Ring: Tag (Uhr), Fortschritt (Musik), Wärme (Wetter) – beim Wechsel dreht er wie eine Skala weiter
-            kartePx.Add((Kr(g, 0, 0, 90, null, "nut"), 4.4, 9.5)); karteTag = Isl.G(g); karteRinge = Isl.G(g); Weg kl = new Weg(), gr = new Weg(); for (int h = 0; h < 24; h++) if (h % 6 == 0) Speiche(85, 95, h * 15, gr); else Speiche(87.5, 92.5, h * 15, kl);
-            karteStrich = Li(karteTag, kl, "t2", 1.5, .45, false); karteHaupt = Li(karteTag, gr, "ra", 1.5, .95, false); karteVorbei = Hof(Li(karteTag, RING, "g", 3), 5); karteVorbei.Lage(0, 0, 180); kartePx.Add((karteVorbei, 2.5, 3.4)); karteSpitze = Kr(karteTag, 0, 0, 5, "heiss", "g"); kartePx.Add((karteSpitze, .9, 1.6));
+            kartePx.Add((Kr(g, 0, 0, 90, null, "nut"), Je(4.4, 2.6), Je(9.5, 5))); karteTag = Isl.G(g); karteRinge = Isl.G(g); Weg kl = new Weg(), gr = new Weg(); for (int h = 0; h < 24; h++) if (h % 6 == 0) Speiche(85, 95, h * 15, gr); else Speiche(87.5, 92.5, h * 15, kl);
+            karteStrich = Li(karteTag, kl, "t2", 1.5, .45, false); karteHaupt = Li(karteTag, gr, "ra", 1.5, .95, false); karteVorbei = Hof(Li(karteTag, RING, "g", 3), 5); karteVorbei.Lage(0, 0, 180); kartePx.Add((karteVorbei, Je(2.5, 1.4), Je(3.4, 1.8))); karteSpitze = Kr(karteTag, 0, 0, 5, "heiss", "g"); kartePx.Add((karteSpitze, .9, 1.6));
             karteNadeln = Isl.G(g); NadelDaten(); karteGreif = Isl.Svg("circle", g, "r", 100); karteGreif.Fuell = Brushes.Transparent;
         }
         void NadelDaten()
@@ -232,6 +233,7 @@ namespace DynamicIsland.Zelda
             {
                 case "musik": return D.Musik == null ? null : N("musik", "musik", null, D.Musik.Bild);
                 case "wetter": return wetter ? N("wetter", "wetter") : null;
+                case "tag" when art == "ruhe" && HatTag && wetter: return N("wetter", "wetter");   // die Tageslinie hat den Platz vom Wetterband
                 case "akku": return D.HatAkku ? N("k:akku", "zellen", new Haupt { Wert = D.Akku / 100.0, Text = D.Akku + " %", Unter = "Akku", Z = "akku" }) : null;
                 case "timer": return D.Timer == null ? null : N("k:timer", "ablauf", new Haupt { Wert = D.Timer.Wert, Text = D.Timer.Text, Unter = D.Timer.Unter == "" ? "läuft" : D.Timer.Unter, Z = D.Timer.Z ?? "uhr" });
                 case "system": return D.System == null ? null : N("k:system", "tacho", new Haupt { Wert = D.System.Wert, Text = D.System.Text, Unter = D.System.Unter == "" ? "Prozessor" : D.System.Unter, Z = D.System.Z ?? "chip" });
@@ -259,7 +261,7 @@ namespace DynamicIsland.Zelda
         void Loese(Instr i) { i.G.Fort(); i.R.Fort(); Zurueck(i.Auf); Zurueck(i.Wert); }
 
         /// <summary>Bogen auf dem Ring: gibt fn(p) zurück, die ihn bis p füllt.</summary>
-        Action<double> Ringbogen(Instr i, double von, double spanne, double klein, double gross, string farbe = "g") { var e = Hof(Li(i.R, RING, farbe, 3), 5, farbe); e.Lage(0, 0, von); i.Px.Add((e, klein, gross)); return p => { e.An = p > .002; if (e.An) e.Muster(F2(UMFANG * spanne / 360 * Klemm(p)), UMFANG); }; }
+        Action<double> Ringbogen(Instr i, double von, double spanne, double klein, double gross, string farbe = "g") { var e = Hof(Li(i.R, RING, farbe, 3), 5, farbe); e.Lage(0, 0, von); i.Px.Add((e, klein * Je(1, .6), gross * Je(1, .55))); return p => { e.An = p > .002; if (e.An) e.Muster(F2(UMFANG * spanne / 360 * Klemm(p)), UMFANG); }; }
         /// <summary>n gleiche Teile, von denen die ersten v leuchten; das letzte halbe leuchtet halb.</summary>
         sealed class Leuchten
         {
@@ -296,8 +298,8 @@ namespace DynamicIsland.Zelda
         }
         Action<double, double, double> IWetter(Instr i)
         {
-            var W = D.Wetter; Li(i.G, Spirale(2.3, 34, 80, 2.2), "g", 1, .16, false); var w = Isl.G(i.G); w.Lage(-24, -55, 0, 2); w.Fuell = Pi("w"); w.Innen(WetterText(W.Code, W.Tag, "k2")); Tx(i.G, 5, 32, W.Grad + "°", 41, "w"); var u = Tx(i.G, 1, 55, W.Min + "° bis " + W.Max + "°", 14.5, "t2", ZAHL, 400);
-            i.Px.Add((Li(i.R, Bogen(90, -135, 135), "url(#t-w)", 4), 3, 6)); var z = Fl(i.R, Weg.Aus("M0,-84 L-7.5,-67 Q0,-71 7.5,-67 Z"), "w"); foreach (int v in new[] { W.Min, W.Max }) Li(i.R, Speiche(85, 95, Waerme(v)), "s3", 2.4, 1, false); return (t, q, G) => { z.Lage(0, 0, F2(Misch(-135, Waerme(W.Grad), q))); u.Deck = G * 2 - 1; };
+            var W = D.Wetter; Li(i.G, Spirale(2.3, 34, 80, 2.2), "g", 1, .16, false); var w = Isl.G(i.G); w.Lage(-24, -55, 0, 2); w.Fuell = Pi("w"); w.Innen(WetterText(W.Code, W.Tag, "k2")); var gz = Isl.G(i.G); Tx(gz, 5, 0, W.Grad + "°", 41, "w"); gz.Lage(0, 32); var u = Tx(i.G, 1, 55, W.Min + "° bis " + W.Max + "°", 14.5, "t2", ZAHL, 400);
+            i.Px.Add((Li(i.R, Bogen(90, -135, 135), "url(#t-w)", 4), Je(3, 1.5), Je(6, 3))); var z = Fl(i.R, Weg.Aus("M0,-84 L-7.5,-67 Q0,-71 7.5,-67 Z"), "w"); foreach (int v in new[] { W.Min, W.Max }) Li(i.R, Speiche(85, 95, Waerme(v)), "s3", 2.4, 1, false); return (t, q, G) => { z.Lage(0, 0, F2(Misch(-135, Waerme(W.Grad), q))); u.Deck = G * 2 - 1; if (!Pro) return; w.Deck = G * 1.6 - .3; gz.Lage(-3 * (1 - G), Misch(27, 32, G), 0, Misch(W.Grad is > -10 and < 100 ? 1.85 : 1.5, 1, G)); };   // in der Pille nur die Zahl, dafür groß
         }
         /// <summary>Lautstärke-Rad: gekerbter Drehknopf, außen Striche, die mit dem Wert angehen.</summary>
         Action<double, double, double> IRad(Instr i)

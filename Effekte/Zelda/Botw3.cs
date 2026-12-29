@@ -169,7 +169,7 @@ namespace DynamicIsland.Zelda
             L.Blitz = Isl.G(s); L.Blitz.Deck = 0; Isl.Svg("rect", L.Blitz, "x", -60, "y", -340, "width", 680, "height", 660, "fill", "#CDEFFF", "opacity", .3); Isl.Svg("path", L.Blitz, "d", "M214,-10 L196,52 L212,56 L190,112 L204,116 L186,166", "fill", "none", "stroke", "#F2FBFF", "stroke-width", 2.2, "stroke-linejoin", "round");
             // Vordergrund: Büschel, die sich um ihren Fuß neigen
             string art = HalmArt(key); bool fest = art == "fels" || art == "tanne"; L.GrasG = Isl.G(s);
-            for (int i = 0; i < 16; i++) { double x = 6 + i * 48 + r() * 22, rand = Math.Min(1, Math.Abs(x - 280) / 280); var m = new MatrixTransform(1, 0, 0, 1, x, 312); var e = Isl.Svg("path", L.GrasG, "d", Halm(art, r, rand), "fill", F(i % 2 == 1 ? "gras" : "gras2")); if (fest) { e.Attr("stroke", F("strichT")).Dick = striche ? .8 : 0; L.Strich.Add((e, .8)); } e.Transform = m; L.Gras.Add((m, x, fest ? .18 : 1)); }
+            for (int i = 0; i < 16; i++) { double x = 6 + i * 48 + r() * 22, rand = Math.Min(1, Math.Abs(x - 280) / 280); var m = new MatrixTransform(1, 0, 0, 1, x, 312); var e = Isl.Svg("path", L.GrasG, "d", Halm(art, r, rand), "fill", F(i % 2 == 1 ? "gras" : "gras2")); if (fest) { e.Attr("stroke", F("strichT")).Dick = striche ? .8 : 0; L.Strich.Add((e, .8)); } e.Transform = m; L.Gras.Add((m, x, fest ? .18 : 1)); } if (Pro) L.Sonne.An = L.GrasG.An = L.Turm.An = L.Schreine.An = L.Strahl.An = false;       // nur die Hügel
             s.Dazu(L.Vorne); neu = true; return L;
         }
         void BaueLand()
@@ -274,7 +274,7 @@ namespace DynamicIsland.Zelda
         }
         void MaleStaub(double w, double h)
         {
-            var a = staubArt; var q = Isl.Wahl.Teilchen; string z = Isl.Zustand; bool gr = Gross(z), weit = Insel.Art(z) == "seite" || z == "wetter"; int n = !Baukasten.Eigen(Isl, "teilchen") || Isl.Ruhig ? 0 : Math.Min(34, (int)Math.Round((gr ? 14 : z == "musik" ? 7 : z == "ruhe" ? 3 : 5) * (Welt == "korok" ? 1.3 : 1) * q.Menge)); string farbe = q.A ?? F(a.Farbe); double t = Isl.T * q.Tempo;
+            var a = staubArt; var q = Isl.Wahl.Teilchen; string z = Isl.Zustand; bool gr = Gross(z), weit = Insel.Art(z) == "seite" || z == "wetter"; int n = Pro || !Baukasten.Eigen(Isl, "teilchen") || Isl.Ruhig ? 0 : Math.Min(34, (int)Math.Round((gr ? 14 : z == "musik" ? 7 : z == "ruhe" ? 3 : 5) * (Welt == "korok" ? 1.3 : 1) * q.Menge)); string farbe = q.A ?? F(a.Farbe); double t = Isl.T * q.Tempo;
             if (staubFarbe != farbe) { staubFarbe = farbe; var p = Isl.Pinsel(farbe); foreach (var s in staub) if (a.Strich > 0) s.E.Strich = p; else s.E.Fuell = p; }
             foreach (var s in staub)
             {

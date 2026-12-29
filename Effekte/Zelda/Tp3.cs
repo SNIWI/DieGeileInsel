@@ -63,7 +63,7 @@ namespace DynamicIsland.Zelda
                     var r = R.Zufall(23);
                     string Stamm(double x, double b, double neig, double y0 = -14) { double w = b * .62, k = x + neig; return $"M{S2(k - w / 2)},{S2(y0)} C{S2(k - w / 2)},40 {S2(x - b / 2)},90 {S2(x - b * .56)},130 C{S2(x - b * .8)},148 {S2(x - b * 1.3)},158 {S2(x - b * 1.7)},164 H{S2(x + b * 1.7)} C{S2(x + b * 1.3)},158 {S2(x + b * .8)},148 {S2(x + b * .56)},130 C{S2(x + b / 2)},90 {S2(k + w / 2)},40 {S2(k + w / 2)},{S2(y0)} Z "; }
                     string fern = ""; for (int i = 0; i < 15; i++) fern += Stamm(8 + i * 35 + r() * 16, 5 + r() * 6, (r() - .5) * 14); PfadA(g, fern, FERN, "opacity", .62); var n1 = Oval(g, 0, 128, 190, 17, "fill", "url(#nebel)", "opacity", .5);
-                    static Geometry Ast(double x, double y, int s, double l) => new Ranke(Spirale(x, y, s > 0 ? -.35 : PI + .35, l, .004 * s, .05 * s, 16), 6, 1, WechselBlatt(7, .3, .98, 15, .7)).D();
+                    Geometry Ast(double x, double y, int s, double l) => new Ranke(Spirale(x, y, s > 0 ? -.35 : PI + .35, l, .004 * s, .05 * s, 16), 6, 1, WechselBlatt(7, .3, .98, 15, .7)).D();
                     PfadGA(g, Viele(new[] { Weg.Aus(Stamm(34, 27, 8) + Stamm(462, 31, -10) + Stamm(128, 14, -6) + Stamm(376, 13, 9)), Ast(42, 84, 1, 62), Ast(26, 66, -1, 40), Ast(450, 78, -1, 66), Ast(382, 92, 1, 34), Ast(124, 96, -1, 30) }), NAH);
                     string busch = "M-20,164 V146 "; for (int x = -20; x < 516; x += 17) busch += $"q{S2(3 + r() * 3)},{S2(-6 - r() * 7)} 8.5,{S2(-3 - r() * 3)} q5,{S2(-4 - r() * 5)} 8.5,{S2(5 + r() * 4)} L{x + 17},{S2(144 + r() * 6)} "; PfadA(g, busch + "V164 Z", NAH);
                     PfadG(g, Viele(WechselBlatt(16, 0, 1, 11, 1).Select((b, i) => new Ranke(Spirale(14 + i * 32, 152, -PI / 2 + (r() - .5), 16, 0, .09 * b.S, 10), 1.2, .5, WechselBlatt(5, .3, .98, 6, .8)).D()).ToArray()), "fill", "var(--land)", "opacity", .9);
@@ -160,7 +160,7 @@ namespace DynamicIsland.Zelda
         /// <summary>Welten blenden ineinander; nur die sichtbare lebt.</summary>
         void WeltBild(double w, double h, double r, double t, bool an, bool neu)
         {
-            double klein = 1 - R.Klemm(gross.V), dunkel = 1 - R.Klemm(sch.V); bool da = klein * dunkel > .02; merkBlatt.Deck = klein * dunkel; merkBlatt.An = da; if (neu) formNr++;
+            double klein = 1 - R.Klemm(gross.V), dunkel = 1 - R.Klemm(sch.V); bool da = klein * dunkel > .02 && !Pro; merkBlatt.Deck = klein * dunkel; merkBlatt.An = da; if (neu) formNr++;
             foreach (var q in welten.Values)
             {
                 double v = R.Klemm(q.F.V); if (v != q.Alt) { q.Alt = v; foreach (var e in new[] { q.G, q.M, q.Rg, q.K }) { e.Deck = v; e.An = v > .01; } }
@@ -172,7 +172,7 @@ namespace DynamicIsland.Zelda
         string teilStand = ""; Kn[] teil_ = Array.Empty<Kn>();
         void TeilchenBild(double w, double h, double t)
         {
-            var o = Wahl.Teilchen; int n = Baukasten.Eigen(Isl, "teilchen") && !Isl.Ruhig ? (int)Math.Round(4 * o.Menge) : 0; var (a, b) = n > 0 ? Baukasten.FarbenVon(Isl, "teilchen") : ("", ""); string k = weltId + n + a + b;
+            var o = Wahl.Teilchen; int n = Baukasten.Eigen(Isl, "teilchen") && !Isl.Ruhig && !Pro ? (int)Math.Round(4 * o.Menge) : 0; var (a, b) = n > 0 ? Baukasten.FarbenVon(Isl, "teilchen") : ("", ""); string k = weltId + n + a + b;
             if (k != teilStand)
             {
                 teilStand = k; teilG.Leeren(); teilG.OhneSchein(); if (n > 0) teilG.Schein(Isl.Pinsel(a), 2);
@@ -262,7 +262,7 @@ namespace DynamicIsland.Zelda
         /// <summary>Kleines Zusatzstück neben der Seite (für die Katzen): dunkle Fläche im Goldrahmen, Ranken in den Ecken, oben eine Knospe. Die Mitte bleibt frei.</summary>
         public override void Nebenform(Kn k, double w, double h, double r)
         {
-            var flaeche = Weg.Rund(w, h, r, 2).Geo(); PfadG(k, flaeche, "fill", "url(#mulde)", "stroke", "var(--g5)", "stroke-width", 4); PfadG(k, flaeche, "fill", "none", "stroke", "url(#rand)", "stroke-width", 2.2); PfadG(k, Weg.Rund(w, h, r, 5).Geo(), "fill", "none", "stroke", "var(--linie)", "stroke-width", .5, "opacity", .5);
+            var flaeche = Weg.Rund(w, h, r, 2).Geo(); PfadG(k, flaeche, "fill", "url(#mulde)", "stroke", "var(--g5)", "stroke-width", Je(4, 0)); PfadG(k, flaeche, "fill", "none", "stroke", "url(#rand)", "stroke-width", Je(2.2, 1)); if (Pro) return; PfadG(k, Weg.Rund(w, h, r, 5).Geo(), "fill", "none", "stroke", "var(--linie)", "stroke-width", .5, "opacity", .5);
             Oval(k, w / 2, h - 16, w * .42, 13, "fill", "url(#sch_zw)", "opacity", .34); var oben = new Ranke(Spirale(6, 0, .04, 38, .012, .34, 26), 1.6, .7, new[] { new BlattAn(.24, 1, 4.6, .6), new BlattAn(.46, 1, 4.2, .7) }, 1.2).D(); var seite = new Ranke(Spirale(0, 0, PI / 2 - .02, 29, 0, .4, 24), 1.4, .6, new[] { new BlattAn(.2, 1, 4.2, .6), new BlattAn(.42, 1, 3.6, .7) }, 1.1).D();
             foreach (var y in new[] { 1, -1 }) foreach (var x in new[] { 1, -1 }) { PfadG(Ort(k, w / 2, y > 0 ? 9 : h - 9, x, y), oben, "fill", "url(#filigran)", "opacity", .9); PfadG(Ort(k, x > 0 ? w - 9 : 9, y > 0 ? 34 : h - 34, x, y), seite, "fill", "url(#filigran)", "opacity", .55); }
             Zier(Ort(k, w / 2, 8.6, .8), "M0,-6.4 C1.4,-4 3.4,-2.6 3.2,-.2 C3,1.8 1.2,2.4 0,4.4 C-1.2,2.4 -3,1.8 -3.2,-.2 C-3.4,-2.6 -1.4,-4 0,-6.4 Z"); Traene(k, w / 2, h - 9.5, .7).Setze(1);
@@ -271,7 +271,7 @@ namespace DynamicIsland.Zelda
         public override void Kreis(Kreis k)
         {
             var d = k.D; string Farbe_() => k.D.Warnt || k.D.Hinweis?.Fehler == true ? "glut" : k.D.Art == "claude" ? "gold" : "zw"; string f = Farbe_(); var s = Gr(k.El); var koerper = Pfad(s, null, "fill", "url(#mulde)", "filter", "drop-shadow(0 2px 5px rgba(0,0,0,.4))");
-            var dornen = Enumerable.Range(0, 4).Select(_ => Pfad(s, "M-3.4,1 Q-.9,-.6 0,-4 Q.9,-.6 3.4,1 Z", "fill", "url(#gold)", "stroke", "var(--g5)", "stroke-width", .6)).ToArray(); Kn r1 = Pfad(s, null, "fill", "none", "stroke", "var(--g5)", "stroke-width", 3.2), r2 = Pfad(s, null, "fill", "none", "stroke", "url(#ring)", "stroke-width", 2), r3 = Pfad(s, null, "fill", "none", "stroke", "var(--linie)", "stroke-width", .5, "opacity", .45);
+            var dornen = Enumerable.Range(0, 4).Select(_ => Pfad(s, "M-3.4,1 Q-.9,-.6 0,-4 Q.9,-.6 3.4,1 Z", "fill", "url(#gold)", "stroke", "var(--g5)", "stroke-width", .6)).ToArray(); Kn r1 = Pfad(s, null, "fill", "none", "stroke", "var(--g5)", "stroke-width", 3.2), r2 = Pfad(s, null, "fill", "none", "stroke", "url(#ring)", "stroke-width", Je(2, 1)), r3 = Pfad(s, null, "fill", "none", "stroke", "var(--linie)", "stroke-width", .5, "opacity", .45); if (Pro) { r1.An = r3.An = false; foreach (var e in dornen) e.An = false; }
             Kn hof = Rund_(s, 18, 19, 15, "fill", "url(#sch_" + f + ")"), innen = Gr(s), ring = null; Traene_ tr = null; ImageSource bild = null; string stand = null; double weit = -1, ringR = 14.6;
             void Neu()
             {

@@ -53,6 +53,7 @@ namespace DynamicIsland.Zelda
         {
             var w = WeltFarben.Von(Key, Isl.Wahl.Welt); string b = w.A, o = w.B, k = w.Key; var q = new Dictionary<string, string>(HELL); foreach (var e in WELT[k]) q[e.Key] = e.Value;
             q["b"] = b; q["o"] = o; q["gravur"] = "#FFFFFF"; q["zeichen"] = Mf(b, "#FFFFFF", .74); q["warn"] = k == "hyrule" || k == "eldin" ? o : "#FF9A3C"; q["aufblau"] = Mf(b, "#000000", .86);      // Warten und Auflegen bleiben in jeder Welt eine Warnfarbe, nie Grün oder Eisblau
+            if (Pro) { Gedeckt(q); b = q["b"]; o = q["o"]; q["aufblau"] = Mf(b, "#000000", .86); }
             if (Isl.Dunkel)       // Dark Mode: schwarz, nur die zwei Leuchtfarben der Welt
             {
                 string Dunkler(double v) => Mf(b, "#000000", v);
@@ -123,7 +124,7 @@ namespace DynamicIsland.Zelda
             if (code == 3) return "<path transform=\"translate(8.4,-2.2) scale(.7)\" d=\"" + WolkeW + "\"/><path transform=\"translate(-1.6,4.2) scale(.95)\" d=\"" + WolkeW + "\" stroke=\"var(--luecke)\" stroke-width=\"2.6\" paint-order=\"stroke\"/>";
             return Zeichen.Wetter("botw", code, tag);
         }
-        Kn WetterZeichen(Kn wo, int code, bool tag) { var g = Isl.G(wo); g.Attr("fill", F("zeichen")); g.Schein(Isl.Pinsel(F("b")), 2.4); g.Innen(Wetter(code, tag)); return g; }
+        Kn WetterZeichen(Kn wo, int code, bool tag) { var g = Isl.G(wo); g.Attr("fill", F("zeichen")); if (!Pro) g.Schein(Isl.Pinsel(F("b")), 2.4); g.Innen(Wetter(code, tag)); return g; }
         static string Wort(int c) => c <= 1 ? "Klar" : c == 2 ? "Teilweise bewölkt" : c == 3 ? "Bewölkt" : c == 45 || c == 48 ? "Nebel" : c >= 95 ? "Gewitter" : c >= 71 && c <= 77 || c == 85 || c == 86 ? "Schnee" : c >= 80 ? "Schauer" : "Regen";
 
         // ==================== Wege: gerade Stücke und Bögen mit Länge, damit Rillen, Licht und Rand dieselbe Form benutzen ====================
@@ -169,7 +170,7 @@ namespace DynamicIsland.Zelda
         double BB => Isl.SeiteB; double BH => Isl.SeiteH; double DX => Isl.SeiteB - 546; double DY => Isl.SeiteH - 248;
         double Kachelschritt => (BB - 94) / 7; double Kachelbreite => Math.Min(56, Kachelschritt - 6); double Stundenbreite => (BB - 28) / 13.2; double Tagbreite => (BB - 25.2) / 6;
         sealed class Ort { public double X, Y, D, S, W, H, P = 20.5, Von = 1, St, A = 1; }
-        sealed class Lagen { public Ort Karte, Zeit, Ring, Band, Temp, Laut; }
+        sealed class Lagen { public Ort Karte, Zeit, Ring, Band, Temp, Laut, Tag; }
         sealed class Teil { public Feder X, Y, D, S, W, H, P, Von, St, A; }
         Teil tKarte, tZeit, tRing, tBand, tTemp, tLaut;
         bool HatWetter => D.Wetter != null && D.Stunden.Count > 0;
@@ -200,7 +201,7 @@ namespace DynamicIsland.Zelda
                 case "laden": return new Mass(230, 36, 13);
                 case "start": case "wetter": return new Mass(isl.SeiteB, isl.SeiteH, 24);
                 case "seite": return new Mass(isl.SeiteB, isl.SeiteH + (seite != null ? K(seite.Mehr, 0, 300) : 0), 24);
-                default: return new Mass(200, 36, 13);
+                default: return new Mass(TagBild.DaIn(isl) ? 246 : 200, 36, 13);
             }
         }
         /// <summary>Lage eines Zustands bei Breite w. Steht das Wetter schon in der Karte, macht die Temperatur dem Band Platz; ohne Akku rückt das Band auf.</summary>
@@ -220,15 +221,17 @@ namespace DynamicIsland.Zelda
                 case "seite": l = new Lagen { Karte = z == "s:office" ? Karte(42, 5) : Karte(112, 12),   /* das Büro braucht die ganze Breite */ Zeit = new Ort { X = 366 + DX, Y = 28, S = 17 } }; break;
                 default: l = new Lagen { Karte = Karte(30), Zeit = new Ort { X = 12, Y = 18, S = 16 }, Ring = new Ort { X = 69, Y = 18, D = 24 }, Band = new Ort { X = 86, Y = 6, W = 76, H = 24, P = 23, S = 16 } }; if (!akku) { l.Band.X -= 27; l.Band.W += 27; } break;
             }
-            if (!akku) l.Ring = null; if (!HatWetter) { l.Band = null; l.Temp = null; } if (wk && z != "wetter") l.Temp = null; return l;
+            if (!akku) l.Ring = null; if (!HatWetter) { l.Band = null; l.Temp = null; } if (wk && z != "wetter") l.Temp = null;
+            if (HatTag && Insel.Art(z) == "ruhe") { l.Band = null; l.Tag = new Ort { X = akku ? 92 : 65, Y = 7, W = akku ? 76 : 103, H = 21 }; } return l;
         }
         /// <summary>Alle Anzeigen auf ihre Plätze schicken. Gleiche Feder wie die Form: Anzeigen und Tafel bewegen sich als Einheit. Wer nicht gebraucht wird, fährt hinter die Karte ein.</summary>
         void Richte(string z, bool sofort)
         {
-            double w = Isl.Box != null && Isl.Zustand == z ? Isl.Box.M.W : Mass(Isl, z).W; var l = LageVon(z, w); string a = Insel.Art(z); bool glatt = a == "hinweis" || a == "warten" || a == "laden" || a == "ruhe"; double an = glatt ? .38 : .42, da = glatt ? 1 : .78, kx = l.Karte.X, ky = l.Karte.Y;
+            double w = z != "ruhe" && Isl.Box != null && Isl.Zustand == z ? Isl.Box.M.W : Mass(Isl, z).W; var l = LageVon(z, w); string a = Insel.Art(z); bool glatt = a == "hinweis" || a == "warten" || a == "laden" || a == "ruhe"; double an = glatt ? .38 : .42, da = glatt ? 1 : .78, kx = l.Karte.X, ky = l.Karte.Y;
             void Zu(Feder f, double v, bool deck = false) { if (f == null) return; if (sofort) f.Setze(v); else if (deck) f.Ziel(v, .34, 1); else f.Ziel(v, an, da); }
             void Alle(Teil t, Ort o) { Zu(t.X, o.X - w / 2); Zu(t.Y, o.Y); Zu(t.D, o.D); Zu(t.S, o.S); Zu(t.W, o.W); Zu(t.H, o.H); Zu(t.P, o.P); Zu(t.Von, o.Von); Zu(t.St, o.St); Zu(t.A, o.A, true); }
             Alle(tKarte, l.Karte); Alle(tRing, l.Ring ?? new Ort { X = kx, Y = ky, D = 20, A = 0 }); Alle(tZeit, l.Zeit ?? new Ort { X = kx - 14, Y = ky, S = 14, A = 0 }); Alle(tBand, l.Band ?? new Ort { X = kx - 14, Y = ky - 11, W = 28, H = 22, S = 15, A = 0 });
+            if (tTag != null) Alle(tTag, l.Tag ?? new Ort { X = kx - 14, Y = ky - 11, W = 28, H = 21, A = 0 });
             Alle(tTemp, l.Temp ?? new Ort { X = kx, Y = ky, D = 20, A = 0 }); Alle(tLaut, l.Laut ?? new Ort { X = kx, Y = ky, W = 24, H = 22, A = 0 });
         }
 
@@ -304,9 +307,9 @@ namespace DynamicIsland.Zelda
         Feldbild Feld(Kn wo, double x, double y, double b, string name, double zg, string mitText = null, double h = 0, double fs = 10.5, ImageSource bild = null)
         {
             if (h <= 0) h = b; var q = new Feldbild(this); var e0 = q.H = Isl.El(I($"left:{x}px;top:{y}px;width:{b}px;height:{h}px"), wo);
-            Kn Kasten(string fuell) => Isl.Svg("rect", e0, "x", .5, "y", .5, "width", b - 1, "height", h - 1, "rx", 4, "fill", fuell);
+            Kn Kasten(string fuell) => Isl.Svg("rect", e0, "x", .5, "y", .5, "width", b - 1, "height", h - 1, "rx", Je(4, 9), "fill", fuell);
             Kasten(F("feldT")); q.An = Kasten("url(#bw-feld)"); q.An.Deck = 0; q.Rand = Kasten("none"); q.Rand.Dick = 1;
-            double e = Math.Min(7, h * .2), a = 3.5, B = b - 3.5, H = h - 3.5; q.Ecken = Isl.Svg("path", e0, "d", new Weg().M(a, a + e).V(a).H(a + e).M(B - e, a).H(B).V(a + e).M(B, H - e).V(H).H(B - e).M(a + e, H).H(a).V(H - e), "fill", "none", "stroke-width", 1.4);
+            double e = Math.Min(7, h * .2), a = 3.5, B = b - 3.5, H = h - 3.5; q.Ecken = Isl.Svg("path", e0, "d", new Weg().M(a, a + e).V(a).H(a + e).M(B - e, a).H(B).V(a + e).M(B, H - e).V(H).H(B - e).M(a + e, H).H(a).V(H - e), "fill", "none", "stroke-width", 1.4); if (Pro) q.Ecken.An = false;
             double oben = mitText != null ? Math.Max(5, (h - zg - fs - 7) / 2) : (h - zg) / 2;
             if (bild != null) { q.Bild = Isl.El(I($"left:{(b - zg) / 2}px;top:{oben}px;width:{zg}px;height:{zg}px;border-radius:4px"), e0); q.Bild.Bild = bild; } else q.Zei = Rune(e0, name, zg, (b - zg) / 2, oben);
             if (mitText != null) q.T = Isl.El(I($"left:3px;top:{oben + zg + 3}px;width:{b - 6}px;text-align:center;font-size:{fs}px;line-height:{fs + 3}px;font-stretch:87.5%;white-space:nowrap;text-overflow:ellipsis"), e0, mitText);
@@ -382,6 +385,7 @@ namespace DynamicIsland.Zelda
             var g = n.Innen;
             switch (n.Art)
             {
+                case "tag" when Pro: return TagesGesicht(g);
                 case "tag":     // Der Tag: Uhrzeit = Richtung, weiter draußen = später
                 {
                     var weg = Isl.Svg("path", g, "d", "M38,104 L30,88 L44,78 L41,66 L60,60", "fill", "none", "stroke-linecap", "round", "opacity", .85, "stroke", F("b"));
@@ -428,7 +432,7 @@ namespace DynamicIsland.Zelda
                 {
                     const int zahl = 15; var seg = new Kn[zahl]; for (int i = 0; i < zahl; i++) { double a = (M(VON, BIS, (i + .08) / zahl) - 90) * P / 180, e = (M(VON, BIS, (i + .92) / zahl) - 90) * P / 180; seg[i] = Isl.Svg("path", g, "d", new Weg().M(60 + Math.Cos(a) * 50, 60 + Math.Sin(a) * 50).A(50, false, true, 60 + Math.Cos(e) * 50, 60 + Math.Sin(e) * 50), "fill", "none", "stroke-width", 5); }
                     var z = WetterZeichen(g, D.Wetter.Code, D.Wetter.Tag); int f = -1; double hier = (D.Wetter.Grad + 15) / 55.0 * zahl;
-                    return (t, klein, d) => { if (f != fa) { f = fa; for (int i = 0; i < zahl; i++) { seg[i].StrichFarbe(Skala((i + .5) / zahl)); seg[i].Deck = M(1, .3, K(Math.Abs(i + .5 - hier) / 2.6)); } } double gr = M(29, 42, klein); z.Lage(60 - gr / 2, M(33.5, 37, klein) - gr / 2, 0, gr / 24); };
+                    return (t, klein, d) => { if (f != fa) { f = fa; for (int i = 0; i < zahl; i++) { seg[i].StrichFarbe(Skala((i + .5) / zahl)); seg[i].Deck = M(1, .3, K(Math.Abs(i + .5 - hier) / 2.6)); } } double gr = M(29, 42, klein); z.Lage(60 - gr / 2, M(33.5, 37, klein) - gr / 2, 0, gr / 24); if (Pro) z.Deck = 1 - S(klein, .5, .9); };
                 }
                 case "bild": Isl.Svg("circle", g, "cx", 60, "cy", 60, "r", 56).Bild = n.Bild; return null;      // Cover oder Logo
                 case "zeichen": { var z = Rune(g, n.Z, 24, 36, 36, "zeichen", 1.9); double alt = double.NaN; return (t, klein, d) => { if (alt != d) { alt = d; double gr = Px(M(44, 25, klein)); z.Lage(60 - gr / 2, 60 - gr / 2, 0, gr / 24); } }; }
@@ -449,7 +453,7 @@ namespace DynamicIsland.Zelda
             }
             if (z is "laden" or "mehr" && !(z == "laden" && D.Laden.Akku)) { var l = D.Laden; return new Gesicht { Key = "laden", Art = l.Bild != null ? "bild" : "zeichen", Z = l.Z, Bild = l.Bild, Wert = l.Wert, Dick = l.Wert != null, Sig = l.Z + (l.Bild?.GetHashCode() ?? 0) }; }
             if (z is "musik" or "musikm" && D.Musik?.Bild != null) return new Gesicht { Key = "cover", Art = "bild", Bild = D.Musik.Bild, Sig = D.Musik.Bild.GetHashCode().ToString() };
-            if (z == "ruhe" || z == "maus" || z == "start") switch (Isl.Wahl.Karte)
+            if (z == "ruhe" || z == "maus" || z == "start") switch (z == "ruhe" && HatTag && HatWetter && Isl.Wahl.Karte == "tag" ? "wetter" : Isl.Wahl.Karte)
                 {
                     case "akku": if (!D.HatAkku) break; { var q = Zahl("battery", "ausdauer", D.Akku / 100.0, D.Akku + " %", D.Laedt ? "lädt" : "Akku", "akku"); q.Gruen = q.HatKurz = true; q.Kurz = D.Akku.ToString(); return q; }
                     case "musik": { var m = D.Musik; var q = Zahl("player", "musik", m?.Pos ?? 0, m == null ? "" : m.Zeit == "" ? "–" : m.Zeit, m?.Titel ?? "keine Musik", "musik"); q.HatKurz = true; q.Kurz = ""; return q; }
@@ -505,14 +509,14 @@ namespace DynamicIsland.Zelda
             if (frisch)
             {
                 double rand = M(5.6, 3.6, klein) / s; kR = 60 - rand; kFlaeche.Rund = kR; kClip.RadiusX = kClip.RadiusY = kR; kAussen.Dick = Px(1); kAussen.Rund = 60 - .5 / s; kLand.Dick = Px(.8);
-                double q = M(1, .9, klein); kNord.Lage(60 - 60 * q, rand * .5 - 4.4 * q, 0, q); kNord.Deck = 1 - klein;
+                double q = M(1, .9, klein); kNord.Lage(60 - 60 * q, rand * .5 - 4.4 * q, 0, q); kNord.Deck = Pro ? 0 : 1 - klein;
             }
-            kLand.Deck = Math.Min(1, M(.26, .13, klein) * landA.V) * kFade;
+            kLand.Deck = Math.Min(1, M(.26, .13, klein) * landA.V) * kFade * Je(1, .45);
             // Der Ring: dünn = nur Fassung, dick = Ausdauer-Ring mit Wert
             double di = dicke.V, we = K(fort.V), gr = gruen.V;
             if (frisch || kNeu || kRing0 != d || kRing1 != di || kRing2 != we || kRing3 != gr)
             {
-                kRing0 = d; kRing1 = di; kRing2 = we; kRing3 = gr; kNeu = false; double b = Math.Max(.1, M(M(2.2, 1.7, klein), M(7.4, 4.3, klein), di)) / s, ri = kR - b / 2 + .9 / s; kSpur.Rund = ri; kSpur.Dick = kRing.Dick = b; kRing.D = Bogen(60, 60, ri, we);
+                kRing0 = d; kRing1 = di; kRing2 = we; kRing3 = gr; kNeu = false; double b = Math.Max(.1, M(M(Je(2.2, 1.1), Je(1.7, .9), klein), M(Je(7.4, 3.6), Je(4.3, 2.2), klein), di)) / s, ri = kR - b / 2 + .9 / s; kSpur.Rund = ri; kSpur.Dick = kRing.Dick = b; kRing.D = Bogen(60, 60, ri, we);
                 kRing.StrichFarbe(gr > .01 ? Mische(kFarbe, fakku, gr) : kFarbe); kSpur.StrichFarbe(gr > .5 ? fakku : fo); kSpur.Deck = M(.4, .22, di); bool sp = di > .3 && we < .999; kSpitze.Deck = sp ? 1 : 0; if (sp) { double a = (we * 360 - 90) * P / 180; kSpitze.Cx = 60 + Math.Cos(a) * ri; kSpitze.Cy = 60 + Math.Sin(a) * ri; kSpitze.Rund = b * .42; }
             }
             MaleGesicht(gesicht, t, klein, d); kD = d; rand.Male(gesicht?.Art == "tag");
@@ -525,7 +529,7 @@ namespace DynamicIsland.Zelda
         void MaleGesicht(Gesicht q, double t, double klein, double d)
         {
             if (q == null) return; q.Male?.Invoke(t, klein, d); if (q.TextE == null) return; string wort = klein > .5 && q.HatKurz ? q.Kurz ?? "" : q.Text; if (q.Wort != wort) { q.Wort = wort; q.Gd = double.NaN; }
-            if (Nah(q.Gd, d, .3)) return; q.Gd = d; double s = d / 120; int n = wort.Length; double a = n <= 3 ? 33 : n == 4 ? 30 : n == 5 ? 26 : 21, b = n <= 2 ? 17 : n == 3 ? 15 : n == 4 ? 14 : 12.5, gross = K((.5 - klein) * 2.4), gr = Px(M(a * d / 124, b, klein)), y = M(q.Tiefer ? 65 : 63, q.Tiefer ? 85 : 61.5, klein);
+            if (Nah(q.Gd, d, .3)) return; q.Gd = d; double s = d / 120; int n = wort.Length; double a = n <= 3 ? 33 : n == 4 ? 30 : n == 5 ? 26 : 21, b = n <= 2 ? 17 : n == 3 ? 15 : n == 4 ? 14 : 12.5, gross = K((.5 - klein) * 2.4), gr = Px(M(a * d / 124, b, klein)), y = M(q.Tiefer ? 65 : 63, q.Tiefer && !Pro ? 85 : 61.5, klein);
             q.TextE.Text = wort; q.TextE.Gr = gr; double br = q.TextE.Textbreite, max = 2 * kR - (klein > .5 ? 22 : 24); if (br > max && n > 0) gr = Math.Max(Px(8.5), gr * max / br); Mittig(q.TextE, y, gr); if (br > max) Kuerze(q.TextE, wort, max);
             q.UnterE.Deck = gross; if (gross > 0) { Mittig(q.UnterE, M(84, 90, klein), Px(11.5)); Kuerze(q.UnterE, q.Unter ?? "", 82); } if (q.ZE != null) { double gz = 17 / s; q.ZE.Lage(60 - gz / 2, 35 - gz / 2, 0, gz / 24); q.ZE.Deck = gross; }
         }
@@ -540,7 +544,7 @@ namespace DynamicIsland.Zelda
         void MaleRing(double w)
         {
             double a = tRing.A.V, d = tRing.D.V, s = d / 100; rG.An = a >= .01; if (a < .01) return; rG.Lage(w / 2 + tRing.X.V - d / 2, tRing.Y.V - d / 2, 0, s); rG.Deck = K(a);
-            bool ter = naechster >= 0; int bis = ter ? punkte[naechster].Min - jetzt : 0; double tag = ter ? K(ringTag.V) : 0, dick = (1.5 + d * .092) / s, ra = 50 - dick / 2 - .6 / s, voll = M(akku.V, K(bis / 60.0), tag), b = ladeBlitz; var c = b > 0 ? Mische(Colors.White, fakku, R.Aus(b)) : Mische(fakku, fo, tag);
+            bool ter = naechster >= 0; int bis = ter ? punkte[naechster].Min - jetzt : 0; double tag = ter ? K(ringTag.V) : 0, dick = (1.5 + d * .092) * Je(1, .6) / s, ra = 50 - dick / 2 - .6 / s, voll = M(akku.V, K(bis / 60.0), tag), b = ladeBlitz; var c = b > 0 ? Mische(Colors.White, fakku, R.Aus(b)) : Mische(fakku, fo, tag);
             string wort = tag > .5 ? bis.ToString() : D.Akku.ToString();
             if (neu || !Nah(rD, d, .25) || rW != voll || rWort != wort) { rD = d; rW = voll; rSpur.Rund = ra; rSpur.Dick = rVoll.Dick = rBlink.Dick = dick; rVoll.D = Bogen(50, 50, ra, voll); if (rWort != wort) rText.Text = rWort = wort; double gr = Math.Max(11, 4.4 + d * .235) / s; if (wort.Length > 2) gr *= .82; Mittig(rText, 51.5, gr); }
             rVoll.StrichFarbe(c); rSpur.StrichFarbe(c); double l = lade.V; rText.Deck = 1 - l; rBolzen.Deck = l;
@@ -626,7 +630,7 @@ namespace DynamicIsland.Zelda
             var pk = new List<Point>(); for (int y = 0; y < 5; y++) for (int x = 0; x < 12; x++) { double a = -253 + x * 46 + y % 2 * 20 + (r() - .5) * 20; pk.Add(new Point(a, 9 + y * 21 + (r() - .5) * 13)); }
             var alle = new Weg(); var tupfen = new Weg(); foreach (var p in pk) tupfen.M(p.X, p.Y).h(.02);
             void Linie(Weg w, Point a, Point b) { double k = 4 / (b - a).Length; w.M(M(a.X, b.X, k), M(a.Y, b.Y, k)).L(M(a.X, b.X, 1 - k), M(a.Y, b.Y, 1 - k)); }
-            for (int i = 0; i < pk.Count; i++) for (int j = i + 1; j < pk.Count; j++) if ((pk[j] - pk[i]).Length < 47 && r() < .5)
+            if (Pro) return; for (int i = 0; i < pk.Count; i++) for (int j = i + 1; j < pk.Count; j++) if ((pk[j] - pk[i]).Length < 47 && r() < .5)
                     {
                         Linie(alle, pk[i], pk[j]); var w = new Weg(); Linie(w, pk[i], pk[j]); w.M(pk[i].X, pk[i].Y).h(.02); sterne.Add((Isl.Svg("path", gravur, "d", w, "fill", "none", "stroke-width", 1.5, "stroke-linecap", "round", "opacity", 0, "stroke", F("b")), (pk[i].X + pk[j].X) / 2, (pk[i].Y + pk[j].Y) / 2));
                     }
@@ -646,6 +650,7 @@ namespace DynamicIsland.Zelda
             var s = Isl.G(Isl.Flaeche); nut = Isl.Svg("path", s, "fill", "none", "stroke-width", 2.6, "stroke", F("rille"), "opacity", .75); rille = Isl.G(s); rille.Attr("fill", "none").Attr("stroke-linecap", "round"); stueckOrt = new Point[RILLE.Count];
             for (int n = 0; n < RILLE.Count; n++) { int i = n; var (a, b) = RILLE[i]; var e = Isl.Svg("path", rille, "stroke-width", a == b ? 2.9 : 1.5); stuecke.Add((e, a, b)); Dazu((w, h) => stueckOrt[i], c => e.StrichFarbe(c)); }
             kante = Isl.Svg("path", s, "fill", "none", "stroke-width", 1, "stroke", F("kante"), "opacity", .55);
+            if (Pro) { nut.An = rille.An = false; kante.Strich = Isl.Linear("bw-kante", 0, 0, 0, 1, false, (0, F("kante"), .95), (.45, F("kante"), .34), (1, F("kante"), .16)); kante.Deck = .9; }       // nur eine feine Kante, oben fällt Licht darauf
         }
 
         // ---------- Schatten und Leuchten hinter der Form ----------
@@ -700,7 +705,7 @@ namespace DynamicIsland.Zelda
         static void Kreisloch(Blatt b, double r, double x, double y) { b.E.Center = new Point(x, y); b.E.RadiusX = b.E.RadiusY = Math.Max(0, r); b.B.K.Schnitt = b.E; }
         void MaleTor(double w, double h)
         {
-            bool zu = torR <= 0, ganz = torR >= OFFEN; double y = Tief; land.An = !zu; land.Deck = landDa;
+            bool zu = torR <= 0, ganz = torR >= OFFEN; double y = Tief; land.An = !zu; land.Deck = landDa * Je(1, .62);
             if (!zu) { landForm.Rect = new Rect(0, 0, Math.Max(0, w - 14), Math.Max(0, h - 14)); landForm.RadiusX = landForm.RadiusY = Math.Max(0, Isl.R_.V - 7); if (ganz) landInnen.Schnitt = null; else { landLoch.Center = new Point(w / 2 - 7, y - 7); landLoch.RadiusX = landLoch.RadiusY = torR; landInnen.Schnitt = landLoch; } }
             foreach (var b in seiten) { if (b.Eigen) continue; if (ganz && !b.Weg) b.B.K.Schnitt = null; else Kreisloch(b, torR, b.B.M.W / 2, y); }
             double s = Math.Abs(torSaum); for (int i = 0; i < 3; i++) { bool an = s > 0 && !zu; saum[i].An = an; if (!an) continue; saum[i].Deck = Math.Min(1, s * 1.3) * (i == 0 ? 1 : i == 1 ? .6 : .35); saum[i].Rund = torR * (i == 0 ? 1 : i == 1 ? .8 : .58); saum[i].Cx = w / 2; saum[i].Cy = y; }
@@ -717,15 +722,15 @@ namespace DynamicIsland.Zelda
         /// <summary>Uhrzeit und Termine übernehmen.</summary>
         void PunkteNeu()
         {
-            jetzt = D.Jetzt.Hour * 60 + D.Jetzt.Minute; var alt = punkte; punkte = D.Termine.Take(3).Select((t, i) => new Punkt { Min = t.H * 60 + t.M, Auf = i < alt.Count ? alt[i].Auf : Isl.Feder(0, .3, .7) }).ToList(); naechster = punkte.FindIndex(q => q.Min > jetzt);
+            jetzt = D.Jetzt.Hour * 60 + D.Jetzt.Minute; var alt = punkte; punkte = D.Termine.Take(3).Select((t, i) => new Punkt { Min = t.H * 60 + t.M, Auf = i < alt.Count ? alt[i].Auf : Isl.Feder(0, .3, .7) }).ToList(); naechster = punkte.FindIndex(q => q.Min > jetzt); TagNeu();
         }
         public override void Baue()
         {
             Verlaeufe(); PunkteNeu(); Teil T(string f) { Feder X(char c) => f.IndexOf(c) >= 0 ? Isl.Feder(0) : null; return new Teil { X = X('x'), Y = X('y'), D = X('d'), S = X('s'), W = X('w'), H = X('h'), P = X('p'), Von = X('v'), St = X('t'), A = X('a') }; }
-            tKarte = T("xyd"); tRing = T("xyda"); tZeit = T("xysa"); tBand = T("xywhpsvta"); tTemp = T("xyda"); tLaut = T("xywha"); Feder Ruhig(double v, double an = .45) => Isl.Feder(v, an, 1);
+            tKarte = T("xyd"); tRing = T("xyda"); tZeit = T("xysa"); tBand = T("xywhpsvta"); tTemp = T("xyda"); tLaut = T("xywha"); if (Pro) tTag = T("xywha"); Feder Ruhig(double v, double an = .45) => Isl.Feder(v, an, 1);
             fort = Ruhig(1, .5); wert = Ruhig(1, .5); dicke = Ruhig(0); gruen = Ruhig(0); landA = Ruhig(1); ringTag = Ruhig(0, .3); akku = Isl.Feder(D.Akku / 100.0); lade = Ruhig(0, .3); puls = Ruhig(0, .3); felder = Enumerable.Range(0, 8).Select(i => Isl.Feder(i == 3 ? 1 : 0, .28, .75)).ToArray();
-            BaueStein(); BaueLand(); BaueMerkmal(); BaueStaub(); wellenBlatt = Isl.G(Isl.Grund); BaueRille(); BaueTropfen(); BaueHinten();
-            var s = Isl.G(Isl.Vorne); BaueZeit(s); BaueRing(s); BaueBand(s); BaueLaut(s); BaueTemp(s); BaueKarte(s); gebaut = true;
+            BaueStein(); BaueLand(); BaueMerkmal(); if (Pro) merkmalG.An = false; BaueStaub(); wellenBlatt = Isl.G(Isl.Grund); BaueRille(); BaueTropfen(); BaueHinten();
+            var s = Isl.G(Isl.Vorne); BaueZeit(s); BaueRing(s); BaueBand(s); if (Pro) BaueTag(s); BaueLaut(s); BaueTemp(s); BaueKarte(s); gebaut = true;
             rand = new Kartenrand(Isl, true, "font-family:Bahnschrift,'Segoe UI Variable Text','Segoe UI',sans-serif;" + SCHMAL, n => F(n == "a" ? "b" : n == "rot" ? "warn" : n), () => (Isl.W.V / 2 + tKarte.X.V, tKarte.Y.V, tKarte.D.V / 2));
         }
         Kn wellenBlatt; Kartenrand rand;
@@ -749,7 +754,7 @@ namespace DynamicIsland.Zelda
                 case "start": Start(box); break;
                 case "wetter": Wetterseite(box); break;
                 case "seite": BaueSeite(box, seite); if (box.Neubau) ZeigeGesicht(z, seite, false); break;
-                default: if (!HatWetter) { const string stil = "font-size:13px;line-height:16px;" + SCHMAL; var d = Schreib(box.K, Tagtext(KurzDatum, stil, D.HatAkku ? 78 : 104), stil, D.HatAkku ? 86 : 60, 10, 16, D.HatAkku ? 78 : 104, "t2"); box.Bei(t => d.Zeige(S(t, .05, .3))); } break;
+                default: if (!HatWetter && !HatTag) { const string stil = "font-size:13px;line-height:16px;" + SCHMAL; var d = Schreib(box.K, Tagtext(KurzDatum, stil, D.HatAkku ? 78 : 104), stil, D.HatAkku ? 86 : 60, 10, 16, D.HatAkku ? 78 : 104, "t2"); box.Bei(t => d.Zeige(S(t, .05, .3))); } break;
             }
         }
         /// <summary>Quadrat links im Hinweis: Rune, oder Profilbild beziehungsweise Logo.</summary>
@@ -788,10 +793,10 @@ namespace DynamicIsland.Zelda
             var a = Schreib(box.K, ak ? "Laden" : d.Wer, "font-size:13px;line-height:16px;font-weight:600", x0, gr && !ak && d.Wert == null ? 10 : 3, 16, (gr ? x1 - bz - 8 : x1) - x0); Kn z = null; Schrift c = null;
             if (gr) z = Isl.El(I($"left:{x1 - 80}px;top:6px;width:80px;text-align:right;font-size:18px;line-height:24px;white-space:nowrap;{SCHMAL}color:{F("t")}"), box.K, zahl); else if (zahl.Length > 0) c = Schreib(box.K, zahl, "font-size:11px;line-height:14px;" + SCHMAL, x0, 18.5, 14, x1 - x0, "t2");
             // Zehn Kästchen; ist die Zahl ein langer Text, steht der Fortschritt nur im Ring der Karte
-            int n = gr && (ak || d.Wert != null) ? 10 : 0; var f = new Kn[n]; for (int i = 0; i < n; i++) f[i] = Isl.Svg("rect", box.K, "x", x0 + .5 + i * 8.6, "y", 23, "width", 6.4, "height", 5, "rx", 1.2, "fill", F(ak ? "akku" : d.Fehler ? "warn" : "b"));
+            int n = gr && (ak || d.Wert != null) ? Pro ? 18 : 10 : 0; double fb1 = Je(6.4, 2.9), fa1 = Je(8.6, 4.75); var f = new Kn[n]; for (int i = 0; i < n; i++) f[i] = Isl.Svg("rect", box.K, "x", x0 + .5 + i * fa1, "y", Je(23, 23.5), "width", fb1, "height", Je(5, 4), "rx", Je(1.2, .8), "fill", F(ak ? "akku" : d.Fehler ? "warn" : "b"));
             box.Bei(t =>
             {
-                a.Zeige(S(t, .1, .3)); c?.Zeige(S(t, .16, .4)); double v = (ak ? akku.V : fort.V * (d.Wert != null ? 1 : 0)) * 10; for (int i = 0; i < n; i++) f[i].Deck = K(t / .2) * (v > i + .995 ? 1 : v > i + .005 ? ladeBlitz == 0 && t > 1 ? .55 + .35 * Math.Sin(t * 3.4) : .8 : .2);
+                a.Zeige(S(t, .1, .3)); c?.Zeige(S(t, .16, .4)); double v = (ak ? akku.V : fort.V * (d.Wert != null ? 1 : 0)) * n; for (int i = 0; i < n; i++) f[i].Deck = K(t / .2) * (v > i + .995 ? 1 : v > i + .005 ? ladeBlitz == 0 && t > 1 ? .55 + .35 * Math.Sin(t * 3.4) : .8 : .2);
                 if (z != null) { if (ak) z.Text = (int)Math.Round(akku.V * 100) + " %"; z.Deck = S(t, .1, .3); }
             });
         }
@@ -885,7 +890,7 @@ namespace DynamicIsland.Zelda
             ladeLauf?.Stopp(); ladeLauf = null; ladeBlitz = 0; bool la = z == "laden" && D.Laden.Akku; lade.Ziel(la ? 1 : 0); akku.Setze(D.Akku / 100.0);
             if (la && !sofort) ladeLauf = Isl.Lauf(.8, q => akku.Setze(D.Akku / 100.0 * R.Weich(q)), null, 0, () => ladeLauf = Isl.Lauf(.55, q => ladeBlitz = q < 1 ? Math.Max(.001, q) : 0, null, 0, () => ladeLauf = null));
             if (sofort) { torLauf?.Stopp(); torR = zu ? OFFEN : 0; torSaum = 0; landDa = 1; front = null; frontLauf?.Stopp(); foreach (var e in einlagen) e.V = e.Alt = e.Ziel = wach ? 1 : 0; neu = true; return; }
-            var (ha, _) = Baukasten.FarbenVon(Isl, "hinweis"); var wh = Isl.Wahl.Hinweis; double tempo = wh.Tempo; bool eigenHin = Baukasten.Eigen(Isl, "hinweis") && !Isl.Ruhig, hin = z == "hinweis" || z == "warten"; Color ca = Farben.Lies(ha), cb = wh.B != null ? Farben.Lies(wh.B) : fwarn; int zahl = (int)Math.Round(K(3 * wh.Menge, 1, 6));
+            var (ha, _) = Baukasten.FarbenVon(Isl, "hinweis"); var wh = Isl.Wahl.Hinweis; double tempo = wh.Tempo; bool eigenHin = Baukasten.Eigen(Isl, "hinweis") && !Isl.Ruhig, hin = z == "hinweis" || z == "warten"; Color ca = Farben.Lies(ha), cb = wh.B != null ? Farben.Lies(wh.B) : fwarn; int zahl = Pro ? 1 : (int)Math.Round(K(3 * wh.Menge, 1, 6));
             if (zu && !von) { if (eigenAuf && !Isl.Ruhig) Oeffne(); else Blende(true); return; }
             if (von && !zu)
             {
@@ -894,8 +899,8 @@ namespace DynamicIsland.Zelda
             }
             if (von && zu) return;
             if (hin && !eigenHin) { Schalte(z == "hinweis" ? 1 : 0, O, .36, weit: 380); return; }
-            if (z == "hinweis") { Schalte(1, O, .5 / tempo, .06, weit: 350, funkeln: true); Wellen(wellenBlatt, O, 380, .95 / tempo, new SolidColorBrush(ca), .04, zahl, .15 / tempo); sensor = new Sensor { Ab = Isl.T, Takt = .8 / tempo, A = 1, Farbe = ca, Bis = 1.5 }; zuck = Isl.T; }
-            else if (z == "warten") { Schalte(0, O, .4 / tempo, weit: 380); Wellen(wellenBlatt, O, 400, 1.1 / tempo, new SolidColorBrush(cb), .04, zahl, .2 / tempo); sensor = new Sensor { Ab = Isl.T, Takt = 1.9 / tempo, A = .95, Farbe = cb }; }
+            if (z == "hinweis") { Schalte(1, O, .5 / tempo, .06, weit: 350, funkeln: true); Wellen(wellenBlatt, O, 380, .95 / tempo, new SolidColorBrush(ca), .04, zahl, .15 / tempo, Je(1, .5)); sensor = new Sensor { Ab = Isl.T, Takt = .8 / tempo, A = 1, Farbe = ca, Bis = 1.5 }; zuck = Isl.T; }
+            else if (z == "warten") { Schalte(0, O, .4 / tempo, weit: 380); Wellen(wellenBlatt, O, 400, 1.1 / tempo, new SolidColorBrush(cb), .04, zahl, .2 / tempo, Je(1, .5)); sensor = new Sensor { Ab = Isl.T, Takt = 1.9 / tempo, A = .95, Farbe = cb }; }
             else if (ruhe) Schalte(0, O, .3, rein: true, weit: 330); else Schalte(1, O, .36, weit: 360);
         }
         /// <summary>Einstellung im laufenden Betrieb geändert: Karte blendet um, Welt überblendet Landschaft, Merkmal und Gelände.</summary>
@@ -905,13 +910,13 @@ namespace DynamicIsland.Zelda
             if (merkmalKey == Welt) return; NeueLandschaft(); BaueMerkmal(); BaueStaub(); merkmalLauf?.Stopp(); merkmalLauf = Isl.Lauf(.35, q => merkmalG.Deck = q);
             gelaendeLauf?.Stopp(); double a0 = kFade; gelaendeLauf = Isl.Lauf(.16, q => kFade = a0 * (1 - q), null, 0, () => { kLand.Innen(Gelaende(Welt)); gelaendeLauf = Isl.Lauf(.24, q => kFade = q); }); ZeigeGesicht(z, Isl.Box?.Seite, false);
         }
-        bool warAkku = true, warWetter = true;
+        bool warAkku = true, warWetter = true, warTag;
         /// <summary>Uhr, Akku, Wetter und Termine nachziehen, ohne dass etwas zappelt.</summary>
         public override void Frisch()
         {
             if (Isl.NurKreis) return; string z = Isl.Zustand; zText.Text = D.Zeit; PunkteNeu(); BandNeu(); tUnten.Text = WSpanne; if (ladeLauf == null) akku.Ziel(D.Akku / 100.0);
             if (zeiger.Z == 1) { grad.Ziel(WGrad); Stimme(WCode); } laerm.Ziel(z is "musik" or "musikm" && D.Musik?.Spielt == true ? 1 : 0); lade.Ziel(z == "laden" && D.Laden.Akku ? 1 : 0);
-            if (warAkku != D.HatAkku || warWetter != HatWetter || z == "laden" || z == "hinweis" || z == "warten") { warAkku = D.HatAkku; warWetter = HatWetter; Richte(z, false); Ziele(z); } ZeigeGesicht(z, Isl.Box?.Seite, false); neu = true;
+            if (warAkku != D.HatAkku || warWetter != HatWetter || warTag != HatTag || z == "laden" || z == "hinweis" || z == "warten") { warAkku = D.HatAkku; warWetter = HatWetter; warTag = HatTag; Richte(z, false); Ziele(z); } ZeigeGesicht(z, Isl.Box?.Seite, false); neu = true;
         }
 
         // ==================== Jedes Bild ====================
@@ -934,7 +939,7 @@ namespace DynamicIsland.Zelda
             else if (funkelt) foreach (var (e, _, _) in sterne) e.Deck = 0; funkelt = f != null && f.Funkeln;
             double pu = puls.V, pw = fwarn == fo ? 0 : Math.Round(K(pu) * 20) / 20; bool frisch = neu || altPuls != pw; if (f != null || frisch) { altPuls = pw; var ruhe = Mische(fo, fwarn, pw); foreach (var e in einlagen) { double v = Math.Round(e.V * 40) / 40; if (e.Gemalt != v || frisch) { e.Gemalt = v; e.Male(Mische(ruhe, fb, v)); } } }
             rille.Deck = M(1, .5 + .5 * Math.Sin(Isl.T * 4.2 + 1), pu); double zu = Isl.T - zuck; schein[0].Deck = pu * (.32 + .34 * (.5 + .5 * Math.Sin(Isl.T * 4.2 + 1))); schein[1].Deck = Math.Max(0, .75 * S(zu, .05, .3) * (1 - S(zu, .7, 1.9)));
-            merkmal?.Invoke(Isl.T, w); merkmalOben.Lage(w / 2, 0, 0, 1, 1.4); merkmalUnten.Lage(w / 2, h, 0, 1, 1.4); MaleStaub(w, h); MaleRing(w); MaleZeit(w); MaleBand(w); MaleLaut(w); MaleTemp(w); MaleKarte(w); MaleTor(w, h); neu = false;
+            merkmal?.Invoke(Isl.T, w); merkmalOben.Lage(w / 2, 0, 0, 1, 1.4); merkmalUnten.Lage(w / 2, h, 0, 1, 1.4); MaleStaub(w, h); MaleRing(w); MaleZeit(w); MaleBand(w); MaleTag(w); MaleLaut(w); MaleTemp(w); MaleKarte(w); MaleTor(w, h); neu = false;
         }
         bool funkelt;
 
@@ -960,7 +965,7 @@ namespace DynamicIsland.Zelda
             var d = k.D; var h = k.El; h.Griff = new Rect(0, 0, 36, 36); var tafel = Isl.Svg("path", h, "stroke", F("rand"), "stroke-width", 1); tafel.Fuell = Isl.Linear("bw-kt", .3, 0, .7, 1, false, (0, F("s1"), 1), (1, F("s3"), 1)); var texte = Isl.G(h); var schnitt = new RectangleGeometry(); texte.Schnitt = schnitt;
             var ta = Isl.El("left:43px;top:4px;line-height:28px;font-size:13px;white-space:nowrap;color:" + F("t"), texte, ""); var tb = Isl.El("left:43px;top:4px;line-height:28px;font-size:12px;white-space:nowrap;color:" + F("t2"), texte, "");
             var s = Isl.G(h); var scheibe = Isl.Svg("circle", s, "cx", 18, "cy", 18, "r", 18, "fill", "url(#bw-stein)"); scheibe.Schein(Isl.Pinsel("rgba(4,10,16,.45)"), 4, 0, 2); Isl.Svg("circle", s, "cx", 18, "cy", 18, "r", 17.5, "fill", "none", "stroke", F("kante"), "stroke-width", 1); Isl.Svg("circle", s, "cx", 18, "cy", 18, "r", 14.6, "fill", F("tief"));
-            var spur = Isl.Svg("circle", s, "cx", 18, "cy", 18, "r", 13.9, "fill", "none", "stroke-width", 2.4); var voll = Isl.Svg("path", s, "fill", "none", "stroke-width", 2.6); var punkt = Isl.Svg("circle", s, "r", 2.5, "fill", F("t")); var bild = Isl.Svg("circle", s, "cx", 18, "cy", 18, "r", 11.6); Kn rune = null;
+            var spur = Isl.Svg("circle", s, "cx", 18, "cy", 18, "r", 13.9, "fill", "none", "stroke-width", Je(2.4, 1.2)); var voll = Isl.Svg("path", s, "fill", "none", "stroke-width", Je(2.6, 1.6)); var punkt = Isl.Svg("circle", s, "r", Je(2.5, 1.6), "fill", F("t")); var bild = Isl.Svg("circle", s, "cx", 18, "cy", 18, "r", 11.6); Kn rune = null;
             string sig = null, worte = null; double war = -1, br = -1; k.Bild = zeit =>
             {
                 var hin = d.Hinweis; var bi = hin?.Bild ?? d.Bild; string z = hin?.Z ?? d.Z, neuSig = z + (bi?.GetHashCode() ?? 0); if (neuSig != sig) { sig = neuSig; rune?.Fort(); rune = null; bild.An = bi != null; bild.Bild = bi; if (bi == null && hin == null && d.Zahl != null) { rune = Isl.El("left:4px;top:9px;width:28px;text-align:center;line-height:18px;font-weight:600;white-space:nowrap;font-size:" + (d.Zahl.Length > 2 ? "11px" : "14px") + ";color:" + F("t"), s, d.Zahl); if (d.Symbol is Color sy) rune.Farbe = new SolidColorBrush(sy); } else if (bi == null) rune = Rune(s, z == "uhr" ? "sanduhr" : z, 15, 10.5, 10.5, "zeichen", 2); }
@@ -982,7 +987,7 @@ namespace DynamicIsland.Zelda
         {
             if (Isl.Wahl.Licht.Art != "spiel" || Isl.NurKreis) return null; Color ca = q.A, cb = Isl.Wahl.Licht.B != null ? q.B : q.A; double runden = 1.2, dauer = 1.65 / q.Tempo, nach = .62 * K(q.Menge, .5, 1.5) / q.Tempo, lang = q.Alt ? dauer + .4 : dauer + nach + .12, schweif = K(.52 * q.Menge, .2, .9); var r = R.Zufall(33);
             var g = Isl.G(Isl.LichtBlatt); g.Attr("fill", "none").Attr("stroke-linecap", "round"); var schein = new SolidColorBrush(ca); schein.Freeze(); g.Schein(schein, 4); double[] laengen = { .034, 0, .018, 0, 0, .046, 0 }; var marken = new List<(double S, double L, Kn E)>();
-            for (double s = 0; s < runden;) { double l = laengen[marken.Count % 7]; var e = Isl.Svg("path", g, "stroke-width", l > 0 ? 2.4 : 4, "opacity", 0); marken.Add((s, l, e)); s += l + .0135 + r() * .003; }
+            for (double s = 0; s < runden;) { double l = laengen[marken.Count % 7]; var e = Isl.Svg("path", g, "stroke-width", l > 0 ? Je(2.4, 1.3) : Je(4, 1.8), "opacity", 0); marken.Add((s, l, e)); s += l + .0135 + r() * .003; }
             double aw = -1, ah = -1, ad = -1;
             return Isl.Lauf(lang, p =>
             {

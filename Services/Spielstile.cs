@@ -10,6 +10,8 @@ namespace DynamicIsland
         /// <summary>Die zwei Leuchtfarben („#RRGGBB“).</summary>
         public string A, B;
         public (string Key, string Name)[] Costumes;
+        /// <summary>Gibt es das Layout auch in der ruhigen Serie „Zelda Pro“?</summary>
+        public bool Pro;
         public bool Zelda => Key is "himmel" or "wild" or "zwie" or "ww" or "oot" or "mm" or "ss" or "alttp" or "la" or "minish";
     }
 
@@ -22,9 +24,9 @@ namespace DynamicIsland
         /// <summary>Layouts zur Auswahl.</summary>
         public static readonly GameStyle[] All =
         {
-            new GameStyle { Key = "wild", Title = "Breath of the Wild", Text = "Steintafel mit leuchtenden Linien. Bei Hinweisen wird Orange zu Blau.", A = "#5AD8FF", B = "#FF9A3C", Costumes = new[] { ("waechter", "Guardian"), ("wander", "Champion"), ("wald", "Korok"), ("reise", "Hylian Hood") } },
-            new GameStyle { Key = "himmel", Title = "Tears of the Kingdom", Text = "Purah Pad mit runder Karte, Wetter-Kapsel und Energiezellen", A = "#6BFFCF", B = "#F0C766", Costumes = new[] { ("priester", "Zonai"), ("stein", "Construct"), ("himmel", "Link") } },
-            new GameStyle { Key = "zwie", Title = "Twilight Princess", Text = "Goldranken, Herzen und ein Himmelsbogen. Bei Hinweisen zerfällt die Island in Quadrate.", A = "#4BF0D4", B = "#FF8A4A", Costumes = new[] { ("wolf", "Wolf Link"), ("schatten", "Midna"), ("daemmer", "Link") } }
+            new GameStyle { Key = "wild", Title = "Breath of the Wild", Text = "Steintafel mit leuchtenden Linien. Bei Hinweisen wird Orange zu Blau.", A = "#5AD8FF", B = "#FF9A3C", Pro = true, Costumes = new[] { ("waechter", "Guardian"), ("wander", "Champion"), ("wald", "Korok"), ("reise", "Hylian Hood") } },
+            new GameStyle { Key = "himmel", Pro = true, Title = "Tears of the Kingdom", Text = "Purah Pad mit runder Karte, Wetter-Kapsel und Energiezellen", A = "#6BFFCF", B = "#F0C766", Costumes = new[] { ("priester", "Zonai"), ("stein", "Construct"), ("himmel", "Link") } },
+            new GameStyle { Key = "zwie", Pro = true, Title = "Twilight Princess", Text = "Goldranken, Herzen und ein Himmelsbogen. Bei Hinweisen zerfällt die Island in Quadrate.", A = "#4BF0D4", B = "#FF8A4A", Costumes = new[] { ("wolf", "Wolf Link"), ("schatten", "Midna"), ("daemmer", "Link") } }
         };
 
         /// <summary>Alle Spiele, aus denen es Katzenkostüme gibt. Eigene Layouts hatten die übrigen nur in Version 2.7.</summary>

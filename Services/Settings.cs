@@ -616,6 +616,8 @@ namespace DynamicIsland
         /// <summary>Zelda-Layout der Island („himmel“, „wild“, „zwie“, leer = aus) und ob er im Dark Mode läuft (Services/Spielstile.cs).</summary>
         public string GameStyle { get; set; } = "";
         public bool GameDark { get; set; } = false;
+        /// <summary>Serie „Zelda Pro“: das Layout ruhig und gedeckt, mit Tageslinie (nur Spiele mit GameStyle.Pro).</summary>
+        public bool GamePro { get; set; } = false;
         /// <summary>Welt je Layout (Spiel → Welt aus Services/Spielwelten.cs) und wie sie wechselt („fest“, „tag“, „wetter“); fehlt etwas, gilt die erste Welt und „fest“.</summary>
         public Dictionary<string, string> GameWorld { get; set; } = new Dictionary<string, string>();
         public Dictionary<string, string> GameChange { get; set; } = new Dictionary<string, string>();

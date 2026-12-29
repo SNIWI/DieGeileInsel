@@ -32,9 +32,10 @@ namespace DynamicIsland.Pruefung
 
         static void Same<T>(string what, T want, T got) => Ok(what + " (soll " + want + ")", EqualityComparer<T>.Default.Equals(want, got), got);
 
-        static int Main()
+        static int Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+            if (args.Length == 2 && args[0] == "bilder") return Pictures(args[1]);   // PruefungBilder.cs
             dir = Path.Combine(Path.GetTempPath(), "insel-pruefung-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             Environment.SetEnvironmentVariable("INSEL_DATEN", dir);
@@ -50,6 +51,7 @@ namespace DynamicIsland.Pruefung
                 Run("Einstellungen", SettingsFile);
                 Run("Zurück zur vorigen Version", WayBack);
                 Run("Spiel-Stile", GameTest);
+                Run("Zelda Pro", ProTest);
                 Run("Aussehen der Kreise", RingLookTest);
                 Run("Licht am Rand", LightTest);
                 Run("Countdown- und Timer-Ring", ElapsedTest);

@@ -16,6 +16,8 @@ namespace DynamicIsland.Zelda
     {
         /// <summary>Inhalt der runden Karte: tag, wetter, akku, musik, timer, system, welt.</summary>
         public string Karte = "tag"; public string Welt;
+        /// <summary>Serie „Zelda Pro“: dasselbe Layout ruhig und gedeckt, mit Tageslinie.</summary>
+        public bool Pro;
         /// <summary>Einstellungen vom Rand der Karte.</summary>
         public MapRim Rand = new MapRim();
         /// <summary>Eigene Leuchtfarben im Dark Mode („#RRGGBB“, null = die der Welt).</summary>

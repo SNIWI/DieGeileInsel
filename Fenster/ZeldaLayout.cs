@@ -68,7 +68,7 @@ namespace DynamicIsland
 
         Wahl LayoutChoice(Wahl w, string world)
         {
-            w.Karte = Wahl.Karten.Any(k => k.Key == Settings.LayoutMap) ? Settings.LayoutMap : "tag"; w.Rand = Settings.MapRim; w.Welt = world; w.LeuchtA = layoutLook?.InkA; w.LeuchtB = layoutLook?.InkB;
+            w.Karte = Wahl.Karten.Any(k => k.Key == Settings.LayoutMap) ? Settings.LayoutMap : "tag"; w.Rand = Settings.MapRim; w.Pro = layoutLook?.Pro == true; w.Welt = world; w.LeuchtA = layoutLook?.InkA; w.LeuchtB = layoutLook?.InkB;
             foreach (var was in new[] { "hinweis", "auf", "teilchen" })
             {
                 var a = w.Von(was); Settings.LayoutAnims.TryGetValue(was, out var s); s ??= new LayoutAnim();
@@ -77,7 +77,7 @@ namespace DynamicIsland
             return w;
         }
         /// <summary>Nur Welt und Leuchtfarben, ohne eigene Animationen: für Kreise, Katzenhaus und Beispiele.</summary>
-        internal static Wahl LayoutPlain(GameLook look) => new Wahl { Welt = look.World?.Key, LeuchtA = look.InkA, LeuchtB = look.InkB };
+        internal static Wahl LayoutPlain(GameLook look) => new Wahl { Pro = look.Pro, Welt = look.World?.Key, LeuchtA = look.InkA, LeuchtB = look.InkB };
         static string LayoutInk(string hex) => CatStyle.TryColor(hex, out var c) ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : null;
 
         void SetLayout(string key, bool dark, Wahl wahl)
@@ -156,7 +156,7 @@ namespace DynamicIsland
         string LayoutState(Activity a, bool expanded)
         {
             if (a == null) return "strich";
-            if (expanded) return a == dashboard ? "start" : a is WeatherActivity && a != layoutClassic ? "wetter" : "s:" + LayoutPage(a).Key;
+            if (expanded) return a == dashboard ? LevelState : a is WeatherActivity && a != layoutClassic ? "wetter" : "s:" + LayoutPage(a).Key;
             if (a == clock) return PeekUp(a) ? "maus" : "ruhe";
             if (a.IsAlert) return LayoutWaits(a) ? "warten" : "hinweis";
             if (a is PeekDemoActivity { Music: true }) return PeekUp(a) ? "musikm" : "musik";
@@ -187,7 +187,7 @@ namespace DynamicIsland
         bool LayoutFresh()
         {
             var d = layout.D;
-            string now = $"{d.Zeit}|{d.HatAkku}{d.Akku}{d.Laedt}|{d.Gruss}|{d.Wetter?.Code}.{d.Wetter?.Grad}.{d.Wetter?.Tag}|" + string.Join(",", d.Stunden.Select(s => s.H + ":" + s.Code + s.Tag));
+            string now = $"{(layout.Wahl.Pro ? string.Join(",", d.Heute.Select(g => g.Ab + "+" + g.Dauer)) + d.Fokus + d.Wartend : "")}|{d.Zeit}|{d.HatAkku}{d.Akku}{d.Laedt}|{d.Gruss}|{d.Wetter?.Code}.{d.Wetter?.Grad}.{d.Wetter?.Tag}|" + string.Join(",", d.Stunden.Select(s => s.H + ":" + s.Code + s.Tag));
             if (now == layoutFixed) return false;
             layoutFixed = now; layout.Frisch(); return true;
         }
@@ -197,6 +197,7 @@ namespace DynamicIsland
         {
             if (layout == null) return;
             if (!expanded) { layoutClassic = null; layoutPage = null; }
+            if (!expanded || show != dashboard || !LayoutLevels) layoutLevel = 0;
             string z = LayoutSkips(show) ? "strich" : LayoutState(show, expanded);
             bool other = show != layoutAct, was = layoutState != z, neu = was || other;
             bool strip = z == "strich", stripWas = layoutState is "strich" or "";
@@ -226,7 +227,8 @@ namespace DynamicIsland
         /// <summary>Seite als Daten. Gibt es keine (oder wurde „Alles“ gewählt), steht die gewohnte Ansicht im Rahmen des Spiels.</summary>
         Seite LayoutPage(Activity a)
         {
-            if (LayoutSkips(a) || a == dashboard) return null;
+            if (LayoutSkips(a)) return null;
+            if (a == dashboard) return LevelPage();   // Ebenen.cs
             if (a != layoutClassic)
                 try { if (a.Layout() is { } s) return s; } catch (Exception ex) { Program.Log(ex); }
             return LayoutFrame(a);
@@ -377,7 +379,7 @@ namespace DynamicIsland
             var now = DateTime.Now;
             d.Jetzt = now; d.Zeit = ClockFormat.Time(Settings, now); d.Datum = now.ToString("dddd, d. MMMM", Ui.De); d.Ort = Demo ? "Musterstadt" : Weather?.Place ?? "";
             d.HatAkku = HasBattery && BatteryPct >= 0; d.Akku = Math.Max(0, BatteryPct); d.Laedt = OnAc;
-            d.Gruss = SeasonGreeting;
+            d.Gruss = SeasonGreeting; d.Fokus = FocusOn || levelWaiting != null; d.Wartend = levelWaiting ?? FocusMissedCount;
             d.Musik = PeekPlayer(show); d.AkkuRest = PeekBattery;   // Drueberfahren.cs
             if (show != null && !expanded && MehrDaten.Ist(LayoutState(show, false))) d.Mehr = PeekOf(show);
             var timer = activities.OfType<TimerActivity>().FirstOrDefault(t => !t.Finished);
@@ -391,6 +393,7 @@ namespace DynamicIsland
             if ((now - layoutSlow).TotalSeconds < 5 && d.Kacheln.Count > 0 && !(expanded && show == dashboard && (now - layoutSlow).TotalSeconds >= 1)) return;   // Wetter, Termine und Kacheln ändern sich selten
             layoutSlow = now;
             FillWeather(d, now);
+            d.Heute = Demo ? Zelda.Daten.Beispiel().Heute : Calendar.Events.Where(e => !e.AllDay && e.Start.Date == now.Date).Select(e => new Gipfel((int)e.Start.TimeOfDay.TotalMinutes, (int)Math.Min(24 * 60 - e.Start.TimeOfDay.TotalMinutes, (e.End - e.Start).TotalMinutes))).ToList();
             d.Termine.Clear();
             if (!Demo) foreach (var e in Calendar.Upcoming(12, 24).Where(e => !e.AllDay && e.Start.Date == now.Date && e.Start > now).Take(3)) d.Termine.Add(new TerminDaten { H = e.Start.Hour, M = e.Start.Minute, Text = e.Title });
             FillRim(d, now);   // Karte.cs
@@ -449,6 +452,7 @@ namespace DynamicIsland
             if (k == "timer") b.Append('|').Append(d.Timer?.Text);
             if (k == "system") b.Append('|').Append(d.System?.Text);
             foreach (var p in d.Pins) b.Append('|').Append(p.Stand);
+            if (layout.Wahl.Pro) b.Append(d.Fokus).Append(d.Wartend); if (layout.Wahl.Pro) foreach (var g in d.Heute) b.Append('|').Append(g.Ab).Append('+').Append(g.Dauer);
             HinweisDaten h = layoutState switch { "hinweis" => d.Nachricht, "warten" => d.Warten, "laden" => d.Laden, _ => null };
             if (h != null) b.Append('|').Append(h.Wer).Append('·').Append(h.Text).Append('·').Append(h.Z).Append('·').Append(h.Wert?.ToString("0.00")).Append(h.Fehler).Append(h.Gut).Append(h.Farbe).Append(h.Bild?.GetHashCode());
             if (layoutState == "start") { foreach (var t in d.Termine) b.Append('|').Append(t.Zeit).Append(t.Text); foreach (var z in d.Statt) b.Append('|').Append(z.T).Append(z.R); foreach (var f in d.Kacheln) b.Append('|').Append(f.T); }
@@ -574,7 +578,9 @@ namespace DynamicIsland
         bool LayoutTapAt(Point p)
         {
             if (!layout.Klicke(p, out var go)) return false;
-            if (go != null) OpenPage(go == "start" ? "dashboard" : go == "wetter" ? "weather" : go.StartsWith("s:") ? go.Substring(2) : go);
+            if (go != null && go.StartsWith("ebene:")) ShowLevel(int.Parse(go.Substring(6)));
+            else if (go == "start" && LevelNow != 0) ShowLevel(0);
+            else if (go != null) OpenPage(go == "start" ? "dashboard" : go == "wetter" ? "weather" : go.StartsWith("s:") ? go.Substring(2) : go);
             layoutData = DateTime.MinValue; layoutStage.Wecke(); return true;
         }
         bool LayoutRight(MouseButtonEventArgs e) => LayoutMouse && layout.Rechtsklick(LayoutPoint(e));

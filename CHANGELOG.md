@@ -2,6 +2,15 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+### Neu
+- **Zelda Pro für alle drei Zelda-Layouts** (Einstellungen › Zelda-Layouts › Stil, am Anfang „Klassisch“, nur Windows): dasselbe Layout in ruhig, mit gedeckten Farben und einer haarfeinen Kante statt der leuchtenden Linien. Alle 16 Welten und der Dark Mode gehen mit.
+  - **Dein Tag als Bergkette:** Solange nichts läuft, zeigt die Pille die Termine von heute als weiche Gipfel. Längere Termine sind breiter, der nächste ragt farbig heraus, der helle Punkt ist jetzt. Das Wetter steht solange in der runden Karte. Ohne weitere Termine sieht die Pille aus wie bisher.
+  - **Timer und Laden** laufen als feine Energiezellen.
+  - **Twilight Princess Pro:** dunkles Metall mit feinem Altgold-Rand, der Akku ist eine schmale Linie statt Herzen. Warten im Fokus Hinweise, geht die rechte Hälfte weich in die Schattenseite über und zeigt ihre Zahl.
+  - **Tears of the Kingdom Pro:** dunkle Jade mit zehn schmalen Energiezellen als Akku. Die Übersicht hat drei Ebenen: Nach oben gezogen kommt morgen, nach unten der Verlauf der Hinweise. Drei kurze Striche am rechten Rand zeigen, wo du bist, und lassen sich antippen.
+
 ## [2.9.0] – 27.12.2026
 
 Diese Version gibt es nur für Windows (Tag `v2.9.0`). Linux bleibt vorerst bei 2.8.0, macOS und Android bei 2.5.0.

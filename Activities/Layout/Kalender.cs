@@ -64,7 +64,7 @@ namespace DynamicIsland
             h.Wert = Math.Max(0, 1 - (e.Start - jetzt).TotalHours / 12);   // füllt sich in den letzten zwölf Stunden
         }
 
-        static Zeile Eintrag(CalEvent e, DateTime jetzt, bool an)
+        internal static Zeile Eintrag(CalEvent e, DateTime jetzt, bool an)
         {
             bool laeuft = !e.AllDay && e.Start <= jetzt && e.End > jetzt;
             string wann = e.End <= jetzt ? "vorbei" : laeuft ? "läuft" : !e.AllDay ? LayoutTexte.Bis(e.Start, jetzt) : e.Start <= jetzt ? "heute" : LayoutTexte.Tag(e.Start, jetzt);

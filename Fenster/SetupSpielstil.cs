@@ -52,6 +52,7 @@ namespace DynamicIsland
                 Add(SeasonRow("Welt", world.Title + (change == "tag" ? ", jeden Tag eine andere" : change == "wetter" ? ", nach Wetter" : ""), 16,
                     SmallButton(GameWorlds.Count(now.Key) + " ›", () => ShowGame(now.Key))));
             }
+            if (now.Pro) Add(SegmentRow("Stil", new[] { "Klassisch", "Pro" }, s.GamePro ? 1 : 0, i => { s.GamePro = i == 1; host.GameChanged(); host.TestApi("/test?event=game&move=8"); Again(); }));
             Add(SegmentRow("Farben", new[] { "Normal", "Dark Mode" }, s.GameDark ? 1 : 0, i => { s.GameDark = i == 1; host.GameChanged(); Again(); }));
             if (s.GameDark)
             {
@@ -69,7 +70,7 @@ namespace DynamicIsland
             Add(SegmentRow("Wie oft sich etwas bewegt", new[] { "Selten", "Normal", "Oft" }, Math.Max(0, Array.IndexOf(GameStyles.Amounts, s.GameDeco)), i => { s.GameDeco = GameStyles.Amounts[i]; host.GameChanged(); }));
             Add(GamePreviews());
             root.Children.Add(Card(look));
-            root.Children.Add(Footer($"Bei „Selten“ bewegt sich alle {GameStyles.RestMinutes("dezent")} Minuten etwas, bei „Normal“ alle {GameStyles.RestMinutes("normal")}, bei „Oft“ alle {GameStyles.RestMinutes("viel")}, " +
+            root.Children.Add(Footer((now.Pro ? "„Pro“ ist ruhiger: gedeckte Farben, feine Linien und dein Tag als Bergkette. Jeder Termin ist ein Gipfel, der Punkt ist jetzt. " + (now.Key == "himmel" ? "Zieh die Übersicht nach oben für morgen, nach unten für den Verlauf. " : now.Key == "zwie" ? "Im Fokus zeigt die Schattenseite, wie viele Hinweise warten. " : "") : "") + $"Bei „Selten“ bewegt sich alle {GameStyles.RestMinutes("dezent")} Minuten etwas, bei „Normal“ alle {GameStyles.RestMinutes("normal")}, bei „Oft“ alle {GameStyles.RestMinutes("viel")}, " +
                                      "dazu bei Hinweisen und mit der Maus auf der Island. Pause ist bei Vollbild, in ruhigen Modi und im Akkubetrieb. " +
                                      "An Feiertagen kommt deren Deko dazu. Das Layout hat seine eigene Form, die Notch gilt nur ohne Layout."));
 

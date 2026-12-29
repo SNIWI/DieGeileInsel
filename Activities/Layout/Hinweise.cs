@@ -24,15 +24,12 @@ namespace DynamicIsland
                     Tipp = () => { host.WakeSnoozed(item); host.LayoutNeu(); }, Loeschen = () => { host.DropSnoozed(item); host.LayoutNeu(); }
                 });
             }
-            foreach (var c in heute)
-            {
-                var copy = c;
-                l.Zeilen.Add(new Zeile { Z = LayoutTexte.Kategorie(c.Category) ?? LayoutTexte.Zeichen(c.Glyph) ?? "glocke", T = c.Title ?? "", U = c.Sub ?? "", R = c.At.ToString("HH:mm"), Farbe = LayoutTexte.Schmuck(c.Accent), Tipp = () => host.ShowHintAgain(copy) });
-            }
+            foreach (var c in heute) l.Zeilen.Add(Eintrag(host, c));
             return s.Dazu(l,
                 !an && l.Zeilen.Count == 0 ? new Knoepfe(new Feld { Z = "glocke", T = "Einschalten", Haupt = true, Tipp = () => { host.SetHintLog(true); host.LayoutNeu(); } })
                 : heute.Count > 0 ? new Knoepfe(new Feld { Z = "weg", T = "Verlauf leeren", Haupt = true, Tipp = () => { host.ClearHints(); host.LayoutNeu(); } }) : null);
         }
+        internal static Zeile Eintrag(IslandWindow host, HintCopy c) => new Zeile { Z = LayoutTexte.Kategorie(c.Category) ?? LayoutTexte.Zeichen(c.Glyph) ?? "glocke", T = c.Title ?? "", U = c.Sub ?? "", R = c.At.ToString("HH:mm"), Farbe = LayoutTexte.Schmuck(c.Accent), Tipp = () => host.ShowHintAgain(c) };
         public override HinweisDaten Kurz() { shown = host.HintsState; int n = host.HintList.Count; return new HinweisDaten { Z = "glocke", Wer = "Hinweise", Text = n == 0 ? "" : n + " heute", Farbe = Tint }; }
     }
 

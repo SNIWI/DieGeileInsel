@@ -37,7 +37,7 @@ namespace DynamicIsland.Zelda
             f["text2"] = Farben.Mische(t, "#000000", .18); return f;
         }
         WeltFarben WeltJetzt => WeltFarben.Von(Key, Wahl.Welt);
-        Dictionary<string, string> Tafel()
+        Dictionary<string, string> TafelVoll()
         {
             var w = WeltJetzt; if (Isl.Dunkel) return DunkelTafel(w.A, w.B);
             var f = new Dictionary<string, string>(Hell) { ["zw"] = w.A, ["glut"] = w.B, ["regen"] = Farben.Mische(w.A, "#ffffff", .4) };
@@ -59,11 +59,11 @@ namespace DynamicIsland.Zelda
             if (dunkelWar != Isl.Dunkel) DunkelNeu(false);
             himStand.Weg(); bk.Weg(); pk.Weg();
         }
-        void StopZiele() { var tint = WeltTafel(WeltJetzt.Key).Himmel; foreach (var q in eigenStops) { q.Von = q.S.Color; q.Nach = Isl.Dunkel ? Colors.Black : q.Band && tint != null ? Farben.Mische(q.Hell, tint[1], .22) : q.Hell; } }
+        void StopZiele() { var tint = WeltTafel(WeltJetzt.Key).Himmel; foreach (var q in eigenStops) { q.Von = q.S.Color; q.Nach = Isl.Dunkel ? Colors.Black : Ruhe(q.Band && tint != null ? Farben.Mische(q.Hell, tint[1], .22) : q.Hell); } }
         void StopMische(double p) { foreach (var q in eigenStops) q.S.Color = Farben.Mische(q.Von, q.Nach, p); }
         void DunkelNeu(bool sofort)
         {
-            dunkelWar = Isl.Dunkel; himAlt = himJetzt; if (!sofort) himWeich.Setze(0); himWeich.Ziel(1); schein.An = sterne.An = !Isl.Dunkel; land.Deck = Isl.Dunkel ? .62 : 1; r1.An = !Isl.Dunkel; r2.Dick = Isl.Dunkel ? 1.5 : 2.1;
+            dunkelWar = Isl.Dunkel; himAlt = himJetzt; if (!sofort) himWeich.Setze(0); himWeich.Ziel(1); schein.An = sterne.An = !Isl.Dunkel; land.Deck = Isl.Dunkel ? .62 : 1; r1.An = !Isl.Dunkel && !Pro; r2.Dick = Pro ? 1 : Isl.Dunkel ? 1.5 : 2.1;
         }
 
         void Lin(string id, double x1, double y1, double x2, double y2, bool fest, params (double, string, double)[] s) { var g = Isl.Linear(id, x1, y1, x2, y2, fest, s); double dx = x2 - x1, dy = y2 - y1; if (!fest && dx != 0 && dy != 0) { g.StartPoint = new Point(0, 0); g.EndPoint = new Point(0, 1); g.RelativeTransform = new MatrixTransform(1, -dx / dy, 0, (dx * dx + dy * dy) / dy, 0, y1 + x1 * dx / dy); } }   // schräg wie in SVG: das Gefälle dehnt sich mit der Fläche
@@ -74,7 +74,7 @@ namespace DynamicIsland.Zelda
         {
             LinV("gold", (0, "g1", 1), (.35, "g2", 1), (.7, "g3", 1), (1, "g4", 1));
             Isl.Linear("goldS", 0, 0, 5, 20, true, (0, "g1", 1), (.5, "g2", 1), (1, "g3", 1)).SpreadMethod = GradientSpreadMethod.Reflect;
-            Isl.Linear("filigran", 0, -6, 3, 8, true, (0, "g1", 1), (.3, "g2", 1), (.62, "g3", 1), (1, "g4", 1)).SpreadMethod = GradientSpreadMethod.Reflect;
+            double fz = Je(1, .3); Isl.Linear("filigran", 0, -6, 3, 8, true, (0, "g1", fz), (.3, "g2", fz), (.62, "g3", fz), (1, "g4", fz)).SpreadMethod = GradientSpreadMethod.Reflect;
             Lin("ring", 0, 0, 1, 1, false, (0, "g1", 1), (.22, "g2", 1), (.46, "g4", 1), (.6, "g2", 1), (.74, "g1", 1), (.88, "g3", 1), (1, "g4", 1));
             Lin("rand", 0, 0, .16, 1, false, (0, "g1", 1), (.16, "g2", 1), (.42, "g4", 1), (.58, "g3", 1), (.8, "g1", 1), (.92, "g3", 1), (1, "g4", 1));
             LinV("sonne", (0, "s1", 1), (.5, "s2", 1), (1, "s3", 1)); LinV("herz", (0, "h1", 1), (.5, "h2", 1), (1, "h3", 1)); Lin("perg", 0, 0, .2, 1, false, (0, "p1", 1), (.5, "p2", 1), (1, "p3", 1));
@@ -106,8 +106,9 @@ namespace DynamicIsland.Zelda
         sealed class Merker { double[] a = Array.Empty<double>(); public bool Neu(params double[] v) { bool n = a.Length != v.Length; for (int i = 0; !n && i < v.Length; i++) n = !(Math.Abs(a[i] - v[i]) < .005); if (n) a = v; return n; } public void Weg() => a = Array.Empty<double>(); }
 
         // ================= Form: runde Ecken, geschweifte Spitzen an den Seiten, hängende Spitze unten =================
-        static Geometry Umriss(double w, double h, double r, double i = 0)
+        Geometry Umriss(double w, double h, double r, double i = 0)
         {
+            if (Pro) return Weg.Rund(w, h, r, i).Geo();   // glatt, ohne Spitzen
             double s = R.Klemm(h * .2, 7, 15), e = 6, m = h / 2, x = w - i, y = h - i, c = w / 2, bs = 24, be = 4, q = Math.Max(1, Math.Min(r, m - s) - i), ee = e - i * .4;
             return new Weg().M(c, i).L(x - q, i).A(q, false, true, x, i + q).L(x, m - s).C(x, m - s * .38, x + ee * .3, m - .7, x + ee, m).C(x + ee * .3, m + .7, x, m + s * .38, x, m + s).L(x, y - q).A(q, false, true, x - q, y)
                 .L(c + bs, y).C(c + bs * .4, y, c + 2, y + be * .3, c, y + be).C(c - 2, y + be * .3, c - bs * .4, y, c - bs, y).L(i + q, y).A(q, false, true, i, y - q).L(i, m + s).C(i, m + s * .38, i - ee * .3, m + .7, i - ee, m).C(i - ee * .3, m - .7, i, m - s * .38, i, m - s).L(i, i + q).A(q, false, true, i + q, i).Z().Geo();
@@ -125,7 +126,7 @@ namespace DynamicIsland.Zelda
             for (int i = 0; i < n; i++) { double t = i / (double)n; x += Math.Cos(a) * ds; y += Math.Sin(a) * ds; a += R.Misch(c0, c1, Math.Pow(t, 1.6)) * ds; p.Add(new Point(x, y)); }
             return p;
         }
-        static BlattAn[] WechselBlatt(int n, double von, double bis, double g, double w = .8) => Enumerable.Range(0, Math.Max(0, n)).Select(i => new BlattAn(R.Misch(von, bis, n > 1 ? i / (n - 1.0) : 0), i % 2 == 1 ? -1 : 1, g * (1 - .18 * (i % 3)), w)).ToArray();
+        BlattAn[] WechselBlatt(int n, double von, double bis, double g, double w = .8) => Enumerable.Range(0, Pro ? 0 : Math.Max(0, n)).Select(i => new BlattAn(R.Misch(von, bis, n > 1 ? i / (n - 1.0) : 0), i % 2 == 1 ? -1 : 1, g * (1 - .18 * (i % 3)), w)).ToArray();
         sealed class Ranke
         {
             readonly IList<Point> p; public readonly double[] T; public readonly double L; readonly double b0, b1, kugel; readonly BlattAn[] bl;
@@ -242,16 +243,16 @@ namespace DynamicIsland.Zelda
         /// <summary>Runde Goldfassung um den Nullpunkt, mit kleinen Dornen.</summary>
         Kn Fassung(Kn wo, double r, int dornen = 4, double dl = 3.4, double dick = 2)
         {
-            var g = Gr(wo); var d = new Weg();
+            if (Pro) { dornen = 0; dick = Math.Min(dick, 1); } var g = Gr(wo); var d = new Weg();
             for (int i = 0; i < dornen; i++) { double a = i / (double)dornen * 2 * PI, c = Math.Cos(a), s = Math.Sin(a); Point P(double q, double v) => new Point(c * q - s * v, s * q + c * v); Point p0 = P(r - .4, -2.6), p1 = P(r + 1, -.8), p2 = P(r + dl, 0), p3 = P(r + 1, .8), p4 = P(r - .4, 2.6); d.M(p0.X, p0.Y).Q(p1.X, p1.Y, p2.X, p2.Y).Q(p3.X, p3.Y, p4.X, p4.Y).Z(); }
             Rund_(g, 0, 0, r + .2, "fill", "url(#mulde)"); if (dornen > 0) PfadG(g, d, "fill", "url(#gold)");
             Rund_(g, 0, 0, r, "fill", "none", "stroke", "var(--g5)", "stroke-width", dick + 1.4, "opacity", .8); Rund_(g, 0, 0, r, "fill", "none", "stroke", "url(#ring)", "stroke-width", dick);
-            Rund_(g, 0, 0, r - dick - .6, "fill", "none", "stroke", "var(--linie)", "stroke-width", .5, "opacity", .45); return g;
+            if (!Pro) Rund_(g, 0, 0, r - dick - .6, "fill", "none", "stroke", "var(--linie)", "stroke-width", .5, "opacity", .45); return g;
         }
         Kn Strich(Kn wo, string name, double gr, string farbe = null)
         {
-            var g = Ort(wo, -gr / 2, -gr / 2, gr / 24); string d = ZeichenWeg(name); Pfad(g, d, "fill", "none", "stroke", "var(--rost)", "stroke-width", 2, "opacity", .7, "stroke-linecap", "round", "stroke-linejoin", "round").Lage(0, 1.1);
-            Pfad(g, d, "fill", "none", "stroke", farbe ?? "url(#goldS)", "stroke-width", 1.8, "stroke-linecap", "round", "stroke-linejoin", "round"); return g;
+            var g = Ort(wo, -gr / 2, -gr / 2, gr / 24); string d = ZeichenWeg(name); if (!Pro) Pfad(g, d, "fill", "none", "stroke", "var(--rost)", "stroke-width", 2, "opacity", .7, "stroke-linecap", "round", "stroke-linejoin", "round").Lage(0, 1.1);
+            Pfad(g, d, "fill", "none", "stroke", farbe ?? "url(#goldS)", "stroke-width", Je(1.8, 1.45), "stroke-linecap", "round", "stroke-linejoin", "round"); return g;
         }
         /// <summary>Rundes Bild (Cover, Profil, App-Symbol) um den Nullpunkt, mit feinem Goldring.</summary>
         void Rundbild(Kn wo, ImageSource bild, double r) { var c = Rund_(wo, 0, 0, r, "fill", "var(--sw)"); c.Bild = bild; Rund_(wo, 0, 0, r, "fill", "none", "stroke", "var(--g5)", "stroke-width", .8, "opacity", .8); }
@@ -319,7 +320,7 @@ namespace DynamicIsland.Zelda
         static readonly Dictionary<string, double[]> M = new Dictionary<string, double[]> { ["ruhe"] = new[] { 200.0, 36, 12 }, ["hinweis"] = new[] { 300.0, 50, 15 }, ["warten"] = new[] { 300.0, 50, 15 }, ["musik"] = new[] { 300.0, 36, 12 }, ["laden"] = new[] { 230.0, 36, 12 } };
         public override Mass Mass(Insel isl, string zustand, Seite seite = null)
         {
-            if (MehrDaten.Ist(zustand)) return MehrDaten.Form(isl, zustand, 16);
+            if (MehrDaten.Ist(zustand)) return MehrDaten.Form(isl, zustand, 16); if (isl.Wahl.Pro && zustand == "ruhe") return new Mass(RuheBreit(isl), 36, 12);
             string a = Insel.Art(zustand); if (Insel.Gross(zustand)) return new Mass(isl.SeiteB, isl.SeiteH + (seite?.Mehr ?? 0), 24); if (!M.TryGetValue(a, out var m)) m = M["ruhe"]; double b = m[0], h = m[1];
             if (a == "warten" && isl.D?.Warten is HinweisDaten w && (w.Ja != null || w.Nein != null)) b = 360;
             return new Mass(b, h, m[2]);
@@ -342,7 +343,7 @@ namespace DynamicIsland.Zelda
 
         // ================= Leitinstrument: Was der Bogen gerade zeigt =================
         // Schichten des Bogens je Art; „tag“ folgt der Uhrzeit, alle anderen einem Wert 0..1
-        static readonly Dictionary<string, Dictionary<string, double>> ARTEN = new Dictionary<string, string> { ["tag"] = "band marken gestirn", ["wetter"] = "temp wz sonne", ["fuell"] = "fuell med", ["licht"] = "fuell sonne", ["sonne"] = "rest sonne", ["mond"] = "fuell mond", ["ranke"] = "ranke bluete", ["zellen"] = "zellen med", ["traenen"] = "traenen", ["herzen"] = "", ["welt"] = "band:.4 welt", ["stein"] = "band:.5 med" }
+        static readonly Dictionary<string, Dictionary<string, double>> ARTEN = new Dictionary<string, string> { ["tag"] = "band marken gestirn", ["wetter"] = "temp wz sonne", ["fuell"] = "fuell med", ["licht"] = "fuell sonne", ["sonne"] = "rest sonne", ["mond"] = "fuell mond", ["ranke"] = "ranke bluete", ["zellen"] = "zellen med", ["traenen"] = "traenen", ["herzen"] = "", ["linie"] = "fuell", ["welt"] = "band:.4 welt", ["stein"] = "band:.5 med" }
             .ToDictionary(q => q.Key, q => q.Value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToDictionary(s => s.Split(':')[0], s => s.Contains(":") ? double.Parse(s.Split(':')[1], CultureInfo.InvariantCulture) : 1));
         static readonly Dictionary<string, string> SEITENART = new Dictionary<string, string> { ["player"] = "ranke", ["brightness"] = "licht", ["battery"] = "herzen", ["system"] = "zellen", ["timer"] = "licht", ["teams"] = "sonne", ["focus"] = "mond", ["worldclock"] = "tag", ["downloads"] = "traenen", ["claude"] = "traenen", ["ci"] = "traenen", ["countdown"] = "traenen", ["todo"] = "traenen", ["widgets"] = "traenen", ["prompter"] = "traenen", ["calendar"] = "sonne" };
         sealed class Info { public string Art = "tag", Text, Z, Sub, Cap; public double? Wert; public bool Seite; }
@@ -354,9 +355,9 @@ namespace DynamicIsland.Zelda
             switch (KarteKey)
             {
                 case "wetter": return new Info { Art = "wetter", Wert = 1 / 12.0, Sub = aus, Cap = aus };
-                case "akku": return new Info { Art = "herzen", Wert = D.Akku / 100.0, Text = D.Akku + " %", Z = "Laterne", Sub = D.Laedt ? "Akku lädt" : "Akku", Cap = "Akku " + D.Akku + " %" + (D.Laedt ? ", lädt" : "") };
-                case "musik": return new Info { Art = "ranke", Wert = D.Musik.Pos, Text = D.Musik.Zeit, Z = "Note", Sub = D.Musik.Titel, Cap = D.Musik.Titel + (string.IsNullOrEmpty(D.Musik.Wer) ? "" : ", " + D.Musik.Wer) };
-                case "timer": return new Info { Art = "licht", Wert = D.Timer.Wert ?? 0, Text = D.Timer.Text, Z = "Timer", Sub = "Timer läuft", Cap = "Timer, noch " + D.Timer.Text };
+                case "akku": return new Info { Art = ProArt("herzen"), Wert = D.Akku / 100.0, Text = D.Akku + " %", Z = "Laterne", Sub = D.Laedt ? "Akku lädt" : "Akku", Cap = "Akku " + D.Akku + " %" + (D.Laedt ? ", lädt" : "") };
+                case "musik": return new Info { Art = ProArt("ranke"), Wert = D.Musik.Pos, Text = D.Musik.Zeit, Z = "Note", Sub = D.Musik.Titel, Cap = D.Musik.Titel + (string.IsNullOrEmpty(D.Musik.Wer) ? "" : ", " + D.Musik.Wer) };
+                case "timer": return new Info { Art = ProArt("licht"), Wert = D.Timer.Wert ?? 0, Text = D.Timer.Text, Z = "Timer", Sub = "Timer läuft", Cap = "Timer, noch " + D.Timer.Text };
                 case "system": return new Info { Art = "zellen", Wert = D.System.Wert ?? 0, Text = D.System.Text, Z = "chip", Sub = "Prozessor", Cap = "Prozessor " + D.System.Text + (string.IsNullOrEmpty(D.System.Unter) ? "" : ", " + D.System.Unter) };
                 case "welt": var w = WeltJetzt; return new Info { Art = "welt", Z = WeltTafel(w.Key).Zeichen, Sub = w.Name, Cap = w.Name };
                 default: return new Info { Sub = aus };
@@ -366,7 +367,7 @@ namespace DynamicIsland.Zelda
         Info InfoVon(string z)
         {
             string a = Insel.Art(z); if (a is "musikm" or "mehr") return MehrInfo(a); if (a == "ruhe" || a == "maus" || a == "start") return KarteInfo(); if (a == "wetter") return new Info(); if (a != "seite") return null;
-            var h = SeiteJetzt?.Haupt ?? new Haupt(); string key = z.Substring(2); return new Info { Art = h.Wert == null ? "stein" : SEITENART.TryGetValue(key, out var s) && !(s == "herzen" && !D.HatAkku) ? s : "fuell", Wert = h.Wert ?? .5, Text = h.Text, Z = h.Z, Seite = true };
+            var h = SeiteJetzt?.Haupt ?? new Haupt(); string key = z.Substring(2); return new Info { Art = h.Wert == null ? "stein" : SEITENART.TryGetValue(key, out var s) && !(s == "herzen" && !D.HatAkku) ? ProArt(s) : "fuell", Wert = h.Wert ?? .5, Text = h.Text, Z = h.Z, Seite = true };
         }
         /// <summary>Lagen der wandernden Teile: Zustand und gewählte Karte zusammen. IText = Zahl des Instruments, IZ = sein Zeichen.</summary>
         Lagen LagenVon(string z)
@@ -385,12 +386,12 @@ namespace DynamicIsland.Zelda
             if (a == "seite")
             {
                 bool bat = z == "s:battery" && D.HatAkku; string t = SeiteJetzt?.Haupt.Text ?? ""; int folge = 0; bool wort = t.EndsWith("_"); foreach (char c in t) { folge = c >= (char)97 && c <= (char)122 || c == (char)228 || c == (char)246 || c == (char)252 || c == (char)95 ? folge + 1 : 0; if (folge >= 3) wort = true; }
-                double g = wort ? 31 : 38, br = iText.Breite(t) * g / 40, max = bat ? 128 : 190; if (br > max) g *= max / br;
-                if (Schlicht(SeiteJetzt)) o.Bogen = Fort(o.Bogen); o.IText = wort ? new[] { 0, 47, g * .86, 1 } : new[] { bat ? 30 : 0, 48, g * .86, 1 }; if (bat) o.Herz = new[] { p[1][0], p[1][1], 1, 1 };
+                double g = wort ? 31 : 38, br = iText.Breite(t) * g / 40, max = bat && !Pro ? 128 : 190; if (br > max) g *= max / br;
+                if (Schlicht(SeiteJetzt)) o.Bogen = Fort(o.Bogen); o.IText = wort ? new[] { 0, 47, g * .86, 1 } : new[] { bat && !Pro ? 30 : 0, 48, g * .86, 1 }; if (bat) o.Herz = new[] { p[1][0], p[1][1], 1, 1 };
             }
             if (!D.HatAkku) { o.Herz = Fort(o.Herz); if (a == "laden") o.Zeit = new[] { 66, 18.5, 17, 1 }; }
             if (D.Wetter == null) { o.Zeichen = Fort(o.Zeichen); o.Grad = Fort(o.Grad); }
-            return o;
+            if (Pro) ProLagen(o, a, InfoVon(z)?.Art); return o;
         }
 
         // ================= Feste Teile =================
@@ -442,7 +443,7 @@ namespace DynamicIsland.Zelda
 
             // Schattenwelt: Quadrate an den Enden, einmal in der ersten, einmal in der zweiten Leuchtfarbe
             schatten = Gr(Isl.Grund); { var r = R.Zufall(41); var d = new Weg(); for (int i = 0; i < 74; i++) { double s = r() < .5 ? -1 : 1, q = Math.Pow(r(), .7), x = s * (70 + q * 136), k = new[] { 3, 4, 6, 8 }[(int)(r() * 4)] * (.5 + q * .6), y = r() * 62; d.M(x, y).h(k).v(k).h(-k).Z(); }
-                var dg = d.Geo(); schG = new[] { "zw", "glut" }.Select(f => { var g = Gr(schatten); Recht(g, -230, 0, 460, 64, 0, "fill", "var(--sw)", "opacity", .82); foreach (var x in new[] { -206, 206 }) Oval(g, x, 34, 120, 46, "fill", "url(#sch_" + f + ")", "opacity", .6); PfadG(g, dg, "fill", "var(--sw)", "fill-opacity", .75, "stroke", "var(--" + f + ")", "stroke-width", .7, "stroke-opacity", .38); return g; }).ToArray(); }
+                var dg = d.Geo(); schG = new[] { "zw", "glut" }.Select(f => { var g = Gr(schatten); Recht(g, -230, 0, 460, 64, 0, "fill", "var(--sw)", "opacity", .82); foreach (var x in new[] { -206, 206 }) Oval(g, x, 34, 120, 46, "fill", "url(#sch_" + f + ")", "opacity", .6); if (!Pro) PfadG(g, dg, "fill", "var(--sw)", "fill-opacity", .75, "stroke", "var(--" + f + ")", "stroke-width", .7, "stroke-opacity", .38); return g; }).ToArray(); }
             glutL = Gr(schatten); glutTeile = Enumerable.Range(0, 9).Select(_ => Recht(glutL, -.5, -.5, 1, 1, 0, "fill", "var(--glut)")).ToArray();
 
             // Ranken der Seite: vier Stück, wachsen von der Mitte oben und unten nach außen
@@ -459,7 +460,7 @@ namespace DynamicIsland.Zelda
             Feder[] Fs(double[] l) => l.Select(v => Isl.Feder(v, .46, 1)).ToArray(); var lg = LagenVon("ruhe"); fZeit = Fs(lg.Zeit); fHerz = Fs(lg.Herz); fBogen = Fs(lg.Bogen); fZeichen = Fs(lg.Zeichen); fGrad = Fs(lg.Grad); fIText = Fs(lg.IText); fIZ = Fs(lg.IZ); fAlle = new[] { fZeit, fHerz, fBogen, fZeichen, fGrad, fIText, fIZ };
             herzBogen = Isl.Feder(0, .5, .9); posM = Isl.Feder(AufBogen(Jetzt), .55, .9); werteM = Isl.Feder(0, .5, 1); wert = Isl.Feder(0, .6, 1);
 
-            BaueRand();
+            BaueRand(); if (Pro) BauePro();
             std = Isl.Feder(Jetzt, .7, 1); szY = Isl.Feder(-46, .5, 1); sch = Isl.Feder(0, .3, 1); glut = Isl.Feder(0, .3, 1); gross = Isl.Feder(0, .46, 1); himWeich = Isl.Feder(1, .6, 1); mehr = Isl.Feder(0, .42, 1);
             foreach (var q in eigenStops) q.Von = q.Hell; StopZiele(); StopMische(1); gebaut = true; WeltNeu(WeltJetzt.Key, true); DunkelNeu(true); WetterFest(); HerzenNeu(); BogenZeichen();
         }
@@ -508,6 +509,7 @@ namespace DynamicIsland.Zelda
         }
         void HerzenNeu()
         {
+            if (Pro) { AkkuLinie(); return; }
             int v = D.HatAkku ? Math.Max(D.Akku > 0 ? 1 : 0, (int)Math.Round(D.Akku / 5.0, MidpointRounding.AwayFromZero)) : 0; if (v == viertel) return; viertel = v; herzG.Leeren(); hk.Weg();
             herzen = Enumerable.Range(0, 5).Select(i =>
             {
@@ -531,7 +533,7 @@ namespace DynamicIsland.Zelda
         }
         public override void Frisch()
         {
-            if (Isl.NurKreis || !gebaut) return; zeitW.Setze(D.Zeit); WetterFest(); HerzenNeu(); BogenZeichen(); if (Isl.Zustand == null) return;
+            if (Isl.NurKreis || !gebaut) return; zeitW.Setze(D.Zeit); WetterFest(); HerzenNeu(); BogenZeichen(); TagNeu(); if (Isl.Zustand == null) return;
             Ziele(Isl.Zustand, .46, 1); Instrument(Isl.Zustand, false, true);
         }
         /// <summary>Karte oder Welt umgestellt: Der Bogen verwandelt sich weich.</summary>
@@ -539,7 +541,7 @@ namespace DynamicIsland.Zelda
 
         void Ziele(string z, double antwort, double daempf, bool sofort = false)
         {
-            var l = LagenVon(z).Alle; for (int n = 0; n < fAlle.Length; n++) for (int i = 0; i < fAlle[n].Length; i++) { double v = l[n][i]; bool letzter = i == fAlle[n].Length - 1; if (sofort) fAlle[n][i].Setze(v); else if (letzter) fAlle[n][i].Ziel(v, v > 0 ? .4 : .2, 1); else fAlle[n][i].Ziel(v, antwort, daempf); }
+            if (Pro) ProZiele(z, sofort); var l = LagenVon(z).Alle; for (int n = 0; n < fAlle.Length; n++) for (int i = 0; i < fAlle[n].Length; i++) { double v = l[n][i]; bool letzter = i == fAlle[n].Length - 1; if (sofort) fAlle[n][i].Setze(v); else if (letzter) fAlle[n][i].Ziel(v, v > 0 ? .4 : .2, 1); else fAlle[n][i].Ziel(v, antwort, daempf); }
         }
         /// <summary>Inhalt eines Teils tauschen: kurz weg, neu gesetzt, wieder da.</summary>
         sealed class Tausch { public string Neu; public Lauf Lauf; }
@@ -569,7 +571,7 @@ namespace DynamicIsland.Zelda
         public override double Auftritt => wirbel.Count > 0 || front != null || tor.V != tor.Z || faecher.Any(b => !b.Fremd && b.V != b.Z) ? 1e9 : 0;
         public override void Uebergang(string alt, string z)
         {
-            string a = Insel.Art(z); bool eigenAuf = Baukasten.Eigen(Isl, "auf"), eigenHin = Baukasten.Eigen(Isl, "hinweis"), gr = Gross(z), warGross = alt != null && Gross(alt), fremd = alt != null && !eigenAuf && (gr || warGross), sofort = alt == null || !gewechselt && !fremd; gewechselt = false;
+            string a = Insel.Art(z); bool eigenAuf = Baukasten.Eigen(Isl, "auf"), eigenHin = Baukasten.Eigen(Isl, "hinweis") && !Pro, gr = Gross(z), warGross = alt != null && Gross(alt), fremd = alt != null && !eigenAuf && (gr || warGross), sofort = alt == null || !gewechselt && !fremd; gewechselt = false;
             bool vorSeite = !sofort && warGross, zer = !sofort && !gr && eigenHin && (Hart(z) || Hart(alt)), ruhig = Hart(z) && !eigenHin; double ta = eigenAuf ? Wahl.Auf.Tempo : 1, th = eigenHin ? Wahl.Hinweis.Tempo : 1; var box = frisch; faecher.RemoveAll(b => !b.K.Da); if (box == null) return;
             // Inhalt: alte Teile laufen rückwärts heraus, neue herein. Kommt derselbe Zustand zurück, geht es von dort weiter. Bei fremder Animation schneidet das Gerüst die Teile frei.
             var gleich = fremd || alt == z ? null : faecher.Find(b => b.Zustand == z && b != box && !b.Fremd); box.V = sofort || fremd && gr ? 1 : gleich != null ? R.Klemm(gleich.V) : 0; box.Z = 1;
@@ -579,7 +581,7 @@ namespace DynamicIsland.Zelda
             faecher.Add(box); var m = Isl.Box.M;
             // Größe: auf und zu mit derselben Feder
             if (!Isl.FesteForm && !sofort && (gr || vorSeite)) { double da = gr && !vorSeite ? .84 : 1; Isl.W.Ziel(m.W, .5, da); Isl.H.Ziel(m.H, .5, da); Isl.R_.Ziel(m.R, .5, 1); }
-            tor.Z = gr ? 1 : 0; tor.Auf = fremd ? .14 : .82 / ta; tor.Zu = fremd ? .26 : .5 / ta; if (fremd || tor.V < .02 || tor.V > .98) tor.Blend = fremd; if (sofort) tor.V = tor.Z; if (gr && !vorSeite) { var f = Isl.Pinsel(Baukasten.FarbenVon(Isl, "auf").A); riss.Strich = f; riss.OhneSchein(); riss.Schein(f, 4); }
+            tor.Z = gr ? 1 : 0; tor.Auf = fremd ? .14 : Je(.82, .36) / ta; tor.Zu = fremd ? .26 : Je(.5, .3) / ta; if (fremd || tor.V < .02 || tor.V > .98) tor.Blend = fremd || Pro; if (sofort) tor.V = tor.Z; if (gr && !vorSeite) { var f = Isl.Pinsel(Baukasten.FarbenVon(Isl, "auf").A); riss.Strich = f; riss.OhneSchein(); riss.Schein(f, 4); }
             double me = Math.Max(0, m.H - SH); if (gr) { if (vorSeite) mehr.Ziel(me); else mehr.Setze(me); }
             // Wandernde Teile
             if (gr || vorSeite) Ziele(z, .52, .88, sofort); else Ziele(z, .4, 1, sofort);
@@ -637,10 +639,10 @@ namespace DynamicIsland.Zelda
             if (neu)
             {
                 var d = BogenWeg(bx, by, ba, bb); double dr = R.Misch(1, 1.5, det); vBand ??= (LinearGradientBrush)Isl.Verlauf("band"); vTemp ??= (LinearGradientBrush)Isl.Verlauf("temp"); vBand.StartPoint = vTemp.StartPoint = new Point(bx - ba, 0); vBand.EndPoint = vTemp.EndPoint = new Point(bx + ba, 0);
-                foreach (var e in new[] { bBand, bTemp, bSpur }) { e.D = d; e.Dick = bd; } bDunkel.D = d; bDunkel.Dick = bd + dr * 2 + .8;
-                bRaus.D = BogenWeg(bx, by, ba + bd / 2 + dr / 2, bb + bd / 2 + dr / 2); bRin.D = BogenWeg(bx, by, ba - bd / 2 - dr / 2, bb - bd / 2 - dr / 2); bRaus.Dick = bRin.Dick = dr;
+                foreach (var e in new[] { bBand, bTemp, bSpur }) { e.D = d; e.Dick = bd; } if (Pro) { foreach (var e in new[] { bBand, bTemp, bSpur }) e.Dick = bd * .5; } bDunkel.D = d; bDunkel.Dick = bd + dr * 2 + .8;
+                bRaus.D = BogenWeg(bx, by, ba + bd / 2 + dr / 2, bb + bd / 2 + dr / 2); bRin.D = BogenWeg(bx, by, ba - bd / 2 - dr / 2, bb - bd / 2 - dr / 2); bRaus.Dick = bRin.Dick = dr; if (Pro && Isl.Dunkel) { bRaus.An = true; bRaus.D = d; bRaus.Dick = 1; }
                 for (int i = 0; i < 2; i++) { bKugeln[i].Cx = bx + (i == 1 ? ba : -ba); bKugeln[i].Cy = by + bd * .15; bKugeln[i].Rund = bd * .5 + dr; }
-                bStriche.An = det > .1; if (det > .1) { var s = new Weg(); for (int i = 1; i < 24; i++) { double p = i / 24.0, q = i % 6 != 0 ? .24 : .5; var u = BogenPunkt(bx, by, ba + bd / 2, bb + bd / 2, p); var v = BogenPunkt(bx, by, ba + bd / 2 - bd * q, bb + bd / 2 - bd * q, p); s.M(u.X, u.Y).L(v.X, v.Y); } bStriche.D = s; bStriche.Deck = det * .55; }
+                bStriche.An = det > .1 && !Pro; if (det > .1) { var s = new Weg(); for (int i = 1; i < 24; i++) { double p = i / 24.0, q = i % 6 != 0 ? .24 : .5; var u = BogenPunkt(bx, by, ba + bd / 2, bb + bd / 2, p); var v = BogenPunkt(bx, by, ba + bd / 2 - bd * q, bb + bd / 2 - bd * q, p); s.M(u.X, u.Y).L(v.X, v.Y); } bStriche.D = s; bStriche.Deck = det * .55; }
                 if (Sicht("marken")) foreach (var q in marken) { var z = BogenPunkt(bx, by, ba, bb, AufBogen(q.H)); q.G.Lage(z.X, z.Y, 0, bd * 1.02 / 24); q.G.Deck = det; }
                 if (Sicht("wz")) foreach (var q in wzeichen) { var z = BogenPunkt(bx, by, ba, bb, q.P); q.G.Lage(z.X, z.Y, 0, bd * R.Misch(1.7, 1.55, det) / 24); q.G.Deck = R.Misch(q.P < .35 || q.P > .8 ? 0 : 1, 1, det); }
                 if (Sicht("traenen")) foreach (var q in bTraenen) { var z = BogenPunkt(bx, by, ba, bb, q.P); q.G.Lage(z.X, z.Y, 0, bd * R.Misch(1.15, 1.72, det) / 14.8); }
@@ -655,8 +657,8 @@ namespace DynamicIsland.Zelda
             if (pk.Neu(pm * 40, wf * 40, tg * 9) | neu)
             {
                 var so_ = BogenPunkt(bx, by, ba, bb, pm); double sx = so_.X, sy = so_.Y, gs = R.Misch(bd * 2.5, bd * 2.15, det) / 24;
-                if (Sicht("fuell")) { bFuell.D = BogenTeil(bx, by, ba, bb, .012, Math.Max(.013, pm)); bFuell.Dick = bd * .62; } if (Sicht("rest")) { bRest.D = BogenTeil(bx, by, ba, bb, pm, .988); bRest.Dick = bd * .62; }
-                if (Sicht("zellen")) { const int n = 18; int an = (int)Math.Round(wf * n); Weg a = new Weg(), b = new Weg(); for (int i = 0; i < n; i++) BogenStueck(i < an ? a : b, bx, by, ba, bb, .02 + (i + .16) / n * .96, .02 + (i + .84) / n * .96); bZAn.D = a; bZAus.D = b; bZAn.Dick = bZAus.Dick = bd * .66; }
+                if (Sicht("fuell")) { bFuell.D = BogenTeil(bx, by, ba, bb, .012, Math.Max(.013, pm)); bFuell.Dick = bd * Je(.62, .42); } if (Sicht("rest")) { bRest.D = BogenTeil(bx, by, ba, bb, pm, .988); bRest.Dick = bd * Je(.62, .42); }
+                if (Sicht("zellen")) { const int n = 18; int an = (int)Math.Round(wf * n); Weg a = new Weg(), b = new Weg(); for (int i = 0; i < n; i++) BogenStueck(i < an ? a : b, bx, by, ba, bb, .02 + (i + .16) / n * .96, .02 + (i + .84) / n * .96); bZAn.D = a; bZAus.D = b; bZAn.Dick = bZAus.Dick = bd * Je(.66, .46); }
                 if (Sicht("traenen") && wf != wfAlt) { wfAlt = wf; for (int i = 0; i < bTraenen.Length; i++) bTraenen[i].T.Setze(R.Klemm(wf * 9 - i)); }
                 if (Sicht("ranke") && bRanke != null) { double x = R.Klemm(pm) * 40; int i = Math.Min(39, (int)Math.Floor(x)); bRNeu.D = bRanke.D(Math.Max(.01, R.Misch(bRanke.T[i], bRanke.T[i + 1], x - i))); bBluete.Setze(sx, sy, pm * 300, R.Misch(.95, 1.05, det) * bd / 9); }
                 double ges = L["gestirn"].Alt, so = Math.Max(ges * tg, L["sonne"].Alt), mo = Math.Max(ges * (1 - tg), L["mond"].Alt); foreach (var (e, o) in new[] { (bSonne, so), (bMond, mo) }) { e.An = o > .01; e.Lage(sx, sy, 0, gs * (.7 + .3 * o)); e.Deck = o; }
@@ -669,6 +671,7 @@ namespace DynamicIsland.Zelda
         /// <summary>Herzen: als Reihe oder auf dem Bogen verteilt, dazwischen wandern sie.</summary>
         void HerzBild(double bx, double by, double ba, double bb, double bd)
         {
+            if (Pro) { AkkuBild(); return; }
             double x = fHerz[0].V, y = fHerz[1].V, s = fHerz[2].V, o = fHerz[3].V, hb = herzBogen.V; if (!(hb > .002 ? hk.Neu(x, y, s, o, hb, bx, by, ba, bb, bd) : hk.Neu(x, y, s, o, hb))) return; herzZu = o <= .01; herzG.An = !herzZu; if (herzZu) return; herzG.Deck = R.Klemm(o);
             double gb = R.Misch(1.95, 1.6, R.Stueck(ba, 60, 150)) * bd / 12; for (int i = 0; i < herzen.Length; i++) { var a = BogenPunkt(bx, by, ba, bb, .09 + i * .205); herzen[i].G.Lage(R.Misch(x + s * (-27.5 + i * 13.75), a.X, hb), R.Misch(y, a.Y, hb), 0, R.Misch(s, gb, hb)); }
         }
@@ -697,9 +700,9 @@ namespace DynamicIsland.Zelda
             {
                 bool gf = gl > .5; if (!glutWar || gf != glutFarbe) { glutFarbe = gf; var f = Isl.Palette[gf ? "glut" : "zw"]; glueh.Strich = f; glueh.OhneSchein(); glueh.Schein(f, 3); } glutWar = sc > .01; glueh.An = glutWar; glueh.Deck = sc * (gf ? .55 + .45 * puls : .6); glueh2.An = glutWar && gf; glueh2.Deck = gf ? sc * puls * .8 : 0;
             }
-            glutL.An = gl > .02; if (gl > .02) for (int i = 0; i < glutTeile.Length; i++) { double l = 2.6 + Rausch(i, 1) * 2, p = (t / l + Rausch(i, 2)) % 1, g = 1.5 + 2.2 * Rausch(i, 5); Quadrat(glutTeile[i], -196 + i * 49 + Math.Sin(p * 6 + i) * 4, 64 - p * 46, g * (1 - p * .5), p * 120, Math.Sin(PI * p) * .75 * gl); }
+            glutL.An = gl > .02 && !Pro; if (glutL.An) for (int i = 0; i < glutTeile.Length; i++) { double l = 2.6 + Rausch(i, 1) * 2, p = (t / l + Rausch(i, 2)) % 1, g = 1.5 + 2.2 * Rausch(i, 5); Quadrat(glutTeile[i], -196 + i * 49 + Math.Sin(p * 6 + i) * 4, 64 - p * 46, g * (1 - p * .5), p * 120, Math.Sin(PI * p) * .75 * gl); }
             // Seiten: Riss, Szene, Ranken
-            bool an = to > .001; szene.An = rankenBlatt.An = an; if (an)
+            bool an = to > .001; szene.An = an; rankenBlatt.An = an && !Pro; if (an)
             {
                 if (to != torAlt || blendAlt != tor.Blend)
                 {
@@ -710,13 +713,13 @@ namespace DynamicIsland.Zelda
                 double bz = Math.Max(1, SW / SZ); szG.Lage(SZ / 2 * (1 - bz), szY.V, 0, bz, 1); ruhig2.Deck = R.Stueck(szY.V, -46, 0); for (int i = 0; i < wolken.Length; i++) wolken[i].Lage(Math.Sin(t * .05 + i * 2.1) * 22, 0);
                 double hw = R.Klemm(himWeich.V); if (himStand.Neu(std.V, hw, Isl.Dunkel ? 1 : 0))
                 {
-                    var ti = WeltTafel(weltId); double tg = TagAnteil(std.V), nacht = 1 - tg; var c = Isl.Dunkel ? new[] { Colors.Black, Colors.Black, Colors.Black } : HimmelBei(std.V); if (ti.Himmel != null && !Isl.Dunkel) for (int i = 0; i < 3; i++) c[i] = Farben.Mische(Farben.Mische(c[i], ti.Himmel[i], ti.Stark), Color.FromRgb(4, 6, 12), nacht * .42);
+                    var ti = WeltTafel(weltId); double tg = TagAnteil(std.V), nacht = 1 - tg; var c = Isl.Dunkel ? new[] { Colors.Black, Colors.Black, Colors.Black } : HimmelBei(std.V); if (ti.Himmel != null && !Isl.Dunkel) for (int i = 0; i < 3; i++) c[i] = Farben.Mische(Farben.Mische(c[i], ti.Himmel[i], ti.Stark), Color.FromRgb(4, 6, 12), nacht * .42); if (Pro && !Isl.Dunkel) for (int i = 0; i < 3; i++) c[i] = Ruhe(c[i]);
                     if (hw < 1 && himAlt != null) for (int i = 0; i < 3; i++) c[i] = Farben.Mische(himAlt[i], c[i], hw); himJetzt = c; vHimmel ??= (LinearGradientBrush)Isl.Verlauf("himmel"); for (int i = 0; i < 3; i++) vHimmel.GradientStops[i].Color = c[i]; sterne.Deck = .8 * nacht; foreach (var q in welten.Values) if (q.Fenster != null) q.Fenster.Deck = R.Misch(1, .5, tg);
                 }
             }
             else if (torAlt > 0) riss.Deck = 0; torAlt = to; WeltBild(w, h, r, t, an, form); TeilchenBild(w, h, t);
             BogenBild(t); LageVon(0, zeichenG, fZeichen, 24); LageVon(1, izG, fIZ, 24); LageVon(2, gradW.G, fGrad, 40); LageVon(3, zeitW.G, fZeit, 40); LageVon(4, iText.G, fIText, 40);
-            LaterneBild(w, h, t, gl);
+            if (Pro) ProBild(w, h); else LaterneBild(w, h, t, gl);
             // Inhalte
             for (int i = faecher.Count - 1; i >= 0; i--)
             {

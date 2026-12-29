@@ -24,6 +24,7 @@ namespace DynamicIsland.Zelda
             foreach (var (t, c, a, i) in new[] { ("Heute", 0, 24, 13), ("Fr", 2, 23, 14), ("Sa", 61, 19, 12), ("So", 3, 20, 11), ("Mo", 0, 25, 13), ("Di", 95, 22, 15) })
                 d.Tage.Add(new TagDaten { Tag = t, Code = c, Max = a, Min = i });
             d.Termine.Add(new TerminDaten { H = 15, M = 0, Text = "Kaffee mit Mia" });
+            d.Heute.AddRange(new[] { new Gipfel(9 * 60 + 30, 60), new Gipfel(15 * 60, 75), new Gipfel(19 * 60, 120) });
             foreach (var (t, z, s) in new[] { ("Notiz", "stift", "note"), ("Timer", "uhr", "timer"), ("Kopieren", "kopieren", "clipboard"), ("Wetter", "sonne", "weather"), ("Büro", "buero", "office"), ("Ton", "ton", "sound"), ("Kalender", "kalender", "calendar"), ("Mehr", "mehr", "apps") })
                 d.Kacheln.Add(new Feld { T = t, Z = z, Geh = "s:" + s });
             return d;

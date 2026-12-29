@@ -293,7 +293,7 @@ namespace DynamicIsland.Zelda
         {
             var b = c.X; var z = Zufall(seed * 7 + 3); double r() => z(); bool an = f.An; var k = Isl.El("width:56px;height:62px", wo); k.Klick = f.Tipp; k.Rechts = f.Rechts; if (f.Tipp == null) k.Geh = f.Geh; bool hub = k.Klick != null || k.Geh != null || k.Rechts != null; Feder fe = hub ? Dauer(b, key, 0, .26, .8) : null; if (hub) { k.Rein = () => fe.Ziel(1); k.Raus = () => fe.Ziel(0); }
             var fels = new Weg().M(10, 27 + r() * 2); fels.L(15 + r() * 3, 38 + r() * 4); fels.L(20 + r() * 2, 37 + r() * 2); fels.L(26 + r() * 4, 45 + r() * 2); fels.L(34 + r() * 2, 37 + r() * 3); fels.L(39 + r() * 3, 38 + r() * 3); fels.L(46, 27 + r() * 2).Z();
-            Rand_(Fl(k, fels, "s2"), "ra2", 1).Attr("stroke-linejoin", "round"); var schein = Hofbei(k, q => Hof(Kr(q, 28, 21, 20, "g"), 6)); Kr(k, 28, 21, 19.2, "s2", an ? "g" : "ra", an ? 1.8 : 1.4); Kr(k, 28, 21, 16.2, "kapsel", "ra2", .8); string t = f.T ?? "", zf = an ? "g" : "w";
+            if (!Pro) Rand_(Fl(k, fels, "s2"), "ra2", 1).Attr("stroke-linejoin", "round"); var schein = Hofbei(k, q => Hof(Kr(q, 28, 21, 20, "g"), 6)); Kr(k, 28, 21, 19.2, "s2", an ? "g" : "ra", an ? Je(1.8, 1.2) : Je(1.4, .9)); if (!Pro) Kr(k, 28, 21, 16.2, "kapsel", "ra2", .8); string t = f.T ?? "", zf = an ? "g" : "w";
             int ziffern = 0; while (ziffern < t.Length && char.IsDigit(t[ziffern])) ziffern++;
             if (f.Bild != null) Rundbild(k, f.Bild, 28, 21, 14.4);
             else if (kachel && f.Z == "mehr") foreach (int d in new[] { -1, 0, 1 }) Kr(k, 28 + d * 5.4, 21, 1.7, "w");
