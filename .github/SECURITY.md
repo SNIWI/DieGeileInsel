@@ -6,7 +6,7 @@ Bitte **kein öffentliches Issue** schreiben. Nutze die [private Meldung](https:
 
 Das hilft beim Nachstellen:
 
-- Version und System, zum Beispiel „2.9.0, Windows 11“
+- Version und System, zum Beispiel „2.10.0, Windows 11“
 - die Schritte, am besten mit einem kleinen Beispiel
 - was ein Angreifer damit erreichen könnte
 

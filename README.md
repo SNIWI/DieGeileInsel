@@ -65,7 +65,7 @@
 ## Zelda-Layouts
 
 > [!NOTE]
-> Neu in Version 2.8 und nur unter Windows. Linux hat 2.8 als Vorabversion ohne die Zelda-Layouts, macOS und Android stehen weiter bei 2.5.0.
+> Seit Version 2.8, nur unter Windows. Neu in 2.10: die ruhige Serie „Zelda Pro“ und zwei Schreine als eigene Designs. Linux hat 2.8 als Vorabversion ohne die Zelda-Layouts, macOS und Android stehen weiter bei 2.5.0.
 
 Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom und Twilight Princess. Jedes hat eine eigene Form, eigene Zeichen, eigene Wetter-Symbole und eigene Bewegungen. Uhrzeit, Akku, Wetter und Karte wandern beim Öffnen an ihren neuen Platz, statt überzublenden. Dabei bleibt die Island genauso groß wie ohne Layout. Am Anfang ist alles aus; einschalten unter Einstellungen › Persönlich › Zelda-Layouts.
 
@@ -100,7 +100,8 @@ Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom 
 - **Eigene Animationen:** Art, Farben und Tempo für Hinweise, Öffnen und Teilchen
 - **Licht am Rand:** verlischt von hinten nach vorne, auch ohne Layout; überall gleich oder für Layout, schwarze Island und kleine Ringe einzeln
 - **Kleine Ringe** machen mit, bleiben schwarz oder bekommen ein eigenes der drei Spiele
-- **Zwei Schreine** (mit der nächsten Version): Stufentor in Schwarz und Blau, Bogentor in Grau und Grün. Ist Claude fertig, öffnet sich das Tor, und ein Licht zählt mit, was du heute geschafft hast
+- **Zelda Pro** (neu in 2.10): dieselben drei Layouts in ruhig, mit gedeckten Farben und deinem Tag als Bergkette. Bei Tears of the Kingdom ziehst du die Übersicht nach oben für morgen, nach unten für den Verlauf
+- **Zwei Schreine** (neu in 2.10): Stufentor in Schwarz und Blau, Bogentor in Grau und Grün. Ist Claude fertig, öffnet sich das Tor, und ein Licht zählt mit, was du heute geschafft hast
 
 <details>
 <summary><b>Alle 16 Welten</b></summary>
@@ -287,9 +288,9 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 | **Modi** | Nicht stören, Arbeiten, Lernen, Spielen, Schlafen, Lesen, Film, Freizeit und eigene: was durchkommt, AirPods, Aussehen, Start nach Uhrzeit, App, Termin oder Vollbild; am Ende sehen, was verpasst wurde · *2.9*, nur Windows; unter Linux „Fokus“ |
 | **System** | CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf |
 | **Dateien** | auf die Island ziehen zum Ablegen, Teilen, Umwandeln (JPG, PNG, PDF, ZIP) oder per QR-Code aufs Handy, ohne Cloud |
-| **Zelda-Layouts** | Breath of the Wild, Tears of the Kingdom und Twilight Princess für die ganze Island, mit 16 Welten, Dark Mode und eigenen Animationen · *2.8*, nur Windows. Mit der nächsten Version dazu zwei Schreine als eigene Designs, und auch nur die Farben oder nur die Animationen für die gewohnte Island |
-| **Katzen** | bis zu vier eigene, 30 Kostüme aus 23 Spielen · *2.7*, links oder rechts · *2.8*, oder eigene Begleiter; mit der nächsten Version ein Kratzbaum passend zum Stil |
-| **Aussehen** | Größe, Farben, eigene Farbverläufe, Animationen, Notch, Clean-Modus, Tastenkürzel; Licht am Rand mit eigener Art, eigenen Farben und eigenem Tempo · *2.8* |
+| **Zelda-Layouts** | Breath of the Wild, Tears of the Kingdom und Twilight Princess für die ganze Island, mit 16 Welten, Dark Mode und eigenen Animationen · *2.8*, nur Windows. Dazu die ruhige Serie „Zelda Pro“ mit deinem Tag als Bergkette, zwei Schreine als eigene Designs, und auch nur die Farben oder nur die Animationen für die gewohnte Island · *2.10* |
+| **Katzen** | bis zu vier eigene, 30 Kostüme aus 23 Spielen · *2.7*, links oder rechts · *2.8*, oder eigene Begleiter; Kratzbaum passend zum Stil · *2.10* |
+| **Aussehen** | Größe, Farben, eigene Farbverläufe, Animationen, Notch, Clean-Modus, Tastenkürzel; Licht am Rand mit eigener Art, eigenen Farben und eigenem Tempo · *2.8*, dazu fünf „Kräfte“, bei denen sich die Island mitbewegt · *2.10*, nur Windows |
 | **Erweiterungen** | eigene Skripte über die lokale Schnittstelle und eigene Begleiter ([Anleitung](docs/ERWEITERUNGEN.md)) |
 
 ## Bedienung

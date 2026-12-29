@@ -2,9 +2,11 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
-## [Unveröffentlicht]
+## [2.10.0] – 30.12.2026
 
-Bisher nur für Windows.
+Diese Version gibt es nur für Windows (Tag `v2.10.0`). Linux bleibt vorerst bei 2.8.0, macOS und Android bei 2.5.0.
+
+Die Schreine, das Ziehen zwischen den drei Ebenen und die neuen Lichter sind bisher nur nachgestellt geprüft, nicht mit echter Maus und echten Terminen.
 
 ### Neu
 - **Zwei Schreine als neue Designs** (Einstellungen › Zelda-Layouts), beide auch im Dark Mode. Räume, Formen und Muster sind eigene Entwürfe, nichts davon ist aus den Spielen übernommen.
@@ -13,7 +15,7 @@ Bisher nur für Windows.
   - **Das Tor gehört zur Bewegung:** Bei jedem Seitenwechsel und jedem Hinweis schließt es sich kurz und gibt den neuen Inhalt frei. Beim Drüberfahren mit der Maus bleibt es offen.
   - **Schrein-Ende, wenn Claude fertig ist** (abschaltbar): Das Gitter löst sich nach oben auf oder die Steine fahren auseinander, ein Licht fliegt zu den fünf Zählern „heute geschafft“, und die Kreise leuchten mit.
   - Player, Timer und Startseite haben eigene Räume, alle anderen Seiten stehen in der Halle dahinter. Eine runde Karte und Welten gibt es hier nicht.
-- **Zelda Pro für alle drei Zelda-Layouts** (Einstellungen › Zelda-Layouts › Stil, am Anfang „Klassisch“, nur Windows): dasselbe Layout in ruhig, mit gedeckten Farben und einer haarfeinen Kante statt der leuchtenden Linien. Alle 16 Welten und der Dark Mode gehen mit.
+- **Zelda Pro für alle drei Zelda-Layouts** (Einstellungen › Zelda-Layouts › Stil, am Anfang „Klassisch“): dasselbe Layout in ruhig, mit gedeckten Farben und einer haarfeinen Kante statt der leuchtenden Linien. Alle 16 Welten und der Dark Mode gehen mit.
   - **Dein Tag als Bergkette:** Solange nichts läuft, zeigt die Pille die Termine von heute als weiche Gipfel. Längere Termine sind breiter, der nächste ragt farbig heraus, der helle Punkt ist jetzt. Das Wetter steht solange in der runden Karte. Ohne weitere Termine sieht die Pille aus wie bisher.
   - **Timer und Laden** laufen als feine Energiezellen.
   - **Twilight Princess Pro:** dunkles Metall mit feinem Altgold-Rand, der Akku ist eine schmale Linie statt Herzen. Warten im Fokus Hinweise, geht die rechte Hälfte weich in die Schattenseite über und zeigt ihre Zahl.

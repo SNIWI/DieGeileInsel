@@ -1,8 +1,8 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.9.0 (Windows), 2.8.0 (Linux als Vorabversion), 2.5.0 (macOS und Android)
-- **Stand:** 27.12.2026
+- **Version:** 2.10.0 (Windows), 2.8.0 (Linux als Vorabversion), 2.5.0 (macOS und Android)
+- **Stand:** 30.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
 - **Plattform:** Windows 10 (19041+) und Windows 11, x64
@@ -1432,4 +1432,5 @@ Der Ordner `Mac/` (eigenes Projekt `DynamicIsland.Mac.csproj`, ebenfalls ausgesc
 - Zelda-Layouts und Katzenkostüme zum Aussuchen gibt es nur unter Windows; Linux bekommt sie mit Absicht nicht
 - Linux 2.8 ist gebaut und unter Windows gestartet, aber auf keinem echten Linux-Gerät geprüft ([Testliste](../Linux/TESTLISTE.md))
 - Neu in 2.3 noch nicht mit echten Daten geprüft: Kamera (Spiegel), Teilen-Dialog, Schütteln beim echten Ziehen (erkannt am Mauszeiger), Last.fm-Anmeldung und Scrobbeln, „folgt der Stimme“, Live-Vorschau der App-Bubbles; Abstecken eines echten Bildschirms nur nachgestellt
+- Neu in 2.10 nur nachgestellt geprüft: Ziehen zwischen den drei Ebenen (Tears of the Kingdom Pro) mit echter Maus, Tageslinie mit echtem Kalender, Schrein-Ende nach einem echten Claude-Chat, Kräfte an der Notch, „Akku voll“ am echten Gerät
 - Was Linux aus den Versionen 2.3 bis 2.8 hat und was fehlt, steht im Anhang der [Linux-Spezifikation](../Linux/SPEZIFIKATION.md)
