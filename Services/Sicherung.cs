@@ -48,7 +48,7 @@ namespace DynamicIsland
                 HideInFullscreen AutoHide HideWithActivities HideDelay NotchMode NotchShape NotchCorner NotchHoverOpen FollowNewMonitor
                 Material GlassTint AccentColor AccentScheme SpotifyColor RecentColors CustomSchemes IslandRim AppColors
                 Clock24 ClockSeconds ClockDate ClockStyle ClockSize ClockBattery IdlePlayer IdlePlayerMinutes
-                Lyrics LyricsHome LyricsPill LyricsHomeSize PointerFx SeasonsOn SeasonsOff SeasonStrength GameStyle GameDark GameWorld GameChange GameDeco GameInk LayoutMap LayoutFill LayoutPlayer LayoutAnims RingLook RingLooks") },
+                Lyrics LyricsHome LyricsPill LyricsHomeSize PointerFx SeasonsOn SeasonsOff SeasonStrength GameStyle GameDark GameWorld GameChange GameDeco GameInk PlainColors PlainAnims LayoutMap LayoutFill LayoutCell ShrineEnd LayoutPlayer LayoutAnims RingLook RingLooks") },
             new Group { Key = "alerts", Title = "Hinweise und Animationen", Names = L(@"
                 ShowVolume ShowClipboard ShowCapsLock ShowBluetooth ShowPrivacy ShowScreenshots ShowDownloads ShowWifiName ShowPowerMode ShowMonitors ShowRadios ShowBatteryTime
                 DoneAnimation AnimEvents AnimModes GlowStyle GlowStyles AlertSize AlertMotion AlertPriority AlertStack AlertStackSide
@@ -66,7 +66,7 @@ namespace DynamicIsland
                 DiscordEnabled TeamsEnabled GitHubEnabled AirPodsEnabled AirPodsAutoPause AirPodsAutoResume AirPodsAutoSwitch AirPodsSwitchCommunications AirPodsRssi AirPodsAap AirPodsTakeOver
                 TerminalShell PrompterSpeed PrompterVoice PrompterSize ProfilesOn Profiles AppBubbles FreeLand FreeSchool FreeBridge") },
             new Group { Key = "cats", Title = "Katzen und Begleiter", Names = L(@"
-                ShowCats CatsMode CatsSide CatsStayVisible CatsCurl CatsWalk CatsVibe CatsMoodAuto Cats CompanionPack SeasonCats") },
+                ShowCats CatsMode CatsSide CatsStayVisible CatsCurl CatsWalk CatsVibe CatsMoodAuto Cats CompanionPack SeasonCats CatTree") },
             new Group { Key = DaysKey, Title = "Meine Tage", Names = L("OwnDays OwnDaySoon FeastsChristian FeastsMuslim FeastsJewish MuslimShift") },
         };
 
@@ -78,7 +78,7 @@ namespace DynamicIsland
             GitHubTokenEnc GitHubToken LastFmOn LastFmKey LastFmUser LastFmSecretEnc LastFmSecret LastFmSessionEnc LastFmSession
             SeenApps SeenDevices DeviceColors AirPodsNameFilter AirPodsImported AirPodsOffered AirPodsOwnModel PosX PosY MonitorName MonitorId IntroSeen Extensions ExtensionsSeen
             ObsidianEnabled ObsidianVault ObsidianTarget ObsidianFolder ObsidianNote ObsidianTime PhoneShare PrompterText
-            ModePeople MapMarks OwnDayShown CountdownShown FreeShown UpdateCheck UpdateMode UpdateLastCheck UpdateSnoozed UpdateSkipped Unknown");
+            ModePeople MapMarks OwnDayShown CountdownShown FreeShown DoneDay DoneCount UpdateCheck UpdateMode UpdateLastCheck UpdateSnoozed UpdateSkipped Unknown");
 
         const int PhotoMax = 4 * 1024 * 1024;
         static readonly string[] PhotoTypes = { ".jpg", ".jpeg", ".png", ".bmp", ".gif" };

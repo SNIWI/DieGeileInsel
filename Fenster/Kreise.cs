@@ -267,6 +267,8 @@ namespace DynamicIsland
             /// <summary>Etwas Leben: Teilchen und Pulse laufen, solange die Island es erlaubt.</summary>
             public void Wake() { if (!gone && lay.On) lay.Stage.Wecke(); }
             public bool Awake => lay.On && lay.Stage.Wach;
+            /// <summary>Das Schrein-Ende ist gelandet.</summary>
+            public void Flash() { if (!gone && lay.On) lay.Flash(); }
 
             public Activity Act { get; private set; }
             public RingHint Hint { get; private set; }

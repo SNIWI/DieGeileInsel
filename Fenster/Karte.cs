@@ -28,7 +28,7 @@ namespace DynamicIsland
         void FillRim(Daten d, DateTime now)
         {
             var look = Settings.MapRim;
-            d.Pins = look.On && layoutLook?.Key != "zwie" ? Rim.Pick(RimPins(now), look, now) : new List<RimPin>();
+            d.Pins = look.On && layoutLook?.Key != "zwie" && layoutLook?.Style.Shrine != true ? Rim.Pick(RimPins(now), look, now) : new List<RimPin>();
             d.Rad.Clear();
             foreach (var t in Rim.EightOf(look.Wheel).Select(DashTiles.Get).Where(t => t != null))
             {
@@ -104,7 +104,7 @@ namespace DynamicIsland
         public void RimPreview(bool open = true)
         {
             rimDemo = DateTime.Now.AddSeconds(30); rimDemoFirst = Math.Min(28, Math.Max(3, Settings.MapRim.PulseFrom - 2)); layoutSlow = layoutData = DateTime.MinValue; rimBeat = DateTime.Now.AddSeconds(1.2);
-            if (open && LayoutOn && layoutLook.Key != "zwie") OpenPage("dashboard");
+            if (open && LayoutOn && layoutLook.Key != "zwie" && !layoutLook.Style.Shrine) OpenPage("dashboard");
             LayoutTick();
         }
 

@@ -595,7 +595,7 @@ flowchart LR
 
 - Bis zu 4 Katzen: Vorlage (9 Rassen), Fell-/Augenfarbe, Muster, Flauschig, Zubehör, Größe, Charakter, optional Foto
 - Blinzeln, Schwanzwedeln, Umschauen, Hüpfen, Schnurren beim Streicheln, Einschlafen
-- **Kratzbaum** in der großen Island (Plätze: oben, Mitte links, Boden links/rechts)
+- **Kratzbaum** (`Activities/Kratzbaum.cs`) in der großen Island (Plätze: oben, Mitte links, Boden links/rechts). `CatTree`: `match` passend zum Stil (am Anfang) oder `wood` immer Holz, Regeln in `PlainStyles.TreeOf` (8.30)
   - alle 4–9 s: Sprung auf freien Platz, Einschlafen (12–32 s) oder zu zweit oben schlafen (18–36 s)
   - Streicheln weckt; Verteilung bleibt, nach > 40 s zu neu verteilt
 - **Seite** (`CatsSide`: „left“, „right“ oder leer = rechts, in einem Zelda-Layout links): gilt in der großen Island, daneben und im Layout. Die Island bleibt dabei stehen, Kreise und Katzen teilen sich den Platz (`RingPlatz.cs`). In der Notch in der Ecke sitzen sie immer zur Bildschirmmitte hin
@@ -906,7 +906,7 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
   | --- | --- | --- | --- |
   | Form | Steintafel mit leuchtenden Linien, die Karte ragt rechts oben heraus | wie das Purah Pad | geschmiedetes Altgold mit Ranken und Spitzen |
   | Leitinstrument | runde Karte | runde Karte, links daneben die schwarze Wetter-Kapsel, darüber die Uhrzeit | Himmelsbogen mit wandernder Sonne |
-  | Akku | Ausdauer-Ring | Energiezellen | Herzen, beim Laden eine Laterne |
+  | Akku | Ausdauer-Ring | Energiezellen, groß als Batterien (`LayoutCell`) | Herzen, beim Laden eine Laterne |
   | Hinweis | Wellen laufen von der Karte aus, Orange wird zu Blau | grüne Fäden ziehen Symbol und Text heran | zerfällt in Quadrate und setzt sich neu zusammen |
   | Seite öffnen | ein Tropfen fällt, das Blau legt die Seite frei | die Teile wandern, beim Schließen läuft eine Spirale rückwärts in die Karte | ein Riss in der Luft öffnet sich |
   | Licht am Rand | Strom in Leiterbahnen | zäher Faden mit goldenem Kern | Zug aus Quadraten |
@@ -952,12 +952,13 @@ Drei inoffizielle Fan-Layouts: „Breath of the Wild“ (`wild`), „Tears of th
 - **Kreise** (`Fenster/ZeldaKreis.cs`): `LayoutRingView` liegt im Kreis der Island und folgt dessen Zustand (klein, breit, Hinweis); darüber stehen nur Mond und Schlummer-Auswahl. Die Hinweis-Stile „Breit“ und „Groß“ sehen im Layout gleich aus. Jeder Kreis kann ein eigenes Spiel haben (8.22). Die Karte ragt über die Pille hinaus, deshalb halten die Kreise mehr Abstand (`LayoutOver`).
 - **Ruhe und Bewegung** (`Fenster/Spielstil.cs`, `GameDeco`): `dezent` alle 10, `normal` alle 5, `viel` alle 2 Minuten bewegt sich 20 s lang etwas, dazu beim Drüberfahren und auf offenen Seiten für ein paar Sekunden. Pause bei Vollbild, im Fokus und im Akkubetrieb. Im Clean-Modus und bei „Animationen aus“ federt nichts nach.
 - **Vorrang:** Feiertage, Silvester, Halloween und eigene Tage behalten ihre Deko. Winter, Frühling, Sommer und Herbst machen dem Layout Platz (`GameStyles.OwnsDeco`).
+- **Batterien** (`Effekte/Zelda/Energiezelle.cs`, nur `himmel`, Schalter `LayoutCell`, an): auf der Startseite vier flache Batterien mit je drei Zellen (Klick öffnet die Akku-Seite), auf der Akku-Seite links ein Bündel aus acht Röhren an einer Steinsäule (`Buendel`), die sich von oben nach unten füllen, jede von der Säule nach außen. Der übrige Inhalt der Seite beginnt rechts daneben (`Ct.Links`). Unter 20 % orange. Beim Laden atmet nur die Zelle, die sich gerade füllt. Das Bündel besteht aus drei eigenen, gezeichneten Bildern (`Effekte/Zelda/Bilder/batterie-voll|leer|wenig.png`, 520 × 630, in der EXE), zugeschnitten auf den Stand (`Buendelstand`).
 - **Tippen:** Solange jemand tippt oder eine Antwort offen ist, warten ein anderes Spiel und der Dark Mode, weil der Neubau das Eingabefeld wegnähme.
 - **Katzen im Layout:** In großen Seiten sitzen sie auf einem eigenen kleinen Stück unten neben der Seite (`LayoutCatHouse`), damit die Karte frei bleibt; ohne Auswahl links, sonst auf der Seite aus `CatsSide` (8.13).
 - **Katzenkostüme** (`Activities/Kostueme.cs`, Tabelle `GameStyles.Wardrobe`): dreißig Kostüme aus 23 Spielen, unabhängig vom Layout (Zonai, Construct, Link; Guardian, Champion, Korok, Hylian Hood; Wolf Link, Midna, Link; Lumafly; Phantom Thief; Celestial Brush; Traveler; Splat Roller; Miner; Wind Waker; Inkwell; Netrunner; Wastelander; Strawberry; Underworld; Sacred Geometry; Resident; Sheik; Skull Kid; Loftwing; Bunny Link; Marin; Ezlo). Jede Katze hat ihr eigenes `Costume` (Schlüssel wie `wolf`, leer = keins, unbekannt = keins) und `CostumeDark` (Dark-Mode-Farben des Spiels). Ausgesucht wird auf der Seite „Katzen“ (`Fenster/SetupKostuem.cs`), die Seite „Zelda-Layouts“ führt nur dorthin. Ein Kostüm geht vor `Accessory` und vor den Kostümen der Feiertage. Katzen mit eigenem Foto und eigene Begleiter tragen keins.
 - **Vorführung:** eigenes Kapitel in der Einführung und die ersten Schritte von „Alle Animationen abspielen“ (`GameTourSteps`). Während der Vorführung geht das Layout auch Feiertagen vor, danach gilt wieder die eigene Einstellung.
 - **Einstellungen** (Persönlich › Zelda-Layouts): `GameStyle` (leer = aus, unbekannt = aus), `GameDark`, `GameInk`, `GameWorld` und `GameChange` (je Spiel: ausgesuchte Welt und Wechsel), `GameDeco` (mehr Deko zieht die nächste Bewegung vor, `GameStyles.NextMove`), `LayoutMap`, `LayoutFill`, `LayoutPlayer`, `MapRim`, `MapMarks`, `LayoutAnims`; pro Katze `Costume` und `CostumeDark`
-- **Test-Routen:** `game&key=wild|himmel|zwie|off&dark=0|1&deco=…&move=Sekunden&alert=1[&kind=…]&low=35` (Akkustand vortäuschen), `&world=hebra&change=fest|tag|wetter&mood=snow` (Wetter vortäuschen), `&map=tag|wetter|akku|musik|timer|system|welt`, `&anim=hinweis|auf|teilchen&art=wellen&a=FF2D95&b=7A5CFF&speed=1&amount=1` (ohne `art` = zurück zum Spiel); `gamesetup[&sub=wild]` (Einstellungsseite und Welten), `gameinfo&path=…` (Zustand als Text), `layout&page=…[&tipp=…]&path=…` (Seite als Text speichern, vorher einen Eintrag antippen), `weather` (erfundenes Wetter), `costume&key=wolf,waechter&dark=0|1[&open=1]` (Kostüme reihum anziehen, Auswahl öffnen)
+- **Test-Routen:** `game&key=wild|himmel|zwie|off&dark=0|1&deco=…&move=Sekunden&alert=1[&kind=…]&low=35` (Lade-Hinweis mit diesem Stand), `&akku=12[&ac=1]` (Stand im Layout vortäuschen, ohne Zahl wieder der echte), `&world=hebra&change=fest|tag|wetter&mood=snow` (Wetter vortäuschen), `&map=tag|wetter|akku|musik|timer|system|welt`, `&anim=hinweis|auf|teilchen&art=wellen&a=FF2D95&b=7A5CFF&speed=1&amount=1` (ohne `art` = zurück zum Spiel); `gamesetup[&sub=wild]` (Einstellungsseite und Welten), `gameinfo&path=…` (Zustand als Text), `layout&page=…[&tipp=…]&path=…` (Seite als Text speichern, vorher einen Eintrag antippen), `weather` (erfundenes Wetter), `costume&key=wolf,waechter&dark=0|1[&open=1]` (Kostüme reihum anziehen, Auswahl öffnen)
 
 ### 8.28 AirPods mit wair-pods (nur Windows)
 
@@ -997,6 +998,47 @@ Ein Modus hält Hinweise der Island zurück und ändert ihr Aussehen. Regeln ohn
 - **Übernahme** (`ModesVersion` 1): `FocusHold` und `FocusMinutes` gehen in „Arbeiten“ auf, das Profil „Spielen“ in „Spielen“, geänderte oder eigene App-Profile werden eigene Modi.
 - **Grenze:** Ein Modus gilt nur für die Island. Die Banner von Windows kommen weiter.
 - **Test:** `mode&key=lernen&min=50`, `&stop=1`, `&open=pick|run`, `&own=4`, `&from=Mia&app=WhatsApp[&call=1]` (erfundene Nachricht), `&auto=time|apps|full|calendar` mit `&at=22:30&day=1–7&exe=…&full=1&title=…` (Lage vortäuschen, `&real=1` beendet das), `&info=Datei` (Zustand anhängen).
+
+### 8.30 Gewohnte Island mit Farben und Animationen der Spiele (nur Windows)
+
+Regeln in `Services/Stilfarben.cs` (`PlainStyles`, ohne Oberfläche), Anbindung in `Fenster/Stilfarben.cs`, Einstellungen im Abschnitt „Gewohnte Island“ auf der Seite „Zelda-Layouts“. Läuft ein Zelda-Layout oder die Einführung, gilt nichts davon.
+
+- **Nur Farben** (`PlainColors`, leer = aus): ein Spiel (`wild`) oder eine Welt (`wild:gerudo`), Unbekanntes = aus
+  - färbt Grund, Karten, Akzent, Rand und die Kreise, die der Island folgen; Symbole behalten ihre Farbe, weil sie etwas bedeuten
+  - die Flächen sind sehr dunkel und nach Helligkeit berechnet, damit Text überall lesbar bleibt (weiß mindestens 7 : 1, gedämpft 4,5 : 1, auf Karten unter der Maus 3,6 : 1; geprüft in `Tests/Pruefung`)
+  - in der Notch beginnt der Verlauf schwarz; eigener Rand und eigene Verläufe ruhen und kommen danach zurück
+- **Animationen** (`PlainAnims`, leer = aus, am Anfang aus): Licht am Rand des Spiels (ein selbst gewähltes Licht geht vor), Hinweise und Seiten
+
+  | | Breath of the Wild | Tears of the Kingdom | Twilight Princess |
+  | --- | --- | --- | --- |
+  | Hinweis | Text tippt sich ein | Text gleitet herein | setzt sich aus Blöcken zusammen |
+  | Seite | Streifen | Kreis | Blöcke |
+
+  - Aufdecken 550 ms, Schließen 240 ms auf demselben Weg, mittendrin umkehrbar; aus bei „Clean“ und bei reduzierten Bewegungen
+- **Kratzbaum** (`CatTree`): im Layout der Baum des Spiels oder Schreins, mit „Nur Farben“ der Holzbaum in deren Farben, sonst Holz. Plätze und Größe sind immer gleich
+- **Test-Route:** `plain&colors=wild|himmel|zwie|wild:gerudo|off&anims=…|off&tree=match|wood`, `&alert=1[&why=message]` (Hinweis), `&light=message|ask|done|error` (nur das Licht), `&open=1` (Startseite)
+
+### 8.31 Schreine (nur Windows)
+
+Zwei weitere Layouts neben den drei Spielen: `s-wild` „Stufentor · Breath of the Wild“ und `s-himmel` „Bogentor · Tears of the Kingdom“. Sie haben je ein Aussehen und den Dark Mode, keine Welten, keine Karte und keine Kostüme (`GameStyle.Shrine`). Alles ist selbst entworfen und gezeichnet, ohne Bilder, Schriftzeichen oder Figuren aus den Spielen.
+
+- **Aufbau:** `Effekte/Zelda/Schrein.cs` (`Schrein`, erbt von `Totk`) führt Räume, Tor, Schrein-Ende und Kreise. `Stufentor.cs` und `Bogentor.cs` zeichnen Umriss, Halle, Tor, Akku und Knöpfe. `Stift.cs` malt freie Formen mit Leuchten und Korn und merkt sich das Bild, solange sich nichts ändert
+- **Räume:** Startseite, Player und Timer haben eigene Räume. Alle übrigen Seiten stehen als Liste in der Halle, mit den Bausteinen aus 8.27
+
+  | | Stufentor | Bogentor |
+  |---|---|---|
+  | Farben | Schwarz und Blau, Orange für „knapp“ und „fragt“ | Grau und Grün |
+  | Umriss | Stufen in den Ecken | glatte Rundung, Stein links und rechts |
+  | Tor | Gitter aus Licht | zwei Steinhälften |
+  | Startseite | Uhr im Lichtkäfig, Termine auf Stufen | Uhr zwischen Bögen, Termine auf Steinleisten |
+  | Akku | Lichtsäule mit fünf Feldern | Batterien wie in 8.27, abschaltbar (`LayoutCell`) |
+  | Kreise | kleine Stufentore | runder Stein |
+
+- **Tor:** Bei jedem Wechsel des Zustands schließt es in 150 ms (`SPERRE`), dann erscheint der neue Inhalt, und es öffnet sich wieder. Uhr, Wetter und Akku wandern an ihren neuen Platz und verschwinden hinter dem geschlossenen Stein. Zwischen den kleinen Zuständen (Ruhe, Musik, Laden, Drüberfahren) bleibt es offen
+- **Schrein-Ende** (`ShrineEnd`, an): Meldet sich Claude als fertig, läuft statt des Rundlichts das Ende eines Schreins. Das Tor löst sich auf, ein Licht steigt auf und landet nach 2,4 s bei den fünf Lichtern „heute geschafft“ (`Gelandet`), dann blitzen die Kreise mit. Dieser Hinweis kommt immer auf die Island, nicht in den Kreis. Ausgeschaltet bleibt es beim normalen Hinweis
+- **Zähler:** `DoneCount` für den Tag `DoneDay`, um Mitternacht beginnt er neu. Nach fünf fängt die Reihe von vorne an
+- **Licht am Rand:** Von selbst nehmen beide ihr Umlauflicht für jeden Anlass; eine eigene Wahl unter Licht am Rand geht vor
+- **Test-Route:** `shrine` (Schrein-Ende mit dem nächsten Licht), `&done=3` (so viele Lichter), `&end=0|1` (aus, an), `&weather=1` (Beispiel-Wetter), `&show=0` (nur einstellen). Der Schrein selbst: `game&key=s-wild|s-himmel`
 
 ## 9. Schnittstellen
 
@@ -1073,7 +1115,7 @@ Ein Modus hält Hinweise der Island zurück und ändert ihr Aussehen. Regeln ohn
   - Uhr: `ClockDate`, `ClockBattery`, `ClockSeconds`, `ClockStyle`, `ClockSize`
   - Ausblenden: `AutoHide`, `HideWithActivities`, `HideDelay`, `HideInFullscreen`
   - Animationen: `CleanAnim`, `HopMode`, `AnimModes`, `AnimColors`, `AnimSchemes`, `WaitStyles`, `WaitSchemes`, `CustomSchemes`, `GlowStyle`, `GlowStyles`, `Light`, `LightEach`, `Lights`, `AppColors`, `DeviceColors`, `SeenApps`, `SeenDevices`
-  - Zelda-Layouts: `GameStyle`, `GameDark`, `GameInk`, `GameWorld`, `GameChange`, `GameDeco`, `LayoutMap`, `MapRim`, `MapMarks`, `LayoutAnims`
+  - Zelda-Layouts: `GameStyle`, `GameDark`, `GameInk`, `GameWorld`, `GameChange`, `GameDeco`, `LayoutMap`, `MapRim`, `MapMarks`, `LayoutAnims`, `LayoutCell`, `ShrineEnd`, `DoneDay`, `DoneCount`; gewohnte Island: `PlainColors`, `PlainAnims`; Katzen: `CatTree`
   - Laden: `ChargeAnim`, `ChargeAnimParts`, `ChargeAnimSpeed`, `ChargeColor`, `ChargePlace`, `BatteryFullAlert`, `BatteryFullAt`
   - Laptop: `ShowBatteryTime`, `BatteryCritical`, `ShowPowerMode`, `ShowMonitors`, `FollowNewMonitor`, `ShowRadios`, `IconMotion`, `LaptopAnimParts`, `LaptopPlace`
   - Tastenkürzel: `Hotkeys`
@@ -1214,6 +1256,8 @@ DynamicIsland/
 │  ├─ Jahreszeiten.cs, SetupJahreszeiten.cs  Takt, Silvester, eigene Tage, Einstellungsseite (Kalender: Services/Festtage.cs)
 │  ├─ SetupKostuem.cs      Kostüme der Katzen aussuchen (Seite „Katzen“)
 │  ├─ Spielstil.cs, SetupSpielstil.cs  Zelda-Layouts: welches Spiel und welche Welt gelten, Ruhe, Test-Route, Einstellungsseite (Tabellen: Services/Spielstile.cs, Spielwelten.cs)
+│  ├─ Schrein.cs           Schreine: Zähler „heute geschafft“, Gruß an die Kreise, Test-Route
+│  ├─ Stilfarben.cs        gewohnte Island: „Nur Farben“, Animationen der Spiele, welcher Kratzbaum steht (Regeln: Services/Stilfarben.cs)
 │  ├─ ZeldaLayout.cs       Zelda-Layouts mit der Island verbinden: Zustand, echte Daten, Größe, Maus
 │  ├─ ZeldaKreis.cs        kleine Kreise, die ein Zelda-Layout zeichnet
 │  ├─ Karte.cs, SetupKarte.cs  Karte als Uhr: Pins, Merker, Puls, Einstellungen (Regeln: Services/Kartenrand.cs)
@@ -1250,6 +1294,9 @@ DynamicIsland/
 │  │  ├─ Schein.cs, ScheinFrei.cs  zwölf Lichter der Layouts, fünf freie Lichter
 │  │  ├─ Botw*.cs          Breath of the Wild
 │  │  ├─ Totk*.cs          Tears of the Kingdom
+│  │  ├─ Energiezelle.cs, Bilder/  Akku als Batterien: flache Reihe und Röhrenbündel
+│  │  ├─ Schrein.cs, Stufentor.cs, Bogentor.cs  die zwei Schreine
+│  │  ├─ Stift.cs          freies Malen mit Leuchten und Korn
 │  │  └─ Tp*.cs            Twilight Princess
 │  ├─ Kreisfarben.cs       Grund, Rand und Symbolfarbe der Kreise
 │  ├─ PixelBuero.cs, PixelDaten.cs  Zeichnung des Pixel-Büros: Räume, Wege, Figuren, Schrift
@@ -1278,7 +1325,8 @@ DynamicIsland/
 │  ├─ TodoActivity.cs, AiActivity.cs, Panels.cs, Widgets.cs
 │  ├─ DiscordVoice.cs, TeamsActivity.cs, ReplyActivity.cs
 │  ├─ AirPodsActivity.cs, HeadphonesActivity.cs, BluetoothActivity.cs
-│  ├─ Cats.cs              Katzen, Kratzbaum
+│  ├─ Cats.cs              Katzen
+│  ├─ Kratzbaum.cs         Kratzbaum aus Holz, gefärbt und je einer pro Zelda-Layout und Schrein
 │  ├─ Kostueme.cs          Katzenkostüme aus 23 Spielen
 │  ├─ Layout/              Seiten als Daten für die Zelda-Layouts
 │  ├─ ShelfActivity.cs     Seite „Ablage“
@@ -1315,6 +1363,7 @@ DynamicIsland/
 │  ├─ Layoutseiten.cs      Schriftgröße und freie Zeilen der Startseite in den Zelda-Layouts (Regeln)
 │  ├─ Randlichter.cs      Licht am Rand: Stellen, Arten, wo Anfang und Ende gerade sind
 │  ├─ Spielstile.cs, Spielwelten.cs  Zelda-Layouts, Welten und Kostüme (Tabellen und Regeln)
+│  ├─ Stilfarben.cs       „Nur Farben“: dunkle Flächen aus den Farben der Welten, Regeln für Animationen und Kratzbaum
 │  ├─ Takt.cs             Haupttakt im Leerlauf (langsamer, aber nie stehen bleiben)
 │  └─ Settings.cs
 ├─ README.md, CHANGELOG.md, LICENSE, CLAUDE.md

@@ -1170,8 +1170,10 @@ namespace DynamicIsland
                 }
                 else
                 {
-                    var fo = new DoubleAnimation(0, TimeSpan.FromMilliseconds(FadeOutMs));
-                    fo.Completed += (s, e) => { contentHost.Children.Remove(gone); CachePage(gone); };
+                    bool shut = contentWasExpanded && !expanded && PlainMoves;   // Seite schließt wie im Spiel (Stilfarben.cs)
+                    var fo = new DoubleAnimation(0, TimeSpan.FromMilliseconds(shut ? HideMs : FadeOutMs));
+                    if (shut) PlainClose(gone, () => { contentHost.Children.Remove(gone); CachePage(gone); });
+                    else fo.Completed += (s, e) => { contentHost.Children.Remove(gone); CachePage(gone); };
                     old.BeginAnimation(OpacityProperty, fo);
                 }
             }
@@ -1278,9 +1280,10 @@ namespace DynamicIsland
                     };
                     sc.BeginAnimation(ScaleTransform.ScaleXProperty, ga);
                     sc.BeginAnimation(ScaleTransform.ScaleYProperty, ga);
+                    if (PlainMoves) PlainOpen(wrap);   // Stilfarben.cs
                 }
                 // Hinweis „schieben“: Inhalt gleitet sanft von links herein (statt zu hüpfen)
-                if (!expanded && a != null && a.IsAlert && !sameView) SlideIn(wrap);   // Bewegung.cs
+                if (!expanded && a != null && a.IsAlert && !sameView) { if (PlainMoves) PlainHint(wrap); else SlideIn(wrap); }   // Stilfarben.cs, Bewegung.cs
                 if (keepDrag)
                 {
                     wrap.RenderTransform = new TranslateTransform(dragX, 0);
@@ -1823,6 +1826,7 @@ namespace DynamicIsland
             if (expandedAct != null && expandedAct != a && IsPanel(expandedAct)) expandedAct.Finished = true;
             expandedAct = a;
             expandedSince = DateTime.Now;
+            expandedIdleSince = DateTime.MinValue;   // eine neu geöffnete Seite bleibt wieder die volle Zeit offen
             collapseTimer.Stop();
             Relayout();
             UpdateHoverScale();
@@ -2301,7 +2305,7 @@ namespace DynamicIsland
         /// <summary>Kennung der Katzen-Einstellungen – ändert sie sich nicht, bleiben die Katzen, wie sie sind (Schlaf, Platz).</summary>
         string CatsSignature()
         {
-            try { return Settings.CatsMode + "|" + Settings.CatsSide + CornerOn + "|" + Settings.CatsStayVisible + "|" + System.Text.Json.JsonSerializer.Serialize(Settings.Cats) + "|" + Companions.Signature(Settings) + "|" + seasonCostume; }
+            try { return Settings.CatsMode + "|" + Settings.CatsSide + CornerOn + "|" + Settings.CatsStayVisible + "|" + System.Text.Json.JsonSerializer.Serialize(Settings.Cats) + "|" + Companions.Signature(Settings) + "|" + seasonCostume + "|" + CatTreeNow; }
             catch { return Guid.NewGuid().ToString(); }
         }
 
@@ -2431,7 +2435,7 @@ namespace DynamicIsland
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(0, 0, 0, 16)
             };
-            c.Children.Add(new CatTower());
+            c.Children.Add(new CatTower(CatTreeNow));   // Kratzbaum.cs
             var cats = ShownCats.Take(4).ToList();
             int n = cats.Count;
             var now = DateTime.Now;
@@ -3081,6 +3085,7 @@ namespace DynamicIsland
             try
             {
                 if (rootGrid == null || rootGrid.ActualWidth < 1) return;
+                rootGrid.UpdateLayout();   // eben Neugebautes ist sonst noch nicht angeordnet und fehlt im Bild
                 double dpi = 96 / DipPerPx;
                 var bmp = new RenderTargetBitmap((int)(rootGrid.ActualWidth * dpi / 96), (int)(rootGrid.ActualHeight * dpi / 96), dpi, dpi, PixelFormats.Pbgra32);
                 var dv = new DrawingVisual();
@@ -3859,11 +3864,12 @@ namespace DynamicIsland
         /// <summary>Claude ist fertig: App im Vordergrund oder die gewählte Animation.</summary>
         public void ClaudeFinished(ClaudeActivity a)
         {
+            CountDone();   // Fenster/Schrein.cs
             if (expandedAct is OfficeActivity) return;   // du siehst ihm gerade zu, der Hinweis würde das Büro nur zuklappen
             string sub = (string.IsNullOrEmpty(a.Project) ? "" : a.Project + " · ") + "nach " + ClaudeActivity.Dur(a.DoneAfter);
             bool Tapped() { if (OfficeFor(a)) return true; pinnedId = a.Id; a.ExpiresAt = DateTime.Now.AddSeconds(30); Relayout(); return true; }
-            if (RingClaudeDone(a, sub, Tapped)) return;
-            if (SpotlightOn("claude"))
+            if (!ShrineEndOn && RingClaudeDone(a, sub, Tapped)) return;   // das Schrein-Ende braucht die ganze Island
+            if (ShrineEndOn || SpotlightOn("claude"))
             {
                 SpotlightE("claude", ClaudeDoneIcon, Logos.ClaudeOrange, "Claude ist fertig", sub, 4.5, Tapped, ClaudeActivity.DoneColor());
             }
@@ -5114,7 +5120,8 @@ namespace DynamicIsland
             string t = genericTitle ? (waiting ? "Claude wartet auf dich" : "Claude ist fertig") : Short(title.Trim(), 40);
             string sub = Short(string.IsNullOrWhiteSpace(body) ? "Claude" : body.Trim(), 70);
             Func<bool> tap = () => { OpenSourceApp("Claude", aumid, false, false); return true; };
-            if (SpotlightOn("claude"))
+            if (!waiting) CountDone();
+            if (SpotlightOn("claude") || !waiting && ShrineEndOn)
             {
                 // „wartet“ ohne Häkchen-Ecke (eigene Kennung), „fertig“ wie die Hook-Meldung
                 if (waiting) Spotlight(() => Logos.Claude(22, 1, col), col, t, sub, 6, tap, "claudewait", col);
@@ -7549,7 +7556,7 @@ namespace DynamicIsland
                 if (Settings.AirPodsEnabled && Settings.AirPodsAap) AirPods.Aap.Start(); else AirPods.Aap.Stop();
             }
             LiquidGlass.Configure(Settings.Material != "flat", Settings.GlassTint);
-            Ui.Accent = Ui.ParseColor(Settings.AccentColor, Ui.Blue);
+            ApplyPlain();   // Akzentfarbe oder „Nur Farben“ (Stilfarben.cs)
             Ui.AlertDesign = Settings.AlertSize ?? "small";      // Design der Hinweise (klein, groß, Mitteilung, minimal, leuchtend)
             Ui.CompactAlerts = Ui.AlertDesign == "small" || Ui.AlertDesign == "minimal";
             CatView.CurlUp = Settings.CatsCurl;   // Katzen: im Schlaf einrollen

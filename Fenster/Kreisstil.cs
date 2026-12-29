@@ -22,7 +22,7 @@ namespace DynamicIsland
         internal RingWear WearOf(Activity a) =>
             a == null || IntroRunning ? RingWear.Plain : gameDemo != null ? IsleWear : WearFor(RingStyles.For(Settings, RingLookKey(a)));   // die Vorführung zeigt ihren Stil überall
 
-        RingWear IsleWear => !LayoutOn ? RingWear.Plain : Worn("isle|" + layoutLook.Key, key => new RingWear(key) { Game = layoutLook });
+        RingWear IsleWear => !LayoutOn ? PlainWear() : Worn("isle|" + layoutLook.Key, key => new RingWear(key) { Game = layoutLook });
 
         /// <summary>Einstellung auflösen. Gleiches Aussehen ergibt dasselbe Objekt, deshalb darf jede Sekunde gefragt werden.</summary>
         internal RingWear WearFor(RingLook l)

@@ -95,6 +95,8 @@ namespace DynamicIsland.Zelda
         }
         /// <summary>Nur die Farben und Ebenen für einen kleinen Kreis neben der Island.</summary>
         public readonly bool NurKreis;
+        /// <summary>Schrein-Ende: Das Licht ist auf der Schwelle gelandet.</summary>
+        public Action Gelandet;
 
         // ================= Bauen =================
         public Kn G(Kn wohin) => new Kn(this, "g", wohin);
@@ -294,6 +296,8 @@ namespace DynamicIsland.Zelda
         /// <summary>Handzeiger zeigen?</summary>
         public bool Hand { get { for (var k = heiss; k != null; k = k.Eltern) if (k.Zeiger || k.Klick != null || k.Geh != null) return true; return false; } }
         public bool Zieht => gezogen != null;
+        /// <summary>Wo die Maus steht, −1 (links) bis 1 (rechts); 0 ohne Maus.</summary>
+        public double MausX => maus is Point p ? R.Klemm(p.X / Math.Max(1, W.V) * 2 - 1, -1, 1) : 0;
         public void Bewege(Point p)
         {
             maus = p; if (gezogen != null) { gezogen.Zieht?.Invoke(gezogen.ZuMir(p)); return; }
@@ -343,6 +347,8 @@ namespace DynamicIsland.Zelda
         /// <summary>Breite jetzt.</summary>
         public double Breite => 36 + Weit * Auf.V;
         public Action<double> Bild;
+        /// <summary>Kurz aufleuchten, wenn das Schrein-Ende landet; null = kann dieses Spiel nicht.</summary>
+        public Action Blitz;
     }
 
     /// <summary>Ein Spiel: zeichnet die Form, alle Zustände, die Bausteine der Seiten und die Kreise. Eine Instanz gehört zu genau einer Insel.</summary>

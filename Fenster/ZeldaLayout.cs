@@ -42,7 +42,7 @@ namespace DynamicIsland
         }
 
         // ---------------- An und aus ----------------
-        internal static Spiel LayoutGame(string key) => key switch { "himmel" => new Totk(), "zwie" => new Tp(), _ => new Botw() };
+        public static Spiel LayoutGame(string key) => key switch { "himmel" => new Totk(), "zwie" => new Tp(), "s-wild" => new Totk.Stufentor(), "s-himmel" => new Totk.Bogentor(), _ => new Botw() };
 
         /// <summary>Was sich nur mit einem Neubau ändern lässt: Spiel, Dark Mode, Leuchtfarben und die Größe der Seiten.</summary>
         string LayoutKeyOf(GameLook look) => look.Build + FormattableString.Invariant($"/{LayoutPageW:0}x{LayoutPageH:0}");
@@ -53,7 +53,7 @@ namespace DynamicIsland
         {
             if (want == null) { SetLayout(null, false, null); return false; }
             layoutLook = want;
-            string style = want.Style.Key, key = LayoutKeyOf(want), world = want.World?.Key ?? "", map = Settings.LayoutMap + Settings.MapRim.On + Settings.MapRim.Hours;
+            string style = want.Style.Key, key = LayoutKeyOf(want), world = want.World?.Key ?? "", map = Settings.LayoutMap + Settings.MapRim.On + Settings.MapRim.Hours + Settings.LayoutCell + Settings.ShrineEnd;
             string anims = string.Join("|", Settings.LayoutAnims.OrderBy(x => x.Key).Select(x => FormattableString.Invariant($"{x.Key}:{x.Value.Kind},{x.Value.A},{x.Value.B},{x.Value.Speed},{x.Value.Amount}")));
             if (layout == null || key != layoutKey) { layoutKey = key; layoutWorld = world; layoutMap = map; layoutAnims = anims; SetLayout(style, want.Dark, LayoutChoice(new Wahl(), world)); return true; }
             LayoutChoice(layout.Wahl, world); layout.Ruhig = Ui.Clean || Ui.ReduceMotion;
@@ -68,7 +68,7 @@ namespace DynamicIsland
 
         Wahl LayoutChoice(Wahl w, string world)
         {
-            w.Karte = Wahl.Karten.Any(k => k.Key == Settings.LayoutMap) ? Settings.LayoutMap : "tag"; w.Rand = Settings.MapRim; w.Welt = world; w.LeuchtA = layoutLook?.InkA; w.LeuchtB = layoutLook?.InkB;
+            w.Karte = Wahl.Karten.Any(k => k.Key == Settings.LayoutMap) ? Settings.LayoutMap : "tag"; w.Rand = Settings.MapRim; w.Zelle = Settings.LayoutCell; w.SchreinEnde = Settings.ShrineEnd; w.Welt = world; w.LeuchtA = layoutLook?.InkA; w.LeuchtB = layoutLook?.InkB;
             foreach (var was in new[] { "hinweis", "auf", "teilchen" })
             {
                 var a = w.Von(was); Settings.LayoutAnims.TryGetValue(was, out var s); s ??= new LayoutAnim();
@@ -93,7 +93,7 @@ namespace DynamicIsland
                 LayoutShape(); currentKey = ""; Relayout(); return;
             }
             BuildLayoutHost();
-            layout = new Insel(LayoutGame(key), LayoutDaten(), wahl, dark, seiteB: LayoutPageW, seiteH: LayoutPageH) { Ruhig = Ui.Clean || Ui.ReduceMotion };
+            layout = new Insel(LayoutGame(key), LayoutDaten(), wahl, dark, seiteB: LayoutPageW, seiteH: LayoutPageH) { Ruhig = Ui.Clean || Ui.ReduceMotion, Gelandet = ShrineLanded };
             layout.SchriftFaktor = () => LayoutPages.FontFactor(PageFontFor(layoutAct));
             HookRim(layout);   // Karte.cs
             layoutState = layoutStand = layoutFixed = ""; layoutAct = null;
@@ -130,7 +130,7 @@ namespace DynamicIsland
         void LayoutShape()
         {
             bool on = LayoutOn && layoutState != "strich";
-            pill.Background = on ? Brushes.Transparent : Brushes.Black;
+            pill.Background = on ? Brushes.Transparent : PlainGround();   // Stilfarben.cs
             LayoutRoom();
             if (pillShadowRef != null) pillShadowRef.Visibility = on ? Visibility.Hidden : Visibility.Visible;
             if (layoutHost != null) layoutHost.Opacity = on ? 1 : 0;
@@ -187,7 +187,7 @@ namespace DynamicIsland
         bool LayoutFresh()
         {
             var d = layout.D;
-            string now = $"{d.Zeit}|{d.HatAkku}{d.Akku}{d.Laedt}|{d.Gruss}|{d.Wetter?.Code}.{d.Wetter?.Grad}.{d.Wetter?.Tag}|" + string.Join(",", d.Stunden.Select(s => s.H + ":" + s.Code + s.Tag));
+            string now = $"{d.Zeit}|{d.HatAkku}{d.Akku}{d.Laedt}|{d.Gruss}|{d.Geschafft}|{d.Wetter?.Code}.{d.Wetter?.Grad}.{d.Wetter?.Tag}|" + string.Join(",", d.Stunden.Select(s => s.H + ":" + s.Code + s.Tag));
             if (now == layoutFixed) return false;
             layoutFixed = now; layout.Frisch(); return true;
         }
@@ -377,7 +377,9 @@ namespace DynamicIsland
             var now = DateTime.Now;
             d.Jetzt = now; d.Zeit = ClockFormat.Time(Settings, now); d.Datum = now.ToString("dddd, d. MMMM", Ui.De); d.Ort = Demo ? "Musterstadt" : Weather?.Place ?? "";
             d.HatAkku = HasBattery && BatteryPct >= 0; d.Akku = Math.Max(0, BatteryPct); d.Laedt = OnAc;
+            if (testLevel is { } fake) { d.HatAkku = true; d.Akku = fake.Pct; d.Laedt = fake.Ac; }
             d.Gruss = SeasonGreeting;
+            d.Arbeitet = activities.OfType<ClaudeActivity>().Any(c => c.State == ClaudeState.Working); d.Geschafft = DoneToday;   // Schrein.cs
             d.Musik = PeekPlayer(show); d.AkkuRest = PeekBattery;   // Drueberfahren.cs
             if (show != null && !expanded && MehrDaten.Ist(LayoutState(show, false))) d.Mehr = PeekOf(show);
             var timer = activities.OfType<TimerActivity>().FirstOrDefault(t => !t.Finished);
@@ -410,6 +412,7 @@ namespace DynamicIsland
             var w = Weather;
             bool has = w != null && w.HasData && Settings.WeatherEnabled;
             d.Stunden.Clear(); d.Tage.Clear();
+            if (testWeather) { var b = Daten.Beispiel(); d.Wetter = b.Wetter; d.Stunden.AddRange(b.Stunden); d.Tage.AddRange(b.Tage); d.Ort = b.Ort; return; }   // Schrein.cs
             if (!has) { d.Wetter = null; return; }
             var today = w.Days.FirstOrDefault();
             d.Wetter = new WetterDaten { Grad = (int)Math.Round(w.Temp), Gefuehlt = (int)Math.Round(w.Feels), Wind = (int)Math.Round(w.Wind), Feuchte = w.Humidity, Code = w.Code, Tag = w.IsDay, Text = WeatherService.Text(w.Code), Max = (int)Math.Round(today?.Max ?? w.Temp), Min = (int)Math.Round(today?.Min ?? w.Temp) };
@@ -479,6 +482,7 @@ namespace DynamicIsland
                         h = new HinweisDaten { Wer = own ?? LiveKinds.FirstOrDefault(k => k.Item1 == kind).Item2 ?? "", Z = LayoutRingIcon(kind) ?? "glocke" };
                         break;
                 }
+            h.Fertig = a is SpotlightActivity { Id: "spotlight-claude" };
             if (a is GenericActivity b && h.Ja == null && h.Nein == null) b.Antworten(h);   // Annehmen, Antworten, Auflegen …
             string cat = CategoryOf(a);
             if (h.Z == "glocke" || string.IsNullOrEmpty(h.Z)) h.Z = LayoutCatIcon(a, cat);

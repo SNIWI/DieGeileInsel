@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+Bisher nur für Windows.
+
+### Neu
+- **Zwei Schreine als neue Designs** (Einstellungen › Zelda-Layouts), beide auch im Dark Mode. Räume, Formen und Muster sind eigene Entwürfe, nichts davon ist aus den Spielen übernommen.
+  - **Stufentor · Breath of the Wild:** schwarzer Stein mit blauem Licht. Der Rand der Island ist aus Stufen gebaut, deine Termine stehen auf einer Treppe, der Akku ist eine Lichtsäule.
+  - **Bogentor · Tears of the Kingdom:** grauer Stein mit grünem Licht. Zwei Steinhälften geben die Mitte frei, daneben hängen die Batterien.
+  - **Das Tor gehört zur Bewegung:** Bei jedem Seitenwechsel und jedem Hinweis schließt es sich kurz und gibt den neuen Inhalt frei. Beim Drüberfahren mit der Maus bleibt es offen.
+  - **Schrein-Ende, wenn Claude fertig ist** (abschaltbar): Das Gitter löst sich nach oben auf oder die Steine fahren auseinander, ein Licht fliegt zu den fünf Zählern „heute geschafft“, und die Kreise leuchten mit.
+  - Player, Timer und Startseite haben eigene Räume, alle anderen Seiten stehen in der Halle dahinter. Eine runde Karte und Welten gibt es hier nicht.
+- **Kratzbaum passend zum Stil** (Einstellungen › Katzen): Jedes Zelda-Layout und jeder Schrein hat seinen eigenen Baum, mit „Nur Farben“ färbt sich der Holzbaum mit. „Immer Holz“ lässt ihn, wie er war. Katzen und Kostüme ändern sich nicht.
+- **Nur Farben** (Einstellungen › Zelda-Layouts, wenn kein Layout an ist): Die gewohnte Island bekommt die Farben eines der drei Spiele oder einer ihrer 16 Welten. Form, Größe und Aufbau bleiben gleich. Eigene Farben und Verläufe kommen zurück, sobald es aus ist.
+- **Animationen der Spiele auf der gewohnten Island:** Licht am Rand, Hinweise und das Öffnen und Schließen der Seiten laufen auf Wunsch wie in einem der drei Layouts. Am Anfang aus, auch einzeln neben „Nur Farben“ nutzbar.
+- **Tears of the Kingdom: Akku als Batterien:** auf der Startseite vier flache Batterien mit je drei Zellen, auf der Akku-Seite ein großes Bündel aus acht leuchtenden Röhren an einer Steinsäule. Unter 20 % orange, abschaltbar.
+
+### Behoben
+- Eine neu geöffnete Seite bleibt ohne Maus wieder die vollen 6 Sekunden offen, auch wenn direkt davor schon eine andere offen war.
+
 ## [2.9.0] – 27.12.2026
 
 Diese Version gibt es nur für Windows (Tag `v2.9.0`). Linux bleibt vorerst bei 2.8.0, macOS und Android bei 2.5.0.

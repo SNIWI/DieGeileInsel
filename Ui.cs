@@ -116,8 +116,11 @@ namespace DynamicIsland
         // iOS-Töne (Dark Mode): sekundärer Text, Füllflächen, Karten
         public static readonly SolidColorBrush Dim = Br(Color.FromArgb(0x99, 0xEB, 0xEB, 0xF5));
         public static readonly SolidColorBrush Faint = Br(Colors.White, 38);
-        public static readonly SolidColorBrush Card = Br(Color.FromRgb(0x1C, 0x1C, 0x1E));
-        public static readonly SolidColorBrush CardHover = Br(Color.FromRgb(0x2C, 0x2C, 0x2E));
+        public static readonly Color CardColor = Color.FromRgb(0x1C, 0x1C, 0x1E), CardHoverColor = Color.FromRgb(0x2C, 0x2C, 0x2E);
+        /// <summary>Karten auf den Seiten. „Nur Farben“ tauscht sie aus (Fenster/Stilfarben.cs), danach baut die Island ihre Seiten neu.</summary>
+        public static SolidColorBrush Card { get; private set; } = Br(CardColor);
+        public static SolidColorBrush CardHover { get; private set; } = Br(CardHoverColor);
+        public static void SetCards(Color card, Color hover) { Card = Br(card); CardHover = Br(hover); }
 
         /// <summary>Kante von Knöpfen/Chips – für den cleanen Look unsichtbar (flach wie iOS-Kontrollzentrum).</summary>
         public static readonly Brush GlassRim = Frozen(new SolidColorBrush(Colors.Transparent));

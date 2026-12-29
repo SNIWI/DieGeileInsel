@@ -40,7 +40,7 @@ namespace DynamicIsland
             root.Children.Add(Card(pick));
             root.Children.Add(Footer((now == null ? "" : now.Title + ": " + now.Text.TrimEnd('.') + ". ") +
                                      "Das Layout zeichnet die ganze Island neu: Pille, Hinweise und alle Seiten. Deine eigenen Farben kommen zurück, sobald es aus ist."));
-            if (now == null) { BuildGameMore(root); return; }
+            if (now == null) { BuildPlain(root, Again); BuildGameMore(root); return; }
 
             // ---- Aussehen ----
             root.Children.Add(Header("Aussehen"));
@@ -61,10 +61,12 @@ namespace DynamicIsland
                 Add(PaintRow("Leuchtfarbe 2", "Von der Welt", b, false, v => Ink(1, v), RingColors.Skip(2)));
             }
             string map = Wahl.Karten.Any(k => k.Key == s.LayoutMap) ? s.LayoutMap : "tag";
-            Add(SeasonRow(now.Key == "zwie" ? "Was der Himmelsbogen zeigt" : "Was die Karte zeigt", now.Key == "zwie" ? "Der Bogen links an der Island" : "Die runde Karte rechts an der Island", 16,
+            if (now.Shrine) Add(TextToggleRow("Schrein-Ende, wenn Claude fertig ist", "Läuft über die ganze Island und kommt immer dort an, nicht im Kreis. Jede Aufgabe zündet ein Licht. Aus: normaler Hinweis", s.ShrineEnd, v => { s.ShrineEnd = v; host.GameChanged(); if (v) host.TestApi("/test?event=shrine&move=8"); }));
+            else Add(SeasonRow(now.Key == "zwie" ? "Was der Himmelsbogen zeigt" : "Was die Karte zeigt", now.Key == "zwie" ? "Der Bogen links an der Island" : "Die runde Karte rechts an der Island", 16,
                 MenuChip(Wahl.Karten, map, v => { s.LayoutMap = v; host.GameChanged(); host.TestApi("/test?event=game&move=8"); })));
-            if (now.Key != "zwie") Add(SeasonRow("Uhr und Pins am Rand der Karte", "Termine, Regen, Merker, Schnellrad und Mausrad", 16, SmallButton("Anpassen ›", () => ShowGame(RimSub))));
+            if (now.Key != "zwie" && !now.Shrine) Add(SeasonRow("Uhr und Pins am Rand der Karte", "Termine, Regen, Merker, Schnellrad und Mausrad", 16, SmallButton("Anpassen ›", () => ShowGame(RimSub))));
             Add(TextToggleRow("Freie Zeilen der Startseite füllen", "Ohne Termine stehen dort Musik, Aufgaben und was morgen ansteht", s.LayoutFill, v => { s.LayoutFill = v; host.GameChanged(); host.LayoutReload(); }));
+            if (now.Key is "himmel" or "s-himmel") Add(TextToggleRow("Akku als Batterien", now.Shrine ? "Leuchtende Röhren rechts auf der Startseite, im Player, im Timer und auf der Akku-Seite" : "Eine Reihe auf der Startseite, leuchtende Röhren auf der Akku-Seite. Aus: fünf kleine Zellen", s.LayoutCell, v => { s.LayoutCell = v; host.GameChanged(); host.LayoutReload(); }));
             Add(TextToggleRow("Großer Player in den Farben des Layouts", "Knöpfe, Balken und Hintergrund. Das Cover bleibt, wie es ist", s.LayoutPlayer, v => { s.LayoutPlayer = v; host.GameChanged(); }));
             Add(SegmentRow("Wie oft sich etwas bewegt", new[] { "Selten", "Normal", "Oft" }, Math.Max(0, Array.IndexOf(GameStyles.Amounts, s.GameDeco)), i => { s.GameDeco = GameStyles.Amounts[i]; host.GameChanged(); }));
             Add(GamePreviews());
@@ -94,12 +96,38 @@ namespace DynamicIsland
             BuildGameMore(root);
         }
 
+        /// <summary>Ohne Layout: die gewohnte Island nur in den Farben oder nur mit den Animationen eines Spiels (Fenster/Stilfarben.cs).</summary>
+        void BuildPlain(StackPanel root, Action again)
+        {
+            root.Children.Add(Header("Gewohnte Island"));
+            var games = new[] { ("", "Aus") }.Concat(GameStyles.All.Select(g => (g.Key, g.Title))).ToArray();
+            string colors = PlainStyles.Of(s.PlainColors)?.Key ?? "", game = colors.Split(':')[0], anims = PlainStyles.AnimsOf(s.PlainAnims) ?? "";
+            var c = new StackPanel();
+            void Add(FrameworkElement el) { if (c.Children.Count > 0) c.Children.Add(Divider()); c.Children.Add(el); }
+            void Colors(string key) { s.PlainColors = key; host.PlainChanged(); host.TestApi("/page?key=dashboard"); again(); }
+            Add(SeasonRow("Nur Farben", "Hintergrund, Karten, Rand und Kreise. Form und Aufbau bleiben gleich", 16, MenuChip(games, game, Colors)));
+            if (game != "" && GameWorlds.Of(game).Length > 0)
+                Add(SeasonRow("Welt", "Färbt alles in ihrer Hauptfarbe", 16, MenuChip(PlainStyles.KeysOf(game).Select(k => (k, k == game ? "Grundfarben" : PlainStyles.Of(k).Title)).ToArray(), colors, Colors)));
+            Add(SeasonRow("Animationen", anims == "" ? "Licht am Rand, Hinweise, Öffnen und Schließen wie im Spiel" : PlainMotion(anims), 16, MenuChip(games, anims, v => { s.PlainAnims = v; host.PlainChanged(); if (v != "") host.TestApi("/test?event=plain&alert=1"); again(); })));
+            if (anims != "") Add(ButtonRow(SmallButton("Vorschau: Hinweis", () => host.TestApi("/test?event=plain&alert=1")), SmallButton("Vorschau: Öffnen", () => host.TestApi("/page?key=dashboard"))));
+            root.Children.Add(Card(c));
+            root.Children.Add(Footer("Beides geht auch zusammen, etwa die Farben von einem Spiel und die Animationen von einem anderen. Ein eigenes Licht unter Animationen › Licht am Rand geht vor. " +
+                                     "Deine eigenen Farben und Verläufe kommen zurück, sobald „Nur Farben“ aus ist. Der Kratzbaum färbt sich mit, das kannst du unter Katzen abschalten."));
+        }
+        static string PlainMotion(string game) => game switch
+        {
+            "wild" or "s-wild" => "Hinweise tippen sich ein, Seiten öffnen sich in Streifen",
+            "himmel" or "s-himmel" => "Hinweise gleiten herein, Seiten öffnen sich im Kreis",
+            _ => "Hinweise und Seiten setzen sich aus Schattenblöcken zusammen"
+        };
+
         /// <summary>Unsichtbar, hält die Karten auf voller Breite, egal wie lang die Texte sind.</summary>
         static FrameworkElement FullWidth() => new Border { Width = 660, Height = 0 };
 
         FrameworkElement GamePreviews() => ButtonRow(
             SmallButton("Vorschau", () => host.TestApi("/test?event=game&move=20")),
-            SmallButton("Vorschau: Hinweis", () => host.TestApi("/test?event=game&move=8&alert=1")));
+            SmallButton("Vorschau: Hinweis", () => host.TestApi("/test?event=game&move=8&alert=1")),
+            GameStyles.Find(s.GameStyle)?.Shrine == true ? SmallButton("Vorschau: Schrein-Ende", () => host.TestApi("/test?event=shrine")) : null);
 
         /// <summary>Kreise und Katzen haben eigene Seiten: hier nur der Weg dorthin (SetupKreisstil.cs, SetupKostuem.cs).</summary>
         void BuildGameMore(StackPanel root)
@@ -297,7 +325,7 @@ namespace DynamicIsland
             if (!samples.TryGetValue(look.Key, out var view)) samples[look.Key] = view = new IslandSample(look);
             else if (view.Parent is Panel old) old.Children.Remove(view);
             samplesUsed.Add(look.Key);
-            return TileOf(view, g.Title, GameWorlds.Count(g.Key) + " ›", on, pick, worlds, view.Show);
+            return TileOf(view, g.Title, GameWorlds.Of(g.Key).Length > 0 ? GameWorlds.Count(g.Key) + " ›" : null, on, pick, worlds, view.Show);
         }
 
         /// <summary>Was die Seite nicht mehr zeigt (andere Welt, andere Farben), vergessen.</summary>

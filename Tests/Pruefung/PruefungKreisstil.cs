@@ -181,14 +181,14 @@ namespace DynamicIsland.Pruefung
                 foreach (var dark in new[] { false, true })
                 {
                     string fault = "", empty = ""; bool wide = true;
-                    foreach (var world in GameWorlds.Of(g.Key))
+                    foreach (var world in LayoutWorlds(g.Key))
                         for (int i = 0; i < kinds.Length; i++)
                         {
-                            string at = $"{world.Key} {i}: ";
+                            string at = $"{world} {i}: ";
                             try
                             {
-                                Spiel spiel = g.Key switch { "wild" => new Botw(), "himmel" => new Totk(), _ => new Tp() };
-                                var isl = new Insel(spiel, new Daten(), new Wahl { Welt = world.Key }, dark, "ruhe", true);
+                                Spiel spiel = IslandWindow.LayoutGame(g.Key);
+                                var isl = new Insel(spiel, new Daten(), new Wahl { Welt = world }, dark, "ruhe", true);
                                 var ring = isl.NeuerKreis(kinds[i]);
                                 void Run() { foreach (var dt in new[] { 0, 0.05, 0.4, 1.0 }) { isl.Schritt(dt); isl.Bild(); } }
                                 Run();

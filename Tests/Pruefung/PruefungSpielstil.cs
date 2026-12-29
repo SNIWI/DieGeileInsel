@@ -13,10 +13,13 @@ namespace DynamicIsland.Pruefung
 {
     static partial class Pruefung
     {
+        /// <summary>Welten eines Layouts; die Schreine haben nur ein Aussehen und damit genau eine leere.</summary>
+        static string[] LayoutWorlds(string key) => GameWorlds.Of(key).Select(w => w.Key).DefaultIfEmpty("").ToArray();
+
         /// <summary>Zelda-Layouts: Tabellen, Vorrang vor Jahreszeiten, Kostüme, gespeicherte Werte, Farbtausch und die Zeichnungen selbst.</summary>
         static void GameTest()
         {
-            Same("Drei Layouts in dieser Reihenfolge", "wild himmel zwie", string.Join(" ", GameStyles.All.Select(g => g.Key)));
+            Same("Drei Spiele, dann die zwei Schreine", "wild himmel zwie s-wild s-himmel", string.Join(" ", GameStyles.All.Select(g => g.Key)));
             Same("Dreiundzwanzig Spiele im Kostüm-Vorrat", 23, GameStyles.Wardrobe.Length);
             Same("Kurznamen sind eindeutig", 23, GameStyles.Wardrobe.Select(g => g.Key).Distinct().Count());
             foreach (var g in GameStyles.Wardrobe) Ok(g.Title + ": beide Farben lesbar", ColorConverter.ConvertFromString(g.A) is Color && ColorConverter.ConvertFromString(g.B) is Color);
@@ -54,6 +57,12 @@ namespace DynamicIsland.Pruefung
             foreach (var g in GameStyles.All)
             {
                 var w = GameWorlds.Of(g.Key);
+                if (g.Shrine)
+                {
+                    Ok(g.Title + ": ein Aussehen, keine Welten", w.Length == 0 && WeltFarben.Alle[g.Key].Length == 1 && g.Costumes.Length == 0);
+                    Same(g.Title + ": Farben der Zeichnung", g.A + g.B, WeltFarben.Alle[g.Key][0].A + WeltFarben.Alle[g.Key][0].B);
+                    continue;
+                }
                 Same(g.Title + ": jede Welt gibt es einmal", w.Length, w.Select(o => o.Key).Distinct().Count());
                 Ok(g.Title + ": Hinweis zum Wetter", GameWorlds.Hint(g.Key) != "");
                 // Auswahl und Zeichnung führen eigene Tabellen: gleiche Welten, gleiche Namen, gleiche Farben
@@ -72,12 +81,12 @@ namespace DynamicIsland.Pruefung
             // Einführung und Vorführung: jedes Spiel, jede gezeigte Welt muss es geben
             Same("Einführung: Kapitel", 17, IntroActivity.Chapters.Length);
             Ok("Einführung: Zelda-Layouts vor den Katzen", IntroActivity.IndexOf("styles") == IntroActivity.IndexOf("cats") - 1);
-            Ok("Vorführung zeigt alle drei Spiele, jedes am Stück", IntroActivity.StyleHighlights.Select(o => o.Style).Distinct().Count() == 3
-                && IntroActivity.StyleHighlights.Zip(IntroActivity.StyleHighlights.Skip(1), (a, b) => a.Style != b.Style).Count(x => x) == 2);
+            Ok("Vorführung zeigt alle drei Spiele und beide Schreine, jedes am Stück", IntroActivity.StyleHighlights.Select(o => o.Style).Distinct().Count() == GameStyles.All.Length
+                && IntroActivity.StyleHighlights.Zip(IntroActivity.StyleHighlights.Skip(1), (a, b) => a.Style != b.Style).Count(x => x) == GameStyles.All.Length - 1);
             Ok("Vorführung zeigt auch den Dark Mode", IntroActivity.StyleHighlights.Any(o => o.Dark));
-            foreach (var o in IntroActivity.StyleHighlights) Ok("Vorführung: " + IntroActivity.StyleName(o), GameStyles.Find(o.Style) != null && GameWorlds.Find(o.Style, o.World)?.Key == o.World && IntroActivity.StyleLook(o).World.Key == o.World);
-            Ok("Vorführung dauert 20 bis 24 Sekunden", IntroActivity.StyleSeconds >= 20 && IntroActivity.StyleSeconds <= 24, IntroActivity.StyleSeconds);
-            Ok("Einführung zählt Welten und Kostüme richtig", IntroActivity.Chapters[IntroActivity.IndexOf("styles")].Points is { Length: 4 } p && p[1].StartsWith("16 ") && p[3].StartsWith("30 ") && p[3].Contains(" 23 "));
+            foreach (var o in IntroActivity.StyleHighlights) Ok("Vorführung: " + IntroActivity.StyleName(o), GameStyles.Find(o.Style) is { } st && (st.Shrine ? o.World == "" && IntroActivity.StyleLook(o).World == null : GameWorlds.Find(o.Style, o.World)?.Key == o.World && IntroActivity.StyleLook(o).World.Key == o.World));
+            Ok("Vorführung dauert 30 bis 36 Sekunden", IntroActivity.StyleSeconds >= 30 && IntroActivity.StyleSeconds <= 36, IntroActivity.StyleSeconds);
+            Ok("Einführung zählt Welten und Kostüme richtig", IntroActivity.Chapters[IntroActivity.IndexOf("styles")].Points is { Length: 5 } p && p[1].StartsWith("16 ") && p[4].StartsWith("30 ") && p[4].Contains(" 23 "));
 
             string At(string style, string wish, string change, DateTime day, params string[] moods) => GameWorlds.Pick(style, wish, change, day, moods)?.Key;
             var one = new DateTime(2026, 12, 23, 9, 0, 0);
@@ -215,7 +224,6 @@ namespace DynamicIsland.Pruefung
             string[] small = { "ruhe", "maus", "hinweis", "warten", "musik", "laden", "start", "wetter" };
             var faults = new List<string>(); var seen = new HashSet<string>(); int steps = 0; string restless = "";
             var clock = Stopwatch.StartNew();
-            Spiel New(string key) => key switch { "wild" => new Botw(), "himmel" => new Totk(), _ => new Tp() };
             Daten Bare() => new Daten { Wetter = null, HatAkku = false, Musik = null, Nachricht = new HinweisDaten(), Warten = new HinweisDaten(), Laden = new HinweisDaten() };
 
             void Tour(string key, string world, bool dark, bool bare, IEnumerable<string> states)
@@ -228,7 +236,7 @@ namespace DynamicIsland.Pruefung
                     faults.Add($"{place} {now}: {ex.GetType().Name} {ex.Message} {at.Substring(at.LastIndexOfAny(new[] { '\\', '/' }) + 1)}");
                 }
                 Insel isl;
-                try { isl = new Insel(New(key), bare ? Bare() : Daten.Beispiel(), new Wahl { Welt = world }, dark); } catch (Exception ex) { Fault(ex); return; }
+                try { isl = new Insel(IslandWindow.LayoutGame(key), bare ? Bare() : Daten.Beispiel(), new Wahl { Welt = world }, dark); } catch (Exception ex) { Fault(ex); return; }
                 foreach (var z in states)
                 {
                     now = z;
@@ -241,7 +249,7 @@ namespace DynamicIsland.Pruefung
                     catch (Exception ex) { Fault(ex); }
                 }
                 // Wieder zusammengeklappt muss alles stehen bleiben: Sonst rechnet die Island ewig weiter
-                if (world != GameWorlds.Of(key)[0].Key) return;
+                if (world != LayoutWorlds(key)[0]) return;
                 for (int i = 0; i < 400 && isl.Laeuft; i++) { isl.Schritt(0.05); isl.Bild(); steps++; }
                 if (isl.Laeuft) restless += place + " ";
             }
@@ -251,10 +259,10 @@ namespace DynamicIsland.Pruefung
             {
                 foreach (var g in GameStyles.All)
                 {
-                    var worlds = GameWorlds.Of(g.Key);
+                    var worlds = LayoutWorlds(g.Key);
                     foreach (var dark in new[] { false, true })
-                        for (int i = 0; i < worlds.Length; i++) Tour(g.Key, worlds[i].Key, dark, false, small.Concat(pages.Where((_, n) => n % worlds.Length == i)).Append("ruhe"));
-                    Tour(g.Key, worlds[0].Key, false, true, small.Concat(pages).Append("s:gibt-es-nicht").Append("ruhe"));
+                        for (int i = 0; i < worlds.Length; i++) Tour(g.Key, worlds[i], dark, false, small.Concat(pages.Where((_, n) => n % worlds.Length == i)).Append("ruhe"));
+                    Tour(g.Key, worlds[0], false, true, small.Concat(pages).Append("s:gibt-es-nicht").Append("ruhe"));
                 }
             });
             Ok("Zeichnungen laufen ohne Absturz", bad == null, bad?.Message);

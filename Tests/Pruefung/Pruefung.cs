@@ -50,12 +50,14 @@ namespace DynamicIsland.Pruefung
                 Run("Einstellungen", SettingsFile);
                 Run("Zurück zur vorigen Version", WayBack);
                 Run("Spiel-Stile", GameTest);
+                Run("Nur Farben, Animationen, Kratzbaum", PlainTest);
                 Run("Aussehen der Kreise", RingLookTest);
                 Run("Licht am Rand", LightTest);
                 Run("Countdown- und Timer-Ring", ElapsedTest);
                 Run("Was im Kreis startet", RingStartTest);
                 Run("Hüpfen und Seite der Katzen", HopTest);
                 Run("Zelda-Layouts: Größe", LayoutSizeTest);
+                Run("Schreine", ShrineTest);
                 Run("Seiten der Layouts", PagesTest);
                 Run("Karte als Uhr", RimRulesTest);
                 Run("Karte mit der Maus", RimMouseTest);

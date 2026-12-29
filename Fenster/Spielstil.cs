@@ -44,6 +44,7 @@ namespace DynamicIsland
             if ((typing || expandedAct is ReplyActivity) && LayoutOn && want != null && LayoutKeyOf(want) != layoutKey) { DressRings(); return; }
             bool was = LayoutOn;
             ApplyLayout(want);   // ZeldaLayout.cs
+            ApplyPlain();        // Stilfarben.cs: Farben und Animationen ohne Layout
             if (was != LayoutOn) ApplyIslandRim();   // der eigene Rand geht aus und kommt danach zurück
             DressRings();   // Kreisstil.cs: Nur wer der Island folgt, zieht sich um
         }
@@ -114,6 +115,9 @@ namespace DynamicIsland
             SeasonSecond();
         }
 
+        /// <summary>Vorgetäuschter Akkustand für Tests, null = der echte.</summary>
+        (int Pct, bool Ac)? testLevel;
+
         /// <summary>
         /// Test: game&amp;key=wild|himmel|zwie|off · &amp;world=Welt (hebra, snowpeak …) · &amp;change=fest|tag|wetter · &amp;mood=snow|rain|night … · &amp;dark=0|1 · &amp;deco=dezent|normal|viel
         /// · &amp;map=tag|wetter|akku|musik|timer|system|welt · &amp;anim=hinweis|auf|teilchen&amp;art=wellen …&amp;a=FF2D95&amp;b=7A5CFF&amp;speed=1&amp;amount=1 (ohne art = zurücksetzen)
@@ -144,6 +148,7 @@ namespace DynamicIsland
             }
             if (PeekTestRoute(evt, q)) return true;   // Drueberfahren.cs
             if (RimTestRoute(evt, q)) return true;    // Karte.cs
+            if (ShrineTest(evt, q)) return true;      // Schrein.cs
             if (evt != "game") return false;
             if (q["key"] != null) Settings.GameStyle = GameStyles.Find(q["key"])?.Key ?? "";
             if (GameWorlds.Find(Settings.GameStyle, q["world"]) is { } world) Settings.GameWorld[Settings.GameStyle] = world.Key;
@@ -159,6 +164,7 @@ namespace DynamicIsland
             }
             // wie ein Mausklick ins Layout, Stelle in Anteilen von Breite und Höhe: tap=0.9,0.3
             if (q["tap"]?.Split(',') is { Length: 2 } at && LayoutOn) LayoutTapAt(new System.Windows.Point(Num(at[0], 0) * layout.W.V, Num(at[1], 0) * layout.H.V));
+            if (q["akku"] != null) { testLevel = int.TryParse(q["akku"], out int level) ? (Math.Clamp(level, 0, 100), q["ac"] == "1") : null; if (LayoutOn) LayoutReload(); }   // Stand im Layout vortäuschen, ohne Zahl = wieder der echte
             double secs = Num(q["move"], 0);
             if (secs > 0 || q["alert"] == "1") gamePreview = DateTime.Now.AddSeconds(Math.Max(8, secs));   // die Vorschau darf auch im Fokus und im Akkubetrieb
             lastActive = DateTime.Now;

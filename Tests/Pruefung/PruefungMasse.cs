@@ -98,10 +98,10 @@ namespace DynamicIsland.Pruefung
             var faults = new List<string>();
             var bad = OnUi(() =>
             {
-                foreach (var g in GameStyles.All)
+                foreach (var g in GameStyles.All.Where(x => !x.Shrine))   // die Schreine haben keine Karte
                     foreach (var map in Wahl.Karten)
                     {
-                        Spiel game = g.Key switch { "himmel" => new Totk(), "zwie" => new Tp(), _ => new Botw() };
+                        Spiel game = IslandWindow.LayoutGame(g.Key);
                         var d = Daten.Beispiel();
                         var isl = new Insel(game, d, new Wahl { Welt = GameWorlds.Of(g.Key)[0].Key, Karte = map.Key }, true);
                         isl.Gehe("start", false, null);
@@ -140,8 +140,8 @@ namespace DynamicIsland.Pruefung
                     foreach (var wide in new[] { 1, 1.5 })
                     {
                         var (_, w, h) = IslandWindow.LayoutFit(420 * wide, 248, 1);
-                        Spiel game = g.Key switch { "himmel" => new Totk(), "zwie" => new Tp(), _ => new Botw() };
-                        var isl = new Insel(game, Daten.Beispiel(), new Wahl { Welt = GameWorlds.Of(g.Key)[0].Key }, true, seiteB: w, seiteH: h);
+                        Spiel game = IslandWindow.LayoutGame(g.Key);
+                        var isl = new Insel(game, Daten.Beispiel(), new Wahl { Welt = LayoutWorlds(g.Key)[0] }, true, seiteB: w, seiteH: h);
                         foreach (var key in Beispiele.Keys.Append(null))
                         {
                             string at = $"{g.Key} {wide} {key ?? "start"}";

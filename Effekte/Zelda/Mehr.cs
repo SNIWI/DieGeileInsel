@@ -113,7 +113,7 @@ namespace DynamicIsland.Zelda
     }
 
     // ==================== Tears of the Kingdom ====================
-    public sealed partial class Totk
+    public partial class Totk
     {
         Lagen MehrLagen(string z, bool ak, bool we)
         {
@@ -123,7 +123,7 @@ namespace DynamicIsland.Zelda
             else if (z == "musikm" && ak) l.Zellen = zwei ? A(154, 12, .86) : A(172, 10, .86);
             return l;
         }
-        double MehrRand(Bx b, string z) { bool zwei = D.Mehr?.Stufe == 2; return b.B.M.W - (zwei ? (z == "musikm" ? 92 : 88) : 60) - 8; }
+        internal virtual double MehrRand(Bx b, string z) { bool zwei = D.Mehr?.Stufe == 2; return b.B.M.W - (zwei ? (z == "musikm" ? 92 : 88) : 60) - 8; }
         /// <summary>Zeichen, fetter und leiser Teil nebeneinander.</summary>
         void MehrReihe(Bx b, double x, double y, double bis, string z, string fett, string leise, double warte, string geh = null)
         {
@@ -135,7 +135,7 @@ namespace DynamicIsland.Zelda
             int i = 0; foreach (var f in D.Mehr.Knoepfe)
             {
                 bool wort = !string.IsNullOrEmpty(f.T); double br = wort ? Round(Isl.El("font-size:12px;" + TEXT + FETT, null, f.T).Textbreite) + 36 : 34; if (x + br > bis) break; var e = Isl.El(I($"left:{x}px;top:{y}px;width:{br}px;height:24px;border-radius:12px"), b.K); e.Klick = f.Tipp; var u = Dauer(b, "mehr" + i, 0, .24, 1);
-                var hof = Hofbei(e, q => Hof(Fl(q, Rechteck(0, 0, br, 24, 12), "g"), 6)); Fl(e, Rechteck(.5, .5, br - .5, 23.5, 12), "kapsel"); Li(e, Rechteck(.5, .5, br - .5, 23.5, 12), "ra", 1); Zeichne(e, f.Z, wort ? 16 : br / 2, 12, 13, "g", 2.4); if (wort) Wort(e, 27, 4.5, f.T, 12, "w", TEXT + FETT);
+                var hof = Hofbei(e, q => Hof(Fl(q, Flaechenform(0, 0, br, 24, 12), "g"), 6)); Fl(e, Flaechenform(.5, .5, br - .5, 23.5, 12), "kapsel"); Li(e, Flaechenform(.5, .5, br - .5, 23.5, 12), "ra", 1); Zeichne(e, f.Z, wort ? 16 : br / 2, 12, 13, "g", 2.4); if (wort) Wort(e, 27, 4.5, f.T, 12, "w", TEXT + FETT);
                 e.Rein = () => u.Ziel(1); e.Raus = () => u.Ziel(0); Stueck_(b, .16 + i * .04, Sanft(e, 7)); b.Immer.Add(t => hof(u.V * .8)); x += br + 6; i++;
             }
             return x;

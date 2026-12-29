@@ -139,10 +139,11 @@ namespace DynamicIsland
         public void ApplyIslandRim()
         {
             BatteryIcon.ChargeColors = Schemes.Colors(Settings, Settings.ChargeScheme ?? "");
-            Ui.AccentColors = LayoutOn ? new[] { layoutLook.B, layoutLook.A } : Schemes.Colors(Settings, Settings.AccentScheme ?? "");
+            Ui.AccentColors = LayoutOn ? new[] { layoutLook.B, layoutLook.A } : plainPaint != null ? new[] { PlainC(plainPaint.B), PlainC(plainPaint.A) } : Schemes.Colors(Settings, Settings.AccentScheme ?? "");
             if (pillStackRef == null || pill == null) return;
-            var cols = LayoutOn ? null : Schemes.Colors(Settings, Settings.IslandRim ?? "");   // ein Zelda-Layout bringt seinen Rand mit
-            string key = cols == null ? "" : string.Join(",", cols) + (NotchOn ? "n" : "");
+            bool fine = !LayoutOn && plainPaint != null;   // ein Zelda-Layout bringt seinen Rand mit, „Nur Farben“ einen feinen
+            var cols = LayoutOn ? null : fine ? new[] { PlainC(plainPaint.Rim), PlainC(plainPaint.Rim) } : Schemes.Colors(Settings, Settings.IslandRim ?? "");
+            string key = cols == null ? "" : string.Join(",", cols) + (NotchOn ? "n" : "") + (fine ? "f" : "");
             if (key == islandRimKey && (cols == null || islandRim != null && pillStackRef.Children.Contains(islandRim))) return;
             islandRimKey = key;
             if (islandRim != null) { pillStackRef.Children.Remove(islandRim); islandRim = null; }
@@ -151,7 +152,7 @@ namespace DynamicIsland
             tg.Children.Add(pillScale); tg.Children.Add(pillFx); tg.Children.Add(pillShift);
             islandRim = new Border
             {
-                BorderBrush = Schemes.Gradient(cols), BorderThickness = NotchEdgeThickness(1.6), Opacity = 0.9,
+                BorderBrush = Schemes.Gradient(cols), BorderThickness = NotchEdgeThickness(fine ? 1 : 1.6), Opacity = 0.9,
                 VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false,
                 RenderTransformOrigin = pill.RenderTransformOrigin, RenderTransform = tg
             };
@@ -175,7 +176,7 @@ namespace DynamicIsland
 
         bool ExtrasTest(string evt, NameValueCollection q)
         {
-            if (SeasonTest(evt, q) || HintsTest(evt, q) || RingHintTest(evt, q) || FreeTest(evt, q) || OfficeTest(evt, q) || GameTest(evt, q) || RingLookTest(evt, q) || AirPodsTest(evt, q) || ModeTest(evt, q)) return true;   // Jahreszeiten.cs, Hinweise.cs, Kreise.cs, FreieTage.cs, Buero.cs, Spielstil.cs, Kreisstil.cs
+            if (PlainTest(evt, q) || SeasonTest(evt, q) || HintsTest(evt, q) || RingHintTest(evt, q) || FreeTest(evt, q) || OfficeTest(evt, q) || GameTest(evt, q) || RingLookTest(evt, q) || AirPodsTest(evt, q) || ModeTest(evt, q)) return true;   // Jahreszeiten.cs, Hinweise.cs, Kreise.cs, FreieTage.cs, Buero.cs, Spielstil.cs, Kreisstil.cs
             switch (evt)
             {
                 case "countdown":   // &demo=1 erfundene Liste (30 s, nie gespeichert), &pill=1|0, &today=1 Hinweis „Heute“

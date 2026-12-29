@@ -59,7 +59,8 @@ namespace DynamicIsland
         {
             var look = LightOf(st);
             var game = st.Ring ? st.Look?.Invoke() : LayoutOn ? layoutLook : null;
-            string end = Lights.EndOf(look), kind = Lights.Pick(look, why, game?.Style.Key);
+            string end = Lights.EndOf(look), kind = Lights.Pick(look, why, game?.Style.Key ?? PlainAnims);
+            if (game == null && kind == Lights.Round) kind = "";   // Animationen eines Spiels auf der gewohnten Island: ohne Anlass bleibt der Komet
             if (end == Lights.Off) end = Lights.Back;
             if (Lights.IsSpecial(kind)) { GlowSpecial(st, kind, look, game, end == Lights.Once, c); return; }
             bool own = !st.Ring && LayoutOn;
@@ -95,7 +96,7 @@ namespace DynamicIsland
         void GlowSpecial(FxStage st, string kind, LightLook look, GameLook game, bool once, Color c)
         {
             bool free = Lights.IsFree(kind);
-            string of = free ? game?.Style.Key : Lights.Special.First(x => x.Key == kind).Game, spiel = of switch { "himmel" => "totk", "zwie" => "tp", _ => "botw" };
+            string of = free ? game?.Style.Key : Lights.Special.First(x => x.Key == kind).Game, spiel = of switch { "himmel" or "s-himmel" => "totk", "zwie" => "tp", _ => "botw" };
             Color? a = CatStyle.TryColor(look.A, out var ca) ? ca : null, b = CatStyle.TryColor(look.B, out var cb) ? cb : null;
             if (free && game == null) { a ??= c; b ??= glowCols != null ? glowCols[^1] : Farben.Mische(c, Colors.White, 0.45); }   // ohne Layout: die Farbe des Hinweises
             double tempo = Lights.SpeedOf(look), power = Lights.PowerOf(look);

@@ -16,6 +16,8 @@ namespace DynamicIsland.Zelda
         /// <summary>Stunde als Zahl, 14,53 = 14:32.</summary>
         public double Stunde => Jetzt.TimeOfDay.TotalHours;
         public bool HatAkku = true, Laedt; public int Akku = 64;
+        /// <summary>Claude arbeitet gerade; wie viele Aufgaben heute schon fertig wurden (Lichter der Schreine).</summary>
+        public bool Arbeitet; public int Geschafft;
         public WetterDaten Wetter = new WetterDaten { Grad = 7, Gefuehlt = 5, Wind = 14, Feuchte = 71, Code = 2, Tag = true, Text = "Teilweise bewölkt", Max = 9, Min = 2 };
         /// <summary>Stunden: die erste ist gerade vorbei, die zweite ist jetzt. Leer = kein Wetter.</summary>
         public List<StundeDaten> Stunden = new List<StundeDaten>();
@@ -61,7 +63,8 @@ namespace DynamicIsland.Zelda
     public sealed class TagDaten { public string Tag; public int Code, Max, Min; }
     public sealed class TerminDaten { public int H, M; public string Text; public string Zeit => H.ToString("00") + ":" + M.ToString("00"); }
     public sealed class MusikDaten { public string Titel = "", Wer = "", Album = "", Zeit = "", Laenge = "", Rest = ""; public double Pos; public bool Spielt; public ImageSource Bild; public Action Zurueck, Weiter, Pause; public Action<double> Springe; }
-    public sealed class HinweisDaten { public string Wer = "", Text = "", App = "", Z = "glocke", Zahl; public ImageSource Bild; public Color? Farbe; public double? Wert; public bool Akku, Fehler, Gut; public Action Ja, Nein; public string JaText = "Ja", NeinText = "Nein"; }
+    public sealed class HinweisDaten { public string Wer = "", Text = "", App = "", Z = "glocke", Zahl; public ImageSource Bild; public Color? Farbe; public double? Wert; public bool Akku, Fehler, Gut; /// <summary>Claude ist mit einer Aufgabe fertig: Bei den Schreinen spielt dann die ganze Insel das Ende.</summary>
+        public bool Fertig; public Action Ja, Nein; public string JaText = "Ja", NeinText = "Nein"; }
     public sealed class KartenWert { public double? Wert; public string Text = "", Unter = "", Z; }
     /// <summary>Ein kleiner Kreis: Art = timer, claude, download, musik, … ; Z = Zeichen aus Zeichen.Linien.</summary>
     public sealed class KreisDaten { public string Art = "", Z = "kreis", Text = "", Name = ""; public double? Wert; public ImageSource Bild; public Color? Farbe;

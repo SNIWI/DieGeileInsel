@@ -86,7 +86,7 @@ namespace DynamicIsland.Zelda
         internal static void NaechstesBild() => bildNr++;
         (int Teile, bool Schrift, int Hoefe) Umfang()
         {
-            int t = Art == "g" || Art == "svg" ? 0 : 1, f = hof?.Count ?? 0; bool s = !string.IsNullOrEmpty(text);
+            int t = Art == "g" || Art == "svg" ? 0 : Art == "malen" ? 9 : 1, f = hof?.Count ?? 0; bool s = !string.IsNullOrEmpty(text);
             foreach (var k in Kinder) { if (k.zu) continue; var u = k.Umfang(); t += u.Teile; s |= u.Schrift; f += u.Hoefe; }
             return (t, s, f);
         }
@@ -404,10 +404,16 @@ namespace DynamicIsland.Zelda
         static readonly (double Breit, double Deck)[] Stufen = { (2.4, .02), (1.9, .035), (1.45, .06), (1.05, .085), (.7, .11), (.35, .13) };
         static readonly (double Breit, double Deck)[] StufenKlein = { (2.0, .05), (1.3, .10), (.75, .13), (.35, .15) };
 
+        /// <summary>Art „malen“: freie Zeichnung für alles, was aus vielen Teilen auf einmal besteht (Halle, Tor, Gitter).</summary>
+        public Action<Stift> Zeichner; double[] stand;
+        /// <summary>Nur neu malen, wenn sich einer der Werte sichtbar geändert hat.</summary>
+        public void Wenn(params double[] w) { for (int i = 0; i < w.Length; i++) w[i] = Math.Round(w[i], 2); if (stand != null && stand.AsSpan().SequenceEqual(w)) return; stand = w; Dirty(); }
+        public void Nochmal() { stand = null; Dirty(); }
         void Male()
         {
             using var dc = RenderOpen();
             if (Art == "g") return;
+            if (Art == "malen") { if (stand != null) Zeichner?.Invoke(new Stift(dc)); return; }
             if (Art == "svg")
             {
                 if (blick != null && b > 0) { double s = Math.Min(b / blick[2], h / blick[3]); if (!vorDa) { vor = new Matrix(s, 0, 0, s, x - blick[0] * s + (b - blick[2] * s) / 2, y - blick[1] * s + (h - blick[3] * s) / 2); vorDa = !vor.IsIdentity; blick = null; Platz(); } }
