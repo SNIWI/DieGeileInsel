@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [Unveröffentlicht]
+
+Nur für Windows.
+
+### Neu
+- **Vier Kräfte und ein Schwur** als neue Lichter unter Licht am Rand, auch ohne Zelda-Layout. Zum ersten Mal bewegt sich dabei die ganze Island mit.
+  - **Quellteich:** Unter der Island öffnet sich ein Teich, Tropfen steigen auf und füllen sie.
+  - **Steilflug:** Eine Windsäule schießt die Island nach oben aus dem Bild, dann segelt sie zurück.
+  - **Felshülle:** Glühende Platten schließen sich um die Island, zwei Brocken prallen ab.
+  - **Donnerschlag:** Die Island lädt sich auf, dann schlagen drei Blitze ein.
+  - **Vierer-Schwur:** Vier Bänder werden zu einem goldenen Ring mit Siegel.
+- **Kräfte ansehen** und **Kräfte einsetzen:** Der erste Knopf spielt alle fünf ab, der zweite verteilt sie auf passende Anlässe. Von selbst laufen sie nie.
+- **Zwei neue Anlässe** bei Licht am Rand: „Akku voll“ und „Modus geht an“.
+
 ## [2.9.0] – 27.12.2026
 
 Diese Version gibt es nur für Windows (Tag `v2.9.0`). Linux bleibt vorerst bei 2.8.0, macOS und Android bei 2.5.0.

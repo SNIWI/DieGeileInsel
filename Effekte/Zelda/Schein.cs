@@ -12,6 +12,10 @@ namespace DynamicIsland.Zelda
         public Kn Vorne, Hinten; public Func<double> W, H; public Func<Wegtafel> Rand;
         /// <summary>Kleiner Kreis: weniger und kleinere Teile.</summary>
         public bool Klein;
+        /// <summary>Bewegt die ganze Form (x, y, Grad), samt Licht. null = sie bleibt stehen.</summary>
+        public Action<double, double, double> Bewege;
+        /// <summary>Wie weit sie sich bewegen darf: 0 = gar nicht, 1 = ganz.</summary>
+        public double Flug;
     }
 
     /// <summary>
@@ -28,7 +32,7 @@ namespace DynamicIsland.Zelda
         /// <summary>Gerüst eines Lichts: Ebenen, Weg und Farben.</summary>
         sealed class C
         {
-            public Insel I; public Kn Vorne, Hinten; public Wegtafel T; public bool Klein, Neu; public double St = 1, W, H; public Color A, B, Gut, Rot;
+            public Insel I; public Kn Vorne, Hinten; public Wegtafel T; public bool Klein, Neu; public double St = 1, W, H, Flug; public Action<double, double, double> Bewege; public Color A, B, Gut, Rot;
             public double U => T.Length;
             public (double X, double Y, double Dx, double Dy) Ort(double l) => T.At(l);
             /// <summary>Gruppe mit Leuchten in der Farbe f.</summary>
@@ -64,7 +68,8 @@ namespace DynamicIsland.Zelda
             ["erwacht"] = (2.7, Erwacht), ["sternbild"] = (3.1, Sternbild), ["huelle"] = (1.95, Lichtschluss), ["zielstrahl"] = (2.5, Zielstrahl),
             ["spirale"] = (2.5, Spirale), ["bodenringe"] = (2.9, Bodenringe), ["vierlichter"] = (2.6, VierLichter), ["dunst"] = (2.7, Dunst),
             ["faeden"] = (2.8, Faeden), ["schattenlinien"] = (2.9, Schattenlinien), ["traenen"] = (2.6, Traenen), ["schattentor"] = (2.5, Schattentor),
-            ["lichtstoss"] = (2.0, Lichtstoss), ["bluetenfest"] = (2.65, Bluetenfest), ["windstoss"] = (2.1, Windstoss), ["sternschnuppe"] = (2.25, Sternschnuppe), ["wellenschlag"] = (2.6, Wellenschlag)
+            ["lichtstoss"] = (2.0, Lichtstoss), ["bluetenfest"] = (2.65, Bluetenfest), ["windstoss"] = (2.1, Windstoss), ["sternschnuppe"] = (2.25, Sternschnuppe), ["wellenschlag"] = (2.6, Wellenschlag),
+            ["quellteich"] = (2.6, Quellteich), ["steilflug"] = (3.0, Steilflug), ["felshuelle"] = (2.7, Felshuelle), ["donnerschlag"] = (2.5, Donnerschlag), ["schwur"] = (3.0, Schwur)
         };
         public static bool Kennt(string key) => key != null && Alle.ContainsKey(key);
         public static double Sekunden(string key) => Alle.TryGetValue(key, out var q) ? q.Sek : 0;
@@ -81,7 +86,8 @@ namespace DynamicIsland.Zelda
             if (!Alle.TryGetValue(key, out var art)) return null;
             var g = Grund(spiel); Color F(string s) => Farben.Lies(s);
             string h1 = g.A, h2 = g.B; if (welt != null) { if (spiel == "tp") h2 = welt.A; else { h1 = welt.A; h2 = welt.B; } }
-            var c = new C { I = isl, Klein = o.Klein, St = staerke, A = a ?? F(h1), B = b ?? F(h2), Gut = F(g.Gut), Rot = a ?? F(g.Rot), Vorne = isl.G(o.Vorne), Hinten = isl.G(o.Hinten) };
+            if (Eigen.TryGetValue(key, out var eigen)) { h1 = eigen.A; h2 = eigen.B; }   // die Kräfte behalten ihre Farben (ScheinKraefte.cs)
+            var c = new C { I = isl, Klein = o.Klein, Flug = o.Bewege == null ? 0 : o.Flug, Bewege = o.Bewege, St = staerke, A = a ?? F(h1), B = b ?? F(h2), Gut = F(g.Gut), Rot = a ?? F(g.Rot), Vorne = isl.G(o.Vorne), Hinten = isl.G(o.Hinten) };
             c.W = o.W(); c.H = o.H(); c.T = o.Rand(); c.Neu = true; double grund = staerke < 1 ? .6 : 1, sek = art.Sek, bis = aufEinmal ? .72 : 1, aw = -1, ah = -1; c.Vorne.Deck = c.Hinten.Deck = grund;
             Action<double> bild = null;
             return isl.Lauf(sek * bis / Math.Max(.1, tempo), p =>

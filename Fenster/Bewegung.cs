@@ -161,11 +161,14 @@ namespace DynamicIsland
             public bool Lit { get { foreach (var l in Lights) if (VisualTreeHelper.GetParent(l) != null) return true; return false; } }
             /// <summary>Läuft ein Licht in der Zeichnung des Layouts, blendet das hier es aus.</summary>
             public Action Hush;
+            /// <summary>Bewegt ein Licht die Island (Kraefte.cs), kommt sie hiermit zurück an ihren Platz.</summary>
+            public Action Land;
 
             /// <summary>Laufende Lichter kurz ausblenden (zwei Lichter, die sich kreuzen, sehen unruhig aus).</summary>
             public void Dim(int ms = 180)
             {
                 Hush?.Invoke(); Hush = null;
+                Land?.Invoke();
                 foreach (var l in Lights)
                 {
                     if (!(VisualTreeHelper.GetParent(l) is Panel at)) continue;   // manche Lichter liegen hinter der Form, also nicht in Layer

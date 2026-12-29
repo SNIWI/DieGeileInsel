@@ -443,6 +443,7 @@ namespace DynamicIsland
             tg.Children.Add(pillScale);
             tg.Children.Add(pillFx);
             tg.Children.Add(pillShift);
+            tg.Children.Add(pillFlight);   // Kraefte.cs
             pill.RenderTransform = tg;
 
             // Schatten als eigene Fläche HINTER der Pille: Läge der Effekt auf der Pille selbst, müsste WPF bei jeder
@@ -4319,7 +4320,7 @@ namespace DynamicIsland
             if (!st.Ring && !NotchOn) sc.CenterY = st.Size().Height / 2;   // selbst wächst der Lichtring aus der Mitte
             var tg = new TransformGroup();
             tg.Children.Add(sc);
-            if (!st.Ring) { tg.Children.Add(pillScale); tg.Children.Add(pillFx); tg.Children.Add(pillShift); }
+            if (!st.Ring) { tg.Children.Add(pillScale); tg.Children.Add(pillFx); tg.Children.Add(pillShift); tg.Children.Add(pillFlight); }
             var ring = new Border
             {
                 BorderBrush = GlowBr(c, 0),
@@ -6629,7 +6630,7 @@ namespace DynamicIsland
                 g.Subtitle = full ? "Ladegerät kann ab" : "Für einen schonenden Akku jetzt abstecken";
                 g.RightFactory = () => { var b = new BatteryIcon(); b.Set(pct, true, Settings.ChargeAnim ? "fill,bolt" : null, ChargeAnimSpeedFactor(Settings.ChargeAnimSpeed), color); return b; };
             });
-            Glow(color);
+            Glow(color, why: Lights.Full);
         }
 
         /// <param name="place">Ort für ein Beispiel (island / left / right) – null = aus den Einstellungen.</param>

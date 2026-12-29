@@ -63,6 +63,13 @@ namespace DynamicIsland
                 return;
             }
             if (q["event"] == "battery") { PreviewBatteryGlow(int.TryParse(q["pct"], out var bp) ? Math.Max(0, Math.Min(100, bp)) : 50); return; }   // Licht nach Akkustand vorführen
+            if (q["event"] == "kraefte")   // die vier Kräfte und ihr Schwur nacheinander (erneut = stoppen); ?kind=quellteich|steilflug|felshuelle|donnerschlag|schwur nur einen, dazu ?snap=Datei&at=ms
+            {
+                if (q["kind"] == null) { PlayChampions(); return; }
+                ShowLight(q["kind"], Ui.Teal);
+                if (q["snap"] != null) { var rt = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(int.TryParse(q["at"], out var rat) ? rat : 900) }; rt.Tick += (s, e) => { rt.Stop(); SnapIsland(q["snap"], q["bg"] == "none"); }; rt.Start(); }
+                return;
+            }
             if (q["event"] == "lights") { PlayFreeLights(); return; }   // die fünf freien Lichter nacheinander (erneut = stoppen)
             if (q["event"] == "tour") { PlayAllAnimations(); return; }   // alle Animationen nacheinander (erneut = stoppen)
             if (q["event"] == "pro") { if (q["on"] == "1") { Settings.DesignPro = true; ApplySettings(); } else if (q["on"] == "0") { Settings.DesignPro = false; ApplySettings(); } else TestDesignPro(); return; }   // Design „Pro“ testen bzw. an/aus
