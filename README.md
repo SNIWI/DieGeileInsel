@@ -100,6 +100,7 @@ Drei Spiele bauen die ganze Island um: Breath of the Wild, Tears of the Kingdom 
 - **Eigene Animationen:** Art, Farben und Tempo für Hinweise, Öffnen und Teilchen
 - **Licht am Rand:** verlischt von hinten nach vorne, auch ohne Layout; überall gleich oder für Layout, schwarze Island und kleine Ringe einzeln
 - **Kleine Ringe** machen mit, bleiben schwarz oder bekommen ein eigenes der drei Spiele
+- **Zwei Schreine** (mit der nächsten Version): Stufentor in Schwarz und Blau, Bogentor in Grau und Grün. Ist Claude fertig, öffnet sich das Tor, und ein Licht zählt mit, was du heute geschafft hast
 
 <details>
 <summary><b>Alle 16 Welten</b></summary>
@@ -286,8 +287,8 @@ Außerdem neu: **Einstellungen sichern** und auf einem anderen PC laden, ohne Pa
 | **Modi** | Nicht stören, Arbeiten, Lernen, Spielen, Schlafen, Lesen, Film, Freizeit und eigene: was durchkommt, AirPods, Aussehen, Start nach Uhrzeit, App, Termin oder Vollbild; am Ende sehen, was verpasst wurde · *2.9*, nur Windows; unter Linux „Fokus“ |
 | **System** | CPU, Arbeitsspeicher, GPU, Datenträger und Netzwerk mit Verlauf |
 | **Dateien** | auf die Island ziehen zum Ablegen, Teilen, Umwandeln (JPG, PNG, PDF, ZIP) oder per QR-Code aufs Handy, ohne Cloud |
-| **Zelda-Layouts** | Breath of the Wild, Tears of the Kingdom und Twilight Princess für die ganze Island, mit 16 Welten, Dark Mode und eigenen Animationen · *2.8*, nur Windows |
-| **Katzen** | bis zu vier eigene, 30 Kostüme aus 23 Spielen · *2.7*, links oder rechts · *2.8*, oder eigene Begleiter |
+| **Zelda-Layouts** | Breath of the Wild, Tears of the Kingdom und Twilight Princess für die ganze Island, mit 16 Welten, Dark Mode und eigenen Animationen · *2.8*, nur Windows. Mit der nächsten Version dazu zwei Schreine als eigene Designs, und auch nur die Farben oder nur die Animationen für die gewohnte Island |
+| **Katzen** | bis zu vier eigene, 30 Kostüme aus 23 Spielen · *2.7*, links oder rechts · *2.8*, oder eigene Begleiter; mit der nächsten Version ein Kratzbaum passend zum Stil |
 | **Aussehen** | Größe, Farben, eigene Farbverläufe, Animationen, Notch, Clean-Modus, Tastenkürzel; Licht am Rand mit eigener Art, eigenen Farben und eigenem Tempo · *2.8* |
 | **Erweiterungen** | eigene Skripte über die lokale Schnittstelle und eigene Begleiter ([Anleitung](docs/ERWEITERUNGEN.md)) |
 

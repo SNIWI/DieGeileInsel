@@ -4,12 +4,27 @@ Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
 ## [Unveröffentlicht]
 
+Bisher nur für Windows.
+
 ### Neu
+- **Zwei Schreine als neue Designs** (Einstellungen › Zelda-Layouts), beide auch im Dark Mode. Räume, Formen und Muster sind eigene Entwürfe, nichts davon ist aus den Spielen übernommen.
+  - **Stufentor · Breath of the Wild:** schwarzer Stein mit blauem Licht. Der Rand der Island ist aus Stufen gebaut, deine Termine stehen auf einer Treppe, der Akku ist eine Lichtsäule.
+  - **Bogentor · Tears of the Kingdom:** grauer Stein mit grünem Licht. Zwei Steinhälften geben die Mitte frei, daneben hängen die Batterien.
+  - **Das Tor gehört zur Bewegung:** Bei jedem Seitenwechsel und jedem Hinweis schließt es sich kurz und gibt den neuen Inhalt frei. Beim Drüberfahren mit der Maus bleibt es offen.
+  - **Schrein-Ende, wenn Claude fertig ist** (abschaltbar): Das Gitter löst sich nach oben auf oder die Steine fahren auseinander, ein Licht fliegt zu den fünf Zählern „heute geschafft“, und die Kreise leuchten mit.
+  - Player, Timer und Startseite haben eigene Räume, alle anderen Seiten stehen in der Halle dahinter. Eine runde Karte und Welten gibt es hier nicht.
 - **Zelda Pro für alle drei Zelda-Layouts** (Einstellungen › Zelda-Layouts › Stil, am Anfang „Klassisch“, nur Windows): dasselbe Layout in ruhig, mit gedeckten Farben und einer haarfeinen Kante statt der leuchtenden Linien. Alle 16 Welten und der Dark Mode gehen mit.
   - **Dein Tag als Bergkette:** Solange nichts läuft, zeigt die Pille die Termine von heute als weiche Gipfel. Längere Termine sind breiter, der nächste ragt farbig heraus, der helle Punkt ist jetzt. Das Wetter steht solange in der runden Karte. Ohne weitere Termine sieht die Pille aus wie bisher.
   - **Timer und Laden** laufen als feine Energiezellen.
   - **Twilight Princess Pro:** dunkles Metall mit feinem Altgold-Rand, der Akku ist eine schmale Linie statt Herzen. Warten im Fokus Hinweise, geht die rechte Hälfte weich in die Schattenseite über und zeigt ihre Zahl.
   - **Tears of the Kingdom Pro:** dunkle Jade mit zehn schmalen Energiezellen als Akku. Die Übersicht hat drei Ebenen: Nach oben gezogen kommt morgen, nach unten der Verlauf der Hinweise. Drei kurze Striche am rechten Rand zeigen, wo du bist, und lassen sich antippen.
+- **Kratzbaum passend zum Stil** (Einstellungen › Katzen): Jedes Zelda-Layout und jeder Schrein hat seinen eigenen Baum, mit „Nur Farben“ färbt sich der Holzbaum mit. „Immer Holz“ lässt ihn, wie er war. Katzen und Kostüme ändern sich nicht.
+- **Nur Farben** (Einstellungen › Zelda-Layouts, wenn kein Layout an ist): Die gewohnte Island bekommt die Farben eines der drei Spiele oder einer ihrer 16 Welten. Form, Größe und Aufbau bleiben gleich. Eigene Farben und Verläufe kommen zurück, sobald es aus ist.
+- **Animationen der Spiele auf der gewohnten Island:** Licht am Rand, Hinweise und das Öffnen und Schließen der Seiten laufen auf Wunsch wie in einem der drei Layouts. Am Anfang aus, auch einzeln neben „Nur Farben“ nutzbar.
+- **Tears of the Kingdom: Akku als Batterien:** auf der Startseite vier flache Batterien mit je drei Zellen, auf der Akku-Seite ein großes Bündel aus acht leuchtenden Röhren an einer Steinsäule. Unter 20 % orange, abschaltbar.
+
+### Behoben
+- Eine neu geöffnete Seite bleibt ohne Maus wieder die vollen 6 Sekunden offen, auch wenn direkt davor schon eine andere offen war.
 
 ## [2.9.0] – 27.12.2026
 

@@ -102,6 +102,8 @@ namespace DynamicIsland.Zelda
         public static readonly Dictionary<string, WeltFarben[]> Alle = new Dictionary<string, WeltFarben[]>
         {
             ["himmel"] = new[] { new WeltFarben("sky", "Sky Islands", "#6BFFCF", "#F0C766"), new WeltFarben("surface", "Hyrule", "#6BFFCF", "#FF4F6D"), new WeltFarben("depths", "The Depths", "#FFD98A", "#E0386A"), new WeltFarben("thunder", "Thunderhead Isles", "#8FE8FF", "#B7A6FF") },
+            ["s-wild"] = new[] { new WeltFarben("stufen", "Stufentor", "#36B2FF", "#FF9540") },
+            ["s-himmel"] = new[] { new WeltFarben("bogen", "Bogentor", "#4DF3A0", "#C9FFE2") },
             ["wild"] = new[] { new WeltFarben("hyrule", "Hyrule Field", "#4FC47E", "#FF9A3C"), new WeltFarben("gerudo", "Gerudo Desert", "#FFD040", "#45D6C4"), new WeltFarben("hebra", "Hebra", "#CBEBFF", "#6FB4FF"), new WeltFarben("eldin", "Eldin", "#FF5A3C", "#FFC23D"), new WeltFarben("zora", "Zora’s Domain", "#45C4FF", "#B49CFF"), new WeltFarben("faron", "Faron", "#8EE63C", "#FFE14D"), new WeltFarben("korok", "Korok Forest", "#70F0E0", "#E6C66A") },
             ["zwie"] = new[] { new WeltFarben("realm", "Twilight Realm", "#4BF0D4", "#FF8A4A"), new WeltFarben("faron", "Faron Woods", "#A8E06A", "#E9CB86"), new WeltFarben("snowpeak", "Snowpeak", "#9FE0FF", "#F0D9A0"), new WeltFarben("arbiter", "Arbiter’s Grounds", "#FFB55A", "#B99A6A"), new WeltFarben("hylia", "Lake Hylia", "#6FC8FF", "#F0D28A") },
         };

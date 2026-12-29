@@ -50,8 +50,8 @@ namespace DynamicIsland.Pruefung
                     {
                         var d = Daten.Beispiel(); d.Termine.Clear(); d.Statt.Clear(); var tapped = new HashSet<string>();
                         foreach (var l in LayoutPages.Fill(3, "Ein ziemlich langer Titel · Die Lampions", true, null, new[] { ("Geschenke einpacken und zur Post bringen", (DateTime?)now) }, morgen, null, now)) { var p = l.Page; d.Statt.Add(new Zeile { Z = l.Icon, T = l.Text, R = l.Right, Tipp = () => tapped.Add(p) }); }
-                        Spiel game = g.Key == "wild" ? new Botw() : g.Key == "himmel" ? new Totk() : new Tp();
-                        var isl = new Insel(game, d, new Wahl { Welt = GameWorlds.Of(g.Key)[0].Key }, false) { SchriftFaktor = () => LayoutPages.FontFactor(font) };
+                        Spiel game = IslandWindow.LayoutGame(g.Key);
+                        var isl = new Insel(game, d, new Wahl { Welt = LayoutWorlds(g.Key)[0] }, false) { SchriftFaktor = () => LayoutPages.FontFactor(font) };
                         isl.Gehe("start"); for (int i = 0; i < 400; i++) { isl.Schritt(1 / 50.0); isl.Bild(); }
                         Ok($"{g.Title}, Schrift {font}: Startseite kommt zur Ruhe", !isl.Laeuft && !isl.Pendelt, isl.Wovon);
                         for (double x = 6; x < isl.SeiteB; x += 8) for (double y = 6; y < isl.SeiteH; y += 6) isl.Klicke(new System.Windows.Point(x, y), out _);

@@ -253,6 +253,13 @@ namespace DynamicIsland
         public string LayoutMap { get; set; } = "tag";
         /// <summary>Layouts: freie Zeilen der Startseite mit Musik, Aufgaben und dem ersten Termin von morgen füllen.</summary>
         public bool LayoutFill { get; set; } = true;
+        /// <summary>Tears of the Kingdom: der Akku als große Energiezelle auf der Startseite und der Akku-Seite.</summary>
+        public bool LayoutCell { get; set; } = true;
+        /// <summary>Schreine: Ist Claude fertig, spielt die ganze Island das Ende eines Schreins.</summary>
+        public bool ShrineEnd { get; set; } = true;
+        /// <summary>Wie viele Aufgaben Claude an diesem Tag geschafft hat („2026-12-29“): die Lichter in den Schreinen.</summary>
+        public string DoneDay { get; set; } = "";
+        public int DoneCount { get; set; }
         /// <summary>Layouts: Der große Player nimmt die Farben des Layouts.</summary>
         public bool LayoutPlayer { get; set; } = true;
         /// <summary>Drüberfahren mit der Maus: off, some (etwas mehr) oder more (mit Knöpfen).</summary>
@@ -625,6 +632,11 @@ namespace DynamicIsland
         public string GameDeco { get; set; } = "dezent";
         /// <summary>Eigene Leuchtfarben im Dark Mode je Stil („#RRGGBB #RRGGBB“, „-“ = die vom Spiel); fehlt der Stil, gelten seine eigenen.</summary>
         public Dictionary<string, string> GameInk { get; set; } = new Dictionary<string, string>();
+        /// <summary>Gewohnte Island in den Farben eines Spiels („wild“, „himmel“, „zwie“, mit Welt „wild:gerudo“) und mit seinen Animationen; leer = aus (Services/Stilfarben.cs).</summary>
+        public string PlainColors { get; set; } = "";
+        public string PlainAnims { get; set; } = "";
+        /// <summary>Kratzbaum: „match“ = passend zum Stil, „wood“ = immer Holz.</summary>
+        public string CatTree { get; set; } = "match";
         public bool FeastsChristian { get; set; } = true;
         public bool FeastsMuslim { get; set; } = false;
         public bool FeastsJewish { get; set; } = false;
@@ -817,6 +829,7 @@ namespace DynamicIsland
             if (s.OfficeDock is not ("right" or "left" or "bottom" or "off")) s.OfficeDock = "off";
             s.CatsMode ??= s.ShowCats ? "expanded" : "off";
             if (s.CatsSide is not ("left" or "right")) s.CatsSide = "";
+            s.PlainColors ??= ""; s.PlainAnims ??= ""; s.CatTree ??= "match";
             s.DashboardTiles ??= DashTiles.DefaultKeys();
             if (s.TilesVersion < 2)
             {

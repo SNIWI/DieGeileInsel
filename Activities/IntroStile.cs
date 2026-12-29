@@ -14,18 +14,21 @@ namespace DynamicIsland
     /// </summary>
     public sealed partial class IntroActivity
     {
-        /// <summary>Was das Kapitel und „Alle Animationen abspielen“ zeigen: Spiel, Welt, Dark Mode. Je Spiel zwei Welten hintereinander.
+        /// <summary>Was das Kapitel und „Alle Animationen abspielen“ zeigen: Spiel, Welt, Dark Mode. Je Spiel zwei Welten hintereinander, am Ende die beiden Schreine.
         /// Kein static-Feld: Chapters (andere Datei) wird vorher angelegt und bekäme sonst null.</summary>
         public static (string Style, string World, bool Dark)[] StyleHighlights => new[]
         {
             ("wild", "hyrule", false), ("wild", "hebra", false),
             ("himmel", "sky", false), ("himmel", "depths", true),
-            ("zwie", "realm", false), ("zwie", "snowpeak", false)
+            ("zwie", "realm", false), ("zwie", "snowpeak", false),
+            ("s-wild", "", false), ("s-himmel", "", false)   // die Schreine haben nur ein Aussehen
         };
 
         // Eine Geschichte in Sekunden: Pille, Hinweis, große Seite, andere Welt, wieder Pille, nächstes Spiel
         const double TaleHint = 1.0, TalePage = 2.7, TaleWorld = 5.0, TaleBack = 6.7, TaleLong = 7.5;
-        public static double StyleSeconds => StyleHighlights.Select(s => s.Style).Distinct().Count() * TaleLong + 0.4;
+        // Schrein: Pille, Tor schließt und öffnet sich (Claude ist fertig), große Seite, wieder Pille
+        const double ShrineHint = 0.8, ShrinePage = 3.4, ShrineBack = 5.2, ShrineLong = 6.0;
+        public static double StyleSeconds => StyleHighlights.Select(s => s.Style).Distinct().Sum(k => GameStyles.Find(k).Shrine ? ShrineLong : TaleLong) + 0.4;
 
         /// <summary>Welten und Kostüme zählen mit, wenn neue dazukommen.</summary>
         static string[] StylePoints => new[]
@@ -33,6 +36,7 @@ namespace DynamicIsland
             "Drei Spiele als ganzes Layout: Pille, Hinweise, Seiten und Kreise",
             $"{GameStyles.All.Sum(g => GameWorlds.Of(g.Key).Length)} Welten, auf Wunsch jeden Tag eine andere oder nach Wetter",
             "Karte und Animationen stellst du selbst ein, dazu Dark Mode",
+            "Zwei Schreine: Ist Claude fertig, öffnet sich das Tor",
             $"{GameStyles.Wardrobe.Sum(g => g.Costumes.Length)} Katzenkostüme aus {GameStyles.Wardrobe.Length} Spielen, die du selbst aussuchst"
         };
 
@@ -71,7 +75,7 @@ namespace DynamicIsland
             }
             var mimi = new CatConfig { Name = "Mimi", Breed = "black", Mood = "playful" };
             var simba = new CatConfig { Name = "Simba", Breed = "orange", Mood = "playful" };
-            void Dress((string Style, string World, bool Dark) s) { var g = GameStyles.Find(s.Style); Cat(left, mimi, g, 0, s.Dark); Cat(right, simba, g, 1, s.Dark); }
+            void Dress((string Style, string World, bool Dark) s) { var g = GameStyles.Find(s.Style); if (g.Costumes.Length == 0) return; Cat(left, mimi, g, 0, s.Dark); Cat(right, simba, g, 1, s.Dark); }
             void Say((string Style, string World, bool Dark) s) { label.Text = StyleName(s); Rise(tag, 0, 8); }
 
             // Erst loslegen, wenn das Bild wirklich zu sehen ist: Beim Aufklappen baut die Island ein Kapitel mehrmals und zeigt nur das letzte
@@ -82,6 +86,15 @@ namespace DynamicIsland
                 foreach (var tale in StyleHighlights.GroupBy(s => s.Style))
                 {
                     var one = tale.First(); var two = tale.Last();
+                    if (GameStyles.Find(one.Style).Shrine)
+                    {
+                        Step(start, () => { show.Wear(StyleLook(one), "ruhe"); Say(one); });
+                        Step(start + ShrineHint, () => show.Go("hinweis"));
+                        Step(start + ShrinePage, () => show.Go("start"));
+                        Step(start + ShrineBack, () => show.Go("ruhe"));
+                        start += ShrineLong;
+                        continue;
+                    }
                     string page = one.Style == "himmel" ? "wetter" : "start";
                     Step(start, () => { show.Wear(StyleLook(one), "ruhe"); Say(one); Dress(one); });
                     Step(start + TaleHint, () => show.Go("hinweis"));
@@ -104,7 +117,7 @@ namespace DynamicIsland
             {
                 Jetzt = new DateTime(2026, 6, 18, 14, 32, 0), Zeit = "14:32", Datum = "Donnerstag, 18. Juni", Ort = "Musterstadt", HatAkku = true, Akku = 80,
                 Wetter = new WetterDaten { Grad = 21, Gefuehlt = 22, Wind = 9, Feuchte = 48, Code = 1, Tag = true, Text = "Meist sonnig", Max = 23, Min = 12 },
-                Nachricht = new HinweisDaten { Wer = "Claude ist fertig", Text = "insel · 4 Min", App = "Claude", Z = "claude", Gut = true }
+                Nachricht = new HinweisDaten { Wer = "Claude ist fertig", Text = "insel · 4 Min", App = "Claude", Z = "claude", Gut = true, Fertig = true }, Geschafft = 3
             };
             foreach (var (h, code, grad) in new[] { (13, 1, 20), (14, 1, 21), (15, 0, 22), (16, 0, 23), (17, 2, 22), (18, 2, 21), (19, 3, 19), (20, 3, 18), (21, 80, 16), (22, 61, 15), (23, 61, 14), (0, 3, 13), (1, 0, 12) })
                 d.Stunden.Add(new StundeDaten { H = h, Code = code, Grad = grad, Tag = h >= 5 && h < 22 });

@@ -77,7 +77,7 @@ namespace DynamicIsland
             new Page { Group = "Hinweise & Effekte", Key = "anim",     Title = "Animationen",  Glyph = "\uE945", Tint = Ui.Orange, Subtitle = "Licht-Effekt und was pro Ereignis passiert" },
             new Page { Group = "Persönlich",        Key = "cats",      Title = "Katzen",       Glyph = "\U0001F431", Emoji = true, Subtitle = "Deine Begleiter neben der Island" },
             new Page { Group = "Persönlich",        Key = "seasons",   Title = "Jahreszeiten & Tage", Glyph = "\uEC92", Tint = Ui.Pink, Subtitle = "Schnee, Feuerwerk, Geburtstage und Feiertage an der Island" },
-            new Page { Group = "Persönlich",        Key = "game",      Title = "Zelda-Layouts", Glyph = "\uE7FC", Tint = Ui.Teal, Subtitle = "Die ganze Island im Look von drei Spielen, mit Welten und Dark Mode" },
+            new Page { Group = "Persönlich",        Key = "game",      Title = "Zelda-Layouts", Glyph = "\uE7FC", Tint = Ui.Teal, Subtitle = "Die ganze Island im Look von drei Spielen, oder nur Farben und Animationen" },
             new Page { Group = "Persönlich",        Key = "obsidian",  Title = "Obsidian",     Glyph = "", Tint = Obsidian.Purple, Subtitle = "Texte, Links und Dateien auf die Island ziehen – landen in deiner Notiz" },
             new Page { Group = "Persönlich",        Key = "shortcuts", Title = "Kurzbefehle",  Glyph = "\uE8A9", Tint = Ui.Purple, Subtitle = "Programme, Ordner und Webseiten mit einem Klick" },
             new Page { Group = "Medien & Geräte",   Key = "spotify",   Title = "Spotify",      Glyph = "\uE8D6", Tint = Color.FromRgb(0x1D, 0xB9, 0x54), Subtitle = "Eingebauter Player mit deinem Spotify-Konto" },
@@ -2341,10 +2341,13 @@ namespace DynamicIsland
             show.Children.Add(Divider());
             show.Children.Add(SegmentRow("Seite", new[] { "Links", "Rechts" }, host.CatsLeft ? 0 : 1, i => { s.CatsSide = i == 0 ? "left" : "right"; Changed(); }));
             show.Children.Add(Divider());
+            show.Children.Add(SegmentRow("Kratzbaum", new[] { "Passend zum Stil", "Immer Holz" }, s.CatTree == PlainStyles.Wood ? 1 : 0, i => { s.CatTree = i == 1 ? PlainStyles.Wood : PlainStyles.Match; host.PlainChanged(); Changed(); }));
+            show.Children.Add(Divider());
             show.Children.Add(ToggleRow("Bei „Daneben“: sichtbar bleiben, wenn die Island wegfährt", s.CatsStayVisible, v => { s.CatsStayVisible = v; Changed(); }, out _));
             root.Children.Add(Card(show));
             root.Children.Add(Footer("„In der Island“: Sobald du die Island groß machst, sitzen deine Katzen seitlich in der Island auf ihrem Kratzbaum, in einem Zelda-Layout direkt daneben. " +
-                                     "„Daneben“: Sie sitzen immer neben der Island. „Seite“ gilt für beides. Klebt die Island als Notch in der Ecke, sitzen sie zur Bildschirmmitte hin."));
+                                     "„Daneben“: Sie sitzen immer neben der Island. „Seite“ gilt für beides. Klebt die Island als Notch in der Ecke, sitzen sie zur Bildschirmmitte hin. " +
+                                     "Der Kratzbaum passt sich dem Zelda-Layout oder „Nur Farben“ an, deine Katzen bleiben, wie sie sind."));
 
             root.Children.Add(Header("Verhalten"));
             var act = new StackPanel();

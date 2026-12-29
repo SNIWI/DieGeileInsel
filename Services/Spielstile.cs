@@ -9,9 +9,11 @@ namespace DynamicIsland
         public string Key, Title, Text;
         /// <summary>Die zwei Leuchtfarben („#RRGGBB“).</summary>
         public string A, B;
-        public (string Key, string Name)[] Costumes;
+        public (string Key, string Name)[] Costumes = new (string, string)[0];
         /// <summary>Gibt es das Layout auch in der ruhigen Serie „Zelda Pro“?</summary>
         public bool Pro;
+        /// <summary>Schrein: Die Insel ist selbst das Bauwerk, ohne Karte und ohne Welten (Effekte/Zelda/Schrein.cs).</summary>
+        public bool Shrine => Key != null && Key.StartsWith("s-");
         public bool Zelda => Key is "himmel" or "wild" or "zwie" or "ww" or "oot" or "mm" or "ss" or "alttp" or "la" or "minish";
     }
 
@@ -24,13 +26,15 @@ namespace DynamicIsland
         /// <summary>Layouts zur Auswahl.</summary>
         public static readonly GameStyle[] All =
         {
-            new GameStyle { Key = "wild", Title = "Breath of the Wild", Text = "Steintafel mit leuchtenden Linien. Bei Hinweisen wird Orange zu Blau.", A = "#5AD8FF", B = "#FF9A3C", Pro = true, Costumes = new[] { ("waechter", "Guardian"), ("wander", "Champion"), ("wald", "Korok"), ("reise", "Hylian Hood") } },
+            new GameStyle { Key = "wild", Pro = true, Title = "Breath of the Wild", Text = "Steintafel mit leuchtenden Linien. Bei Hinweisen wird Orange zu Blau.", A = "#5AD8FF", B = "#FF9A3C", Costumes = new[] { ("waechter", "Guardian"), ("wander", "Champion"), ("wald", "Korok"), ("reise", "Hylian Hood") } },
             new GameStyle { Key = "himmel", Pro = true, Title = "Tears of the Kingdom", Text = "Purah Pad mit runder Karte, Wetter-Kapsel und Energiezellen", A = "#6BFFCF", B = "#F0C766", Costumes = new[] { ("priester", "Zonai"), ("stein", "Construct"), ("himmel", "Link") } },
-            new GameStyle { Key = "zwie", Pro = true, Title = "Twilight Princess", Text = "Goldranken, Herzen und ein Himmelsbogen. Bei Hinweisen zerfällt die Island in Quadrate.", A = "#4BF0D4", B = "#FF8A4A", Costumes = new[] { ("wolf", "Wolf Link"), ("schatten", "Midna"), ("daemmer", "Link") } }
+            new GameStyle { Key = "zwie", Pro = true, Title = "Twilight Princess", Text = "Goldranken, Herzen und ein Himmelsbogen. Bei Hinweisen zerfällt die Island in Quadrate.", A = "#4BF0D4", B = "#FF8A4A", Costumes = new[] { ("wolf", "Wolf Link"), ("schatten", "Midna"), ("daemmer", "Link") } },
+            new GameStyle { Key = "s-wild", Title = "Stufentor · Breath of the Wild", Text = "Schrein aus schwarzem Stein mit blauem Licht. Vor jedem Wechsel fällt ein Gitter aus Licht", A = "#36B2FF", B = "#FF9540" },
+            new GameStyle { Key = "s-himmel", Title = "Bogentor · Tears of the Kingdom", Text = "Schrein aus grauem Stein mit grünem Licht. Zwei Steinhälften schließen und öffnen sich", A = "#4DF3A0", B = "#C9FFE2" }
         };
 
         /// <summary>Alle Spiele, aus denen es Katzenkostüme gibt. Eigene Layouts hatten die übrigen nur in Version 2.7.</summary>
-        public static readonly GameStyle[] Wardrobe = All.Concat(new[]
+        public static readonly GameStyle[] Wardrobe = All.Where(g => g.Costumes.Length > 0).Concat(new[]
         {
             new GameStyle { Key = "hk", Title = "Hollow Knight", A = "#D6E6FF", B = "#6F8CFF", Costumes = new[] { ("lumafly", "Lumafly") } },
             new GameStyle { Key = "p5", Title = "Persona 5", A = "#FF2F42", B = "#FFFFFF", Costumes = new[] { ("phantom", "Phantom Thief") } },

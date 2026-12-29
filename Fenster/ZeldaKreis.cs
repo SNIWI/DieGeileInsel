@@ -73,6 +73,7 @@ namespace DynamicIsland
             public double WidthOf(KreisDaten d) { if (isl == null) return RingFace.Size; var k = isl.NeuerKreis(d); double w = RingFace.Size + k.Weit; isl.Kreise.Remove(k); k.El.Fort(); return w; }
             /// <summary>Gleich offen, ohne Bewegung (Hinweise unter der Island, Beispiele).</summary>
             public void Opened() { if (ring == null) return; ring.Auf.Setze(1); Stage.Schritt(0); }
+            public void Flash() { ring?.Blitz?.Invoke(); Stage.Wecke(); }
             public void Open(bool on) { if (ring == null) return; ring.Auf.Ziel(on ? 1 : 0); Stage.Wecke(); }
         }
     }

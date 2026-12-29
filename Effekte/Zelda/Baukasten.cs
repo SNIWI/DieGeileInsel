@@ -20,6 +20,10 @@ namespace DynamicIsland.Zelda
         public bool Pro;
         /// <summary>Einstellungen vom Rand der Karte.</summary>
         public MapRim Rand = new MapRim();
+        /// <summary>Tears of the Kingdom: der Akku als Batterien statt fünf kleiner Zellen (Energiezelle.cs).</summary>
+        public bool Zelle = true;
+        /// <summary>Schreine: das große Ende, wenn Claude fertig ist. Aus = normaler Hinweis.</summary>
+        public bool SchreinEnde = true;
         /// <summary>Eigene Leuchtfarben im Dark Mode („#RRGGBB“, null = die der Welt).</summary>
         public string LeuchtA, LeuchtB;
         public AnimWahl Licht = new AnimWahl(), Hinweis = new AnimWahl(), Auf = new AnimWahl(), Teilchen = new AnimWahl();
@@ -87,7 +91,7 @@ namespace DynamicIsland.Zelda
         }
 
         // ---------- Öffnen und Schließen: der Inhalt wird freigelegt, beim Schließen läuft es rückwärts ----------
-        static Geometry Maske(string art, double p, double w, double h)
+        internal static Geometry Maske(string art, double p, double w, double h)
         {
             if (p >= 1) return null;
             if (art == "kreis") { double q = Math.Sqrt(w * w / 4 + h * h) * R.Weich(p); return new EllipseGeometry(new Point(w / 2, 0), q, q); }

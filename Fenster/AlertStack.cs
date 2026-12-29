@@ -157,7 +157,7 @@ namespace DynamicIsland
             {
                 Width = w,
                 Height = h,
-                Background = Brushes.Black,
+                Background = PlainGround(false),   // Stilfarben.cs
                 CornerRadius = new CornerRadius(Ui.Pro && h > 60 ? Ui.ProPanelRadius : Math.Min(h / 2, 30)),
                 ClipToBounds = true,
                 Child = content,

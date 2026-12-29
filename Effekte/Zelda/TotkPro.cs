@@ -9,7 +9,7 @@ namespace DynamicIsland.Zelda
 {
     // Tears of the Kingdom aus der Serie „Zelda Pro“: dunkle Jade mit feiner Goldkante, schmale Energiezellen, der Tag als weiche Bergkette.
     // Die Übersicht hat drei Ebenen: Nach oben gezogen kommt morgen, nach unten der Verlauf von heute.
-    public sealed partial class Totk
+    public partial class Totk
     {
         bool Pro => Isl.Wahl.Pro;
         /// <summary>Klassisch oder Pro.</summary>

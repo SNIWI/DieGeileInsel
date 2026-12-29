@@ -10,7 +10,7 @@ using static DynamicIsland.Zelda.R;
 namespace DynamicIsland.Zelda
 {
     // Welten (Landschaft, Merkmal an der Pille, Teilchen), die runde Karte mit ihren Instrumenten, das Licht und die Kreise.
-    public sealed partial class Totk
+    public partial class Totk
     {
         // ================= Welten =================
         sealed class WeltTeile { public string Name; public Kn G, Innen, Aussen, Szene, Staub; public Kn[] Eb; public Action<double> Male, Merk; }
@@ -428,6 +428,10 @@ namespace DynamicIsland.Zelda
 
         // ================= Kreise =================
         public override void BaueKreis() => Verlaeufe();
+        internal virtual double KapselRund => 13;
+        internal virtual void KreisPlatte(Kn el, bool warnt) => Kr(el, 18, 18, 17.4, "url(#t-s13)", warnt ? "rot" : "ra", 1.2);
+        /// <summary>Der Weg, auf dem sich der Wert um das Zeichen legt, und seine Länge.</summary>
+        internal virtual (Geometry Form, double Lang) KreisRing => (Rundherum(13.6), 2 * PI * 13.6);
         /// <summary>Kleine Scheibe neben der Island; beim Drüberfahren gleitet eine Kapsel mit dem Text heraus.</summary>
         public override void Kreis(Kreis k)
         {
@@ -440,9 +444,9 @@ namespace DynamicIsland.Zelda
             void Bau()
             {
                 k.El.Leeren(); n0 = w0 = null; var d = k.D; var h = d.Hinweis; string art = h != null ? "" : d.Art; string z = h != null ? h.Z : d.Z; var bild = h != null ? h.Bild : d.Bild; bool warnt = d.Warnt || h?.Fehler == true; string leucht = warnt ? "rot" : "g";
-                kap = Isl.El("left:16px;top:5px;height:26px;border-radius:13px;overflow:hidden;background:var(--kapsel);border:1px solid var(--fein)", k.El); name = Wort(kap, 25, 1, "", 12, h != null ? "w" : "t2", "line-height:24px;text-overflow:ellipsis;" + (h != null ? FETT : "")); wert = Wort(kap, 25, 1, "", h != null ? 12 : 13, h != null ? "t2" : "w", "line-height:24px;text-overflow:ellipsis;" + (h != null ? "" : ZAHL + FETT));
-                Kr(k.El, 18, 18, 17.4, "url(#t-s13)", warnt ? "rot" : "ra", 1.2); var g = Isl.G(k.El); g.Lage(18, 18); double U = 2 * PI * 13.6; double Da() => Klemm(k.Da.V * 1.4 - .4); var f = Leihe(Klemm(d.Wert ?? 0), .4, 1); Kn ring = null; bool zelle_ = art == "download" && d.Wert.HasValue && bild == null;
-                if (!zelle_ && (d.Wert ?? h?.Wert).HasValue) { Kr(g, 0, 0, 13.6, null, "nut", 3.4); ring = Hof(Li(g, Rundherum(13.6), leucht, 2.4), 2, leucht); }
+                kap = Isl.El(I($"left:16px;top:5px;height:26px;border-radius:{KapselRund}px;overflow:hidden;") + "background:var(--kapsel);border:1px solid var(--fein)", k.El); name = Wort(kap, 25, 1, "", 12, h != null ? "w" : "t2", "line-height:24px;text-overflow:ellipsis;" + (h != null ? FETT : "")); wert = Wort(kap, 25, 1, "", h != null ? 12 : 13, h != null ? "t2" : "w", "line-height:24px;text-overflow:ellipsis;" + (h != null ? "" : ZAHL + FETT));
+                KreisPlatte(k.El, warnt); var g = Isl.G(k.El); g.Lage(18, 18); double U = KreisRing.Lang; double Da() => Klemm(k.Da.V * 1.4 - .4); var f = Leihe(Klemm(d.Wert ?? 0), .4, 1); Kn ring = null; bool zelle_ = art == "download" && d.Wert.HasValue && bild == null;
+                if (!zelle_ && (d.Wert ?? h?.Wert).HasValue) { Li(g, KreisRing.Form, "nut", 3.4, 1, false); ring = Hof(Li(g, KreisRing.Form, leucht, 2.4), 2, leucht); }
                 void Ring() { f.Ziel(Klemm(d.Wert ?? h?.Wert ?? 0)); if (ring == null) return; double v = f.V * Da(); ring.An = v > .004; if (ring.An) ring.Muster(F2(U * v), U); }
                 if (bild != null) { Rundbild(g, bild, 0, 0, ring != null ? 11 : 14.4); male = t => Ring(); }
                 else if (art == "timer" && d.Wert.HasValue) { var n = Fl(g, Weg.Aus("M0,-9 L4,4.6 L0,2 L-4,4.6 Z"), "o"); if (d.Symbol is Color ns) n.FuellFarbe(ns); male = t => { Ring(); n.Lage(0, 0, F2(360 * f.V * Da())); }; }

@@ -13,7 +13,7 @@ namespace DynamicIsland.Zelda
     /// Feste Teile (Karte, Wetterband, Uhrzeit, Energiezellen, Temperatur) gibt es genau einmal, sie wandern mit Federn von Zustand zu Zustand.
     /// Was ein Zustand nicht braucht, fährt unter die Karte und kommt von dort wieder heraus. Alle Lagen zählen ab der Mitte der Form.
     /// </summary>
-    public sealed partial class Totk : Spiel
+    public partial class Totk : Spiel
     {
         const double PI = Math.PI;
         const string ZAHL = "font-family:Bahnschrift,'Segoe UI Variable Text','Segoe UI',sans-serif;", TEXT = "font-family:'Segoe UI Variable Text','Segoe UI',sans-serif;", FETT = "font-weight:600;";
@@ -35,7 +35,7 @@ namespace DynamicIsland.Zelda
         };
         string Welt => WELT.ContainsKey(Wahl.Welt ?? "") ? Wahl.Welt : "sky";
 
-        Dictionary<string, string> Werte()
+        internal virtual Dictionary<string, string> Werte()
         {
             var q = WeltFarben.Von(Key, Welt); string a = q.A, b = q.B; var z = new Dictionary<string, string>(Isl.Dunkel ? DUNKEL : HELL);
             if (!Isl.Dunkel) { foreach (var p in WELT[Welt]) z[p.Key] = p.Value; z["g"] = z["knopf"] = a; z["o"] = b; }
@@ -78,8 +78,12 @@ namespace DynamicIsland.Zelda
         /// <summary>Eine Zeile Text; breit > 0 kürzt mit „…“.</summary>
         Kn Wort(Kn wo, double x, double y, string s, double px, string farbe = "w", string mehr = "", double breit = 0, double hoch = 1.25)
         {
-            var k = Isl.El(I($"left:{F2(x)}px;top:{F2(y)}px;font-size:{px}px;line-height:{hoch};white-space:nowrap;") + (breit > 0 ? I($"width:{F2(breit)}px;text-overflow:ellipsis;") : "") + (mehr.Contains("font-family") ? "" : TEXT) + mehr, wo, s); k.Farbe = Pi(farbe); return k;
+            var k = Isl.El(I($"left:{F2(x)}px;top:{F2(y)}px;font-size:{px}px;line-height:{hoch};white-space:nowrap;") + (breit > 0 ? I($"width:{F2(breit)}px;text-overflow:ellipsis;") : "") + Stil(mehr), wo, s); k.Farbe = Pi(farbe); return k;
         }
+        /// <summary>Schriftart eines Worts; ein Schrein hat seine eigene.</summary>
+        internal virtual string Stil(string mehr) => mehr.Contains("font-family") ? mehr : TEXT + mehr;
+        /// <summary>Form von Platten, Knöpfen und Feldern: hier abgerundet, in den Schreinen aus Stein gehauen.</summary>
+        internal virtual Weg Flaechenform(double x0, double y0, double x1, double y1, double r, Weg an = null) => Rechteck(x0, y0, x1, y1, r, an);
         /// <summary>Rechtsbündig an der Stelle rechts; nie breiter als höchstens.</summary>
         Kn WortR(Kn wo, double rechts, double y, string s, double px, string farbe, string mehr = "", double hoechstens = 0, double hoch = 1.25)
         {
@@ -172,7 +176,7 @@ namespace DynamicIsland.Zelda
                 case "maus": case "musikm": case "mehr": return MehrLagen(art, ak, we);
                 case "musik": return L(300, 36, A(282, 18, 15), A(226, 11, 13), null, A(13, 9, .72));
                 case "laden": return L(230, 36, A(212, 18, 15), isl.Wahl.Pro && !d.Laden.Akku ? null : A(156, 11, 13), null, d.Laden.Akku ? A(13, 9, .72) : null);
-                case "start": return L(B, H, A(474 + dx, 72, 60), A(23, 10, 36), A(18, 53 + dy * .1, 384 + dx, 33, 38 + dx * .1, 38, 22), ak ? A(330 + dx, 12, .94) : null, A(306 + dx, 124 + dy * .3, 1.15), 32);
+                case "start": return L(B, H, A(474 + dx, 72, 60), A(23, 10, 36), A(18, 53 + dy * .1, 384 + dx, 33, 38 + dx * .1, 38, 22), ak && !isl.Wahl.Zelle ? A(330 + dx, 12, .94) : null, A(306 + dx, 124 + dy * .3, 1.15), 32);
                 case "wetter": return L(B, H, A(474 + dx, 72, 60), we ? A(24, 50, 13.5) : A(352 + dx, 21, 14), A(16, 68, 386 + dx, 29, 31 + dx / 12, 30, 19), null, null, 32);
                 case "seite" when seite?.Key == "office": return L(B, H + seite.Mehr, A(505 + dx, 26, 19), A(352 + dx, 21, 14), null, null, null, 32);   // das Büro braucht die ganze Breite
                 case "seite": return Gewohnt(seite) ? L(B, H, A(500 + dx, 42, 32), A(352 + dx, 21, 14), null, null, null, 32) : L(B, H + (seite?.Mehr ?? 0), A(474 + dx, 72, 60), A(352 + dx, 21, 14), null, null, null, 32);
@@ -369,10 +373,10 @@ namespace DynamicIsland.Zelda
 
         // ================= Boxen =================
         /// <summary>Ein Stück Inhalt, das mit p 0..1 erscheint und auf demselben Weg wieder verschwindet.</summary>
-        sealed class Teil { public double Warte, Dauer = .24, P; public Func<double, double> Kurve; public Action<double> Setz; }
-        sealed class Bx
+        internal sealed class Teil { public double Warte, Dauer = .24, P; public Func<double, double> Kurve; public Action<double> Setz; }
+        internal sealed class Bx
         {
-            public Box B; public Kn K; public bool Sofort, Kacheln, Geht, Ruhig; public double Tempo = 1, ZugTempo = 1, Zt; public int N;
+            public Box B; public Kn K; public bool Sofort, Kacheln, Geht, Ruhig; public double Tempo = 1, ZugTempo = 1, Zt, Spaet; public int N;
             public readonly List<Teil> Teile = new List<Teil>(); public readonly List<Kn> Extra = new List<Kn>(), Zeilen = new List<Kn>(); public readonly List<Action<double>> Immer = new List<Action<double>>();
             public Action<double, double> Kleb; public Func<double, double> Zug; public Kn Puls; public readonly HashSet<string> Neu = new HashSet<string>();
         }
@@ -386,7 +390,7 @@ namespace DynamicIsland.Zelda
         }
         void Laufe(Bx b, double zeit)
         {
-            if (b.Geht) return; double t = b.Sofort ? zeit + 4 : zeit * b.Tempo; int war = b.Teile.Count; Zeige(b, 0, t); foreach (var f in b.Immer) f(t); if (b.Teile.Count > war) Zeige(b, war, t);
+            if (b.Geht) return; zeit -= b.Spaet; double t = b.Sofort ? zeit + 4 : zeit * b.Tempo; int war = b.Teile.Count; Zeige(b, 0, t); foreach (var f in b.Immer) f(t); if (b.Teile.Count > war) Zeige(b, war, t);
         }
         static void Zeige(Bx b, int von, double t) { for (int i = von; i < b.Teile.Count; i++) { var s = b.Teile[i]; double q = b.Sofort ? 1 : s.Kurve != null ? s.Kurve(t - s.Warte) : Sinus(R.Stueck(t, s.Warte, s.Warte + s.Dauer)); if (Abs(q - s.P) < 1e-4 && q != 1 && q != 0 || q == s.P) continue; s.P = q; s.Setz(q); } }
         static void Stueck_(Bx b, double warte, Action<double> setz, double dauer = .24, Func<double, double> kurve = null) { b.Teile.Add(new Teil { Warte = warte, Dauer = dauer, Kurve = kurve, Setz = setz }); setz(0); }
@@ -465,7 +469,7 @@ namespace DynamicIsland.Zelda
         }
 
         /// <summary>Runder Knopf links oben, führt zurück zur Übersicht.</summary>
-        void ZurueckKnopf(Bx b)
+        internal virtual void ZurueckKnopf(Bx b)
         {
             var f = Dauer(b, "zurueck", 0, .24, .8); var z = Isl.El("left:18px;top:14px;width:28px;height:28px", b.K); z.Geh = "start"; var hof = Hofbei(z, q => Hof(Kr(q, 14, 14, 13.2, "g"), 5)); Kr(z, 14, 14, 13.2, "kapsel", "ra", 1.2);
             var p = Li(z, Weg.Aus("M16.4,8.6 L10.8,14 L16.4,19.4"), "w", 2); p.Attr("stroke-linejoin", "round"); z.Rein = () => f.Ziel(1); z.Raus = () => f.Ziel(0); Stueck_(b, .1, Sanft(z)); b.Immer.Add(t => { hof(f.V); p.Lage(F2(-2 * f.V), 0); });
@@ -537,8 +541,9 @@ namespace DynamicIsland.Zelda
 
         void Start(Bx b)
         {
-            bool wetter = HatWetter(D); double re = (D.HatAkku ? 190 : 270) + DX; var (tag, dat, gruss) = Tagtext(13.5, re); Text(b, 124, 15, tag, 13.5, gruss ? "o" : "w", FETT, .16, 6, re); Text(b, 124, 32, dat, 12.5, "t2", "", .19, 6, re);
-            if (D.HatAkku) Text(b, 328 + DX, 38, D.Akku + " %", 11.5, "g", ZAHL + FETT + "width:70px;text-align:center;", .2, 4);
+            bool wetter = HatWetter(D); double re = (MitZelle ? 166 : D.HatAkku ? 190 : 270) + DX; var (tag, dat, gruss) = Tagtext(13.5, re); Text(b, 124, 15, tag, 13.5, gruss ? "o" : "w", FETT, .16, 6, re); Text(b, 124, 32, dat, 12.5, "t2", "", .19, 6, re);
+            if (MitZelle) Batteriereihe(b, 356 + DX, 23, "s:battery", .14);
+            if (D.HatAkku) Text(b, (MitZelle ? 321 : 328) + DX, MitZelle ? 35 : 38, D.Akku + " %", 11.5, MitZelle ? D.Akku < 20 ? STROM_KNAPP : "#6FD6FF" : "g", ZAHL + FETT + "width:70px;text-align:center;", .2, 4);
             double y0 = wetter ? 92 + DY * .35 : 66, breit = (wetter ? 196 : 300) + DX, ab = 22 + DY * .12; int i = 0;
             double tx = Max(56, 24 + Isl.El("font-size:13px;line-height:20px;" + ZAHL + FETT, null, "00:00").Textbreite);   // große Schrift: der Text rückt hinter die Uhrzeit
             foreach (var t in D.Termine.Take(3))
@@ -585,9 +590,11 @@ namespace DynamicIsland.Zelda
             bool da = false; Stueck_(b, .05, p => { if (p <= 0 || da) return; da = true; Tagesleiste(b); }, .01);
         }
         /// <summary>Die nächsten Tage. Kommt erst ein paar Bilder nach dem Öffnen dazu (vorher ist sie unsichtbar): So bleibt der Aufbau kurz.</summary>
+        /// <summary>Abstand der Wochenleiste vom Rand und ihre Rundung.</summary>
+        internal virtual (double X, double Rund) Leiste => (14, 21);
         void Tagesleiste(Bx b)
         {
-            int n = Min(7, D.Tage.Count); if (n == 0) return; var t = Isl.El(I($"left:14px;top:{164 + DY * .45}px;width:{BB - 28}px;height:{73 + DY * .55}px;border-radius:21px;background:var(--kapsel);border:1px solid var(--fein)"), b.K); double br = (BB - 30) / n, tz = DY * .22, tg = DY * .42, ts_ = DY * .55; Stueck_(b, .14, p => { t.Deck = p * 2; t.Lage(0, F2((1 - p) * 60)); }, .24, q => Federweg(q, .46, .8));
+            int n = Min(7, D.Tage.Count); if (n == 0) return; var t = Isl.El(I($"left:{Leiste.X}px;top:{164 + DY * .45}px;width:{BB - 2 * Leiste.X}px;height:{73 + DY * .55}px;border-radius:{Leiste.Rund}px;background:var(--kapsel);border:1px solid var(--fein)"), b.K); double br = (BB - 2 * Leiste.X - 2) / n, tz = DY * .22, tg = DY * .42, ts_ = DY * .55; Stueck_(b, .14, p => { t.Deck = p * 2; t.Lage(0, F2((1 - p) * 60)); }, .24, q => Federweg(q, .46, .8));
             var ts = Isl.G(t); ts.Lage(1, 1); Fl(ts, new Weg().M(br / 2 - 5, -1.2).h(10).l_(-5, 5.6).Z(), "w");
             for (int i = 0; i < n; i++)
             {

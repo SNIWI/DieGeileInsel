@@ -167,7 +167,9 @@ namespace DynamicIsland.Pruefung
             Same("Rot geht vor", "error", Lights.WhyOf("message", true, true));
             Same("Anderes ohne Anlass", null, Lights.WhyOf("bluetooth", false, false));
             var l = new LightLook();
-            foreach (var g in GameStyles.All)
+            foreach (var g in GameStyles.All.Where(x => x.Shrine))
+                Ok(g.Title + ": überall das eigene Umlauflicht", Lights.Occasions.All(o => Lights.Pick(l, o.Key, g.Key) == Lights.Round));
+            foreach (var g in GameStyles.All.Where(x => !x.Shrine))
                 Same(g.Title + ": jeder Anlass hat sein Licht", 4, Lights.Occasions.Select(o => Lights.Pick(l, o.Key, g.Key)).Where(Lights.IsSpecial).Distinct().Count());
             Same("Ohne Anlass: Rundlauf", Lights.Round, Lights.Pick(l, null, "wild"));
             Same("Schwarze Island: von selbst", "", Lights.Pick(l, "message", null));
