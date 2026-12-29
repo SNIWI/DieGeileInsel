@@ -101,11 +101,12 @@ namespace DynamicIsland
             if (free && game == null) { a ??= c; b ??= glowCols != null ? glowCols[^1] : Farben.Mische(c, Colors.White, 0.45); }   // ohne Layout: die Farbe des Hinweises
             double tempo = Lights.SpeedOf(look), power = Lights.PowerOf(look);
             var layer = st.Layer;
+            var (flug, bewege) = Flight(st, kind, tempo);   // Kraefte.cs
             if (!st.Ring && LayoutOn && layoutState != "strich")
             {
                 var isl = layout;
                 var vorne = isl.G(isl.LichtBlatt); var hinten = isl.G(isl.EffektBlatt);
-                var ort = new Scheinort { Vorne = vorne, Hinten = hinten, W = () => isl.W.V, H = () => isl.H.V, Rand = () => new Wegtafel(isl.Spiel.Lichtweg(isl.W.V, isl.H.V, Math.Min(isl.R_.V, isl.H.V / 2)), true) };
+                var ort = new Scheinort { Vorne = vorne, Hinten = hinten, W = () => isl.W.V, H = () => isl.H.V, Rand = () => new Wegtafel(isl.Spiel.Lichtweg(isl.W.V, isl.H.V, Math.Min(isl.R_.V, isl.H.V / 2)), true), Flug = flug, Bewege = bewege == null ? null : (x, y, g) => { double k = Math.Max(0.05, layoutStage.K.V); bewege(x * k, y * k, g); } };
                 var lauf = Schein.Los(isl, kind, ort, spiel, of == game?.Style.Key ? isl.Welt : null, a, b, tempo, power, once, () => { vorne.Fort(); hinten.Fort(); });
                 if (lauf == null) return;
                 st.Hush = () => { if (lauf.Aus || !vorne.Da) return; lauf.Stopp(); isl.Lauf(0.18, p => vorne.Deck = hinten.Deck = 1 - p, null, 0, () => { vorne.Fort(); hinten.Fort(); }); };
@@ -134,7 +135,7 @@ namespace DynamicIsland
             var hold = (Panel)(st.Ring ? layer.Parent : layer);
             FrameworkElement fg = At(front), bg = At(back);
             front.Insel = draw;
-            Schein.Los(draw, kind, new Scheinort { Vorne = draw.G(draw.Wurzel), Hinten = back.Blatt, W = () => draw.W.V, H = () => draw.H.V, Rand = Rand, Klein = st.Ring }, spiel,
+            Schein.Los(draw, kind, new Scheinort { Vorne = draw.G(draw.Wurzel), Hinten = back.Blatt, W = () => draw.W.V, H = () => draw.H.V, Rand = Rand, Klein = st.Ring, Flug = flug, Bewege = bewege }, spiel,
                 game != null && of == game.Style.Key ? draw.Welt : null, a, b, tempo, power, once, () => { layer.Children.Remove(fg); hold.Children.Remove(bg); });
             hold.Children.Insert(st.Ring ? 0 : Math.Max(0, hold.Children.IndexOf(st.Shape)), bg);
             layer.Children.Add(fg);

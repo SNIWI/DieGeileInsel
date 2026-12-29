@@ -693,6 +693,9 @@ flowchart LR
     | Fehler | `zielstrahl` Zielstrahl | `dunst` Roter Dunst | `schattentor` Schattentor |
 
   - **Freie Lichter** (`Effekte/Zelda/ScheinFrei.cs`, `Lights.IsFree`): `lichtstoss` Lichtstoß, `bluetenfest` Blütenfest, `windstoss` Windstoß, `sternschnuppe` Sternschnuppe, `wellenschlag` Wellenschlag. Sie gehören zu keinem Spiel und keinem Anlass, laufen also nie von selbst. Farben: im Zelda-Layout die der Welt, sonst die des Hinweises, eigene gehen vor
+  - **Kräfte** (nur Windows, `Effekte/Zelda/ScheinKraefte.cs`, `Fenster/Kraefte.cs`): `quellteich` Quellteich (2,6 s), `steilflug` Steilflug (3,0 s), `felshuelle` Felshülle (2,7 s), `donnerschlag` Donnerschlag (2,5 s), `schwur` Vierer-Schwur (3,0 s). Eigene Entwürfe mit eigenen Farben; sie laufen nur, wenn man sie aussucht, und haben in `Lights.Special` deshalb keinen Anlass. „Kräfte einsetzen“ trägt `Lights.Champions` ein: Akku voll, Fertig, Modus, Fehler, Claude fragt. Vorführen: `/test?event=kraefte`, einzeln mit `&kind=…&snap=Datei&at=ms`.
+    - **Bewegung der Island** (`Flight`, `LandPill`): eigene Ebene `pillFlight` hinter Hover-Zoom, Hüpfen und Wischen. Keine Bewegung unter der Maus, bei offener Seite, an der Notch, im Kreis, im Clean-Stil, bei reduzierter Bewegung oder wenn Hüpfen aus ist; bei „Sanft“ 35 %. Bricht das Licht ab, gleitet die Island in 220 ms zurück, ein Zeitgeber sichert das ab.
+    - **Weitere Anlässe** (`Lights.More`, nicht im Kreis): Akku voll `full` und Modus geht an `quiet`. Ein Modus leuchtet nur mit ausgesuchtem Licht. Hat er „kein Licht“, leuchtet er nur, wenn man ihn selbst einschaltet, und bei „ganz versteckt“ nie.
   - **Stärke** (`Power`): `soft` 0,6-fach, `normal`, `strong` 1,5-fach (Leuchten und Menge)
   - **Tempo** (`Speed`): `slow` 0,6-fach, `normal`, `fast` 1,7-fach
   - **Farben** (`A`, `B`): leer = die Farbe vom Hinweis; eigene gelten für jeden Hinweis an dieser Stelle
@@ -1299,6 +1302,7 @@ DynamicIsland/
 │  │  ├─ Kartenrand.cs     Rand der Karte: Pins, Uhr, Puls, Schnellrad
 │  │  ├─ Mehr.cs           Ausfalten beim Drüberfahren
 │  │  ├─ Schein.cs, ScheinFrei.cs  zwölf Lichter der Layouts, fünf freie Lichter
+│  │  ├─ ScheinKraefte.cs     vier Kräfte und der Schwur (bewegen die Island: Fenster/Kraefte.cs)
 │  │  ├─ Tageslinie.cs, ZeldaPro.cs  Termine von heute als Bergkette (nur Rechnen), Gemeinsames von Zelda Pro
 │  │  ├─ Botw*.cs          Breath of the Wild
 │  │  ├─ Totk*.cs          Tears of the Kingdom

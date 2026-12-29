@@ -36,12 +36,26 @@ namespace DynamicIsland
             (Done, "Fertig", "Claude, Timer oder Download ist fertig"), (Error, "Fehler", "Etwas ist schiefgegangen oder dringend")
         };
 
+        /// <summary>Weitere Anlässe, nur unter Windows. Sie haben von selbst kein eigenes Licht: „Akku voll“ leuchtet wie bisher, ein Modus nur, wenn man ihm eins gibt.</summary>
+        public const string Full = "full", Quiet = "quiet";
+        public static readonly (string Key, string Name, string Sub)[] More =
+        {
+            (Full, "Akku voll", "Der Akku hat die eingestellte Grenze erreicht"), (Quiet, "Modus geht an", "„Nicht stören“, „Arbeiten“ und die anderen Modi")
+        };
+        /// <summary>Hat dieser Anlass ein ausgesuchtes Licht?</summary>
+        public static bool HasOwn(LightLook l, string why) => l.When != null && l.When.TryGetValue(why, out var own) && own != "" && Choices.Any(c => c.Key == own);
+
+        /// <summary>Vorschlag „Kräfte einsetzen“: welche Kraft zu welchem Anlass passt.</summary>
+        public static readonly (string Why, string Kind)[] Champions = { (Full, "quellteich"), (Done, "steilflug"), (Quiet, "felshuelle"), (Error, "donnerschlag"), (Ask, "schwur") };
+
         /// <summary>Lichter der Zelda-Layouts: für welches Spiel und welchen Anlass sie gedacht sind. Gezeichnet werden sie in Effekte/Zelda/Schein.cs.</summary>
         public static readonly (string Key, string Name, string Game, string Why)[] Special =
         {
             ("erwacht", "Schrein erwacht", "wild", Message), ("sternbild", "Sternbild", "wild", Ask), ("huelle", "Lichtschluss", "wild", Done), ("zielstrahl", "Zielstrahl", "wild", Error),
             ("spirale", "Lichtspirale", "himmel", Message), ("bodenringe", "Bodenringe", "himmel", Ask), ("vierlichter", "Vier Lichter", "himmel", Done), ("dunst", "Roter Dunst", "himmel", Error),
             ("faeden", "Goldene Fäden", "zwie", Message), ("schattenlinien", "Schattenlinien", "zwie", Ask), ("traenen", "Lichttränen", "zwie", Done), ("schattentor", "Schattentor", "zwie", Error),
+            // die vier Kräfte und ihr Schwur: laufen nur, wenn man sie aussucht (Effekte/Zelda/ScheinKraefte.cs)
+            ("quellteich", "Quellteich", "wild", ""), ("steilflug", "Steilflug", "wild", ""), ("felshuelle", "Felshülle", "wild", ""), ("donnerschlag", "Donnerschlag", "wild", ""), ("schwur", "Vierer-Schwur", "wild", ""),
             // frei: gehören zu keinem Spiel und keinem Anlass, laufen nur, wenn man sie aussucht
             ("lichtstoss", "Lichtstoß", "", ""), ("bluetenfest", "Blütenfest", "", ""), ("windstoss", "Windstoß", "", ""), ("sternschnuppe", "Sternschnuppe", "", ""), ("wellenschlag", "Wellenschlag", "", "")
         };

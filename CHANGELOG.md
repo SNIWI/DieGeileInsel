@@ -22,6 +22,14 @@ Bisher nur für Windows.
 - **Nur Farben** (Einstellungen › Zelda-Layouts, wenn kein Layout an ist): Die gewohnte Island bekommt die Farben eines der drei Spiele oder einer ihrer 16 Welten. Form, Größe und Aufbau bleiben gleich. Eigene Farben und Verläufe kommen zurück, sobald es aus ist.
 - **Animationen der Spiele auf der gewohnten Island:** Licht am Rand, Hinweise und das Öffnen und Schließen der Seiten laufen auf Wunsch wie in einem der drei Layouts. Am Anfang aus, auch einzeln neben „Nur Farben“ nutzbar.
 - **Tears of the Kingdom: Akku als Batterien:** auf der Startseite vier flache Batterien mit je drei Zellen, auf der Akku-Seite ein großes Bündel aus acht leuchtenden Röhren an einer Steinsäule. Unter 20 % orange, abschaltbar.
+- **Vier Kräfte und ein Schwur** als neue Lichter unter Licht am Rand, auch ohne Zelda-Layout. Zum ersten Mal bewegt sich dabei die ganze Island mit.
+  - **Quellteich:** Unter der Island öffnet sich ein Teich, Tropfen steigen auf und füllen sie.
+  - **Steilflug:** Eine Windsäule schießt die Island nach oben aus dem Bild, dann segelt sie zurück.
+  - **Felshülle:** Glühende Platten schließen sich um die Island, zwei Brocken prallen ab.
+  - **Donnerschlag:** Die Island lädt sich auf, dann schlagen drei Blitze ein.
+  - **Vierer-Schwur:** Vier Bänder werden zu einem goldenen Ring mit Siegel.
+- **Kräfte ansehen** und **Kräfte einsetzen:** Der erste Knopf spielt alle fünf ab, der zweite verteilt sie auf passende Anlässe. Von selbst laufen sie nie.
+- **Zwei neue Anlässe** bei Licht am Rand: „Akku voll“ und „Modus geht an“.
 
 ### Behoben
 - Eine neu geöffnete Seite bleibt ohne Maus wieder die vollen 6 Sekunden offen, auch wenn direkt davor schon eine andere offen war.

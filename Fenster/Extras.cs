@@ -149,7 +149,7 @@ namespace DynamicIsland
             if (islandRim != null) { pillStackRef.Children.Remove(islandRim); islandRim = null; }
             if (cols == null) return;
             var tg = new TransformGroup();
-            tg.Children.Add(pillScale); tg.Children.Add(pillFx); tg.Children.Add(pillShift);
+            tg.Children.Add(pillScale); tg.Children.Add(pillFx); tg.Children.Add(pillShift); tg.Children.Add(pillFlight);
             islandRim = new Border
             {
                 BorderBrush = Schemes.Gradient(cols), BorderThickness = NotchEdgeThickness(fine ? 1 : 1.6), Opacity = 0.9,

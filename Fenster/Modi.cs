@@ -83,6 +83,7 @@ namespace DynamicIsland
                 g.CompactW = 250;
             });
             Relayout();
+            if (!same) ModeLight(m);   // Kraefte.cs
         }
 
         /// <summary>Modus beenden; auf Wunsch mit der Liste der zurückgehaltenen Hinweise.</summary>

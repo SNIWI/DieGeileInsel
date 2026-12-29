@@ -29,7 +29,8 @@ namespace DynamicIsland
                 }
             root.Children.Add(Footer("Bei einem Hinweis läuft ein Licht um den Rand. „Von hinten nach vorne“: Das Ende holt den Anfang ein, so verlischt es. „Alles auf einmal“: Es verblasst überall gleichzeitig. " +
                                      "Jeder Anlass kann sein eigenes Licht haben. „Von selbst“ nimmt im Zelda-Layout das passende Licht vom Spiel, sonst einen Komet und im Clean-Modus einen schlichten Streifen. " +
-                                     "Eigene Farben gelten für jeden Hinweis an dieser Stelle."));
+                                     "Eigene Farben gelten für jeden Hinweis an dieser Stelle. " +
+                                     "„Kräfte einsetzen“ gibt Akku voll, Fertig, Modus, Fehler und „Claude fragt“ je eine der vier Kräfte oder den Schwur. Alles davon lässt sich oben einzeln ändern."));
         }
 
         /// <summary>Alle Lichter zur Auswahl, nach Spielen sortiert. first = was der erste Eintrag heißt.</summary>
@@ -37,7 +38,7 @@ namespace DynamicIsland
         {
             string Of(string game) => GameStyles.Find(game)?.Title ?? game;
             return Lights.Kinds.Skip(1).Prepend(("", first)).Concat(Lights.Special.Where(x => x.Game == "").Select(x => (x.Key, x.Name)))
-                .Append((Lights.Round, "Rundlauf vom Spiel")).Concat(Lights.Special.Where(x => x.Game != "").Select(x => (x.Key, x.Name + " · " + Of(x.Game)))).ToArray();
+                .Append((Lights.Round, "Rundlauf vom Spiel")).Concat(Lights.Special.Where(x => x.Game != "").Select(x => (x.Key, x.Name + " · " + (x.Why == "" ? "Kräfte" : Of(x.Game))))).ToArray();
         }
 
         /// <summary>„Von selbst“ mit dem Namen des Lichts, das dann läuft, wenn ein Zelda-Layout an ist.</summary>
@@ -56,12 +57,12 @@ namespace DynamicIsland
             if (Lights.EndOf(l) == Lights.Off) return c;
             c.Children.Add(Divider());
             c.Children.Add(SeasonRow("Licht", "Gilt für alles, was unten kein eigenes hat", 16, MenuChip(LightChoices("Von selbst"), Lights.KindOf(l), v => { l.Kind = v; Changed(true); })));
-            foreach (var (why, name, sub) in Lights.Occasions)
+            foreach (var (why, name, sub) in Lights.Occasions.Concat(place == Lights.Ring ? new (string, string, string)[0] : Lights.More))
             {
                 string key = why;
                 l.When.TryGetValue(key, out var own);
                 c.Children.Add(Divider());
-                c.Children.Add(SeasonRow(name, sub, 16, MenuChip(LightChoices(LightDefault(l, place, key)), Lights.Choices.Any(x => x.Key == own) ? own : "", v =>
+                c.Children.Add(SeasonRow(name, sub, 16, MenuChip(LightChoices(key == Lights.Quiet ? "Kein eigenes" : LightDefault(l, place, key)), Lights.Choices.Any(x => x.Key == own) ? own : "", v =>
                 {
                     if (v == "") l.When.Remove(key); else l.When[key] = v;
                     s.Save(); host.PreviewLight(place, key); again();
@@ -77,6 +78,10 @@ namespace DynamicIsland
             c.Children.Add(PaintRow("Farbe 2", "Wie Farbe 1", l.B, false, v => { l.B = v; Changed(true); }, RingColors.Skip(2)));
             c.Children.Add(Divider());
             c.Children.Add(ButtonRow(Lights.Occasions.Select(o => SmallButton(o.Name, () => host.PreviewLight(place, o.Key))).ToArray()));
+            if (place != Lights.Ring)
+                c.Children.Add(ButtonRow(
+                    SmallButton("Kräfte ansehen", host.PlayChampions),
+                    SmallButton("Kräfte einsetzen", () => { foreach (var (why, kind) in Lights.Champions) l.When[why] = kind; s.Save(); host.PlayChampions(); again(); })));
             c.Children.Add(ButtonRow(
                 SmallButton("Vorschau: sonst", () => host.PreviewLight(place)), SmallButton("Freie Lichter ansehen", host.PlayFreeLights),
                 SmallButton("Zurücksetzen", () => { var n = new LightLook(); l.End = n.End; l.Kind = n.Kind; l.Speed = n.Speed; l.A = n.A; l.B = n.B; l.Power = n.Power; l.When.Clear(); Changed(true); }, true)));

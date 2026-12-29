@@ -190,6 +190,18 @@ namespace DynamicIsland.Pruefung
                 var own = new LightLook { When = new Dictionary<string, string> { ["done"] = key } };
                 Ok("Freies Licht wählbar: " + key, Lights.Pick(own, "done", "wild") == key && Lights.Pick(own, "done", null) == key && Lights.Pick(own, "message", null) == "");
             }
+
+            // Die vier Kräfte und ihr Schwur: laufen nur auf Wunsch
+            var five = Lights.Special.Where(x => x.Game == "wild" && x.Why == "").Select(x => x.Key).ToArray();
+            Same("Vier Kräfte und der Schwur", "quellteich steilflug felshuelle donnerschlag schwur", string.Join(" ", five));
+            var whys = Lights.Occasions.Concat(Lights.More).Select(o => o.Key).ToArray();
+            Ok("Keine Kraft von selbst", GameStyles.All.Select(g => g.Key).Append(null).All(g => whys.Append(null).All(o => !five.Contains(Lights.Pick(new LightLook(), o, g)))));
+            Same("Kräfte einsetzen: jede genau einmal", five.Length, Lights.Champions.Select(x => x.Kind).Distinct().Count(five.Contains));
+            Ok("Kräfte einsetzen: nur bekannte Anlässe, keiner doppelt", Lights.Champions.All(x => whys.Contains(x.Why)) && Lights.Champions.Select(x => x.Why).Distinct().Count() == Lights.Champions.Length);
+            Same("Akku voll ohne Wahl: wie bisher", "", Lights.Pick(new LightLook(), Lights.Full, null));
+            var mine = new LightLook(); Ok("Modus: ohne Wahl kein Licht", !Lights.HasOwn(mine, Lights.Quiet));
+            mine.When[Lights.Quiet] = "felshuelle"; Ok("Modus: mit Wahl Felshülle, auch ohne Layout", Lights.HasOwn(mine, Lights.Quiet) && Lights.Pick(mine, Lights.Quiet, null) == "felshuelle");
+            mine.When[Lights.Quiet] = "gibtsnicht"; Ok("Modus: Unbekanntes zählt nicht", !Lights.HasOwn(mine, Lights.Quiet));
             LightRunTest();
         }
 
@@ -208,7 +220,9 @@ namespace DynamicIsland.Pruefung
                     var isl = new Zelda.Insel(new Zelda.Botw(), Zelda.Daten.Beispiel(), new Zelda.Wahl(), false, "ruhe", ring);
                     var front = isl.G(isl.Wurzel); var back = isl.G(isl.Wurzel);
                     double w = ring ? 34 : 210, h = ring ? 34 : 38; bool ended = false; string fault = "";
+                    double mx = 0, my = 0, turn = 0, far = 0;
                     var at = new Zelda.Scheinort { Vorne = front, Hinten = back, W = () => w, H = () => h, Rand = () => Wegtafel.Pill(w, h, h / 2, 1), Klein = ring };
+                    if (!ring) { at.Flug = 1; at.Bewege = (x1, y1, g1) => { mx = x1; my = y1; turn = g1; far = Math.Max(far, Math.Abs(y1)); }; }
                     try
                     {
                         Ok("Bekannt: " + what, Zelda.Schein.Los(isl, x.Key, at, "botw", null, null, null, 1, 1, false, () => ended = true) != null);
@@ -216,6 +230,8 @@ namespace DynamicIsland.Pruefung
                     }
                     catch (Exception ex) { fault = ex.GetType().Name + " " + ex.Message; }
                     Ok("Läuft durch und endet: " + what, fault == "" && ended, fault);
+                    Ok("Am Ende wieder am Platz: " + what, Math.Abs(mx) + Math.Abs(my) + Math.Abs(turn) < 0.6, $"{mx} {my} {turn}");
+                    if (x.Key == "steilflug" && !ring) Ok("Steilflug: verlässt den Bildschirm nach oben", far > h + 20, far);
                 }
         }
     }

@@ -102,6 +102,7 @@ namespace DynamicIsland
             tg.Children.Add(pillScale);
             tg.Children.Add(pillFx);
             tg.Children.Add(pillShift);
+            tg.Children.Add(pillFlight);
             var rim = new Border
             {
                 BorderBrush = brush, BorderThickness = NotchEdgeThickness(2.2),
