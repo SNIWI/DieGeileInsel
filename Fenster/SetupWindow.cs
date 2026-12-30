@@ -4168,11 +4168,13 @@ namespace DynamicIsland
             return g;
         }
 
-        static FrameworkElement ButtonRow(params FrameworkElement[] buttons)
+        /// <summary>Knöpfe nebeneinander. null heißt: diesen Knopf gibt es gerade nicht.</summary>
+        public static FrameworkElement ButtonRow(params FrameworkElement[] buttons)
         {
             var wp = new WrapPanel { Margin = new Thickness(16, 10, 16, 10) };
             foreach (var b in buttons)
             {
+                if (b == null) continue;
                 b.Margin = new Thickness(0, 0, 8, 4);
                 wp.Children.Add(b);
             }

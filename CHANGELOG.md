@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen an Die Geile Insel. Neueste Version oben.
 
+## [2.10.1] – 30.12.2026
+
+Diese Version gibt es nur für Windows (Tag `v2.10.1`). Linux bleibt vorerst bei 2.8.0, macOS und Android bei 2.5.0.
+
+### Behoben
+- Einstellungen › Zelda-Layouts ließ sich nicht öffnen, solange Breath of the Wild, Tears of the Kingdom oder Twilight Princess an war: Beim Klick passierte nichts.
+
 ## [2.10.0] – 30.12.2026
 
 Diese Version gibt es nur für Windows (Tag `v2.10.0`). Linux bleibt vorerst bei 2.8.0, macOS und Android bei 2.5.0.

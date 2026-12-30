@@ -282,6 +282,9 @@ namespace DynamicIsland.Pruefung
             var line = new Tageslinie(day, 14 * 60 + 30);
             Same("Termine stehen nach Uhrzeit", 9 * 60, line.Alle[0].Ab); Same("Der nächste ist der um 15 Uhr", 1, line.Naechster);
             Ok("Der nächste Gipfel ist der höchste", line.Hoehe(line.Alle[1].Mitte) > line.Hoehe(line.Alle[2].Mitte) && line.Hoehe(line.Alle[2].Mitte) > line.Hoehe(line.Alle[0].Mitte));
+            // Fehlte ein Knopf (null), ging Einstellungen › Zelda-Layouts gar nicht erst auf
+            int shown = -1; var noRow = OnUi(() => shown = ((System.Windows.Controls.WrapPanel)SetupWindow.ButtonRow(new System.Windows.Controls.Border(), null, new System.Windows.Controls.Border())).Children.Count);
+            Ok("Knopfreihe mit fehlendem Knopf: " + noRow?.Message, noRow == null && shown == 2);
             Ok("Längere Termine sind breiter", Tageslinie.Hoehe(new Gipfel(600, 180), 600) > Tageslinie.Hoehe(new Gipfel(660, 60), 600));
             Same("Ein laufender Termin bleibt der nächste", 1, new Tageslinie(day, 16 * 60).Naechster);
             Ok("Nach dem letzten Termin gibt es keine Linie", !new Tageslinie(day, 22 * 60).Da); Ok("Ohne Termine auch nicht", !new Tageslinie(new Gipfel[0], 600).Da);

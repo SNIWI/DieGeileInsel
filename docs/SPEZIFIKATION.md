@@ -1,7 +1,7 @@
 # Spezifikation – Die Geile Insel
 
 - **Produkt:** Dynamic Island für den Windows-Desktop
-- **Version:** 2.10.0 (Windows), 2.8.0 (Linux als Vorabversion), 2.5.0 (macOS und Android)
+- **Version:** 2.10.1 (Windows), 2.8.0 (Linux als Vorabversion), 2.5.0 (macOS und Android)
 - **Stand:** 30.12.2026
 - **Änderungen je Version:** [CHANGELOG.md](../CHANGELOG.md)
 - **Sprache der App:** Deutsch
